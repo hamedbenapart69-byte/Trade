@@ -326,7 +326,7 @@ inline json fetch_market_reference(const json& canonical_assets) {
                     std::vector<json> matches;
                     for (const auto& row : parsed) {
                         if (row.is_object() &&
-                            uppercase_symbol(row.value("symbol", std::string{})) == base &&
+                            row.value("symbol", std::string{}) == base &&
                             row.value("name", std::string{}) == name)
                             matches.push_back(row);
                     }
