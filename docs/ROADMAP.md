@@ -1,6 +1,6 @@
 # CFSS Roadmap — V21.0
 
-**SOLE CONTROLLING AUTHORITY:** owner-accepted MASTER SOURCE V21.0 + V21.0 Execution Protocol Addendum. V19.0 and V18.2 are superseded historical archives.  
+**SOLE CONTROLLING AUTHORITY:** MASTER SOURCE V21.0 + V21 EXECUTION PROTOCOL ADDENDUM + V21.1 (Nine-Asset Data Federation Addendum). V19.0 and V18.2 are historical archives only.  
 **Status snapshot:** 2026-11-28  
 **Production language:** C++  
 **Delivery:** Telegram only  
