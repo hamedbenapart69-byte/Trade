@@ -107,6 +107,87 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
                          [&canonical_bases](const auto& base) { return canonical_bases.contains(base); }))
             throw std::invalid_argument("owner_manifest_canonical_assets_do_not_match_symbol_set");
     }
+    if (!contract.contains("market_reference") || !contract.at("market_reference").is_object())
+        throw std::invalid_argument("market_reference_contract_missing");
+    const auto& market_reference = contract.at("market_reference");
+    if (market_reference.value("artifact_type", std::string{}) != "cfss_market_reference_v1" ||
+        market_reference.value("provider_federation_status", std::string{}) != "INCOMPLETE" ||
+        market_reference.value("eligibility_status", std::string{}) != "NOT_VERIFIED" ||
+        !market_reference.contains("providers") || !market_reference.at("providers").is_array() ||
+        market_reference.at("providers").size() != 2U ||
+        !market_reference.contains("coinpaprika") || !market_reference.at("coinpaprika").is_object() ||
+        !market_reference.contains("okx_index") || !market_reference.at("okx_index").is_object() ||
+        !market_reference.contains("cross_source_comparisons") ||
+        !market_reference.at("cross_source_comparisons").is_array() ||
+        market_reference.at("cross_source_comparisons").size() != 9U)
+        throw std::invalid_argument("market_reference_contract_invalid");
+
+    std::set<std::string> canonical_asset_ids;
+    for (const auto& asset : contract.at("crypto_universe").at("assets"))
+        canonical_asset_ids.insert(asset.value("canonical_id", std::string{}));
+    std::set<std::string> reference_provider_ids;
+    for (const auto& provider : market_reference.at("providers")) {
+        require_string(provider, "provider_id");
+        require_string(provider, "source_class");
+        require_string(provider, "endpoint");
+        require_string(provider, "transport_status");
+        require_string(provider, "status");
+        if (!provider.contains("authentication_required") ||
+            !provider.at("authentication_required").is_boolean() ||
+            !provider.contains("retrieved_at_ms") ||
+            !provider.at("retrieved_at_ms").is_number_integer())
+            throw std::invalid_argument("market_reference_provider_metadata_invalid");
+        reference_provider_ids.insert(provider.at("provider_id").get<std::string>());
+    }
+    if (reference_provider_ids != std::set<std::string>{"coinpaprika", "okx_index"})
+        throw std::invalid_argument("market_reference_provider_set_invalid");
+
+    const auto validate_reference_rows = [&canonical_asset_ids](const nlohmann::json& rows,
+                                                                  const std::string& provider_id,
+                                                                  bool include_volume) {
+        if (!rows.is_array() || rows.size() != 9U)
+            throw std::invalid_argument("market_reference_rows_not_exact_nine:" + provider_id);
+        std::set<std::string> seen;
+        for (const auto& row : rows) {
+            require_string(row, "canonical_id");
+            require_string(row, "symbol");
+            require_string(row, "provider_id");
+            require_string(row, "freshness_status");
+            require_string(row, "data_quality");
+            if (row.at("provider_id") != provider_id ||
+                !canonical_asset_ids.contains(row.at("canonical_id").get<std::string>()) ||
+                !seen.insert(row.at("canonical_id").get<std::string>()).second)
+                throw std::invalid_argument("market_reference_asset_mapping_invalid:" + provider_id);
+            if (!row.contains("retrieved_at_ms") || !row.at("retrieved_at_ms").is_number_integer())
+                throw std::invalid_argument("market_reference_retrieval_timestamp_missing:" + provider_id);
+            if (row.at("data_quality") == "REAL") {
+                validate_nullable_number(row.at("price_usd"), "market_reference_price", true);
+                if (!row.contains("source_timestamp_ms") || !row.at("source_timestamp_ms").is_number_integer() ||
+                    !row.contains("source_age_ms") || !row.at("source_age_ms").is_number_integer())
+                    throw std::invalid_argument("market_reference_source_timestamp_missing:" + provider_id);
+                if (include_volume) {
+                    validate_nullable_number(row.at("spot_volume_24h_usd"), "market_reference_spot_volume");
+                    validate_nullable_number(row.at("market_cap_usd"), "market_reference_market_cap");
+                }
+            } else if (row.at("data_quality") != "UNAVAILABLE") {
+                throw std::invalid_argument("market_reference_data_quality_invalid:" + provider_id);
+            }
+        }
+    };
+    validate_reference_rows(market_reference.at("coinpaprika").value("assets", nlohmann::json::array()),
+                            "coinpaprika", true);
+    validate_reference_rows(market_reference.at("okx_index").value("assets", nlohmann::json::array()),
+                            "okx_index", false);
+    for (const auto& comparison : market_reference.at("cross_source_comparisons")) {
+        require_string(comparison, "canonical_id");
+        require_string(comparison, "symbol");
+        if (!canonical_asset_ids.contains(comparison.at("canonical_id").get<std::string>()) ||
+            comparison.value("deviation_status", std::string{}) != "NOT_CALIBRATED")
+            throw std::invalid_argument("market_reference_comparison_invalid");
+        validate_nullable_number(comparison.value("price_deviation_pct", nlohmann::json{}),
+                                 "market_reference_price_deviation");
+    }
+
     require_string(contract.at("provider"), "primary_provider_id");
     if (!contract.contains("instruments") || !contract.at("instruments").is_array() || contract.at("instruments").empty())
         throw std::invalid_argument("contract_instruments_missing");
