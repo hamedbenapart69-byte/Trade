@@ -2,7 +2,7 @@
 
 **Historical status snapshot (2026-11-25):** v1 FAIL (D3) / v2 FAIL (D3) / v3 engineering CI PASS; PR #179 corrections were subsequently merged. This snapshot is superseded by the 2026-11-28 production acceptance evidence in Section 9. **Current disposition: IN PROGRESS — V21.1 NONCONFORMANCE FOUND.** The V21.0 vertical-slice evidence below is historical and does not establish full V21.1 acceptance.
 
-- **Controlling source:** T1.md — MASTER SOURCE V21.0 + V21 Execution Protocol Addendum
+- **Controlling source:** T1.md — MASTER SOURCE V21.0 + V21 EXECUTION PROTOCOL ADDENDUM + V21.1
 - **Architecture:** CFSS V21 Architecture Design V1
 - **Stage 0:** OWNER ACCEPTED / DESIGN PASS (2026-11-23)
 - **Active candidate:** v3; no v4 is permitted.
