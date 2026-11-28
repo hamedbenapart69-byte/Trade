@@ -262,6 +262,7 @@
         "l2_status",
         "provider_health",
         "fear_greed",
+        "market_reference",
         "crypto_universe",
         "universe_manifest",
         "release_manifest",
@@ -282,6 +283,9 @@
           "$ref": "#/$defs/artifact"
         },
         "fear_greed": {
+          "$ref": "#/$defs/artifact"
+        },
+        "market_reference": {
           "$ref": "#/$defs/artifact"
         },
         "crypto_universe": {
