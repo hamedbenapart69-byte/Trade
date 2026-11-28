@@ -104,19 +104,17 @@ jobs:
           mkdir -p artifacts shared-cache
           # Production universe is sourced only from the V21.1 nine-asset manifest.
           jq -e '
-            (.version | type == "string") and
+            (.version == "V21.1-PRODUCTION-9-V1") and
             (.symbols | type == "array" and length == 9) and
             (.symbols | unique | length == 9) and
             .symbols[0] == "BTCUSDT" and
             all(.symbols[]; test("^[A-Z0-9]+USDT$"))
           ' config/universe.json >/dev/null
-          jq '[.symbols[] | sub("USDT$"; "")]' config/universe.json > artifacts/pending-symbols.v1.json
-          test "$(jq 'length' artifacts/pending-symbols.v1.json)" -eq 9
           ./build/market_pipeline --collect-okx "$SYMBOLS" "$YEARS" \
             artifacts/l1-market-data.v1.json artifacts/l2-status.v1.json \
             shared-cache/crypto-universe.v1.json \
             shared-cache/market_data_cache.v1.json \
-            artifacts/pending-symbols.v1.json
+            config/universe.json
           cp artifacts/crypto-universe.v1.json shared-cache/crypto-universe.v1.json
           sha256sum artifacts/l1-market-data.v1.json artifacts/l2-status.v1.json
 
