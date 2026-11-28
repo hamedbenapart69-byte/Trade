@@ -183,10 +183,14 @@ struct CryptoUniverse {
     json artifact;
 };
 
-inline CryptoUniverse load_crypto_universe(const std::set<std::string>& required_symbols) {
+inline CryptoUniverse load_crypto_universe(const std::set<std::string>& required_symbols,\n                                             const std::string& manifest_sha256) {
     const auto retrieved_at = now_ms();
     if (required_symbols.size() != 9U || !required_symbols.contains("BTC"))
         throw std::invalid_argument("owner_universe_manifest_must_contain_exactly_nine_assets_including_btc");
+    if (manifest_sha256.size() != 64U ||
+        !std::all_of(manifest_sha256.begin(), manifest_sha256.end(),
+                     [](unsigned char ch) { return std::isxdigit(ch) != 0; }))
+        throw std::invalid_argument("owner_universe_manifest_sha256_invalid");
 
     json symbol_array = json::array();
     std::string hash_material;
@@ -206,8 +210,9 @@ inline CryptoUniverse load_crypto_universe(const std::set<std::string>& required
         {"source_endpoint", "config/universe.json"},
         {"attribution", "Owner-configured V21.1 production universe"},
         {"freshness_status", "OWNER_CONFIG"},
-        {"fetched_at_ms", retrieved_at},
-        {"retrieved_at_ms", retrieved_at},
+        {"manifest_loaded_at_ms", retrieved_at},
+        {"manifest_path", "config/universe.json"},
+        {"manifest_sha256", manifest_sha256},
         {"symbol_count", required_symbols.size()},
         {"symbols_sha256", cfss::sha256_hex(hash_material)},
         {"symbols", symbol_array}
@@ -1053,7 +1058,7 @@ inline json collect(int symbol_count, int years,
     const auto start_ms = end_ms - static_cast<std::int64_t>(years * 365.25 * 24.0 * 3'600'000.0);
     const auto acquired_text = utc_iso(acquired_ms);
     (void)cached_crypto_universe; // Legacy CoinPaprika cache is deliberately not used by V21.1 production.
-    const auto crypto_universe = load_crypto_universe(required_symbols);
+    const auto crypto_universe = load_crypto_universe(required_symbols, universe_manifest_sha256);
     std::size_t eligible_count = 0U, declared_count = 0U, excluded_non_crypto_count = 0U;
     const auto selected = discover(symbol_count, crypto_universe.symbols, required_symbols,
                                     &eligible_count, &declared_count, &excluded_non_crypto_count);
