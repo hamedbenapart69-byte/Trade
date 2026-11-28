@@ -310,6 +310,22 @@ inline json fetch_market_reference(const json& canonical_assets) {
         {"status", "UNAVAILABLE"}
     };
 
+    for (const auto& asset : canonical_assets) {
+        coinpaprika_rows.push_back({
+            {"canonical_id", asset.value("canonical_id", std::string{})},
+            {"symbol", asset.value("symbol", std::string{})},
+            {"provider_id", "coinpaprika"},
+            {"provider_asset_id", nullptr}, {"source_timestamp", nullptr},
+            {"source_timestamp_ms", nullptr}, {"retrieved_at_ms", retrieved_at},
+            {"source_age_ms", nullptr}, {"price_usd", nullptr},
+            {"spot_volume_24h_usd", nullptr}, {"market_cap_usd", nullptr},
+            {"freshness_status", "UNAVAILABLE"}, {"data_quality", "UNAVAILABLE"},
+            {"mapping_status", "NOT_TESTED"}
+        });
+    }
+    coinpaprika_provider["asset_count"] = canonical_assets.size();
+    coinpaprika_provider["valid_asset_count"] = 0;
+    coinpaprika_provider["fresh_asset_count"] = 0;
     try {
         const auto response = get("https://api.coinpaprika.com/v1/tickers");
         coinpaprika_provider["http_status"] = response.status;
@@ -320,6 +336,7 @@ inline json fetch_market_reference(const json& canonical_assets) {
             if (parsed.is_array()) {
                 std::size_t valid_count = 0U;
                 std::size_t fresh_count = 0U;
+                std::size_t asset_index = 0U;
                 for (const auto& asset : canonical_assets) {
                     const auto base = asset.value("base_symbol", std::string{});
                     const auto name = asset.value("canonical_name", std::string{});
@@ -375,7 +392,7 @@ inline json fetch_market_reference(const json& canonical_assets) {
                             if (record["freshness_status"] == "LIVE") ++fresh_count;
                         }
                     }
-                    coinpaprika_rows.push_back(std::move(record));
+                    coinpaprika_rows[asset_index++] = std::move(record);
                 }
                 coinpaprika_provider["asset_count"] = coinpaprika_rows.size();
                 coinpaprika_provider["valid_asset_count"] = valid_count;
@@ -389,6 +406,20 @@ inline json fetch_market_reference(const json& canonical_assets) {
         coinpaprika_provider["error_code"] = "COINPAPRIKA_FETCH_FAILED";
     }
 
+    for (const auto& asset : canonical_assets) {
+        const auto base = asset.value("base_symbol", std::string{});
+        okx_rows.push_back({
+            {"canonical_id", asset.value("canonical_id", std::string{})},
+            {"symbol", asset.value("symbol", std::string{})},
+            {"provider_id", "okx_index"}, {"provider_asset_id", base + "-USDT"},
+            {"source_timestamp_ms", nullptr}, {"retrieved_at_ms", retrieved_at},
+            {"source_age_ms", nullptr}, {"price_usd", nullptr},
+            {"freshness_status", "UNAVAILABLE"}, {"data_quality", "UNAVAILABLE"}
+        });
+    }
+    okx_provider["asset_count"] = canonical_assets.size();
+    okx_provider["valid_asset_count"] = 0;
+    okx_provider["fresh_asset_count"] = 0;
     try {
         const auto response = request("/api/v5/market/index-tickers?quoteCcy=USDT");
         okx_provider["http_status"] = 200;
@@ -401,6 +432,7 @@ inline json fetch_market_reference(const json& canonical_assets) {
         }
         std::size_t valid_count = 0U;
         std::size_t fresh_count = 0U;
+        std::size_t asset_index = 0U;
         for (const auto& asset : canonical_assets) {
             const auto base = asset.value("base_symbol", std::string{});
             const auto inst_id = base + "-USDT";
@@ -438,7 +470,7 @@ inline json fetch_market_reference(const json& canonical_assets) {
                     if (record["freshness_status"] == "LIVE") ++fresh_count;
                 }
             }
-            okx_rows.push_back(std::move(record));
+            okx_rows[asset_index++] = std::move(record);
         }
         okx_provider["asset_count"] = okx_rows.size();
         okx_provider["valid_asset_count"] = valid_count;
