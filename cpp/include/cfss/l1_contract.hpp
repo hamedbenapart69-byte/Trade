@@ -72,7 +72,12 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             !crypto_universe.contains("manifest_loaded_at_ms") ||
             !crypto_universe.at("manifest_loaded_at_ms").is_number_integer() ||
             !crypto_universe.contains("symbols") || !crypto_universe.at("symbols").is_array() ||
-            crypto_universe.at("symbols").size() != 9U)
+            crypto_universe.at("symbols").size() != 9U ||
+            crypto_universe.value("canonical_id_namespace", std::string{}) != "cfss:asset" ||
+            !crypto_universe.contains("assets") || !crypto_universe.at("assets").is_array() ||
+            crypto_universe.at("assets").size() != 9U ||
+            !crypto_universe.contains("selection_freeze") || !crypto_universe.at("selection_freeze").is_object() ||
+            crypto_universe.at("selection_freeze").value("status", std::string{}) != "NOT_VERIFIED")
             throw std::invalid_argument("owner_production_universe_manifest_invalid");
         for (const auto& symbol : crypto_universe.at("symbols")) {
             if (!symbol.is_string() || symbol.get<std::string>().empty() ||
@@ -81,6 +86,22 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
         }
         if (verified_crypto_symbols.size() != 9U || !verified_crypto_symbols.contains("BTC"))
             throw std::invalid_argument("owner_production_universe_not_exact_nine_assets");
+        std::set<std::string> canonical_ids;
+        for (std::size_t index = 0; index < crypto_universe.at("assets").size(); ++index) {
+            const auto& asset = crypto_universe.at("assets").at(index);
+            if (!asset.is_object()) throw std::invalid_argument("owner_manifest_asset_not_object");
+            const auto canonical_id = asset.value("canonical_id", std::string{});
+            const auto base = asset.value("base_symbol", std::string{});
+            const auto symbol = asset.value("symbol", std::string{});
+            const auto quote = asset.value("quote_symbol", std::string{});
+            if (canonical_id.rfind("cfss:asset:", 0U) != 0U ||
+                !canonical_ids.insert(canonical_id).second ||
+                !verified_crypto_symbols.contains(base) ||
+                symbol != base + "USDT" || quote != "USDT" ||
+                asset.value("canonical_name", std::string{}).empty() ||
+                crypto_universe.at("symbols").at(index) != base)
+                throw std::invalid_argument("owner_manifest_canonical_asset_mapping_invalid");
+        }
     }
     require_string(contract.at("provider"), "primary_provider_id");
     if (!contract.contains("instruments") || !contract.at("instruments").is_array() || contract.at("instruments").empty())
