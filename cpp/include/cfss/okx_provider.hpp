@@ -1302,6 +1302,7 @@ inline json collect(int symbol_count, int years,
                        const std::string& canonical_id_namespace = {},
                        const json& canonical_assets = json::array(),
                        const json& selection_freeze = json::object(),
+                       const json& market_reference = json::object(),
                        const std::optional<std::filesystem::path>& market_cache_path = std::nullopt) {
     if (symbol_count < 1 || symbol_count > 100 || years < 1 || years > 2)
         throw std::invalid_argument("symbols_must_be_1_to_100_and_years_1_to_2");
@@ -1623,6 +1624,7 @@ inline json collect(int symbol_count, int years,
                       {"fallback_used", fallback_used_any},
                       {"fallback_provider_ids", json(std::vector<std::string>(fallback_provider_ids.begin(), fallback_provider_ids.end()))}}},
         {"provider_health", provider_health}, {"fear_greed", fear_greed},
+        {"market_reference", market_reference},
         {"crypto_universe", crypto_universe.artifact},
         {"universe", {{"declared_usdt_swap_count", declared_count},
                       {"crypto_universe_status", "OWNER_MANIFEST_VERIFIED"},
