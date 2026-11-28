@@ -219,12 +219,14 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             throw std::runtime_error("owner_universe_manifest_not_exactly_nine_assets");
         const std::string universe_manifest_sha256 = cfss::sha256_hex(universe_manifest_input_raw);
 
+        const auto market_reference = cfss::okx::fetch_market_reference(universe_json.at("assets"));
         auto contract = cfss::okx::collect(symbols, years, std::nullopt,
                                             cached_market_data, required_symbols,
                                             universe_manifest_sha256,
                                             universe_json.at("canonical_id_namespace").get<std::string>(),
                                             universe_json.at("assets"),
                                             universe_json.at("selection_freeze"),
+                                            market_reference,
                                             market_data_cache_path);
         const std::string l1_raw = contract.dump(2) + "\n";
         cfss::write_file_atomic(l1_path, l1_raw, true);
@@ -239,6 +241,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         const auto fear_path = evidence_dir / "fear-greed.v1.json";
         const auto universe_manifest_path = evidence_dir / "universe_manifest.json";
         const auto release_manifest_path = evidence_dir / "release_manifest.json";
+        const auto market_reference_path = evidence_dir / "market_reference.v1.json";
         const auto release_gate_config_path = std::filesystem::path{"config/signal_release_gate.json"};
         const auto signals_path = evidence_dir / "signals.json";
         const auto history_path = evidence_dir / "history.csv";
@@ -250,6 +253,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         const std::string provider_raw = contract.at("provider_health").dump(2) + "\n";
         const std::string fear_raw = contract.at("fear_greed").dump(2) + "\n";
         const std::string universe_manifest_artifact_raw = contract.at("crypto_universe").dump(2) + "\n";
+        const std::string market_reference_raw = contract.at("market_reference").dump(2) + "\n";
         if (!std::filesystem::exists(release_gate_config_path))
             throw std::runtime_error("release_gate_config_missing");
         std::ifstream release_gate_input(release_gate_config_path, std::ios::binary);
@@ -266,6 +270,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         write_json(provider_path, contract.at("provider_health"));
         write_json(fear_path, contract.at("fear_greed"));
         write_json(universe_manifest_path, contract.at("crypto_universe"));
+        write_json(market_reference_path, contract.at("market_reference"));
 
         bool any_degraded = false;
         json signals = json::array();
@@ -313,7 +318,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             {"release_gate_config_sha256", cfss::sha256_hex(release_gate_raw)},
             {"universe_manifest_sha256", contract.at("crypto_universe").at("manifest_sha256")},
             {"universe_selection_freeze_status", "NOT_VERIFIED"},
-            {"provider_federation_status", "INCOMPLETE"},
+            {"provider_federation_status", contract.at("market_reference").value("provider_federation_status", std::string{"INCOMPLETE"})},
             {"stage1_acceptance_status", "INCOMPLETE"},
             {"manual_execution_only", true},
             {"order_execution_enabled", false},
@@ -381,8 +386,8 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             {"schema_version", "1.0.0"}, {"run_id", contract.at("run_id")},
             {"scan_id", contract.at("scan_id")}, {"generated_at_utc", generated_at},
             {"run_status", run_status}, {"provider_status", contract.at("provider_health")},
-            {"provider_federation_status", "INCOMPLETE"},
-            {"universe_selection_freeze_status", "NOT_VERIFIED"},
+            {"provider_federation_status", contract.at("market_reference").value("provider_federation_status", std::string{"INCOMPLETE"})},
+            {"universe_selection_freeze_status", contract.at("crypto_universe").value("selection_freeze_status", std::string{"NOT_VERIFIED"})},
             {"stage1_acceptance_status", "INCOMPLETE"},
             {"release_gate_status", release_gate_config.at("status")},
             {"signals_enabled", release_gate_config.at("signals_enabled")},
@@ -422,6 +427,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             {"provider_health", artifact_entry(provider_path, provider_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"fear_greed", artifact_entry(fear_path, fear_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"crypto_universe", artifact_entry(universe_manifest_path, universe_manifest_artifact_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
+            {"market_reference", artifact_entry(market_reference_path, market_reference_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"universe_manifest", artifact_entry(universe_manifest_path, universe_manifest_artifact_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"release_manifest", artifact_entry(release_manifest_path, release_manifest_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"signals", artifact_entry(signals_path, signals_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
@@ -437,7 +443,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
                   << " crypto_universe=OWNER_MANIFEST_VERIFIED source=owner_manifest"
                   << " run_id=" << contract.at("run_id") << '\n';
         std::cout << "L2_ARTIFACT_CREATED instruments=" << artifact.at("instruments").size() << '\n';
-        std::cout << "REQUIRED_ARTIFACTS_CREATED universe_manifest.json release_manifest.json signals.json history.csv performance.json coverage.json system_status.json run-manifest.v2.json\n";
+        std::cout << "REQUIRED_ARTIFACTS_CREATED universe_manifest.json release_manifest.json market_reference.v1.json signals.json history.csv performance.json coverage.json system_status.json run-manifest.v2.json\n";
         curl_global_cleanup();
         return EXIT_SUCCESS;
     } catch (...) {
