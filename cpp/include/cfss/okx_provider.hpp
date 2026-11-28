@@ -1050,6 +1050,7 @@ inline json collect(int symbol_count, int years,
                        const std::optional<json>& cached_crypto_universe = std::nullopt,
                        const std::optional<json>& cached_market_data = std::nullopt,
                        const std::set<std::string>& required_symbols = {},
+                       const std::string& universe_manifest_sha256 = {},
                        const std::optional<std::filesystem::path>& market_cache_path = std::nullopt) {
     if (symbol_count < 1 || symbol_count > 100 || years < 1 || years > 2)
         throw std::invalid_argument("symbols_must_be_1_to_100_and_years_1_to_2");
