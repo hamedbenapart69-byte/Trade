@@ -87,8 +87,8 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
         if (verified_crypto_symbols.size() != 9U || !verified_crypto_symbols.contains("BTC"))
             throw std::invalid_argument("owner_production_universe_not_exact_nine_assets");
         std::set<std::string> canonical_ids;
-        for (std::size_t index = 0; index < crypto_universe.at("assets").size(); ++index) {
-            const auto& asset = crypto_universe.at("assets").at(index);
+        std::set<std::string> canonical_bases;
+        for (const auto& asset : crypto_universe.at("assets")) {
             if (!asset.is_object()) throw std::invalid_argument("owner_manifest_asset_not_object");
             const auto canonical_id = asset.value("canonical_id", std::string{});
             const auto base = asset.value("base_symbol", std::string{});
@@ -97,11 +97,13 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             if (canonical_id.rfind("cfss:asset:", 0U) != 0U ||
                 !canonical_ids.insert(canonical_id).second ||
                 !verified_crypto_symbols.contains(base) ||
+                !canonical_bases.insert(base).second ||
                 symbol != base + "USDT" || quote != "USDT" ||
-                asset.value("canonical_name", std::string{}).empty() ||
-                crypto_universe.at("symbols").at(index) != base)
+                asset.value("canonical_name", std::string{}).empty())
                 throw std::invalid_argument("owner_manifest_canonical_asset_mapping_invalid");
         }
+        if (canonical_bases != verified_crypto_symbols)
+            throw std::invalid_argument("owner_manifest_canonical_assets_do_not_match_symbol_set");
     }
     require_string(contract.at("provider"), "primary_provider_id");
     if (!contract.contains("instruments") || !contract.at("instruments").is_array() || contract.at("instruments").empty())
