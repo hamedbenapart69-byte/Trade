@@ -205,7 +205,9 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
 
         const auto provider_path = evidence_dir / "provider-health.v1.json";
         const auto fear_path = evidence_dir / "fear-greed.v1.json";
-        const auto crypto_universe_path = evidence_dir / "crypto-universe.v1.json";
+        const auto universe_manifest_path = evidence_dir / "universe_manifest.json";
+        const auto release_manifest_path = evidence_dir / "release_manifest.json";
+        const auto release_gate_config_path = std::filesystem::path{"config/signal_release_gate.json"};
         const auto signals_path = evidence_dir / "signals.json";
         const auto history_path = evidence_dir / "history.csv";
         const auto performance_path = evidence_dir / "performance.json";
@@ -215,10 +217,21 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
 
         const std::string provider_raw = contract.at("provider_health").dump(2) + "\n";
         const std::string fear_raw = contract.at("fear_greed").dump(2) + "\n";
-        const std::string crypto_universe_raw = contract.at("crypto_universe").dump(2) + "\n";
+        const std::string universe_manifest_raw = contract.at("crypto_universe").dump(2) + "\n";
+        if (!std::filesystem::exists(release_gate_config_path))
+            throw std::runtime_error("release_gate_config_missing");
+        std::ifstream release_gate_input(release_gate_config_path, std::ios::binary);
+        if (!release_gate_input) throw std::runtime_error("release_gate_config_open_failed");
+        const std::string release_gate_raw{
+            std::istreambuf_iterator<char>(release_gate_input), std::istreambuf_iterator<char>()};
+        const auto release_gate_config = json::parse(release_gate_raw);
+        if (!release_gate_config.is_object() ||
+            !release_gate_config.contains("status") || !release_gate_config.at("status").is_string() ||
+            !release_gate_config.contains("signals_enabled") || !release_gate_config.at("signals_enabled").is_boolean())
+            throw std::runtime_error("release_gate_config_schema_invalid");
         write_json(provider_path, contract.at("provider_health"));
         write_json(fear_path, contract.at("fear_greed"));
-        write_json(crypto_universe_path, contract.at("crypto_universe"));
+        write_json(universe_manifest_path, contract.at("crypto_universe"));
 
         bool any_degraded = false;
         json signals = json::array();
@@ -239,6 +252,29 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         };
         const std::string signals_raw = signals_json.dump(2) + "\n";
         write_json(signals_path, signals_json);
+
+        const json release_manifest = {
+            {"schema_version", "1.0.0"},
+            {"artifact_type", "cfss_release_manifest_v1"},
+            {"run_id", contract.at("run_id")},
+            {"scan_id", contract.at("scan_id")},
+            {"generated_at_utc", generated_at},
+            {"release_gate_status", release_gate_config.at("status")},
+            {"signals_enabled", release_gate_config.at("signals_enabled")},
+            {"release_decision", release_gate_config.at("signals_enabled").get<bool>() ? "ENABLED" : "BLOCKED"},
+            {"actionable_signal_count", signals.size()},
+            {"strategy_validation_status", "NOT_VALIDATED"},
+            {"release_gate_config_sha256", cfss::sha256_hex(release_gate_raw)},
+            {"universe_manifest_sha256", contract.at("crypto_universe").at("manifest_sha256")},
+            {"universe_selection_freeze_status", "NOT_VERIFIED"},
+            {"provider_federation_status", "INCOMPLETE"},
+            {"stage1_acceptance_status", "INCOMPLETE"},
+            {"manual_execution_only", true},
+            {"order_execution_enabled", false},
+            {"release_gate_reason", release_gate_config.value("reason", std::string{"release_gate_reason_unavailable"})}
+        };
+        const std::string release_manifest_raw = release_manifest.dump(2) + "\n";
+        write_json(release_manifest_path, release_manifest);
 
         json coverage_rows = json::array();
         std::size_t full_count = 0U, partial_count = 0U, unavailable_count = 0U;
@@ -299,6 +335,11 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             {"schema_version", "1.0.0"}, {"run_id", contract.at("run_id")},
             {"scan_id", contract.at("scan_id")}, {"generated_at_utc", generated_at},
             {"run_status", run_status}, {"provider_status", contract.at("provider_health")},
+            {"provider_federation_status", "INCOMPLETE"},
+            {"universe_selection_freeze_status", "NOT_VERIFIED"},
+            {"stage1_acceptance_status", "INCOMPLETE"},
+            {"release_gate_status", release_gate_config.at("status")},
+            {"signals_enabled", release_gate_config.at("signals_enabled")},
             {"path_statuses", path_statuses}, {"generator_statuses", generator_statuses},
             {"telegram_send_status", "NOT_ATTEMPTED"},
             {"telegram_receive_test_status", "NOT_REQUESTED"},
@@ -334,7 +375,9 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             {"l2_status", artifact_entry(l2_path, l2_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"provider_health", artifact_entry(provider_path, provider_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"fear_greed", artifact_entry(fear_path, fear_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
-            {"crypto_universe", artifact_entry(crypto_universe_path, crypto_universe_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
+            {"crypto_universe", artifact_entry(universe_manifest_path, universe_manifest_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
+            {"universe_manifest", artifact_entry(universe_manifest_path, universe_manifest_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
+            {"release_manifest", artifact_entry(release_manifest_path, release_manifest_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"signals", artifact_entry(signals_path, signals_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"history", artifact_entry(history_path, history_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"performance", artifact_entry(performance_path, performance_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
@@ -348,7 +391,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
                   << " crypto_universe=OWNER_MANIFEST_VERIFIED source=owner_manifest"
                   << " run_id=" << contract.at("run_id") << '\n';
         std::cout << "L2_ARTIFACT_CREATED instruments=" << artifact.at("instruments").size() << '\n';
-        std::cout << "REQUIRED_ARTIFACTS_CREATED signals.json history.csv performance.json coverage.json system_status.json run-manifest.v2.json\n";
+        std::cout << "REQUIRED_ARTIFACTS_CREATED universe_manifest.json release_manifest.json signals.json history.csv performance.json coverage.json system_status.json run-manifest.v2.json\n";
         curl_global_cleanup();
         return EXIT_SUCCESS;
     } catch (...) {
