@@ -595,6 +595,10 @@
         "crypto_universe_symbol_count": {
           "const": 9
         },
+        "crypto_universe_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
         "crypto_universe_symbols_sha256": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
@@ -646,8 +650,9 @@
         "source_endpoint",
         "attribution",
         "freshness_status",
-        "fetched_at_ms",
-        "retrieved_at_ms",
+        "manifest_loaded_at_ms",
+        "manifest_path",
+        "manifest_sha256",
         "symbol_count",
         "symbols_sha256",
         "symbols"
@@ -674,13 +679,16 @@
         "freshness_status": {
           "const": "OWNER_CONFIG"
         },
-        "fetched_at_ms": {
+        "manifest_loaded_at_ms": {
           "type": "integer",
           "minimum": 1
         },
-        "retrieved_at_ms": {
-          "type": "integer",
-          "minimum": 1
+        "manifest_path": {
+          "const": "config/universe.json"
+        },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         },
         "symbol_count": {
           "const": 9
