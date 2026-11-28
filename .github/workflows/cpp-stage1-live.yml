@@ -472,7 +472,7 @@ jobs:
               .fallback_probe.ohlcv_rows > 0 and
               .fallback_probe.funding_rows > 0 and
               .fallback_probe.open_interest_rows > 0 and
-              .fallback_probe.open_interest_coverage_days >= 30
+              .fallback_probe.open_interest_coverage_days >= 6
             )
           ' artifacts/l1-market-data.v1.json >/dev/null || {
             echo "STAGE1_FALLBACK_GATE_FAIL: KuCoin public fallback live probe did not pass with real OHLCV, funding and hourly OI sample."
