@@ -102,7 +102,9 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
                 asset.value("canonical_name", std::string{}).empty())
                 throw std::invalid_argument("owner_manifest_canonical_asset_mapping_invalid");
         }
-        if (canonical_bases != verified_crypto_symbols)
+        if (canonical_bases.size() != verified_crypto_symbols.size() ||
+            !std::all_of(verified_crypto_symbols.begin(), verified_crypto_symbols.end(),
+                         [&canonical_bases](const auto& base) { return canonical_bases.contains(base); }))
             throw std::invalid_argument("owner_manifest_canonical_assets_do_not_match_symbol_set");
     }
     require_string(contract.at("provider"), "primary_provider_id");
