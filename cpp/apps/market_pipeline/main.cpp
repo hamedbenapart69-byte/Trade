@@ -166,34 +166,65 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         if (!universe_json.is_object() ||
             !universe_json.contains("version") ||
             universe_json.value("version", std::string{}) != "V21.1-PRODUCTION-9-V1" ||
+            !universe_json.contains("canonical_id_namespace") ||
+            universe_json.value("canonical_id_namespace", std::string{}) != "cfss:asset" ||
             !universe_json.contains("symbols") || !universe_json.at("symbols").is_array() ||
             universe_json.at("symbols").size() != 9U ||
-            universe_json.at("symbols").front() != "BTCUSDT")
+            universe_json.at("symbols").front() != "BTCUSDT" ||
+            !universe_json.contains("assets") || !universe_json.at("assets").is_array() ||
+            universe_json.at("assets").size() != 9U ||
+            !universe_json.contains("selection_freeze") || !universe_json.at("selection_freeze").is_object())
             throw std::runtime_error("owner_universe_manifest_schema_invalid");
 
         std::set<std::string> required_symbols;
         std::set<std::string> manifest_symbols;
-        for (const auto& value : universe_json.at("symbols")) {
-            if (!value.is_string()) throw std::runtime_error("owner_universe_manifest_symbol_type_invalid");
+        std::set<std::string> canonical_ids;
+        for (std::size_t index = 0; index < universe_json.at("symbols").size(); ++index) {
+            const auto& value = universe_json.at("symbols").at(index);
+            const auto& asset = universe_json.at("assets").at(index);
+            if (!value.is_string() || !asset.is_object())
+                throw std::runtime_error("owner_universe_manifest_asset_type_invalid");
             const auto symbol = cfss::okx::uppercase_symbol(value.get<std::string>());
+            const auto canonical_symbol = cfss::okx::uppercase_symbol(asset.value("symbol", std::string{}));
+            const auto base = cfss::okx::uppercase_symbol(asset.value("base_symbol", std::string{}));
+            const auto canonical_id = asset.value("canonical_id", std::string{});
             if (!manifest_symbols.insert(symbol).second)
                 throw std::runtime_error("owner_universe_manifest_duplicate_symbol:" + symbol);
-            if (symbol.size() <= 4U || !symbol.ends_with("USDT"))
+            if (symbol.size() <= 4U || !symbol.ends_with("USDT") || canonical_symbol != symbol)
                 throw std::runtime_error("owner_universe_manifest_symbol_invalid:" + symbol);
-            const auto base = symbol.substr(0U, symbol.size() - 4U);
+            const auto derived_base = symbol.substr(0U, symbol.size() - 4U);
+            if (base != derived_base || asset.value("quote_symbol", std::string{}) != "USDT")
+                throw std::runtime_error("owner_universe_manifest_base_quote_mismatch:" + symbol);
             if (!cfss::okx::valid_crypto_symbol(base) ||
                 cfss::okx::is_known_non_crypto_underlying(base))
                 throw std::runtime_error("owner_universe_manifest_base_invalid:" + base);
+            if (canonical_id.rfind("cfss:asset:", 0U) != 0U ||
+                !canonical_ids.insert(canonical_id).second)
+                throw std::runtime_error("owner_universe_manifest_canonical_id_invalid:" + canonical_id);
+            if (asset.value("canonical_name", std::string{}).empty())
+                throw std::runtime_error("owner_universe_manifest_canonical_name_missing:" + base);
             if (!required_symbols.insert(base).second)
                 throw std::runtime_error("owner_universe_manifest_duplicate_base:" + base);
         }
+        const auto& freeze = universe_json.at("selection_freeze");
+        if (freeze.value("status", std::string{}) != "NOT_VERIFIED" ||
+            !freeze.contains("selection_timestamp_utc") || !freeze.at("selection_timestamp_utc").is_null() ||
+            !freeze.contains("selection_rules_version") || !freeze.at("selection_rules_version").is_null() ||
+            !freeze.contains("source_snapshot_hashes") || !freeze.at("source_snapshot_hashes").is_array() ||
+            !freeze.at("source_snapshot_hashes").empty() ||
+            !freeze.contains("exclusions") || !freeze.at("exclusions").is_array() ||
+            freeze.value("owner_approval_reference", std::string{}).empty())
+            throw std::runtime_error("owner_universe_selection_freeze_metadata_invalid");
         if (required_symbols.size() != 9U || !required_symbols.contains("BTC"))
             throw std::runtime_error("owner_universe_manifest_not_exactly_nine_assets");
         const std::string universe_manifest_sha256 = cfss::sha256_hex(universe_manifest_input_raw);
 
-        const auto contract = cfss::okx::collect(symbols, years, std::nullopt,
-                                                  cached_market_data, required_symbols,
-                                                  universe_manifest_sha256, market_data_cache_path);
+        auto contract = cfss::okx::collect(symbols, years, std::nullopt,
+                                            cached_market_data, required_symbols,
+                                            universe_manifest_sha256, market_data_cache_path);
+        contract["crypto_universe"]["canonical_id_namespace"] = universe_json.at("canonical_id_namespace");
+        contract["crypto_universe"]["assets"] = universe_json.at("assets");
+        contract["crypto_universe"]["selection_freeze"] = universe_json.at("selection_freeze");
         const std::string l1_raw = contract.dump(2) + "\n";
         cfss::write_file_atomic(l1_path, l1_raw, true);
 
