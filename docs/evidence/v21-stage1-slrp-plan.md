@@ -119,7 +119,7 @@ A separate research workflow successfully downloaded checksum-pinned Binance Vis
 
 **Disposition: V21.0 vertical-slice checks passed; V21.1 Stage 1 acceptance NOT MET.** This section records actual historical execution evidence only. It does not approve a strategy or authorize Stage 2.
 
-### Qualifying main-branch runs
+### Historical main-branch runs (not qualifying for V21.1)
 
 The main-branch C++ Stage 1 workflow completed run **46138691159** on 2026-11-28 at 11:11:22 UTC. Its job completed successfully, including C++20 configure/build, CTest, live L1 collection, C++ L2 generation, schema checks, Telegram outbound, signals-branch persistence and the final Stage 1 acceptance gate.
 
@@ -131,7 +131,7 @@ Evidence from the workflow log:
 - Persistent signals-branch verification: `SIGNALS_BRANCH_REMOTE_PERSISTENCE_PASS run_id=okx-cpp-1795864418221`.
 - Final workflow assertion: `STAGE1_ACCEPTANCE_GATE_PASS revision=3ea17e71264aad4e8e0ecf7d550914dcd338ae26 consecutive_runs=2 inbound_replay_runs=1`.
 
-The acceptance gate inspected the latest two qualifying main-branch manifests. Run #398's overall Actions conclusion was `failure` only because its final aggregate step correctly reported that a second qualifying manifest did not yet exist; the preceding C++ build, CTest, live L1/L2, outbound delivery, inbound exact-update replay and persistence steps succeeded. Its persisted manifest therefore records the completed first qualifying vertical slice as `STAGE1_CONTROLLED_ACCEPTANCE_PASS`. Run #525 was the next main-branch Stage 1 workflow run and completed the two-run aggregate gate:
+The earlier V21.0 acceptance gate inspected the latest two main-branch manifests. These are historical evidence only and do not qualify under V21.1. Run #398's overall Actions conclusion was `failure` only because its final aggregate step correctly reported that a second qualifying manifest did not yet exist; the preceding C++ build, CTest, live L1/L2, outbound delivery, inbound exact-update replay and persistence steps succeeded. Its persisted manifest therefore records the completed first qualifying vertical slice as `STAGE1_CONTROLLED_ACCEPTANCE_PASS`. Run #525 was the next main-branch Stage 1 workflow run and completed the two-run aggregate gate:
 
 | Manifest run number | Run ID | Repository commit | Run status | Telegram message IDs | Inbound/replay |
 |---:|---|---|---|---|---|
