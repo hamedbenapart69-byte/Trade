@@ -1039,6 +1039,11 @@
       "pattern": "^scan-[0-9a-f]{64}$"
     },
     "market_reference": {
+      "$ref": "#/$defs/marketReference"
+    }
+  },
+  "$defs": {
+    "marketReference": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "CFSS V21.1 Market Reference Federation",
       "type": "object",
@@ -1178,7 +1183,7 @@
               "minItems": 9,
               "maxItems": 9,
               "items": {
-                "$ref": "#/$defs/coinpaprikaAsset"
+                "$ref": "#/$defs/marketReference/$defs/coinpaprikaAsset"
               }
             }
           },
@@ -1195,7 +1200,7 @@
               "minItems": 9,
               "maxItems": 9,
               "items": {
-                "$ref": "#/$defs/indexAsset"
+                "$ref": "#/$defs/marketReference/$defs/indexAsset"
               }
             }
           },
@@ -1206,7 +1211,7 @@
           "minItems": 9,
           "maxItems": 9,
           "items": {
-            "$ref": "#/$defs/comparison"
+            "$ref": "#/$defs/marketReference/$defs/comparison"
           }
         }
       },
