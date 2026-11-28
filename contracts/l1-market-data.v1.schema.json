@@ -15,6 +15,7 @@
     "universe",
     "provider_health",
     "fear_greed",
+    "market_reference",
     "scan_id"
   ],
   "properties": {
