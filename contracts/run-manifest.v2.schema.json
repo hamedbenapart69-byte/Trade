@@ -263,6 +263,8 @@
         "provider_health",
         "fear_greed",
         "crypto_universe",
+        "universe_manifest",
+        "release_manifest",
         "signals",
         "history",
         "performance",
@@ -283,6 +285,12 @@
           "$ref": "#/$defs/artifact"
         },
         "crypto_universe": {
+          "$ref": "#/$defs/artifact"
+        },
+        "universe_manifest": {
+          "$ref": "#/$defs/artifact"
+        },
+        "release_manifest": {
           "$ref": "#/$defs/artifact"
         },
         "signals": {
