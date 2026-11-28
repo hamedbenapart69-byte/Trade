@@ -164,26 +164,28 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             std::istreambuf_iterator<char>(universe_input), std::istreambuf_iterator<char>()};
         const auto universe_json = json::parse(universe_manifest_raw);
         if (!universe_json.is_object() ||
-            !universe_json.contains("version") || !universe_json.at("version").is_string() ||
+            !universe_json.contains("version") ||
+            universe_json.value("version", std::string{}) != "1.0.0" ||
             !universe_json.contains("symbols") || !universe_json.at("symbols").is_array() ||
             universe_json.at("symbols").size() != 9U ||
-            universe_json.at("symbols").front() != "BTCUSDT" ||
-            universe_json.at("symbols").size() !=
-                std::set<std::string>(universe_json.at("symbols").begin(),
-                                      universe_json.at("symbols").end()).size())
+            universe_json.at("symbols").front() != "BTCUSDT")
             throw std::runtime_error("owner_universe_manifest_schema_invalid");
 
         std::set<std::string> required_symbols;
+        std::set<std::string> manifest_symbols;
         for (const auto& value : universe_json.at("symbols")) {
             if (!value.is_string()) throw std::runtime_error("owner_universe_manifest_symbol_type_invalid");
             const auto symbol = cfss::okx::uppercase_symbol(value.get<std::string>());
+            if (!manifest_symbols.insert(symbol).second)
+                throw std::runtime_error("owner_universe_manifest_duplicate_symbol:" + symbol);
             if (symbol.size() <= 4U || !symbol.ends_with("USDT"))
                 throw std::runtime_error("owner_universe_manifest_symbol_invalid:" + symbol);
             const auto base = symbol.substr(0U, symbol.size() - 4U);
             if (!cfss::okx::valid_crypto_symbol(base) ||
                 cfss::okx::is_known_non_crypto_underlying(base))
                 throw std::runtime_error("owner_universe_manifest_base_invalid:" + base);
-            required_symbols.insert(base);
+            if (!required_symbols.insert(base).second)
+                throw std::runtime_error("owner_universe_manifest_duplicate_base:" + base);
         }
         if (required_symbols.size() != 9U || !required_symbols.contains("BTC"))
             throw std::runtime_error("owner_universe_manifest_not_exactly_nine_assets");
