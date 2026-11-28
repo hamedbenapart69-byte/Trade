@@ -1,6 +1,6 @@
 # Crypto Futures Signal System (CFSS)
 
-**SOLE CONTROLLING AUTHORITY:** owner-accepted MASTER SOURCE V21.0 + V21.0 EXECUTION PROTOCOL ADDENDUM. V19.0, V18.2 and all earlier sources are superseded historical archives.  
+**SOLE CONTROLLING AUTHORITY:** MASTER SOURCE V21.0 + V21 EXECUTION PROTOCOL ADDENDUM + V21.1 (Nine-Asset Data Federation Addendum). V19.0, V18.2 and earlier sources are historical archives only.  
 **Production implementation:** C++ (current verified build: C++20)  
 **User delivery:** Telegram only  
 **Trading boundary:** manual trading only; the system never connects to a user's exchange account or places orders.
@@ -64,7 +64,7 @@ PROXY, UNAVAILABLE, NOT_CALIBRATED and no-signal outputs must remain explicit. N
 - [Stage roadmap and gates](docs/ROADMAP.md)
 - [GitHub Actions](https://github.com/hamedbenapart69-byte/Trade/actions)
 
-V21 production workflow (Stage 1 technical gate passed; owner sign-off pending):
+V21 production workflow (Stage 1 IN PROGRESS; V21.1 acceptance requirements remain incomplete):
 - [C++ V21 Stage 1 live pipeline](.github/workflows/cpp-stage1-live.yml)
 
 Rejected strategy workflows and their legacy LFS/NSS/liquidity precursor and Telegram-report paths are retained for audit but permanently non-runnable under V21. The exact denylist is enforced by `.github/scripts/rejected_workflow_guard.py`.
