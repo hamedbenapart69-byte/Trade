@@ -221,10 +221,11 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
 
         auto contract = cfss::okx::collect(symbols, years, std::nullopt,
                                             cached_market_data, required_symbols,
-                                            universe_manifest_sha256, market_data_cache_path);
-        contract["crypto_universe"]["canonical_id_namespace"] = universe_json.at("canonical_id_namespace");
-        contract["crypto_universe"]["assets"] = universe_json.at("assets");
-        contract["crypto_universe"]["selection_freeze"] = universe_json.at("selection_freeze");
+                                            universe_manifest_sha256,
+                                            universe_json.at("canonical_id_namespace").get<std::string>(),
+                                            universe_json.at("assets"),
+                                            universe_json.at("selection_freeze"),
+                                            market_data_cache_path);
         const std::string l1_raw = contract.dump(2) + "\n";
         cfss::write_file_atomic(l1_path, l1_raw, true);
 
