@@ -68,16 +68,19 @@ int main() {
     const std::set<std::string> production_nine{
         "BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "LINK", "AVAX"
     };
-    const auto owner_manifest = cfss::okx::load_crypto_universe(production_nine);
+    const std::string test_manifest_sha256(64U, 'a');
+    const auto owner_manifest = cfss::okx::load_crypto_universe(production_nine, test_manifest_sha256);
     require(owner_manifest.symbols == production_nine &&
             owner_manifest.artifact.at("status") == "OWNER_MANIFEST_VERIFIED" &&
             owner_manifest.artifact.at("provider_id") == "owner_manifest" &&
             owner_manifest.artifact.at("source_endpoint") == "config/universe.json" &&
+            owner_manifest.artifact.at("manifest_path") == "config/universe.json" &&
+            owner_manifest.artifact.at("manifest_sha256") == test_manifest_sha256 &&
             owner_manifest.artifact.at("symbol_count") == 9,
             "production universe is loaded and hashed from the owner manifest without a third-party coin list");
     bool invalid_manifest_rejected = false;
     try {
-        (void)cfss::okx::load_crypto_universe({"BTC", "ETH"});
+        (void)cfss::okx::load_crypto_universe({"BTC", "ETH"}, test_manifest_sha256);
     } catch (const std::invalid_argument&) {
         invalid_manifest_rejected = true;
     }
