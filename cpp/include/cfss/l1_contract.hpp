@@ -68,6 +68,7 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             crypto_universe.value("freshness_status", std::string{}) != "OWNER_CONFIG" ||
             crypto_universe.value("manifest_path", std::string{}) != "config/universe.json" ||
             crypto_universe.value("manifest_sha256", std::string{}).size() != 64U ||
+            crypto_universe.value("selection_freeze_status", std::string{}) != "NOT_VERIFIED" ||
             !crypto_universe.contains("manifest_loaded_at_ms") ||
             !crypto_universe.at("manifest_loaded_at_ms").is_number_integer() ||
             !crypto_universe.contains("symbols") || !crypto_universe.at("symbols").is_array() ||
