@@ -69,7 +69,24 @@ int main() {
         "BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "LINK", "AVAX"
     };
     const std::string test_manifest_sha256(64U, 'a');
-    const auto owner_manifest = cfss::okx::load_crypto_universe(production_nine, test_manifest_sha256);
+    const nlohmann::json test_assets = nlohmann::json::array({
+        {{"canonical_id", "cfss:asset:BTC"}, {"canonical_name", "Bitcoin"}, {"base_symbol", "BTC"}, {"symbol", "BTCUSDT"}, {"quote_symbol", "USDT"}},
+        {{"canonical_id", "cfss:asset:ETH"}, {"canonical_name", "Ethereum"}, {"base_symbol", "ETH"}, {"symbol", "ETHUSDT"}, {"quote_symbol", "USDT"}},
+        {{"canonical_id", "cfss:asset:SOL"}, {"canonical_name", "Solana"}, {"base_symbol", "SOL"}, {"symbol", "SOLUSDT"}, {"quote_symbol", "USDT"}},
+        {{"canonical_id", "cfss:asset:BNB"}, {"canonical_name", "BNB"}, {"base_symbol", "BNB"}, {"symbol", "BNBUSDT"}, {"quote_symbol", "USDT"}},
+        {{"canonical_id", "cfss:asset:XRP"}, {"canonical_name", "XRP"}, {"base_symbol", "XRP"}, {"symbol", "XRPUSDT"}, {"quote_symbol", "USDT"}},
+        {{"canonical_id", "cfss:asset:DOGE"}, {"canonical_name", "Dogecoin"}, {"base_symbol", "DOGE"}, {"symbol", "DOGEUSDT"}, {"quote_symbol", "USDT"}},
+        {{"canonical_id", "cfss:asset:ADA"}, {"canonical_name", "Cardano"}, {"base_symbol", "ADA"}, {"symbol", "ADAUSDT"}, {"quote_symbol", "USDT"}},
+        {{"canonical_id", "cfss:asset:LINK"}, {"canonical_name", "Chainlink"}, {"base_symbol", "LINK"}, {"symbol", "LINKUSDT"}, {"quote_symbol", "USDT"}},
+        {{"canonical_id", "cfss:asset:AVAX"}, {"canonical_name", "Avalanche"}, {"base_symbol", "AVAX"}, {"symbol", "AVAXUSDT"}, {"quote_symbol", "USDT"}}
+    });
+    const nlohmann::json test_freeze = {
+        {"status", "NOT_VERIFIED"}, {"selection_timestamp_utc", nullptr},
+        {"selection_rules_version", nullptr}, {"source_snapshot_hashes", nlohmann::json::array()},
+        {"exclusions", nlohmann::json::array()}, {"owner_approval_reference", "OWNER_TEST"}
+    };
+    const auto owner_manifest = cfss::okx::load_crypto_universe(
+        production_nine, test_manifest_sha256, "cfss:asset", test_assets, test_freeze);
     require(owner_manifest.symbols == production_nine &&
             owner_manifest.artifact.at("status") == "OWNER_MANIFEST_VERIFIED" &&
             owner_manifest.artifact.at("provider_id") == "owner_manifest" &&
@@ -81,7 +98,7 @@ int main() {
             "production universe is loaded and hashed from the owner manifest without a third-party coin list");
     bool invalid_manifest_rejected = false;
     try {
-        (void)cfss::okx::load_crypto_universe({"BTC", "ETH"}, test_manifest_sha256);
+        (void)cfss::okx::load_crypto_universe({"BTC", "ETH"}, test_manifest_sha256, "cfss:asset", test_assets, test_freeze);
     } catch (const std::invalid_argument&) {
         invalid_manifest_rejected = true;
     }
