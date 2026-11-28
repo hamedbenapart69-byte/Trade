@@ -104,6 +104,15 @@ int main() {
     }
     require(invalid_manifest_rejected,
             "incomplete owner universe manifest fails closed");
+    bool invalid_manifest_hash_rejected = false;
+    try {
+        (void)cfss::okx::load_crypto_universe(
+            production_nine, "not-a-sha256", "cfss:asset", test_assets, test_freeze);
+    } catch (const std::invalid_argument&) {
+        invalid_manifest_hash_rejected = true;
+    }
+    require(invalid_manifest_hash_rejected,
+            "owner universe manifest requires a valid full-file SHA-256");
     const std::vector<cfss::okx::Instrument> nine_candidates{
         make_instrument("BTC", 100'000'000.0),
         make_instrument("ETH", 90'000'000.0),
