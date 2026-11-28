@@ -15,6 +15,8 @@
 #include <ctime>
 #include <limits>
 #include <iostream>
+#include <iomanip>
+#include <sstream>
 #include <filesystem>
 #include <functional>
 #include <cstdlib>
@@ -264,6 +266,239 @@ inline std::optional<double> number(const json& value) {
     }
     return std::nullopt;
 }
+inline std::optional<std::int64_t> parse_iso_utc_ms(const std::string& value) {
+    if (value.size() < 19U) return std::nullopt;
+    std::tm parsed{};
+    std::istringstream input(value.substr(0U, 19U));
+    input >> std::get_time(&parsed, "%Y-%m-%dT%H:%M:%S");
+    if (input.fail()) return std::nullopt;
+    const auto seconds = timegm(&parsed);
+    if (seconds < 0) return std::nullopt;
+    return static_cast<std::int64_t>(seconds) * 1000LL;
+}
+
+inline json fetch_market_reference(const json& canonical_assets) {
+    const auto retrieved_at = now_ms();
+    json coinpaprika_rows = json::array();
+    json okx_rows = json::array();
+    json coinpaprika_provider{
+        {"provider_id", "coinpaprika"},
+        {"source_class", "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR"},
+        {"endpoint", "https://api.coinpaprika.com/v1/tickers"},
+        {"access_tier", "FREE_PERSONAL_NONCOMMERCIAL"},
+        {"authentication_required", false},
+        {"calls_per_run", 1},
+        {"monthly_call_limit", 20000},
+        {"max_update_interval_seconds", 600},
+        {"terms_eligibility", "NOT_VERIFIED"},
+        {"iran_eligibility", "NOT_VERIFIED"},
+        {"attribution_status", "NOT_VERIFIED"},
+        {"raw_data_redistribution", "NOT_ALLOWED"},
+        {"retrieved_at_ms", retrieved_at},
+        {"http_status", nullptr},
+        {"transport_status", "NOT_TESTED"},
+        {"status", "UNAVAILABLE"}
+    };
+    json okx_provider{
+        {"provider_id", "okx_index"},
+        {"source_class", "EXCHANGE_PUBLISHED_COMPOSITE_INDEX"},
+        {"endpoint", "https://www.okx.com/api/v5/market/index-tickers?quoteCcy=USDT"},
+        {"authentication_required", false},
+        {"retrieved_at_ms", retrieved_at},
+        {"http_status", nullptr},
+        {"transport_status", "NOT_TESTED"},
+        {"status", "UNAVAILABLE"}
+    };
+
+    try {
+        const auto response = get("https://api.coinpaprika.com/v1/tickers");
+        coinpaprika_provider["http_status"] = response.status;
+        coinpaprika_provider["transport_status"] =
+            response.transport == CURLE_OK ? "OK" : curl_easy_strerror(response.transport);
+        if (response.transport == CURLE_OK && response.status == 200L) {
+            const auto parsed = json::parse(response.body);
+            if (parsed.is_array()) {
+                std::size_t valid_count = 0U;
+                std::size_t fresh_count = 0U;
+                for (const auto& asset : canonical_assets) {
+                    const auto base = asset.value("base_symbol", std::string{});
+                    const auto name = asset.value("canonical_name", std::string{});
+                    std::vector<json> matches;
+                    for (const auto& row : parsed) {
+                        if (row.is_object() &&
+                            uppercase_symbol(row.value("symbol", std::string{})) == base &&
+                            row.value("name", std::string{}) == name)
+                            matches.push_back(row);
+                    }
+                    json record{
+                        {"canonical_id", asset.value("canonical_id", std::string{})},
+                        {"symbol", asset.value("symbol", std::string{})},
+                        {"provider_id", "coinpaprika"},
+                        {"provider_asset_id", nullptr},
+                        {"source_timestamp", nullptr},
+                        {"source_timestamp_ms", nullptr},
+                        {"retrieved_at_ms", retrieved_at},
+                        {"source_age_ms", nullptr},
+                        {"price_usd", nullptr},
+                        {"spot_volume_24h_usd", nullptr},
+                        {"market_cap_usd", nullptr},
+                        {"freshness_status", "UNAVAILABLE"},
+                        {"data_quality", "UNAVAILABLE"},
+                        {"mapping_status", matches.empty() ? "NOT_FOUND" : (matches.size() == 1U ? "MATCHED" : "AMBIGUOUS")}
+                    };
+                    if (matches.size() == 1U) {
+                        const auto& row = matches.front();
+                        const auto source_timestamp = row.value("last_updated", std::string{});
+                        const auto source_ms = parse_iso_utc_ms(source_timestamp);
+                        const auto usd = row.value("quotes", json::object()).value("USD", json::object());
+                        const auto price = number(usd.value("price", json{}));
+                        const auto volume = number(usd.value("volume_24h", json{}));
+                        const auto market_cap = number(usd.value("market_cap", json{}));
+                        record["provider_asset_id"] = row.value("id", std::string{});
+                        record["source_timestamp"] = source_timestamp;
+                        if (source_ms) {
+                            const auto age = retrieved_at - *source_ms;
+                            record["source_timestamp_ms"] = *source_ms;
+                            record["source_age_ms"] = age;
+                            record["freshness_status"] =
+                                (age >= 0 && age <= 600000LL) ? "LIVE" : "STALE";
+                        } else {
+                            record["freshness_status"] = "INVALID_TIMESTAMP";
+                        }
+                        if (price && *price > 0.0 && volume && *volume >= 0.0 &&
+                            market_cap && *market_cap >= 0.0 && source_ms) {
+                            record["price_usd"] = *price;
+                            record["spot_volume_24h_usd"] = *volume;
+                            record["market_cap_usd"] = *market_cap;
+                            record["data_quality"] = "REAL";
+                            ++valid_count;
+                            if (record["freshness_status"] == "LIVE") ++fresh_count;
+                        }
+                    }
+                    coinpaprika_rows.push_back(std::move(record));
+                }
+                coinpaprika_provider["asset_count"] = coinpaprika_rows.size();
+                coinpaprika_provider["valid_asset_count"] = valid_count;
+                coinpaprika_provider["fresh_asset_count"] = fresh_count;
+                coinpaprika_provider["status"] =
+                    (valid_count == canonical_assets.size() && fresh_count == canonical_assets.size())
+                        ? "LIVE" : "DEGRADED";
+            }
+        }
+    } catch (const std::exception&) {
+        coinpaprika_provider["error_code"] = "COINPAPRIKA_FETCH_FAILED";
+    }
+
+    try {
+        const auto response = request("/api/v5/market/index-tickers?quoteCcy=USDT");
+        okx_provider["http_status"] = 200;
+        okx_provider["transport_status"] = "OK";
+        std::map<std::string, json> by_inst;
+        if (response.contains("data") && response.at("data").is_array()) {
+            for (const auto& row : response.at("data")) {
+                if (row.is_object()) by_inst[row.value("instId", std::string{})] = row;
+            }
+        }
+        std::size_t valid_count = 0U;
+        std::size_t fresh_count = 0U;
+        for (const auto& asset : canonical_assets) {
+            const auto base = asset.value("base_symbol", std::string{});
+            const auto inst_id = base + "-USDT";
+            json record{
+                {"canonical_id", asset.value("canonical_id", std::string{})},
+                {"symbol", asset.value("symbol", std::string{})},
+                {"provider_id", "okx_index"},
+                {"provider_asset_id", inst_id},
+                {"source_timestamp_ms", nullptr},
+                {"retrieved_at_ms", retrieved_at},
+                {"source_age_ms", nullptr},
+                {"price_usd", nullptr},
+                {"freshness_status", "UNAVAILABLE"},
+                {"data_quality", "UNAVAILABLE"}
+            };
+            const auto it = by_inst.find(inst_id);
+            if (it != by_inst.end()) {
+                const auto price = number(it->second.value("idxPx", json{}));
+                const auto ts_text = it->second.value("ts", std::string{});
+                std::int64_t source_ms = 0;
+                try { source_ms = std::stoll(ts_text); } catch (...) { source_ms = 0; }
+                if (source_ms > 0) {
+                    const auto age = retrieved_at - source_ms;
+                    record["source_timestamp_ms"] = source_ms;
+                    record["source_age_ms"] = age;
+                    record["freshness_status"] =
+                        (age >= 0 && age <= 60000LL) ? "LIVE" : "STALE";
+                } else {
+                    record["freshness_status"] = "INVALID_TIMESTAMP";
+                }
+                if (price && *price > 0.0 && source_ms > 0) {
+                    record["price_usd"] = *price;
+                    record["data_quality"] = "REAL";
+                    ++valid_count;
+                    if (record["freshness_status"] == "LIVE") ++fresh_count;
+                }
+            }
+            okx_rows.push_back(std::move(record));
+        }
+        okx_provider["asset_count"] = okx_rows.size();
+        okx_provider["valid_asset_count"] = valid_count;
+        okx_provider["fresh_asset_count"] = fresh_count;
+        okx_provider["status"] =
+            (valid_count == canonical_assets.size() && fresh_count == canonical_assets.size())
+                ? "LIVE" : "DEGRADED";
+    } catch (const std::exception&) {
+        okx_provider["error_code"] = "OKX_INDEX_FETCH_FAILED";
+    }
+
+    std::map<std::string, json> coinpaprika_by_id;
+    std::map<std::string, json> okx_by_id;
+    for (const auto& row : coinpaprika_rows) coinpaprika_by_id[row.value("canonical_id", std::string{})] = row;
+    for (const auto& row : okx_rows) okx_by_id[row.value("canonical_id", std::string{})] = row;
+    json comparisons = json::array();
+    for (const auto& asset : canonical_assets) {
+        const auto id = asset.value("canonical_id", std::string{});
+        const auto cp = coinpaprika_by_id.find(id);
+        const auto ok = okx_by_id.find(id);
+        json comparison{
+            {"canonical_id", id},
+            {"symbol", asset.value("symbol", std::string{})},
+            {"coinpaprika_price_usd", nullptr},
+            {"okx_index_price_usd", nullptr},
+            {"price_deviation_pct", nullptr},
+            {"deviation_status", "NOT_CALIBRATED"}
+        };
+        if (cp != coinpaprika_by_id.end() && ok != okx_by_id.end()) {
+            const auto cp_price = number(cp->second.value("price_usd", json{}));
+            const auto ok_price = number(ok->second.value("price_usd", json{}));
+            if (cp_price && ok_price && *ok_price > 0.0) {
+                comparison["coinpaprika_price_usd"] = *cp_price;
+                comparison["okx_index_price_usd"] = *ok_price;
+                comparison["price_deviation_pct"] = std::abs(*cp_price - *ok_price) / *ok_price * 100.0;
+            }
+        }
+        comparisons.push_back(std::move(comparison));
+    }
+
+    const bool technical_pass =
+        coinpaprika_provider.value("status", std::string{}) == "LIVE" &&
+        okx_provider.value("status", std::string{}) == "LIVE";
+    return {
+        {"schema_version", "1.0.0"},
+        {"artifact_type", "cfss_market_reference_v1"},
+        {"generated_at_ms", retrieved_at},
+        {"overlapping_fields", json::array({"price_usd"})},
+        {"technical_status", technical_pass ? "PASS" : "INCOMPLETE"},
+        {"provider_federation_status", "INCOMPLETE"},
+        {"eligibility_status", "NOT_VERIFIED"},
+        {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
+        {"price_deviation_calibration_status", "NOT_CALIBRATED"},
+        {"providers", json::array({coinpaprika_provider, okx_provider})},
+        {"coinpaprika", {{"assets", coinpaprika_rows}}},
+        {"okx_index", {{"assets", okx_rows}}},
+        {"cross_source_comparisons", comparisons}
+    };
+}
+
 inline std::int64_t timestamp(const json& value) {
     if (value.is_number_integer()) return value.get<std::int64_t>();
     if (value.is_string()) {
