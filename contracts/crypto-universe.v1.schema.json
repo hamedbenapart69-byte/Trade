@@ -5,8 +5,8 @@
   "additionalProperties": false,
   "required": [
     "schema_version", "artifact_type", "status", "provider_id",
-    "source_endpoint", "attribution", "freshness_status", "fetched_at_ms",
-    "retrieved_at_ms", "symbol_count", "symbols_sha256", "symbols"
+    "source_endpoint", "attribution", "freshness_status", "manifest_loaded_at_ms",
+    "manifest_path", "manifest_sha256", "symbol_count", "symbols_sha256", "symbols"
   ],
   "properties": {
     "schema_version": {"const": "1.0.0"},
@@ -16,8 +16,9 @@
     "source_endpoint": {"const": "config/universe.json"},
     "attribution": {"const": "Owner-configured V21.1 production universe"},
     "freshness_status": {"const": "OWNER_CONFIG"},
-    "fetched_at_ms": {"type": "integer", "minimum": 1},
-    "retrieved_at_ms": {"type": "integer", "minimum": 1},
+    "manifest_loaded_at_ms": {"type": "integer", "minimum": 1},
+    "manifest_path": {"const": "config/universe.json"},
+    "manifest_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "symbol_count": {"const": 9},
     "symbols_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "symbols": {
