@@ -161,13 +161,13 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             if (!row.contains("retrieved_at_ms") || !row.at("retrieved_at_ms").is_number_integer())
                 throw std::invalid_argument("market_reference_retrieval_timestamp_missing:" + provider_id);
             if (row.at("data_quality") == "REAL") {
-                validate_nullable_number(row.at("price_usd"), "market_reference_price", true);
+                (void)require_finite_number(row.at("price_usd"), "market_reference_price", true);
                 if (!row.contains("source_timestamp_ms") || !row.at("source_timestamp_ms").is_number_integer() ||
                     !row.contains("source_age_ms") || !row.at("source_age_ms").is_number_integer())
                     throw std::invalid_argument("market_reference_source_timestamp_missing:" + provider_id);
                 if (include_volume) {
-                    validate_nullable_number(row.at("spot_volume_24h_usd"), "market_reference_spot_volume");
-                    validate_nullable_number(row.at("market_cap_usd"), "market_reference_market_cap");
+                    (void)require_finite_number(row.at("spot_volume_24h_usd"), "market_reference_spot_volume", false, true);
+                    (void)require_finite_number(row.at("market_cap_usd"), "market_reference_market_cap", false, true);
                 }
             } else if (row.at("data_quality") != "UNAVAILABLE") {
                 throw std::invalid_argument("market_reference_data_quality_invalid:" + provider_id);
