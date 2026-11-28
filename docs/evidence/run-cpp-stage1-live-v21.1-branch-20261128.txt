@@ -1,0 +1,5 @@
+CFSS V21.1 isolated-branch live validation trigger
+Purpose: execute the C++ Stage 1 live vertical slice on the isolated V21.1 correction branch.
+Scope: public OKX market data, exact nine-asset owner manifest, C++ L1/L2, fail-closed C10, C++ Telegram L3.
+Safety: no private exchange credentials, no order execution, no trading-account access.
+Acceptance status: branch-level evidence only; does not substitute for two consecutive main-branch acceptance runs.
