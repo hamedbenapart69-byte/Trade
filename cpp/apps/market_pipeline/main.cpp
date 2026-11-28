@@ -118,7 +118,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
                 const std::filesystem::path& l2_path,
                 const std::optional<std::filesystem::path>& crypto_universe_cache_path,
                 const std::optional<std::filesystem::path>& market_data_cache_path,
-                const std::optional<std::filesystem::path>& universe_manifest_path) {
+                const std::optional<std::filesystem::path>& universe_manifest_input_path) {
     (void)crypto_universe_cache_path; // Legacy CoinPaprika cache is not a V21.1 production dependency.
     if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
         throw std::runtime_error("curl_global_init_failed");
@@ -156,13 +156,13 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
                 cached_market_data.reset();
             }
         }
-        if (!universe_manifest_path || !std::filesystem::exists(*universe_manifest_path))
+        if (!universe_manifest_input_path || !std::filesystem::exists(*universe_manifest_input_path))
             throw std::runtime_error("owner_universe_manifest_missing");
-        std::ifstream universe_input(*universe_manifest_path, std::ios::binary);
+        std::ifstream universe_input(*universe_manifest_input_path, std::ios::binary);
         if (!universe_input) throw std::runtime_error("owner_universe_manifest_open_failed");
-        const std::string universe_manifest_raw{
+        const std::string universe_manifest_input_raw{
             std::istreambuf_iterator<char>(universe_input), std::istreambuf_iterator<char>()};
-        const auto universe_json = json::parse(universe_manifest_raw);
+        const auto universe_json = json::parse(universe_manifest_input_raw);
         if (!universe_json.is_object() ||
             !universe_json.contains("version") ||
             universe_json.value("version", std::string{}) != "V21.1-PRODUCTION-9-V1" ||
@@ -189,7 +189,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         }
         if (required_symbols.size() != 9U || !required_symbols.contains("BTC"))
             throw std::runtime_error("owner_universe_manifest_not_exactly_nine_assets");
-        const std::string universe_manifest_sha256 = cfss::sha256_hex(universe_manifest_raw);
+        const std::string universe_manifest_sha256 = cfss::sha256_hex(universe_manifest_input_raw);
 
         const auto contract = cfss::okx::collect(symbols, years, std::nullopt,
                                                   cached_market_data, required_symbols,
@@ -217,7 +217,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
 
         const std::string provider_raw = contract.at("provider_health").dump(2) + "\n";
         const std::string fear_raw = contract.at("fear_greed").dump(2) + "\n";
-        const std::string universe_manifest_raw = contract.at("crypto_universe").dump(2) + "\n";
+        const std::string universe_manifest_artifact_raw = contract.at("crypto_universe").dump(2) + "\n";
         if (!std::filesystem::exists(release_gate_config_path))
             throw std::runtime_error("release_gate_config_missing");
         std::ifstream release_gate_input(release_gate_config_path, std::ios::binary);
@@ -375,7 +375,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             {"l2_status", artifact_entry(l2_path, l2_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"provider_health", artifact_entry(provider_path, provider_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"fear_greed", artifact_entry(fear_path, fear_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
-            {"crypto_universe", artifact_entry(universe_manifest_path, universe_manifest_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
+            {"crypto_universe", artifact_entry(universe_manifest_path, universe_manifest_artifact_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"universe_manifest", artifact_entry(universe_manifest_path, universe_manifest_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"release_manifest", artifact_entry(release_manifest_path, release_manifest_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"signals", artifact_entry(signals_path, signals_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
