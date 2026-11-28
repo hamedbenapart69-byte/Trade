@@ -66,6 +66,10 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             crypto_universe.value("provider_id", std::string{}) != "owner_manifest" ||
             crypto_universe.value("source_endpoint", std::string{}) != "config/universe.json" ||
             crypto_universe.value("freshness_status", std::string{}) != "OWNER_CONFIG" ||
+            crypto_universe.value("manifest_path", std::string{}) != "config/universe.json" ||
+            crypto_universe.value("manifest_sha256", std::string{}).size() != 64U ||
+            !crypto_universe.contains("manifest_loaded_at_ms") ||
+            !crypto_universe.at("manifest_loaded_at_ms").is_number_integer() ||
             !crypto_universe.contains("symbols") || !crypto_universe.at("symbols").is_array() ||
             crypto_universe.at("symbols").size() != 9U)
             throw std::invalid_argument("owner_production_universe_manifest_invalid");
