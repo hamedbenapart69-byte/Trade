@@ -16,9 +16,27 @@
 #include <string>
 
 namespace {
+void add_market_reference_fixture(nlohmann::json& contract) {
+    const std::array<std::string, 9> bases{"BTC","ETH","SOL","BNB","XRP","DOGE","ADA","LINK","AVAX"};
+    nlohmann::json cp = nlohmann::json::array(), okx = nlohmann::json::array(), cmp = nlohmann::json::array();
+    for (const auto& base : bases) {
+        const auto id = "cfss:asset:" + base;
+        cp.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","coinpaprika"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
+        okx.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","okx_index"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
+        cmp.push_back({{"canonical_id",id},{"symbol",base},{"deviation_status","NOT_CALIBRATED"},{"price_deviation_pct",nullptr}});
+    }
+    contract["market_reference"] = {
+        {"artifact_type","cfss_market_reference_v1"},{"provider_federation_status","INCOMPLETE"},{"eligibility_status","NOT_VERIFIED"},
+        {"providers",nlohmann::json::array({
+            {{"provider_id","coinpaprika"},{"source_class","market_reference"},{"endpoint","fixture://coinpaprika"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}},
+            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}}
+        })},
+        {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},{"cross_source_comparisons",cmp}};
+}
+
 nlohmann::json sample_contract(std::int64_t now_ms) {
     const auto candle_ms = now_ms - 3'600'000;
-    return {
+    nlohmann::json contract = {
         {"schema_version", "1.2.0"}, {"run_id", "test-run-001"},
         {"scan_id", "scan-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
         {"acquired_at_utc", "2026-11-17T12:00:00Z"},
@@ -63,6 +81,8 @@ nlohmann::json sample_contract(std::int64_t now_ms) {
             }
         })}
     };
+    add_market_reference_fixture(contract);
+    return contract;
 }
 }
 int main() {
