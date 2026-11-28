@@ -14,6 +14,7 @@
 #include <iterator>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <string>
 
 namespace {
