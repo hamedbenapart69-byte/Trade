@@ -183,7 +183,12 @@ struct CryptoUniverse {
     json artifact;
 };
 
-inline CryptoUniverse load_crypto_universe(const std::set<std::string>& required_symbols,\n                                             const std::string& manifest_sha256) {
+inline CryptoUniverse load_crypto_universe(
+    const std::set<std::string>& required_symbols,
+    const std::string& manifest_sha256,
+    const std::string& canonical_id_namespace,
+    const json& canonical_assets,
+    const json& selection_freeze) {
     const auto retrieved_at = now_ms();
     if (required_symbols.size() != 9U || !required_symbols.contains("BTC"))
         throw std::invalid_argument("owner_universe_manifest_must_contain_exactly_nine_assets_including_btc");
