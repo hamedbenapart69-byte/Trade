@@ -511,7 +511,7 @@ jobs:
               (.telegram_message_ids | length > 0) and
               (.active_strategy_engines | length == 0) and
               (.rejected_strategy_families == ["LRT", "NMT", "VTM"]) and
-              .document_version == "V21.0" and
+              .document_version == "V21.0+V21.1" and
               (.dataset_hash | type == "string") and
               (.dataset_hash | length > 0) and
               (.artifact_manifest.l1_market_data.sha256 | type == "string") and
