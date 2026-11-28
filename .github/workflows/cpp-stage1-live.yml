@@ -362,8 +362,8 @@ jobs:
           mkdir -p signals-state/cpp_runtime
           cp artifacts/run-manifest.v2.json "signals-state/cpp_runtime/run-manifest-${RUN_ID}.json"
           for pair in \
-            "universe_manifest.json:universe_manifest.json" \
-            "release_manifest.json:release_manifest.json" \
+            "universe_manifest.json:universe-manifest-${RUN_ID}.json" \
+            "release_manifest.json:release-manifest-${RUN_ID}.json" \
             "l2-status.v1.json:l2-status-${RUN_ID}.json" \
             "provider-health.v1.json:provider-health-${RUN_ID}.json" \
             "fear-greed.v1.json:fear-greed-${RUN_ID}.json" \
@@ -465,12 +465,22 @@ jobs:
               .fallback_probe.ohlcv_rows > 0 and
               .fallback_probe.funding_rows > 0 and
               .fallback_probe.open_interest_rows > 0 and
-              .fallback_probe.open_interest_coverage_days >= 6
+              .fallback_probe.open_interest_coverage_days >= 30
             )
           ' artifacts/l1-market-data.v1.json >/dev/null || {
             echo "STAGE1_FALLBACK_GATE_FAIL: KuCoin public fallback live probe did not pass with real OHLCV, funding and hourly OI sample."
             exit 1
           }
+          jq -e '
+            .signals_enabled == false and
+            .release_decision == "BLOCKED" and
+            .actionable_signal_count == 0 and
+            .manual_execution_only == true and
+            .order_execution_enabled == false
+          ' artifacts/release_manifest.json >/dev/null
+          test "$(jq -r .stage1_acceptance_status artifacts/release_manifest.json)" = "PASS"
+          test "$(jq -r .provider_federation_status artifacts/release_manifest.json)" = "PASS"
+          test "$(jq -r .universe_selection_freeze_status artifacts/release_manifest.json)" = "VERIFIED"
           RUN_NUMBER="$GITHUB_RUN_NUMBER"
           [[ "$RUN_NUMBER" =~ ^[0-9]+$ ]] && [ "$RUN_NUMBER" -gt 1 ]
           mapfile -t manifests < <(find signals-state/cpp_runtime -maxdepth 1 -type f -name 'run-manifest-*.json' | sort)
@@ -509,6 +519,8 @@ jobs:
               .artifact_manifest.l2_status.retained_in_signals_branch == true and
               .artifact_manifest.provider_health.retained_in_signals_branch == true and
               .artifact_manifest.crypto_universe.retained_in_signals_branch == true and
+              .artifact_manifest.universe_manifest.retained_in_signals_branch == true and
+              .artifact_manifest.release_manifest.retained_in_signals_branch == true and
               .artifact_manifest.signals.retained_in_signals_branch == true and
               .artifact_manifest.history.retained_in_signals_branch == true and
               .artifact_manifest.performance.retained_in_signals_branch == true and
