@@ -107,7 +107,14 @@ jobs:
             (.symbols | type == "array" and length == 9) and
             (.symbols | unique | length == 9) and
             .symbols[0] == "BTCUSDT" and
-            all(.symbols[]; test("^[A-Z0-9]+USDT$"))
+            all(.symbols[]; test("^[A-Z0-9]+USDT$")) and
+            (.canonical_id_namespace == "cfss:asset") and
+            (.assets | type == "array" and length == 9) and
+            ((.assets | map(.canonical_id) | unique | length) == 9) and
+            ((.assets | map(.symbol)) == .symbols) and
+            (.selection_freeze.status == "NOT_VERIFIED") and
+            (.selection_freeze.selection_timestamp_utc == null) and
+            (.selection_freeze.source_snapshot_hashes == [])
           ' config/universe.json >/dev/null
           ./build/market_pipeline --collect-okx "$SYMBOLS" "$YEARS" \
             artifacts/l1-market-data.v1.json artifacts/l2-status.v1.json \
