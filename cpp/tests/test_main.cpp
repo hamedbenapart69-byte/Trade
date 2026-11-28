@@ -26,6 +26,24 @@ void add_market_reference_fixture(nlohmann::json& contract) {
         okx.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","okx_index"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
         cmp.push_back({{"canonical_id",id},{"symbol",base},{"deviation_status","NOT_CALIBRATED"},{"price_deviation_pct",nullptr}});
     }
+    nlohmann::json symbols = nlohmann::json::array();
+    nlohmann::json assets = nlohmann::json::array();
+    const std::map<std::string, std::string> names{
+        {"BTC","Bitcoin"},{"ETH","Ethereum"},{"SOL","Solana"},{"BNB","BNB"},
+        {"XRP","XRP"},{"DOGE","Dogecoin"},{"ADA","Cardano"},{"LINK","Chainlink"},{"AVAX","Avalanche"}};
+    for (const auto& base : bases) {
+        symbols.push_back(base);
+        assets.push_back({{"canonical_id","cfss:asset:" + base},{"canonical_name",names.at(base)},
+            {"base_symbol",base},{"symbol",base + "USDT"},{"quote_symbol","USDT"}});
+    }
+    contract["crypto_universe"] = {
+        {"artifact_type","cfss_crypto_universe_v1"},{"status","OWNER_MANIFEST_VERIFIED"},
+        {"provider_id","owner_manifest"},{"source_endpoint","config/universe.json"},
+        {"freshness_status","OWNER_CONFIG"},{"manifest_path","config/universe.json"},
+        {"manifest_sha256",std::string(64U,'a')},{"selection_freeze_status","NOT_VERIFIED"},
+        {"manifest_loaded_at_ms",1LL},{"canonical_id_namespace","cfss:asset"},
+        {"assets",assets},{"selection_freeze",{{"status","NOT_VERIFIED"}}},
+        {"symbol_count",9},{"symbols_sha256",std::string(64U,'b')},{"symbols",symbols}};
     contract["market_reference"] = {
         {"artifact_type","cfss_market_reference_v1"},{"provider_federation_status","INCOMPLETE"},{"eligibility_status","NOT_VERIFIED"},
         {"providers",nlohmann::json::array({
