@@ -27,7 +27,7 @@ permissions:
 
 concurrency:
   # همهٔ اجراها یک signals branch مشترک را می‌نویسند؛ اجرای هم‌زمان ممنوع است.
-  group: cpp-only-stage1-live
+  group: cpp-only-stage1-live-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
