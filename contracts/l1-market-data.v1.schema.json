@@ -595,6 +595,9 @@
         "crypto_universe_symbol_count": {
           "const": 9
         },
+        "crypto_universe_selection_freeze_status": {
+          "const": "NOT_VERIFIED"
+        },
         "crypto_universe_manifest_sha256": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
@@ -653,6 +656,7 @@
         "manifest_loaded_at_ms",
         "manifest_path",
         "manifest_sha256",
+        "selection_freeze_status",
         "symbol_count",
         "symbols_sha256",
         "symbols"
@@ -689,6 +693,9 @@
         "manifest_sha256": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$"
+        },
+        "selection_freeze_status": {
+          "const": "NOT_VERIFIED"
         },
         "symbol_count": {
           "const": 9
