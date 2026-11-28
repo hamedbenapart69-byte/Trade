@@ -58,7 +58,9 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
     if (!contract.contains("provider") || !contract.at("provider").is_object())
         throw std::invalid_argument("contract_provider_missing");
     std::unordered_set<std::string> verified_crypto_symbols;
-    if (contract.contains("crypto_universe")) {
+    if (!contract.contains("crypto_universe") || !contract.at("crypto_universe").is_object())
+        throw std::invalid_argument("crypto_universe_contract_missing");
+    {
         const auto& crypto_universe = contract.at("crypto_universe");
         if (!crypto_universe.is_object() ||
             crypto_universe.value("artifact_type", std::string{}) != "cfss_crypto_universe_v1" ||
