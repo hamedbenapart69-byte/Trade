@@ -165,7 +165,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         const auto universe_json = json::parse(universe_manifest_raw);
         if (!universe_json.is_object() ||
             !universe_json.contains("version") ||
-            universe_json.value("version", std::string{}) != "1.0.0" ||
+            universe_json.value("version", std::string{}) != "V21.1-PRODUCTION-9-V1" ||
             !universe_json.contains("symbols") || !universe_json.at("symbols").is_array() ||
             universe_json.at("symbols").size() != 9U ||
             universe_json.at("symbols").front() != "BTCUSDT")
