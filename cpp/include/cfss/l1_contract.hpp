@@ -323,13 +323,18 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             3LL * 60LL * 60LL * 1000LL);
         const bool full_data = funding_status == "AVAILABLE" && oi_status == "AVAILABLE" &&
                                funding_fresh && oi_fresh;
-        const bool admitted = candles_valid && latest_fresh && ohlcv_available && full_data;
+        const bool market_reference_federation_pass =
+            contract.at("market_reference").value("provider_federation_status", std::string{"INCOMPLETE"}) == "PASS";
+        const bool admitted = candles_valid && latest_fresh && ohlcv_available && full_data &&
+                              market_reference_federation_pass;
         const std::string reason_code = !candles_valid ? "OHLCV_EMPTY" :
             (!latest_fresh || !ohlcv_available ? "OHLCV_STALE_OR_UNAVAILABLE" :
              (funding_status != "AVAILABLE" ? "FUNDING_DATA_DEGRADED" :
               (!funding_fresh ? "FUNDING_STALE" :
                (oi_status != "AVAILABLE" ? "OPEN_INTEREST_DATA_DEGRADED" :
-                (!oi_fresh ? "OPEN_INTEREST_STALE" : "NO_STRATEGY_ADMITTED")))));
+                (!oi_fresh ? "OPEN_INTEREST_STALE" :
+                 (!market_reference_federation_pass ? "MARKET_REFERENCE_FEDERATION_INCOMPLETE" :
+                  "NO_STRATEGY_ADMITTED"))))));
         artifact["instruments"].push_back({
             {"instrument_id", instrument.at("instrument_id")}, {"symbol", instrument.at("unified_symbol")},
             {"provider_id", instrument.at("provider_id")},
