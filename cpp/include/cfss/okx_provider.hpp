@@ -191,6 +191,10 @@ inline CryptoUniverse load_crypto_universe(const std::set<std::string>& required
         !std::all_of(manifest_sha256.begin(), manifest_sha256.end(),
                      [](unsigned char ch) { return std::isxdigit(ch) != 0; }))
         throw std::invalid_argument("owner_universe_manifest_sha256_invalid");
+    if (canonical_id_namespace != "cfss:asset" || !canonical_assets.is_array() ||
+        canonical_assets.size() != 9U || !selection_freeze.is_object() ||
+        selection_freeze.value("status", std::string{}) != "NOT_VERIFIED")
+        throw std::invalid_argument("owner_universe_canonical_metadata_invalid");
 
     json symbol_array = json::array();
     std::string hash_material;
@@ -214,6 +218,9 @@ inline CryptoUniverse load_crypto_universe(const std::set<std::string>& required
         {"manifest_path", "config/universe.json"},
         {"manifest_sha256", manifest_sha256},
         {"selection_freeze_status", "NOT_VERIFIED"},
+        {"canonical_id_namespace", canonical_id_namespace},
+        {"assets", canonical_assets},
+        {"selection_freeze", selection_freeze},
         {"symbol_count", required_symbols.size()},
         {"symbols_sha256", cfss::sha256_hex(hash_material)},
         {"symbols", symbol_array}
@@ -1052,6 +1059,9 @@ inline json collect(int symbol_count, int years,
                        const std::optional<json>& cached_market_data = std::nullopt,
                        const std::set<std::string>& required_symbols = {},
                        const std::string& universe_manifest_sha256 = {},
+                       const std::string& canonical_id_namespace = {},
+                       const json& canonical_assets = json::array(),
+                       const json& selection_freeze = json::object(),
                        const std::optional<std::filesystem::path>& market_cache_path = std::nullopt) {
     if (symbol_count < 1 || symbol_count > 100 || years < 1 || years > 2)
         throw std::invalid_argument("symbols_must_be_1_to_100_and_years_1_to_2");
@@ -1060,7 +1070,7 @@ inline json collect(int symbol_count, int years,
     const auto start_ms = end_ms - static_cast<std::int64_t>(years * 365.25 * 24.0 * 3'600'000.0);
     const auto acquired_text = utc_iso(acquired_ms);
     (void)cached_crypto_universe; // Legacy CoinPaprika cache is deliberately not used by V21.1 production.
-    const auto crypto_universe = load_crypto_universe(required_symbols, universe_manifest_sha256);
+    const auto crypto_universe = load_crypto_universe(required_symbols, universe_manifest_sha256, canonical_id_namespace, canonical_assets, selection_freeze);
     std::size_t eligible_count = 0U, declared_count = 0U, excluded_non_crypto_count = 0U;
     const auto selected = discover(symbol_count, crypto_universe.symbols, required_symbols,
                                     &eligible_count, &declared_count, &excluded_non_crypto_count);
