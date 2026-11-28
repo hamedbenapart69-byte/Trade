@@ -5,6 +5,7 @@
 #include "cfss/okx_provider.hpp"
 #include "cfss/signal.hpp"
 #include "cfss/telegram_l3.hpp"
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
