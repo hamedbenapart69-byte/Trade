@@ -475,10 +475,10 @@ int main() {
     complete_contract["instruments"][0]["availability"]["open_interest"] = "AVAILABLE";
     const auto complete_artifact = cfss::build_l2_artifact(complete_contract, now_ms);
     const auto& complete_item = complete_artifact.at("instruments").at(0);
-    if (complete_item.at("state") != "NO_QUALIFIED_SETUP" || complete_item.at("actionable") != false ||
-        complete_item.at("data_quality") != "REAL" ||
-        complete_item.at("reason_code") != "NO_STRATEGY_ADMITTED") {
-        std::cerr << "C10 full-data no-setup state test failed\n"; return EXIT_FAILURE;
+    if (complete_item.at("state") != "MARKET_DATA_DEGRADED" || complete_item.at("actionable") != false ||
+        complete_item.at("data_quality") != "PARTIAL" ||
+        complete_item.at("reason_code") != "MARKET_REFERENCE_FEDERATION_INCOMPLETE") {
+        std::cerr << "C10 incomplete market-reference federation did not fail closed\n"; return EXIT_FAILURE;
     }
     auto stale_funding_contract = complete_contract;
     stale_funding_contract["instruments"][0]["coverage"]["funding_latest_age_ms"] =
