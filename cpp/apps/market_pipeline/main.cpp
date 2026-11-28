@@ -229,6 +229,8 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             !release_gate_config.contains("status") || !release_gate_config.at("status").is_string() ||
             !release_gate_config.contains("signals_enabled") || !release_gate_config.at("signals_enabled").is_boolean())
             throw std::runtime_error("release_gate_config_schema_invalid");
+        if (release_gate_config.at("signals_enabled").get<bool>())
+            throw std::runtime_error("signals_cannot_be_enabled_without_validated_strategy_and_owner_release");
         write_json(provider_path, contract.at("provider_health"));
         write_json(fear_path, contract.at("fear_greed"));
         write_json(universe_manifest_path, contract.at("crypto_universe"));
