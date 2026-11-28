@@ -575,7 +575,13 @@
         "liquidity_threshold_usd",
         "selection_method",
         "selection_timestamp_utc",
-        "selected_instrument_ids"
+        "selected_instrument_ids",
+        "crypto_universe_status",
+        "crypto_universe_source",
+        "crypto_universe_symbol_count",
+        "crypto_universe_manifest_sha256",
+        "crypto_universe_selection_freeze_status",
+        "crypto_universe_symbols_sha256"
       ],
       "properties": {
         "declared_usdt_swap_count": {
