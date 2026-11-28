@@ -76,6 +76,7 @@ int main() {
             owner_manifest.artifact.at("source_endpoint") == "config/universe.json" &&
             owner_manifest.artifact.at("manifest_path") == "config/universe.json" &&
             owner_manifest.artifact.at("manifest_sha256") == test_manifest_sha256 &&
+            owner_manifest.artifact.at("selection_freeze_status") == "NOT_VERIFIED" &&
             owner_manifest.artifact.at("symbol_count") == 9,
             "production universe is loaded and hashed from the owner manifest without a third-party coin list");
     bool invalid_manifest_rejected = false;
