@@ -61,7 +61,7 @@
       "minLength": 1
     },
     "document_version": {
-      "const": "V21.0"
+      "const": "V21.0+V21.1"
     },
     "compiler_id": {
       "type": "string",
