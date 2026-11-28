@@ -118,7 +118,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
                 const std::filesystem::path& l2_path,
                 const std::optional<std::filesystem::path>& crypto_universe_cache_path,
                 const std::optional<std::filesystem::path>& market_data_cache_path,
-                const std::optional<std::filesystem::path>& pending_symbols_path) {
+                const std::optional<std::filesystem::path>& universe_manifest_path) {
     (void)crypto_universe_cache_path; // Legacy CoinPaprika cache is not a V21.1 production dependency.
     if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
         throw std::runtime_error("curl_global_init_failed");
@@ -156,24 +156,42 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
                 cached_market_data.reset();
             }
         }
+        if (!universe_manifest_path || !std::filesystem::exists(*universe_manifest_path))
+            throw std::runtime_error("owner_universe_manifest_missing");
+        std::ifstream universe_input(*universe_manifest_path, std::ios::binary);
+        if (!universe_input) throw std::runtime_error("owner_universe_manifest_open_failed");
+        const std::string universe_manifest_raw{
+            std::istreambuf_iterator<char>(universe_input), std::istreambuf_iterator<char>()};
+        const auto universe_json = json::parse(universe_manifest_raw);
+        if (!universe_json.is_object() ||
+            !universe_json.contains("version") || !universe_json.at("version").is_string() ||
+            !universe_json.contains("symbols") || !universe_json.at("symbols").is_array() ||
+            universe_json.at("symbols").size() != 9U ||
+            universe_json.at("symbols").front() != "BTCUSDT" ||
+            universe_json.at("symbols").size() !=
+                std::set<std::string>(universe_json.at("symbols").begin(),
+                                      universe_json.at("symbols").end()).size())
+            throw std::runtime_error("owner_universe_manifest_schema_invalid");
+
         std::set<std::string> required_symbols;
-        if (pending_symbols_path && std::filesystem::exists(*pending_symbols_path)) {
-            std::ifstream pending_input(*pending_symbols_path, std::ios::binary);
-            if (!pending_input) throw std::runtime_error("pending_symbols_open_failed");
-            const auto pending_json = json::parse(pending_input);
-            if (!pending_json.is_array()) throw std::runtime_error("pending_symbols_must_be_array");
-            for (const auto& value : pending_json) {
-                if (!value.is_string()) continue;
-                const auto unified = value.get<std::string>();
-                const auto slash = unified.find('/');
-                const auto base = cfss::okx::uppercase_symbol(
-                    slash == std::string::npos ? unified : unified.substr(0U, slash));
-                if (!base.empty()) required_symbols.insert(base);
-            }
+        for (const auto& value : universe_json.at("symbols")) {
+            if (!value.is_string()) throw std::runtime_error("owner_universe_manifest_symbol_type_invalid");
+            const auto symbol = cfss::okx::uppercase_symbol(value.get<std::string>());
+            if (symbol.size() <= 4U || !symbol.ends_with("USDT"))
+                throw std::runtime_error("owner_universe_manifest_symbol_invalid:" + symbol);
+            const auto base = symbol.substr(0U, symbol.size() - 4U);
+            if (!cfss::okx::valid_crypto_symbol(base) ||
+                cfss::okx::is_known_non_crypto_underlying(base))
+                throw std::runtime_error("owner_universe_manifest_base_invalid:" + base);
+            required_symbols.insert(base);
         }
+        if (required_symbols.size() != 9U || !required_symbols.contains("BTC"))
+            throw std::runtime_error("owner_universe_manifest_not_exactly_nine_assets");
+        const std::string universe_manifest_sha256 = cfss::sha256_hex(universe_manifest_raw);
+
         const auto contract = cfss::okx::collect(symbols, years, std::nullopt,
                                                   cached_market_data, required_symbols,
-                                                  market_data_cache_path);
+                                                  universe_manifest_sha256, market_data_cache_path);
         const std::string l1_raw = contract.dump(2) + "\n";
         cfss::write_file_atomic(l1_path, l1_raw, true);
 
@@ -345,14 +363,14 @@ int main(int argc, char** argv) {
                 argc >= 7 ? std::optional<std::filesystem::path>{argv[6]} : std::nullopt;
             const std::optional<std::filesystem::path> market_cache_path =
                 argc >= 8 ? std::optional<std::filesystem::path>{argv[7]} : std::nullopt;
-            const std::optional<std::filesystem::path> pending_symbols_path =
+            const std::optional<std::filesystem::path> universe_manifest_path =
                 argc == 9 ? std::optional<std::filesystem::path>{argv[8]} : std::nullopt;
             return run_collect(std::stoi(argv[2]), std::stoi(argv[3]), argv[4], argv[5],
-                                universe_cache_path, market_cache_path, pending_symbols_path);
+                                universe_cache_path, market_cache_path, universe_manifest_path);
         }
         if (argc != 3) {
             std::cerr << "Usage: market_pipeline <l1-contract.json> <l2-artifact.json>\n"
-                      << "   or: market_pipeline --collect-okx <non-BTC symbols:1..100 plus BTC> <years:1..2> <l1.json> <l2.json> [crypto-universe-cache.json] [market-data-cache.json] [pending-symbols.json]\n";
+                      << "   or: market_pipeline --collect-okx <non-BTC symbols:1..100 plus BTC> <years:1..2> <l1.json> <l2.json> [crypto-universe-cache.json] [market-data-cache.json] [config/universe.json]\n";
             return EXIT_FAILURE;
         }
         const std::filesystem::path input_path{argv[1]};
