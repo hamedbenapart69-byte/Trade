@@ -30,6 +30,8 @@ SAFE_INSTRUMENT_KEYS = {
     "instrument_id",
     "latest_candle_timestamp_ms",
     "provider_id",
+    "provider_eligibility_status",
+    "provider_eligibility_reason",
     "reason_code",
     "state",
     "symbol",
@@ -65,6 +67,8 @@ def _redact_status_row(row: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("public_redaction_instrument_identity_missing")
     actionable = bool(row.get("actionable", False)) or row.get("state") in ACTIONABLE_STATES
     safe = {key: row[key] for key in SAFE_INSTRUMENT_KEYS if key in row}
+    safe.setdefault("provider_eligibility_status", "UNVERIFIED")
+    safe.setdefault("provider_eligibility_reason", "provider_eligibility_not_provided")
     if actionable:
         safe["state"] = "PRIVATE_TELEGRAM_ONLY"
         safe["actionable"] = False
