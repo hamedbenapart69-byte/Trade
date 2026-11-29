@@ -62,9 +62,9 @@ jobs:
           npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/provider-federation-discovery.v1.schema.json -d artifacts/provider-federation-discovery.v1.json --all-errors
       - name: Run evidence-only nine-asset screen
         run: |
-          python research/universe_screen.py artifacts/l1-market-data.v1.json artifacts/universe-screen.v1.json
+          python research/universe_screen.py artifacts/l1-market-data.v1.json artifacts/universe-screen.v1.json --provider-policy config/provider-policy.v1.json
           test -s artifacts/universe-screen.v1.json
-          jq '{status,criteria_count,blockers,provider_evidence,liquidity_note}' artifacts/universe-screen.v1.json
+          jq '{status,criteria_count,blockers,provider_evidence,provider_policy,liquidity_note}' artifacts/universe-screen.v1.json
       - name: Upload redacted screen evidence only
         if: always()
         uses: actions/upload-artifact@v4
