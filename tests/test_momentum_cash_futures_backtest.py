@@ -136,6 +136,52 @@ class OwnerUniverseAndWalkForwardTests(unittest.TestCase):
         self.assertEqual(gate["status"], "FAIL")
         self.assertEqual(len(gate["failed_checks"]), 3)
 
+    def test_selected_asset_attribution_reconciles_to_portfolio_return(self):
+        monday = pd.Timestamp("2024-01-01T00:00:00Z")
+        base = {
+            "monday": monday, "friday": monday + pd.Timedelta(days=4),
+            "year": 2024, "btc_ma_period": 50,
+            "btc_bull_regime": True, "btc_close_prior_sunday": 42000.0,
+            "btc_sma_prior_sunday": 40000.0,
+            "market_breadth_pass": True, "eligible_assets": ["ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT"],
+            "scores": {"ETHUSDT": 1.2, "SOLUSDT": 0.8, "BNBUSDT": 0.1, "XRPUSDT": -0.2},
+            "score_components": {
+                "ETHUSDT": {"volume_z20_raw": 1.1, "rsi14_wilder_raw": 65.0,
+                            "volume_z20_cross_sectional_z": 1.0, "rsi14_cross_sectional_z": 1.4,
+                            "score": 1.2},
+                "SOLUSDT": {"volume_z20_raw": 0.5, "rsi14_wilder_raw": 60.0,
+                            "volume_z20_cross_sectional_z": 0.8, "rsi14_cross_sectional_z": 0.8,
+                            "score": 0.8},
+            },
+            "ranked_assets": [{"symbol":"ETHUSDT","score":1.2},{"symbol":"SOLUSDT","score":0.8}],
+            "top2": ["ETHUSDT", "SOLUSDT"],
+            "asset_returns": {"ETHUSDT": 0.10, "SOLUSDT": 0.02},
+            "funding_sums": {"ETHUSDT": 0.01, "SOLUSDT": 0.0},
+            "funding_complete": {"ETHUSDT": True, "SOLUSDT": True},
+            "funding_event_counts": {"ETHUSDT": 3, "SOLUSDT": 3},
+            "funding_reasons": {"ETHUSDT": "COMPLETE", "SOLUSDT": "COMPLETE"},
+            "asset_exit_details": {"ETHUSDT": {"exit_reason":"FRIDAY_CLOSE"},
+                                   "SOLUSDT": {"exit_reason":"FRIDAY_CLOSE"}},
+            "above_ma20_assets": [],
+        }
+        second = dict(base)
+        second["monday"] = monday + pd.Timedelta(days=7)
+        second["friday"] = monday + pd.Timedelta(days=11)
+        second["asset_returns"] = {"ETHUSDT": -0.50, "SOLUSDT": -0.30}
+        second["funding_sums"] = {"ETHUSDT": 0.0, "SOLUSDT": 0.0}
+        result = futures.evaluate([base, second])
+        first = result["weekly_results"][0]
+        attributed = sum(item["net_contribution"] for item in first["selected_asset_details"])
+        self.assertAlmostEqual(attributed, first["net_return"], places=10)
+        self.assertEqual(first["selected_asset_details"][0]["symbol"], "ETHUSDT")
+        self.assertEqual(first["ranked_assets"][0]["symbol"], "ETHUSDT")
+        self.assertEqual(result["entire_period"]["drawdown_diagnostics"]["status"], "COMPUTED")
+        self.assertAlmostEqual(
+            result["entire_period"]["drawdown_diagnostics"]["max_drawdown"], -0.5, places=8
+        )
+        self.assertIn("ETHUSDT", result["entire_period"]["asset_contribution_summary"])
+        self.assertIn("BTC_ABOVE_SELECTED_MA", result["entire_period"]["regime_segmentation"])
+
     def test_each_ma_variant_receives_independent_oos_report(self):
         dates = pd.date_range("2020-01-06", periods=200, freq="W-MON", tz="UTC")
         variants = {}
@@ -160,6 +206,8 @@ class OwnerUniverseAndWalkForwardTests(unittest.TestCase):
             self.assertEqual(item["walk_forward"]["status"], "COMPUTED")
             self.assertGreater(item["walk_forward"]["oos_week_count"], 0)
             self.assertIn("max_drawdown", item["walk_forward"]["oos_metrics"])
+            self.assertEqual(item["walk_forward"]["oos_drawdown_diagnostics"]["status"], "COMPUTED")
+            self.assertIsInstance(item["walk_forward"]["oos_asset_contribution_summary"], dict)
             self.assertIn("owner_acceptance_gate", item)
 
 
