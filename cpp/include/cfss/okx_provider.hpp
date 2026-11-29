@@ -357,7 +357,7 @@ inline json fetch_market_reference(
     coinpaprika_provider["valid_asset_count"] = 0;
     coinpaprika_provider["fresh_asset_count"] = 0;
     if (!paprika_policy.value("production_eligible", false)) {
-        coinpaprika_provider["status"] = "BLOCKED_BY_POLICY";
+        coinpaprika_provider["status"] = "UNAVAILABLE";
         coinpaprika_provider["transport_status"] = "NOT_REQUESTED_POLICY_BLOCKED";
         coinpaprika_provider["error_code"] = "PROVIDER_POLICY_BLOCKED";
     } else try {
@@ -455,7 +455,7 @@ inline json fetch_market_reference(
     okx_provider["valid_asset_count"] = 0;
     okx_provider["fresh_asset_count"] = 0;
     if (!okx_policy.value("production_eligible", false)) {
-        okx_provider["status"] = "BLOCKED_BY_POLICY";
+        okx_provider["status"] = "UNAVAILABLE";
         okx_provider["transport_status"] = "NOT_REQUESTED_POLICY_BLOCKED";
         okx_provider["error_code"] = "PROVIDER_POLICY_BLOCKED";
     } else try {
