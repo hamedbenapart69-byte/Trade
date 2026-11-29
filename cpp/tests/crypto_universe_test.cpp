@@ -15,6 +15,30 @@ void require(bool value, const char* message) {
 }
 
 int main() {
+    const std::string fixed_scan_material = "1h|start=100|end=200|BTC;ETH;SOL";
+    const auto first_scan = cfss::okx::make_scan_id(
+        fixed_scan_material, "okx-cpp-1000", "workflow-100", "1");
+    const auto repeated_scan = cfss::okx::make_scan_id(
+        fixed_scan_material, "okx-cpp-1000", "workflow-100", "1");
+    const auto next_run_scan = cfss::okx::make_scan_id(
+        fixed_scan_material, "okx-cpp-2000", "workflow-101", "1");
+    const auto rerun_scan = cfss::okx::make_scan_id(
+        fixed_scan_material, "okx-cpp-2000", "workflow-101", "2");
+    require(first_scan == repeated_scan,
+            "scan identity remains stable within the same workflow run attempt");
+    require(first_scan != next_run_scan,
+            "identical market window in a different workflow run receives a distinct scan identity");
+    require(next_run_scan != rerun_scan,
+            "a GitHub workflow rerun receives a distinct scan identity");
+    bool empty_run_id_rejected = false;
+    try {
+        (void)cfss::okx::make_scan_id(fixed_scan_material, "");
+    } catch (const std::invalid_argument&) {
+        empty_run_id_rejected = true;
+    }
+    require(empty_run_id_rejected,
+            "scan identity fails closed when the run identifier is missing");
+
     const std::set<std::string> verified{"BTC", "ETH", "SOL", "DOGE"};
     require(cfss::okx::valid_crypto_symbol("BTC") &&
             cfss::okx::valid_crypto_symbol("1INCH") &&
