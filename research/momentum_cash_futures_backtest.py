@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from statistics import NormalDist
 from zipfile import ZipFile
 import json
 import math
@@ -991,25 +992,56 @@ def evaluate(panel: list[dict]) -> dict:
     }
 
 
-def dsr_z_single_trial(returns: list[float]) -> float | None:
+def deflated_sharpe_ratio(returns: list[float], trial_count: int) -> dict:
+    """DSR/PSR با اصلاح بیشینه شارپ مورد انتظار برای تعداد آزمون‌ها."""
     values = np.asarray(returns, dtype=float)
+    values = values[np.isfinite(values)]
+    trials = max(1, int(trial_count))
     if len(values) < 30:
-        return None
+        return {"status": "UNAVAILABLE", "value": None, "probability": None,
+                "trial_count": trials, "observations": int(len(values)),
+                "reason": "INSUFFICIENT_OOS_OBSERVATIONS"}
     sigma = float(np.std(values, ddof=1))
     if sigma <= 1e-15:
-        return None
+        return {"status": "UNAVAILABLE", "value": None, "probability": None,
+                "trial_count": trials, "observations": int(len(values)),
+                "reason": "ZERO_OOS_VARIANCE"}
     mean = float(np.mean(values))
     centered = values - mean
-    sharpe_period = mean / sigma
+    sharpe = mean / sigma
     skew = float(np.mean(centered ** 3) / sigma ** 3)
     kurtosis = float(np.mean(centered ** 4) / sigma ** 4)
-    variance = (1.0 / (len(values) - 1)) * (
-        1.0 + 0.5 * sharpe_period ** 2 - skew * sharpe_period
-        + ((kurtosis - 3.0) / 4.0) * sharpe_period ** 2
-    )
-    if variance <= 0 or not np.isfinite(variance):
-        return None
-    return float(sharpe_period / math.sqrt(variance))
+    variance = (
+        1.0 - skew * sharpe + ((kurtosis - 1.0) / 4.0) * sharpe ** 2
+    ) / (len(values) - 1)
+    if variance <= 0.0 or not np.isfinite(variance):
+        return {"status": "UNAVAILABLE", "value": None, "probability": None,
+                "trial_count": trials, "observations": int(len(values)),
+                "reason": "INVALID_DSR_VARIANCE"}
+    standard_error = math.sqrt(variance)
+    if trials == 1:
+        expected_max_sharpe = 0.0
+    else:
+        gamma = 0.5772156649015329
+        normal = NormalDist()
+        expected_max_z = (
+            (1.0 - gamma) * normal.inv_cdf(1.0 - 1.0 / trials)
+            + gamma * normal.inv_cdf(1.0 - 1.0 / (trials * math.e))
+        )
+        expected_max_sharpe = standard_error * expected_max_z
+    dsr_z = (sharpe - expected_max_sharpe) / standard_error
+    probability = NormalDist().cdf(dsr_z)
+    return {
+        "status": "COMPUTED", "value": round(float(dsr_z), 8),
+        "probability": round(float(probability), 8),
+        "observed_weekly_sharpe": round(float(sharpe), 10),
+        "expected_max_sharpe_under_null": round(float(expected_max_sharpe), 10),
+        "standard_error": round(float(standard_error), 10),
+        "skewness": round(float(skew), 8),
+        "kurtosis_non_excess": round(float(kurtosis), 8),
+        "trial_count": trials, "observations": int(len(values)),
+        "method": "Deflated Sharpe Ratio: Probabilistic Sharpe Ratio adjusted by the expected maximum Sharpe across the full pre-registered research trial family.",
+    }
 
 
 def _sharpe_score(values: np.ndarray) -> float:
@@ -1077,7 +1109,7 @@ def cscv_pbo(variant_weekly_results: dict[str, list[dict]], n_blocks: int = 8) -
     }
 
 
-def walk_forward(results: list[dict]) -> dict:
+def walk_forward(results: list[dict], trial_count: int = 15) -> dict:
     if not results:
         return {"status": "UNAVAILABLE", "reason": "NO_WEEKLY_RESULTS"}
     first = pd.Timestamp(results[0]["monday"])
@@ -1107,9 +1139,9 @@ def walk_forward(results: list[dict]) -> dict:
     oos_returns = [row["net_return"] for row in oos_rows]
     oos_invested = [row["state"] == "INVESTED_LONG_TOP2" for row in oos_rows]
     oos_metrics = extended_metrics(oos_returns, oos_invested)
-    dsr = dsr_z_single_trial(oos_returns)
+    dsr = deflated_sharpe_ratio(oos_returns, trial_count)
     pbo = {"status": "UNAVAILABLE", "value": None,
-           "reason": "A single pre-registered strategy is not a CSCV strategy family; PBO is not fabricated."}
+           "reason": "PBO is supplied from the complete pre-registered research family by the caller."}
     brier = {"status": "NOT_APPLICABLE", "value": None,
              "reason": "The strategy emits no probability forecast."}
     return {
@@ -1124,8 +1156,7 @@ def walk_forward(results: list[dict]) -> dict:
         "oos_drawdown_diagnostics": drawdown_diagnostics(oos_rows),
         "oos_asset_contribution_summary": asset_contribution_summary(oos_rows),
         "oos_regime_segmentation": regime_segmentation(oos_rows),
-        "dsr_z": {"status": "COMPUTED_SINGLE_TRIAL", "value": dsr, "trial_count": 1,
-                  "method": "Single-trial Sharpe significance Z; no cross-variant selection/deflation because no variant family was searched."},
+        "dsr_z": dsr,
         "pbo": pbo, "brier_score": brier, "folds": folds,
     }
 
@@ -1140,26 +1171,32 @@ def gate_result(wf: dict) -> dict:
     pbo = wf.get("pbo", {}).get("value")
     checks = {
         "OOS_WIN_RATE_GT_50_PERCENT": win is not None and win > 0.50,
-        "OOS_PROFIT_FACTOR_GT_1_40": pf is not None and pf > 1.40,
+        "OOS_PROFIT_FACTOR_GT_1_50": pf is not None and pf > 1.50,
         "OOS_SHARPE_GE_1_20": sharpe is not None and sharpe >= 1.20,
-        "OOS_MAX_DD_LE_20_PERCENT": dd is not None and dd >= -0.20,
+        "OOS_MAX_DD_LT_30_PERCENT": dd is not None and dd > -0.30,
         "PBO_LT_0_40": pbo is not None and pbo < 0.40,
         "DSR_Z_GT_1_00": dsr is not None and dsr > 1.00,
     }
-    return {"gate": "CROSS_SECTIONAL_ALPHA_RESEARCH_GATE", "status": "PASS" if all(checks.values()) else "FAIL",
+    return {"gate": "COMBINED_RESEARCH_ACCEPTANCE", "status": "PASS" if all(checks.values()) else "FAIL",
             "checks": checks, "failed_checks": [key for key, passed in checks.items() if not passed]}
 
 
 def owner_acceptance_gate(wf: dict) -> dict:
-    """آستانه‌های صریح مالک: DD<30%، PF>1.5 و CSCV PBO<0.40."""
+    """آستانه مالک به‌علاوه الزامات آماری سند مادر."""
     metrics_oos = wf.get("oos_metrics", {})
     dd = metrics_oos.get("max_drawdown")
     pf = metrics_oos.get("profit_factor")
+    sharpe = metrics_oos.get("sharpe_ratio")
+    win = metrics_oos.get("win_rate")
+    dsr = wf.get("dsr_z", {}).get("value")
     pbo = wf.get("pbo", {}).get("value")
     checks = {
         "OOS_MAX_DRAWDOWN_LT_30_PERCENT": dd is not None and dd > -0.30,
         "OOS_PROFIT_FACTOR_GT_1_50": pf is not None and pf > 1.50,
         "CSCV_PBO_LT_0_40": pbo is not None and pbo < 0.40,
+        "OOS_WIN_RATE_GT_50_PERCENT": win is not None and win > 0.50,
+        "OOS_SHARPE_GE_1_20": sharpe is not None and sharpe >= 1.20,
+        "DSR_Z_GT_1_00": dsr is not None and dsr > 1.00,
     }
     return {
         "gate": "OWNER_PRODUCTION_ACCEPTANCE",
@@ -1169,12 +1206,12 @@ def owner_acceptance_gate(wf: dict) -> dict:
     }
 
 
-def ma_variant_oos_comparison(variants: dict[str, dict], pbo: dict) -> dict:
+def ma_variant_oos_comparison(variants: dict[str, dict], pbo: dict, trial_count: int = 15) -> dict:
     """برای هر MA، OOS مستقل محاسبه می‌شود؛ انتخاب بر مبنای کل نمونه ممنوع است."""
     comparison: dict[str, dict] = {}
     for period in (40, 50, 60):
         item = variants[str(period)]
-        wf = walk_forward(item["weekly_results"])
+        wf = walk_forward(item["weekly_results"], trial_count=trial_count)
         wf["pbo"] = pbo
         comparison[f"BTC_MA{period}"] = {
             "entire_period": {
