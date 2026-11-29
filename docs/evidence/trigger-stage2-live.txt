@@ -1,4 +1,3 @@
 Stage 2 provider federation live gate trigger.
-Purpose: obtain real runner evidence of provider reachability, freshness, eligibility and exact-identity matches for the nine assets. Evidence-only; no signals, no orders.
-
-Manual evidence-only rerun requested after owner confirmed CMC and Coinranking secrets are configured. Trigger date: 2026-11-30.
+Run: after CMC_PRO_API_KEY and COINRANKING_API_KEY were stored by the owner (2026-11-29T22:31:31Z).
+Evidence-only; no signals, no orders.
