@@ -1158,7 +1158,7 @@ inline std::size_t normalize_open_interest_rows(json& rows) {
     return invalid_observations;
 }
 
-inline json probe_provider_health() {
+inline json probe_provider_health(const json& market_reference) {
     const auto checked_at = utc_iso(now_ms());
     struct Probe { const char* id; const char* url; int rank; const char* adapter; };
     const std::vector<Probe> probes{
@@ -1180,8 +1180,23 @@ inline json probe_provider_health() {
         std::string fallback_reason = provider_id == "okx" ? "primary_provider" :
             (std::string{probe.adapter} == "REFERENCE_ONLY" ? "not_a_futures_fallback" :
              (!reachable ? "provider_endpoint_unreachable" : "adapter_live_equivalence_not_proven"));
+        json eligibility = json::object();
+        if (market_reference.is_object() &&
+            market_reference.contains("futures_venue_eligibility") &&
+            market_reference.at("futures_venue_eligibility").is_array()) {
+            for (const auto& policy : market_reference.at("futures_venue_eligibility")) {
+                if (policy.is_object() && policy.value("provider_id", std::string{}) == provider_id) {
+                    eligibility = policy;
+                    break;
+                }
+            }
+        }
         json entry = {
             {"provider_id", probe.id}, {"fallback_rank", probe.rank}, {"endpoint", probe.url},
+            {"production_eligible", eligibility.value("production_eligible", false)},
+            {"terms_eligibility", eligibility.value("terms_eligibility", std::string{"NOT_VERIFIED"})},
+            {"iran_eligibility", eligibility.value("iran_eligibility", std::string{"UNVERIFIED"})},
+            {"eligibility_reason", eligibility.value("reason", std::string{"provider_policy_missing"})},
             {"checked_at_utc", checked_at},
             {"connectivity_status", reachable ? "HTTP_REACHABLE" : "UNAVAILABLE"},
             {"http_status", response.status},
@@ -1216,7 +1231,7 @@ inline json probe_provider_health() {
         providers.push_back(std::move(entry));
         std::this_thread::sleep_for(std::chrono::milliseconds(150));
     }
-    return {{"schema_version", "1.1.0"}, {"checked_at_utc", checked_at}, {"providers", providers}};
+    return {{"schema_version", "1.2.0"}, {"checked_at_utc", checked_at}, {"providers", providers}};
 }
 
 inline json fetch_fear_greed() {
@@ -1684,7 +1699,7 @@ inline json collect(int symbol_count, int years,
         std::this_thread::sleep_for(std::chrono::milliseconds(120));
     }
     const char* commit = std::getenv("GITHUB_SHA");
-    const auto provider_health = probe_provider_health();
+    const auto provider_health = probe_provider_health(market_reference);
     const auto fear_greed = fetch_fear_greed();
     json selected_ids = json::array();
     std::string scan_material = "1h|" + std::to_string(start_ms) + "|" + std::to_string(end_ms) + "|";
