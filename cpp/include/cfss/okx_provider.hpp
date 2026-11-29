@@ -813,17 +813,27 @@ inline std::vector<Instrument> discover(
     const std::set<std::string>& required_symbols = {},
     std::size_t* eligible_count = nullptr,
     std::size_t* declared_count = nullptr,
-    std::size_t* excluded_non_crypto_count = nullptr) {
-    try {
-        auto selected = discover_okx(target_count, crypto_symbols, required_symbols,
-                                     eligible_count, declared_count, excluded_non_crypto_count);
-        if (!selected.empty()) return selected;
-        std::cerr << "OKX_DISCOVERY_EMPTY; attempting KuCoin public fallback\n";
-    } catch (const std::exception& e) {
-        std::cerr << "OKX_DISCOVERY_FAILED; attempting KuCoin public fallback: " << e.what() << '\n';
+    std::size_t* excluded_non_crypto_count = nullptr,
+    bool allow_okx = true, bool allow_kucoin = true) {
+    if (eligible_count) *eligible_count = 0U;
+    if (declared_count) *declared_count = 0U;
+    if (excluded_non_crypto_count) *excluded_non_crypto_count = 0U;
+    if (allow_okx) {
+        try {
+            auto selected = discover_okx(target_count, crypto_symbols, required_symbols,
+                                         eligible_count, declared_count, excluded_non_crypto_count);
+            if (!selected.empty()) return selected;
+            std::cerr << "OKX_DISCOVERY_EMPTY; eligible fallback may be attempted\n";
+        } catch (const std::exception& e) {
+            std::cerr << "OKX_DISCOVERY_FAILED: " << e.what() << '\n';
+        }
     }
-    return discover_kucoin(target_count, crypto_symbols, required_symbols,
-                           eligible_count, declared_count, excluded_non_crypto_count);
+    if (allow_kucoin) {
+        return discover_kucoin(target_count, crypto_symbols, required_symbols,
+                               eligible_count, declared_count, excluded_non_crypto_count);
+    }
+    if (declared_count) *declared_count = crypto_symbols.size();
+    return {};
 }
 
 inline json fetch_candles(const Instrument& instrument, std::int64_t start_ms,
