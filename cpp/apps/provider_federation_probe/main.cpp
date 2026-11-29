@@ -49,8 +49,14 @@ int main(int argc, char** argv) {
                 universe.value("selection_freeze", json::object())
                     .value("status", std::string{}) == "FROZEN";
         }
+        const std::filesystem::path provider_policy_path{"config/provider-policy.v1.json"};
+        std::ifstream provider_policy_input(provider_policy_path, std::ios::binary);
+        if (!provider_policy_input)
+            throw std::runtime_error("provider_federation_policy_open_failed");
+        const auto provider_policy = json::parse(provider_policy_input);
         const auto output =
-            cfss::federation::collect_market_wide_provider_federation(production_universe_frozen);
+            cfss::federation::collect_market_wide_provider_federation(
+                production_universe_frozen, provider_policy);
         write_output(argc == 2 ? argv[1] : "-", output);
         const bool pass = output.value("status", std::string{}) ==
             "TWO_FRESH_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_MATCH";
