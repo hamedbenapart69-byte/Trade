@@ -32,6 +32,21 @@
 namespace cfss::okx {
 using json = nlohmann::json;
 
+// شناسهٔ هر اجرای اسکن باید مستقل باشد؛ بازهٔ کندل و فهرست نمادها به‌تنهایی کافی نیستند.
+inline std::string make_scan_id(
+    const std::string& scan_material,
+    const std::string& run_id,
+    const std::string& workflow_run_id = {},
+    const std::string& workflow_run_attempt = {}) {
+    if (run_id.empty()) {
+        throw std::invalid_argument("scan_identity_run_id_missing");
+    }
+    std::string identity = scan_material + "\nrun_id=" + run_id;
+    if (!workflow_run_id.empty()) identity += "\ngithub_run_id=" + workflow_run_id;
+    if (!workflow_run_attempt.empty()) identity += "\ngithub_run_attempt=" + workflow_run_attempt;
+    return "scan-" + cfss::sha256_hex(identity);
+}
+
 inline std::atomic<std::uint64_t>& http_request_attempts() { static std::atomic<std::uint64_t> value{0}; return value; }
 inline std::atomic<std::uint64_t>& http_failed_attempts() { static std::atomic<std::uint64_t> value{0}; return value; }
 inline std::atomic<std::uint64_t>& http_retry_attempts() { static std::atomic<std::uint64_t> value{0}; return value; }
@@ -1642,10 +1657,16 @@ inline json collect(int symbol_count, int years,
         selected_ids.push_back(item.id);
         scan_material += item.id + ":" + item.provider_id + ":" + item.provider_symbol + ";";
     }
-    const std::string scan_id = "scan-" + cfss::sha256_hex(scan_material);
+    const std::string run_id = "okx-cpp-" + std::to_string(acquired_ms);
+    const char* workflow_run_id_env = std::getenv("GITHUB_RUN_ID");
+    const char* workflow_run_attempt_env = std::getenv("GITHUB_RUN_ATTEMPT");
+    const std::string scan_id = make_scan_id(
+        scan_material, run_id,
+        workflow_run_id_env ? std::string{workflow_run_id_env} : std::string{},
+        workflow_run_attempt_env ? std::string{workflow_run_attempt_env} : std::string{});
     return {
         {"schema_version", "1.2.0"},
-        {"run_id", "okx-cpp-" + std::to_string(acquired_ms)},
+        {"run_id", run_id},
         {"scan_id", scan_id},
         {"producer", {{"name", "cfss-cpp-l1-collector"}, {"version", "1.0.0"},
                       {"source_commit", commit ? json(commit) : json(nullptr)}}},
