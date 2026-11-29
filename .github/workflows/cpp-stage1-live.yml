@@ -123,8 +123,17 @@ jobs:
         if: steps.previous_l1.outputs.cache_key != ''
         uses: actions/cache/restore@v4
         with:
-          path: artifacts/previous-l1-market-data.v1.json.gz.enc
+          path: artifacts/l1-cache/l1-market-data.v1.json.gz.enc
           key: ${{ steps.previous_l1.outputs.cache_key }}
+
+      - name: Move restored prior L1 cache snapshot aside
+        if: steps.restore_previous_l1.outputs.cache-hit == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          test -s artifacts/l1-cache/l1-market-data.v1.json.gz.enc
+          mv artifacts/l1-cache/l1-market-data.v1.json.gz.enc artifacts/previous-l1-market-data.v1.json.gz.enc
 
       - name: Snapshot Telegram inbound baseline before controlled polling
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_inbound_test) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[TELEGRAM_INBOUND_TEST]') || contains(github.event.head_commit.message, '[TELEGRAM_INBOUND_REPLAY_TEST]'))) }}
@@ -228,6 +237,14 @@ jobs:
         id: save_l1_cache
         if: steps.encrypt_l1.outcome == 'success'
         uses: actions/cache/save@v4
+        with:
+          path: artifacts/l1-cache/l1-market-data.v1.json.gz.enc
+          key: cfss-l1-evidence-${{ github.run_id }}
+
+      - name: Verify current encrypted L1 cache can be restored
+        id: verify_l1_cache
+        if: steps.save_l1_cache.outcome == 'success'
+        uses: actions/cache/restore@v4
         with:
           path: artifacts/l1-cache/l1-market-data.v1.json.gz.enc
           key: cfss-l1-evidence-${{ github.run_id }}
@@ -451,7 +468,7 @@ jobs:
 
       - name: Persist run manifest and Telegram receipts
         id: persist_l1_manifest
-        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success' && steps.encrypt_l1.outcome == 'success' && steps.save_l1_cache.outcome == 'success'
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success' && steps.encrypt_l1.outcome == 'success' && steps.save_l1_cache.outcome == 'success' && steps.verify_l1_cache.outcome == 'success'
         run: |
           set -euo pipefail
           if [ ! -s artifacts/run-manifest.v2.json ]; then
@@ -470,8 +487,7 @@ jobs:
           EXPECTED_RAW_BYTES=$(jq -r '.artifact_manifest.l1_market_data.bytes' artifacts/run-manifest.v2.json)
           test "$L1_RAW_SHA" = "$EXPECTED_RAW_SHA"
           test "$L1_RAW_BYTES" = "$EXPECTED_RAW_BYTES"
-          test "$L1_RAW_SHA" = "$L1_RAW_SHA"
-
+          
           MARKET_REFERENCE_PATH="cpp_runtime/market-reference-$RUN_ID.json"
           MARKET_REFERENCE_SHA=$(sha256sum artifacts/market_reference.v1.json | awk '{print $1}')
           MARKET_REFERENCE_BYTES=$(stat -c%s artifacts/market_reference.v1.json)
@@ -545,9 +561,10 @@ jobs:
 
       - name: Verify signals branch and encrypted L1 cache persistence
         id: verify_signals_persist
-        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success' && steps.persist_l1_manifest.outcome == 'success' && steps.save_l1_cache.outcome == 'success' && steps.persist_telegram_state.outcome == 'success'
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success' && steps.persist_l1_manifest.outcome == 'success' && steps.save_l1_cache.outcome == 'success' && steps.verify_l1_cache.outcome == 'success' && steps.persist_telegram_state.outcome == 'success'
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CURRENT_L1_CACHE_HIT: ${{ steps.verify_l1_cache.outputs.cache-hit }}
         shell: bash
         run: |
           set -euo pipefail
@@ -565,6 +582,7 @@ jobs:
           L1_RAW_SHA=$(jq -r '.artifact_manifest.l1_market_data.sha256' artifacts/run-manifest.v2.json)
           L1_RAW_BYTES=$(jq -r '.artifact_manifest.l1_market_data.bytes' artifacts/run-manifest.v2.json)
           test "$(jq -r '.artifact_manifest.l1_market_data.retained_in_actions_cache' artifacts/run-manifest.v2.json)" = "true"
+          test "$CURRENT_L1_CACHE_HIT" = "true"
           test "$(sha256sum "$L1_CACHE_FILE" | awk '{print $1}')" = "$L1_STORAGE_SHA"
           test "$(stat -c%s "$L1_CACHE_FILE")" -eq "$L1_STORAGE_BYTES"
           openssl enc -aes-256-cbc -d -pbkdf2 -iter 600000 -md sha256 \
@@ -595,7 +613,7 @@ jobs:
           echo "SIGNALS_BRANCH_REMOTE_PERSISTENCE_PASS run_id=$RUN_ID"
 
       - name: Enforce V21 Stage 1 acceptance gate
-        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success' && steps.verify_signals_persist.outcome == 'success'
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success' && steps.verify_signals_persist.outcome == 'success' && steps.verify_l1_cache.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
@@ -679,9 +697,11 @@ jobs:
             L1_RAW_BYTES=$(jq -r ".[$index].artifact_manifest.l1_market_data.bytes" artifacts/stage1-acceptance-last-two.json)
             L1_STORED_BYTES=$(jq -r ".[$index].artifact_manifest.l1_market_data.storage_bytes" artifacts/stage1-acceptance-last-two.json)
             if [ "$index" -eq 0 ]; then
+              test "$PREVIOUS_L1_CACHE_HIT" = "true"
               L1_CACHE_FILE="artifacts/previous-l1-market-data.v1.json.gz.enc"
             else
               L1_CACHE_FILE="artifacts/l1-cache/l1-market-data.v1.json.gz.enc"
+              test "$CURRENT_L1_CACHE_HIT" = "true"
             fi
             test -s "$L1_CACHE_FILE"
             test "$(sha256sum "$L1_CACHE_FILE" | awk '{print $1}')" = "$L1_STORED_SHA"
