@@ -498,6 +498,22 @@ def trailing_funding_proxy(frame: pd.DataFrame | None, decision_cutoff: pd.Times
     }
 
 
+def relative_strength_gate(asset_returns: dict[str, float], benchmark_return: float | None
+                            ) -> tuple[list[str], dict[str, float]]:
+    """فقط دارایی‌هایی را نگه می‌دارد که در پنجره ثابت از BTC بهتر بوده‌اند."""
+    if benchmark_return is None or not np.isfinite(benchmark_return):
+        return [], dict(asset_returns)
+    qualified = sorted(
+        symbol for symbol, value in asset_returns.items()
+        if np.isfinite(value) and value > benchmark_return
+    )
+    rejected = {
+        symbol: float(value) for symbol, value in asset_returns.items()
+        if not np.isfinite(value) or value <= benchmark_return
+    }
+    return qualified, rejected
+
+
 def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
                  funding: dict[str, pd.DataFrame], cutoff: date,
                  btc_ma_period: int = 50,
@@ -559,7 +575,7 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
                 btc_return_lookback = btc_now / btc_then - 1.0
 
         relative_strength_values: dict[str, float] = {}
-        relative_strength_rejected: dict[str, float] = {}
+        relative_strength_missing: list[str] = []
         for symbol in sorted(features):
             frame = indexed[symbol]
             position = frame.index.get_indexer([prior])[0]
@@ -567,22 +583,21 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
                 then_close = float(frame.iloc[position - relative_strength_lookback]["close"])
                 now_close = float(frame.iloc[position]["close"])
                 if then_close > 0.0:
-                    asset_return = now_close / then_close - 1.0
-                    relative_strength_values[symbol] = asset_return
-                    if btc_return_lookback is not None and asset_return <= btc_return_lookback:
-                        relative_strength_rejected[symbol] = asset_return
-            elif relative_strength_filter:
-                relative_strength_rejected[symbol] = float("nan")
+                    relative_strength_values[symbol] = now_close / then_close - 1.0
+                else:
+                    relative_strength_missing.append(symbol)
+            else:
+                relative_strength_missing.append(symbol)
 
         if relative_strength_filter:
-            eligible = [
-                symbol for symbol in sorted(features)
-                if btc_return_lookback is not None
-                and symbol in relative_strength_values
-                and relative_strength_values[symbol] > btc_return_lookback
-            ]
+            eligible, relative_strength_rejected = relative_strength_gate(
+                relative_strength_values, btc_return_lookback
+            )
+            relative_strength_missing = sorted(set(relative_strength_missing) |
+                                               (set(features) - set(relative_strength_values)))
         else:
             eligible = sorted(features)
+            relative_strength_rejected = {}
 
         funding_proxy_quality: dict[str, dict] = {}
         funding_proxy_rejected: dict[str, dict] = {}
@@ -686,6 +701,7 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
             "btc_return_20d": btc_return_lookback,
             "relative_strength_values": relative_strength_values,
             "relative_strength_rejected": relative_strength_rejected,
+            "relative_strength_missing": relative_strength_missing,
             "relative_strength_eligible_count": relative_strength_eligible_count,
             "ranked_assets": [
                 {"symbol": symbol, **score_components[symbol]}
@@ -925,6 +941,7 @@ def evaluate(panel: list[dict]) -> dict:
             "btc_return_20d": row.get("btc_return_20d"),
             "relative_strength_values": row.get("relative_strength_values", {}),
             "relative_strength_rejected": row.get("relative_strength_rejected", {}),
+            "relative_strength_missing": row.get("relative_strength_missing", []),
             "selected_asset_details": selected_asset_details,
             "gross_return": gross, "trading_cost": trading_cost,
             "funding_cost": funding_cost, "net_return": net,
