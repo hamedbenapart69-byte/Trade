@@ -1197,7 +1197,7 @@ inline json collect_market_wide_provider_federation(bool frozen_production_unive
         [](const json& route) {
             return route.value("route_status", std::string{}) == "REAL_MULTI_SOURCE";
         }));
-    const bool pass = eligible_fresh_provider_count >= 2 &&
+    const bool pass = frozen_production_universe && eligible_fresh_provider_count >= 2 &&
         btc_two_source_match && matched_asset_count == identities.size() &&
         matched_price_route_count == identities.size();
 
