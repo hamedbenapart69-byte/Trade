@@ -200,7 +200,8 @@
         "properties": {
           "canonical_asset_id": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "pattern": "^cfss:asset:[A-Z0-9]+$"
           },
           "canonical_symbol": {
             "type": "string",
@@ -315,7 +316,8 @@
         "properties": {
           "canonical_asset_id": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "pattern": "^cfss:asset:[A-Z0-9]+$"
           },
           "canonical_symbol": {
             "type": "string",
