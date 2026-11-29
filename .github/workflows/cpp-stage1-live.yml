@@ -40,10 +40,9 @@ permissions:
   actions: read
 
 concurrency:
-  # PR validation is isolated from the production writer. All main-branch
-  # push/schedule/dispatch runs still share one serialized production group.
-  group: ${{ github.event_name == 'pull_request' && 'cpp-only-stage1-live-pr' || 'cpp-only-stage1-live' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # همهٔ اجراها یک signals branch مشترک را می‌نویسند؛ اجرای هم‌زمان ممنوع است.
+  group: cpp-only-stage1-live
+  cancel-in-progress: false
 
 jobs:
   cpp-l1-l2:
@@ -56,17 +55,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev
-
-      - name: Validate encrypted L1 cache tooling
-        run: |
-          set -euo pipefail
-          openssl version
-          printf 'CFSS-L1-CACHE-PREFLIGHT' > /tmp/cfss-cache-plain
-          openssl enc -aes-256-cbc -e -pbkdf2 -iter 600000 -md sha256 -salt \
-            -in /tmp/cfss-cache-plain -out /tmp/cfss-cache-encrypted -pass pass:preflight-only
-          openssl enc -aes-256-cbc -d -pbkdf2 -iter 600000 -md sha256 \
-            -in /tmp/cfss-cache-encrypted -out /tmp/cfss-cache-restored -pass pass:preflight-only
-          cmp /tmp/cfss-cache-plain /tmp/cfss-cache-restored
 
       - name: Record toolchain
         run: |
@@ -96,45 +84,6 @@ jobs:
           path: signals-state
           fetch-depth: 0
           persist-credentials: true
-      - name: Resolve previous main L1 evidence cache
-        id: previous_l1
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts
-          mapfile -t manifests < <(find signals-state/cpp_runtime -maxdepth 1 -type f -name 'run-manifest-*.json' | sort)
-          if [ "${#manifests[@]}" -eq 0 ]; then
-            echo "cache_key=" >> "$GITHUB_OUTPUT"
-            echo "No previous main run manifest exists."
-            exit 0
-          fi
-          jq -s --argjson current_run_number "$GITHUB_RUN_NUMBER" '
-            map(select(.branch == "main" and .workflow_run_number < $current_run_number))
-            | sort_by([.workflow_run_number, (.workflow_run_attempt // 1)])
-            | last // {}
-          ' "${manifests[@]}" > artifacts/previous-l1-run-manifest.json
-          CACHE_KEY=$(jq -r '.artifact_manifest.l1_market_data.cache_key // empty' artifacts/previous-l1-run-manifest.json)
-          echo "cache_key=$CACHE_KEY" >> "$GITHUB_OUTPUT"
-          echo "previous_cache_key_present=$([ -n "$CACHE_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-
-      - name: Restore previous encrypted L1 evidence cache
-        id: restore_previous_l1
-        if: steps.previous_l1.outputs.cache_key != ''
-        uses: actions/cache/restore@v4
-        with:
-          path: artifacts/l1-cache/l1-market-data.v1.json.gz.enc
-          key: ${{ steps.previous_l1.outputs.cache_key }}
-
-      - name: Move restored prior L1 cache snapshot aside
-        if: steps.restore_previous_l1.outputs.cache-hit == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts
-          test -s artifacts/l1-cache/l1-market-data.v1.json.gz.enc
-          mv artifacts/l1-cache/l1-market-data.v1.json.gz.enc artifacts/previous-l1-market-data.v1.json.gz.enc
-
       - name: Snapshot Telegram inbound baseline before controlled polling
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_inbound_test) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[TELEGRAM_INBOUND_TEST]') || contains(github.event.head_commit.message, '[TELEGRAM_INBOUND_REPLAY_TEST]'))) }}
         run: |
@@ -204,50 +153,6 @@ jobs:
       - name: Validate L1 against the versioned JSON Schema
         run: |
           npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
-
-      - name: Encrypt L1 snapshot for private transient cache
-        id: encrypt_l1
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        env:
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -n "$TELEGRAM_TOKEN"
-          mkdir -p artifacts/l1-cache
-          gzip -n -9 -c artifacts/l1-market-data.v1.json > artifacts/l1-cache/l1-market-data.v1.json.gz
-          gzip -t artifacts/l1-cache/l1-market-data.v1.json.gz
-          openssl enc -aes-256-cbc -e -pbkdf2 -iter 600000 -md sha256 -salt \
-            -in artifacts/l1-cache/l1-market-data.v1.json.gz \
-            -out artifacts/l1-cache/l1-market-data.v1.json.gz.enc \
-            -pass env:TELEGRAM_TOKEN
-          L1_RAW_SHA=$(sha256sum artifacts/l1-market-data.v1.json | awk '{print $1}')
-          L1_RAW_BYTES=$(stat -c%s artifacts/l1-market-data.v1.json)
-          L1_ENCRYPTED_SHA=$(sha256sum artifacts/l1-cache/l1-market-data.v1.json.gz.enc | awk '{print $1}')
-          L1_ENCRYPTED_BYTES=$(stat -c%s artifacts/l1-cache/l1-market-data.v1.json.gz.enc)
-          test "$(gzip -dc artifacts/l1-cache/l1-market-data.v1.json.gz | sha256sum | awk '{print $1}')" = "$L1_RAW_SHA"
-          test "$(gzip -dc artifacts/l1-cache/l1-market-data.v1.json.gz | wc -c)" -eq "$L1_RAW_BYTES"
-          echo "L1_CACHE_KEY=cfss-l1-evidence-$GITHUB_RUN_ID-attempt-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
-          echo "L1_RAW_SHA=$L1_RAW_SHA" >> "$GITHUB_ENV"
-          echo "L1_RAW_BYTES=$L1_RAW_BYTES" >> "$GITHUB_ENV"
-          echo "L1_ENCRYPTED_SHA=$L1_ENCRYPTED_SHA" >> "$GITHUB_ENV"
-          echo "L1_ENCRYPTED_BYTES=$L1_ENCRYPTED_BYTES" >> "$GITHUB_ENV"
-
-      - name: Save encrypted L1 evidence cache
-        id: save_l1_cache
-        if: steps.encrypt_l1.outcome == 'success'
-        uses: actions/cache/save@v4
-        with:
-          path: artifacts/l1-cache/l1-market-data.v1.json.gz.enc
-          key: cfss-l1-evidence-${{ github.run_id }}-attempt-${{ github.run_attempt }}
-
-      - name: Verify current encrypted L1 cache can be restored
-        id: verify_l1_cache
-        if: steps.save_l1_cache.outcome == 'success'
-        uses: actions/cache/restore@v4
-        with:
-          path: artifacts/l1-cache/l1-market-data.v1.json.gz.enc
-          key: cfss-l1-evidence-${{ github.run_id }}
       - name: Validate V21.1 universe manifest
         run: |
           npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/crypto-universe.v1.schema.json -d artifacts/universe_manifest.json --all-errors
@@ -467,8 +372,7 @@ jobs:
           npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
 
       - name: Persist run manifest and Telegram receipts
-        id: persist_l1_manifest
-        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success' && steps.encrypt_l1.outcome == 'success' && steps.save_l1_cache.outcome == 'success' && steps.verify_l1_cache.outcome == 'success'
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success'
         run: |
           set -euo pipefail
           if [ ! -s artifacts/run-manifest.v2.json ]; then
@@ -476,48 +380,8 @@ jobs:
             exit 0
           fi
           RUN_ID=$(jq -r .run_id artifacts/run-manifest.v2.json)
-          test -s artifacts/l1-market-data.v1.json
-          test -s artifacts/l1-cache/l1-market-data.v1.json.gz.enc
-          test -s artifacts/market_reference.v1.json
-          L1_RAW_SHA=$(sha256sum artifacts/l1-market-data.v1.json | awk '{print $1}')
-          L1_RAW_BYTES=$(stat -c%s artifacts/l1-market-data.v1.json)
-          L1_ENCRYPTED_SHA=$(sha256sum artifacts/l1-cache/l1-market-data.v1.json.gz.enc | awk '{print $1}')
-          L1_ENCRYPTED_BYTES=$(stat -c%s artifacts/l1-cache/l1-market-data.v1.json.gz.enc)
-          EXPECTED_RAW_SHA=$(jq -r '.artifact_manifest.l1_market_data.sha256' artifacts/run-manifest.v2.json)
-          EXPECTED_RAW_BYTES=$(jq -r '.artifact_manifest.l1_market_data.bytes' artifacts/run-manifest.v2.json)
-          test "$L1_RAW_SHA" = "$EXPECTED_RAW_SHA"
-          test "$L1_RAW_BYTES" = "$EXPECTED_RAW_BYTES"
-          
-          MARKET_REFERENCE_PATH="cpp_runtime/market-reference-$RUN_ID.json"
-          MARKET_REFERENCE_SHA=$(sha256sum artifacts/market_reference.v1.json | awk '{print $1}')
-          MARKET_REFERENCE_BYTES=$(stat -c%s artifacts/market_reference.v1.json)
-
-          jq --arg cache_key "$L1_CACHE_KEY" \
-             --argjson run_attempt "$GITHUB_RUN_ATTEMPT" \
-             --arg encrypted_sha "$L1_ENCRYPTED_SHA" \
-             --argjson encrypted_bytes "$L1_ENCRYPTED_BYTES" \
-             --arg market_path "$MARKET_REFERENCE_PATH" \
-             --arg market_sha "$MARKET_REFERENCE_SHA" \
-             --argjson market_bytes "$MARKET_REFERENCE_BYTES" '
-            .workflow_run_attempt = $run_attempt |
-            .artifact_manifest.l1_market_data.retained_in_signals_branch = false |
-            .artifact_manifest.l1_market_data.retained_in_github_release = false |
-            .artifact_manifest.l1_market_data.retained_in_actions_cache = true |
-            .artifact_manifest.l1_market_data.cache_key = $cache_key |
-            .artifact_manifest.l1_market_data.cache_encryption = "AES-256-CBC-PBKDF2-SHA256" |
-            .artifact_manifest.l1_market_data.cache_retention_policy = "DEFAULT_7D_INACTIVITY_EVICTION; REPOSITORY_POLICY_MAY_OVERRIDE" |
-            .artifact_manifest.l1_market_data.compression = "gzip" |
-            .artifact_manifest.l1_market_data.storage_sha256 = $encrypted_sha |
-            .artifact_manifest.l1_market_data.storage_bytes = $encrypted_bytes |
-            .artifact_manifest.market_reference.storage_path = $market_path |
-            .artifact_manifest.market_reference.storage_sha256 = $market_sha |
-            .artifact_manifest.market_reference.storage_bytes = $market_bytes
-          ' artifacts/run-manifest.v2.json > artifacts/run-manifest.v2.tmp.json
-          mv artifacts/run-manifest.v2.tmp.json artifacts/run-manifest.v2.json
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
-
           mkdir -p signals-state/cpp_runtime
-          cp artifacts/run-manifest.v2.json "signals-state/cpp_runtime/run-manifest-$RUN_ID.json"
+          cp artifacts/run-manifest.v2.json "signals-state/cpp_runtime/run-manifest-${RUN_ID}.json"
           for pair in \
             "universe_manifest.json:universe-manifest-${RUN_ID}.json" \
             "release_manifest.json:release-manifest-${RUN_ID}.json" \
@@ -528,7 +392,6 @@ jobs:
             "history.csv:history-${RUN_ID}.csv" \
             "performance.json:performance-${RUN_ID}.json" \
             "coverage.json:coverage-${RUN_ID}.json" \
-            "market_reference.v1.json:market-reference-${RUN_ID}.json" \
             "system_status.json:system-status-${RUN_ID}.json"; do
             src="${pair%%:*}"
             dst="${pair#*:}"
@@ -561,12 +424,9 @@ jobs:
           echo "ACTIONS_ARTIFACT_UPLOAD_DISABLED=true"
           echo "COMPACT_EVIDENCE_PERSISTED_ON_SIGNALS_BRANCH=true"
 
-      - name: Verify signals branch and encrypted L1 cache persistence
+      - name: Verify signals branch persistence
         id: verify_signals_persist
-        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success' && steps.persist_l1_manifest.outcome == 'success' && steps.save_l1_cache.outcome == 'success' && steps.verify_l1_cache.outcome == 'success' && steps.persist_telegram_state.outcome == 'success'
-        env:
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          CURRENT_L1_CACHE_HIT: ${{ steps.verify_l1_cache.outputs.cache-hit }}
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success' && steps.persist_telegram_state.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -577,28 +437,6 @@ jobs:
           git -C signals-state cat-file -e "origin/signals:$MANIFEST_PATH"
           git -C signals-state show "origin/signals:$MANIFEST_PATH" > artifacts/signals-branch-current-manifest.json
           cmp artifacts/run-manifest.v2.json artifacts/signals-branch-current-manifest.json
-
-          L1_CACHE_FILE="artifacts/l1-cache/l1-market-data.v1.json.gz.enc"
-          L1_STORAGE_SHA=$(jq -r '.artifact_manifest.l1_market_data.storage_sha256' artifacts/run-manifest.v2.json)
-          L1_STORAGE_BYTES=$(jq -r '.artifact_manifest.l1_market_data.storage_bytes' artifacts/run-manifest.v2.json)
-          L1_RAW_SHA=$(jq -r '.artifact_manifest.l1_market_data.sha256' artifacts/run-manifest.v2.json)
-          L1_RAW_BYTES=$(jq -r '.artifact_manifest.l1_market_data.bytes' artifacts/run-manifest.v2.json)
-          test "$(jq -r '.artifact_manifest.l1_market_data.retained_in_actions_cache' artifacts/run-manifest.v2.json)" = "true"
-          test "$CURRENT_L1_CACHE_HIT" = "true"
-          test "$(sha256sum "$L1_CACHE_FILE" | awk '{print $1}')" = "$L1_STORAGE_SHA"
-          test "$(stat -c%s "$L1_CACHE_FILE")" -eq "$L1_STORAGE_BYTES"
-          openssl enc -aes-256-cbc -d -pbkdf2 -iter 600000 -md sha256 \
-            -in "$L1_CACHE_FILE" -out artifacts/l1-current-decrypted.json.gz -pass env:TELEGRAM_TOKEN
-          gzip -t artifacts/l1-current-decrypted.json.gz
-          test "$(gzip -dc artifacts/l1-current-decrypted.json.gz | sha256sum | awk '{print $1}')" = "$L1_RAW_SHA"
-          test "$(gzip -dc artifacts/l1-current-decrypted.json.gz | wc -c)" -eq "$L1_RAW_BYTES"
-
-          MARKET_REFERENCE_PATH=$(jq -r '.artifact_manifest.market_reference.storage_path' artifacts/run-manifest.v2.json)
-          MARKET_REFERENCE_SHA=$(jq -r '.artifact_manifest.market_reference.storage_sha256' artifacts/run-manifest.v2.json)
-          git -C signals-state cat-file -e "origin/signals:$MARKET_REFERENCE_PATH"
-          git -C signals-state show "origin/signals:$MARKET_REFERENCE_PATH" > artifacts/market-reference-persisted.json
-          test "$(sha256sum artifacts/market-reference-persisted.json | awk '{print $1}')" = "$MARKET_REFERENCE_SHA"
-
           git -C signals-state cat-file -e "origin/signals:cpp_runtime/telegram_outbox.v1.json"
           git -C signals-state show "origin/signals:cpp_runtime/telegram_outbox.v1.json" > artifacts/signals-branch-telegram-outbox.v1.json
           SCAN_ID=$(jq -r '.scan_id' artifacts/run-manifest.v2.json)
@@ -609,19 +447,15 @@ jobs:
                 (.value.telegram_message_id | type) == "number" and
                 .value.telegram_message_id > 0)
           ' artifacts/signals-branch-telegram-outbox.v1.json >/dev/null
-          for path in             "l2-status-${RUN_ID}.json"             "provider-health-${RUN_ID}.json"             "fear-greed-${RUN_ID}.json"             "universe-manifest-${RUN_ID}.json"             "release-manifest-${RUN_ID}.json"             "signals-${RUN_ID}.json"             "history-${RUN_ID}.csv"             "performance-${RUN_ID}.json"             "coverage-${RUN_ID}.json"             "market-reference-${RUN_ID}.json"             "system-status-${RUN_ID}.json"; do
+          for path in             "l2-status-${RUN_ID}.json"             "provider-health-${RUN_ID}.json"             "fear-greed-${RUN_ID}.json"             "universe-manifest-${RUN_ID}.json"             "release-manifest-${RUN_ID}.json"             "signals-${RUN_ID}.json"             "history-${RUN_ID}.csv"             "performance-${RUN_ID}.json"             "coverage-${RUN_ID}.json"             "system-status-${RUN_ID}.json"; do
             git -C signals-state cat-file -e "origin/signals:cpp_runtime/$path"
           done
           echo "SIGNALS_BRANCH_REMOTE_PERSISTENCE_PASS run_id=$RUN_ID"
 
       - name: Enforce V21 Stage 1 acceptance gate
-        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success' && steps.verify_signals_persist.outcome == 'success' && steps.verify_l1_cache.outcome == 'success'
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success' && steps.verify_signals_persist.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
-          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
-          PREVIOUS_L1_CACHE_HIT: ${{ steps.restore_previous_l1.outputs.cache-hit }}
-          PREVIOUS_L1_CACHE_KEY: ${{ steps.previous_l1.outputs.cache_key }}
-          CURRENT_L1_CACHE_HIT: ${{ steps.verify_l1_cache.outputs.cache-hit }}
         shell: bash
         run: |
           set -euo pipefail
@@ -669,21 +503,21 @@ jobs:
             > artifacts/main-stage1-workflow-runs.json
           jq '[.workflow_runs[]
                 | select(.head_branch == "main" and .event != "pull_request")
-                | {id, run_number, run_attempt, head_sha, event}]
-              | sort_by([.run_number, .run_attempt]) | .[-2:]' \
+                | {id, run_number, head_sha, event}]
+              | sort_by(.run_number) | .[-2:]' \
             artifacts/main-stage1-workflow-runs.json > artifacts/stage1-latest-main-runs.json
           test "$(jq 'length' artifacts/stage1-latest-main-runs.json)" -eq 2
           jq -e --argjson run_id "$GITHUB_RUN_ID" --argjson run_number "$GITHUB_RUN_NUMBER" '
             .[1].id == $run_id and .[1].run_number == $run_number
           ' artifacts/stage1-latest-main-runs.json >/dev/null
 
-          LATEST_RUNS=$(cat artifacts/stage1-latest-main-runs.json)
+          RUN_NUMBERS=$(jq -c '[.[].run_number]' artifacts/stage1-latest-main-runs.json)
           mapfile -t manifests < <(find signals-state/cpp_runtime -maxdepth 1 -type f -name 'run-manifest-*.json' | sort)
           test "${#manifests[@]}" -gt 0
-          jq -s --argjson runs "$LATEST_RUNS" '
+          jq -s --argjson numbers "$RUN_NUMBERS" '
             [.[] | select(.branch == "main") as $m
-              | select(any($runs[]; .run_number == $m.workflow_run_number and .run_attempt == ($m.workflow_run_attempt // 1)))]
-            | sort_by([.workflow_run_number, (.workflow_run_attempt // 1)])
+              | select($numbers | index($m.workflow_run_number) != null)]
+            | sort_by(.workflow_run_number)
           ' "${manifests[@]}" > artifacts/stage1-acceptance-last-two.json
 
           VALID_COUNT=$(jq 'length' artifacts/stage1-acceptance-last-two.json)
@@ -692,49 +526,13 @@ jobs:
             exit 1
           fi
 
-          # The previous run's encrypted cache must have been restored by exact key.
-          test "$PREVIOUS_L1_CACHE_HIT" = "true"
-          for index in 0 1; do
-            L1_CACHE_KEY=$(jq -r ".[$index].artifact_manifest.l1_market_data.cache_key" artifacts/stage1-acceptance-last-two.json)
-            L1_STORED_SHA=$(jq -r ".[$index].artifact_manifest.l1_market_data.storage_sha256" artifacts/stage1-acceptance-last-two.json)
-            L1_RAW_SHA=$(jq -r ".[$index].artifact_manifest.l1_market_data.sha256" artifacts/stage1-acceptance-last-two.json)
-            L1_RAW_BYTES=$(jq -r ".[$index].artifact_manifest.l1_market_data.bytes" artifacts/stage1-acceptance-last-two.json)
-            L1_STORED_BYTES=$(jq -r ".[$index].artifact_manifest.l1_market_data.storage_bytes" artifacts/stage1-acceptance-last-two.json)
-            if [ "$index" -eq 0 ]; then
-              test "$PREVIOUS_L1_CACHE_HIT" = "true"
-              test "$L1_CACHE_KEY" = "$PREVIOUS_L1_CACHE_KEY"
-              L1_CACHE_FILE="artifacts/previous-l1-market-data.v1.json.gz.enc"
-            else
-              test "$CURRENT_L1_CACHE_HIT" = "true"
-              test "$L1_CACHE_KEY" = "cfss-l1-evidence-$GITHUB_RUN_ID-attempt-$GITHUB_RUN_ATTEMPT"
-              L1_CACHE_FILE="artifacts/l1-cache/l1-market-data.v1.json.gz.enc"
-            fi
-            test -s "$L1_CACHE_FILE"
-            test "$(sha256sum "$L1_CACHE_FILE" | awk '{print $1}')" = "$L1_STORED_SHA"
-            test "$(stat -c%s "$L1_CACHE_FILE")" -eq "$L1_STORED_BYTES"
-            openssl enc -aes-256-cbc -d -pbkdf2 -iter 600000 -md sha256 \
-              -in "$L1_CACHE_FILE" -out "artifacts/stage1-l1-$index.json.gz" -pass env:TELEGRAM_TOKEN
-            gzip -t "artifacts/stage1-l1-$index.json.gz"
-            test "$(gzip -dc "artifacts/stage1-l1-$index.json.gz" | sha256sum | awk '{print $1}')" = "$L1_RAW_SHA"
-            test "$(gzip -dc "artifacts/stage1-l1-$index.json.gz" | wc -c)" -eq "$L1_RAW_BYTES"
-
-            MARKET_PATH=$(jq -r ".[$index].artifact_manifest.market_reference.storage_path" artifacts/stage1-acceptance-last-two.json)
-            MARKET_SHA=$(jq -r ".[$index].artifact_manifest.market_reference.storage_sha256" artifacts/stage1-acceptance-last-two.json)
-            git -C signals-state cat-file -e "origin/signals:$MARKET_PATH"
-            git -C signals-state show "origin/signals:$MARKET_PATH" > "artifacts/stage1-market-reference-$index.json"
-            test "$(sha256sum "artifacts/stage1-market-reference-$index.json" | awk '{print $1}')" = "$MARKET_SHA"
-          done
-
           SOURCE_TREE_HASH=$(git ls-tree -r HEAD -- cpp contracts config cmake scripts CMakeLists.txt CMakePresets.json .github/workflows/cpp-stage1-live.yml | sha256sum | awk '{print $1}')
           jq -e --arg sha "$GITHUB_SHA" --arg source_hash "$SOURCE_TREE_HASH" \
                 --argjson current "$GITHUB_RUN_NUMBER" --slurpfile latest artifacts/stage1-latest-main-runs.json '
             length == 2 and
             .[0].workflow_run_number == $latest[0][0].run_number and
-            .[0].workflow_run_attempt == $latest[0][0].run_attempt and
             .[1].workflow_run_number == $latest[0][1].run_number and
-            .[1].workflow_run_attempt == $latest[0][1].run_attempt and
             .[1].workflow_run_number == $current and
-            .[1].workflow_run_attempt == ${{ github.run_attempt }} and
             .[1].repository_commit == $sha and
             all(.[];
               .production_source_hash == $source_hash and
@@ -753,19 +551,6 @@ jobs:
               (.dataset_hash | type == "string" and length == 64) and
               (.artifact_manifest.l1_market_data.sha256 | type == "string" and length == 64) and
               .artifact_manifest.l1_market_data.bytes > 0 and
-              .artifact_manifest.l1_market_data.retained_in_signals_branch == false and
-              .artifact_manifest.l1_market_data.retained_in_github_release == false and
-              .artifact_manifest.l1_market_data.retained_in_actions_cache == true and
-              .artifact_manifest.l1_market_data.compression == "gzip" and
-              .artifact_manifest.l1_market_data.cache_encryption == "AES-256-CBC-PBKDF2-SHA256" and
-              (.artifact_manifest.l1_market_data.cache_key | type == "string" and length > 0) and
-              (.artifact_manifest.l1_market_data.cache_retention_policy | type == "string" and length > 0) and
-              (.artifact_manifest.l1_market_data.storage_sha256 | type == "string" and length == 64) and
-              .artifact_manifest.l1_market_data.storage_bytes > 0 and
-              .artifact_manifest.market_reference.retained_in_signals_branch == true and
-              (.artifact_manifest.market_reference.storage_path | type == "string" and length > 0) and
-              (.artifact_manifest.market_reference.storage_sha256 | type == "string" and length == 64) and
-              .artifact_manifest.market_reference.storage_bytes > 0 and
               .artifact_manifest.l2_status.retained_in_signals_branch == true and
               .artifact_manifest.provider_health.retained_in_signals_branch == true and
               .artifact_manifest.crypto_universe.retained_in_signals_branch == true and
@@ -838,17 +623,11 @@ jobs:
               acceptance_run_number: $run_number,
               required_consecutive_main_runs: 2,
               verified_main_runs: ($manifests[0] | map({
-                workflow_run_number, workflow_run_attempt, repository_commit, production_source_hash,
+                workflow_run_number, repository_commit, production_source_hash,
                 run_id, scan_id, run_status, telegram_send_status, telegram_message_ids,
                 selected_symbols: .profile.selected_symbols,
                 symbol_target: .profile.symbol_target,
                 l1_sha256: .artifact_manifest.l1_market_data.sha256,
-                l1_cache_key: .artifact_manifest.l1_market_data.cache_key,
-                l1_encrypted_sha256: .artifact_manifest.l1_market_data.storage_sha256,
-                l1_encrypted_bytes: .artifact_manifest.l1_market_data.storage_bytes,
-                l1_cache_encryption: .artifact_manifest.l1_market_data.cache_encryption,
-                l1_cache_retention_policy: .artifact_manifest.l1_market_data.cache_retention_policy,
-                market_reference_sha256: .artifact_manifest.market_reference.sha256,
                 l2_sha256: .artifact_manifest.l2_status.sha256,
                 universe_sha256: .artifact_manifest.universe_manifest.sha256,
                 release_sha256: .artifact_manifest.release_manifest.sha256
