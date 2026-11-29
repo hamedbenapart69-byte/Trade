@@ -23,6 +23,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev
       - name: Configure C++20
         run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build provider probe and tests
