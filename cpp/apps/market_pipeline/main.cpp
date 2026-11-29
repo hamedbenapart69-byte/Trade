@@ -207,19 +207,35 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
                 throw std::runtime_error("owner_universe_manifest_duplicate_base:" + base);
         }
         const auto& freeze = universe_json.at("selection_freeze");
-        if (freeze.value("status", std::string{}) != "NOT_VERIFIED" ||
-            !freeze.contains("selection_timestamp_utc") || !freeze.at("selection_timestamp_utc").is_null() ||
-            !freeze.contains("selection_rules_version") || !freeze.at("selection_rules_version").is_null() ||
-            !freeze.contains("source_snapshot_hashes") || !freeze.at("source_snapshot_hashes").is_array() ||
-            !freeze.at("source_snapshot_hashes").empty() ||
-            !freeze.contains("exclusions") || !freeze.at("exclusions").is_array() ||
-            freeze.value("owner_approval_reference", std::string{}).empty())
+        const std::string freeze_status = freeze.value("status", std::string{});
+        const bool freeze_common_valid =
+            freeze.contains("selection_timestamp_utc") &&
+            freeze.contains("selection_rules_version") &&
+            freeze.contains("source_snapshot_hashes") &&
+            freeze.at("source_snapshot_hashes").is_array() &&
+            freeze.contains("exclusions") && freeze.at("exclusions").is_array() &&
+            !freeze.value("owner_approval_reference", std::string{}).empty();
+        const bool freeze_pending =
+            freeze_status == "NOT_VERIFIED" &&
+            freeze.at("selection_timestamp_utc").is_null() &&
+            freeze.at("selection_rules_version").is_null() &&
+            freeze.at("source_snapshot_hashes").empty() &&
+            freeze.at("exclusions").empty();
+        const bool freeze_accepted =
+            freeze_status == "FROZEN" &&
+            freeze.at("selection_timestamp_utc").is_string() &&
+            !freeze.at("selection_timestamp_utc").get<std::string>().empty() &&
+            freeze.at("selection_rules_version").is_string() &&
+            !freeze.at("selection_rules_version").get<std::string>().empty() &&
+            !freeze.at("source_snapshot_hashes").empty();
+        if (!freeze_common_valid || (!freeze_pending && !freeze_accepted))
             throw std::runtime_error("owner_universe_selection_freeze_metadata_invalid");
         if (required_symbols.size() != 9U || !required_symbols.contains("BTC"))
             throw std::runtime_error("owner_universe_manifest_not_exactly_nine_assets");
         const std::string universe_manifest_sha256 = cfss::sha256_hex(universe_manifest_input_raw);
 
-        const auto market_reference = cfss::okx::fetch_market_reference(universe_json.at("assets"));
+        const auto market_reference = cfss::okx::fetch_market_reference(
+            universe_json.at("assets"), freeze_status == "FROZEN");
         auto contract = cfss::okx::collect(symbols, years, std::nullopt,
                                             cached_market_data, required_symbols,
                                             universe_manifest_sha256,
