@@ -1,0 +1,40 @@
+name: V21.1 C++ Provider Federation Contract CI
+
+on:
+  push:
+    branches:
+      - v21.1/stage2-architecture-and-federation-v2
+    paths:
+      - "cpp/**"
+      - "contracts/**"
+      - "config/universe.json"
+      - ".github/workflows/cpp-provider-federation-ci.yml"
+  pull_request:
+    paths:
+      - "cpp/**"
+      - "contracts/**"
+      - "config/universe.json"
+      - ".github/workflows/cpp-provider-federation-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cpp-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install C++ build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libcurl4-openssl-dev nlohmann-json3-dev
+      - name: Configure
+        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build production L1/L2 and federation tests
+        run: |
+          cmake --build build --target market_pipeline cfss_unit_tests provider_federation_probe provider_federation_tests --parallel 2
+      - name: Run C++ contract tests
+        run: ctest --test-dir build -R "cfss_unit_tests|provider_federation_tests" --output-on-failure
