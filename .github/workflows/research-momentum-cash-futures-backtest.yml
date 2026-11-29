@@ -57,6 +57,11 @@ jobs:
           assert s["entry_confirmation"]["asset_trend_filter"] is False
           assert s["entry_confirmation"]["market_breadth_filter"] is False
           assert s["owner_acceptance_gate"]["status"] in {"PASS","FAIL"}
+          assert s["entire_period"]["drawdown_diagnostics"]["status"] == "COMPUTED"
+          assert isinstance(s["entire_period"]["asset_contribution_summary"], dict)
+          assert "BTC_ABOVE_SELECTED_MA" in s["entire_period"]["regime_segmentation"]
+          assert s["walk_forward"]["oos_drawdown_diagnostics"]["status"] == "COMPUTED"
+          assert isinstance(s["walk_forward"]["oos_asset_contribution_summary"], dict)
           assert s["owner_acceptance_gate"]["checks"].keys() == {
               "OOS_MAX_DRAWDOWN_LT_30_PERCENT",
               "OOS_PROFIT_FACTOR_GT_1_50",
@@ -73,6 +78,8 @@ jobs:
               assert wf["status"] == "COMPUTED", (name,wf)
               assert wf["oos_week_count"] > 0, (name,wf)
               assert item["owner_acceptance_gate"]["status"] in {"PASS","FAIL"}
+              assert wf["oos_drawdown_diagnostics"]["status"] == "COMPUTED"
+              assert isinstance(wf["oos_asset_contribution_summary"], dict)
           cutoff=date.fromisoformat(d["data"]["data_cutoff_utc"])
           age=(date.today()-cutoff).days
           print("OWNER_UNIVERSE", expected)
