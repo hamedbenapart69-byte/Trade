@@ -5,9 +5,9 @@ reported as UNAVAILABLE/BLOCKED; it is never replaced by a proxy without a label
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
-import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -52,6 +52,22 @@ def is_compatible_public_derivative(instrument: dict) -> bool:
 def market_federation_from_l1(l1: dict) -> dict:
     market_reference = l1.get("market_reference") or {}
     return market_reference.get("provider_federation") or l1.get("market_wide_provider_federation") or {}
+
+
+def apply_provider_eligibility(stats: list[dict], provider_policy: dict) -> int:
+    venues = provider_policy.get("futures_venues") or {}
+    eligible_count = 0
+    for item in stats:
+        provider_id = item.get("venue_provider_id")
+        policy = venues.get(provider_id) or {}
+        eligible = policy.get("production_eligible") is True
+        item["production_eligibility_status"] = "ELIGIBLE" if eligible else "BLOCKED"
+        item["production_eligibility_reason"] = (
+            "provider_policy_allows_production" if eligible
+            else policy.get("reason", "provider_policy_missing_or_not_production_eligible")
+        )
+        eligible_count += int(eligible)
+    return eligible_count
 
 
 def compute_asset_statistics(instrument: dict, as_of: datetime) -> dict:
@@ -110,10 +126,14 @@ def compute_asset_statistics(instrument: dict, as_of: datetime) -> dict:
     }
 
 
-def main(input_path: str, output_path: str) -> None:
+def main(input_path: str, output_path: str, provider_policy_path: str) -> None:
     source = Path(input_path)
     raw = source.read_bytes()
     l1 = json.loads(raw)
+    policy_path = Path(provider_policy_path)
+    if not policy_path.is_file():
+        raise SystemExit("provider_eligibility_policy_missing")
+    provider_policy = json.loads(policy_path.read_text(encoding="utf-8"))
     as_of = datetime.now(timezone.utc)
     instruments = l1.get("instruments") or []
     stats = [compute_asset_statistics(item, as_of) for item in instruments]
@@ -121,6 +141,9 @@ def main(input_path: str, output_path: str) -> None:
     actual_assets = set(stats_by_symbol)
     if actual_assets != EXPECTED_ASSETS or len(stats) != 9:
         raise SystemExit(f"candidate_universe_identity_mismatch:{sorted(actual_assets)}")
+
+    futures_provider_eligible_asset_count = apply_provider_eligibility(stats, provider_policy)
+    all_futures_providers_eligible = futures_provider_eligible_asset_count == len(EXPECTED_ASSETS)
 
     market = market_federation_from_l1(l1)
     provider_count = int(market.get("production_eligible_fresh_provider_count", 0))
@@ -180,7 +203,7 @@ def main(input_path: str, output_path: str) -> None:
         seed.get(symbol, {}).get("classification") == "TWO_SOURCE_IDENTITY_MATCHED"
         for symbol in EXPECTED_ASSETS
     )
-    data_quality = all_derivatives and all_ohlcv and all_funding_oi and all(
+    data_quality = all_derivatives and all_ohlcv and all_funding_oi and all_futures_providers_eligible and all(
         item["daily_return_observations"] >= 365 for item in stats
     )
 
@@ -245,7 +268,7 @@ def main(input_path: str, output_path: str) -> None:
         {
             "id": 12, "name": "data_quality_and_operational_reachability",
             "status": "PASS" if data_quality else "FAIL",
-            "evidence": "Real L1 instrument availability, OHLCV coverage, funding freshness, OI freshness and daily-return sample checks.",
+            "evidence": f"Real L1 instrument availability, OHLCV/funding/OI freshness, sample sufficiency and provider-policy eligibility; {futures_provider_eligible_asset_count}/9 active venue routes eligible.",
         },
         {
             "id": 13, "name": "statistical_sample_sufficiency",
@@ -291,10 +314,18 @@ def main(input_path: str, output_path: str) -> None:
         },
         "provider_evidence": {
             "fresh_license_eligible_provider_count": provider_count,
+            "futures_provider_eligible_asset_count": futures_provider_eligible_asset_count,
+            "futures_provider_policy_status": "PASS" if all_futures_providers_eligible else "BLOCKED",
             "two_source_matched_asset_count": matched_asset_count,
             "two_source_price_route_count": matched_price_route_count,
             "status": market.get("status"),
             "production_universe_status": market.get("production_universe_status"),
+        },
+        "provider_policy": {
+            "source": str(policy_path),
+            "sha256": hashlib.sha256(policy_path.read_bytes()).hexdigest(),
+            "mode": provider_policy.get("mode"),
+            "all_active_futures_routes_eligible": all_futures_providers_eligible,
         },
         "liquidity_note": {
             "perpetual_turnover_threshold_usd": LIQUIDITY_THRESHOLD_USD,
@@ -318,6 +349,9 @@ def main(input_path: str, output_path: str) -> None:
 
 
 if __name__ == "__main__":
-    source_path = sys.argv[1] if len(sys.argv) > 1 else "artifacts/l1-market-data.v1.json"
-    destination_path = sys.argv[2] if len(sys.argv) > 2 else "artifacts/universe-screen.v1.json"
-    main(source_path, destination_path)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("input", nargs="?", default="artifacts/l1-market-data.v1.json")
+    parser.add_argument("output", nargs="?", default="artifacts/universe-screen.v1.json")
+    parser.add_argument("--provider-policy", default="config/provider-policy.v1.json")
+    args = parser.parse_args()
+    main(args.input, args.output, args.provider_policy)
