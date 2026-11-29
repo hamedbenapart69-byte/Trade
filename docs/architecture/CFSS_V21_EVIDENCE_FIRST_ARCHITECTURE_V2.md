@@ -74,9 +74,9 @@ Adapters are grouped by data domain, not by a universal source priority.
 - These records cannot substitute for perpetual funding, perpetual OI or executable order-book depth.
 
 **Class E — Historical archives**
-- Binance Vision and other official archives.
 - Archive provenance includes publisher, market type, instrument, interval, range, checksum, completeness, retrieval time and license.
-- Historical archive success does not prove live endpoint availability.
+- Binance Vision's official dataset terms updated 2026-08-26 limit permitted use to personal non-production research/backtesting. It is therefore RESEARCH_ONLY and is not a production signal input, production fallback, or production strategy-validation source. Results derived from it cannot be promoted into production without independent validation on production-eligible data. See the official [Binance Public Data terms](https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md).
+- Historical archive success does not prove live endpoint availability or production-use permission.
 
 Each adapter has a bounded request budget, timeout, retry policy, pagination contract, rate-limit handling, schema validation, timestamp validation, circuit breaker, deterministic fixtures and live diagnostics. A missing optional key produces SKIPPED/UNAVAILABLE, never a fabricated response.
 
@@ -285,19 +285,30 @@ No token or API key is emitted in logs, artifacts or messages.
 - Python remains research/auxiliary only.
 - No Cloudflare Pages, web app, email fallback or trading account integration in the production product.
 
-### 3.2 Artifact storage
+### 3.2 Artifact storage and public-repository boundary
 
-GitHub is the current zero-cost execution and evidence surface, not a high-volume database.
+**Verified repository fact:** `hamedbenapart69-byte/Trade` is PUBLIC. The signals branch is therefore public as well. It is not private storage.
 
-Persist compact, versioned outputs to the dedicated signals branch:
-- signals.json / history.csv;
-- coverage.json / provider_health.json;
-- system_status.json;
-- universe_manifest.json;
-- run_manifest.json / release_manifest.json;
-- outbox and lifecycle event records.
+The public repository may contain:
+- source code, schemas and non-secret configuration;
+- run/build/config hashes and source URLs;
+- aggregate coverage and provider-health counts;
+- non-actionable C10 status rows;
+- redacted performance summaries and test evidence.
 
-Do not commit a complete two-year market dataset on every four-hour run. Store immutable archive hashes and fetchable archive identities; persist incremental canonical observations in bounded daily partitions where retention is justified. Keep workflow artifacts for short-lived diagnostics only. Add a storage-budget test and fail before a runaway commit. No paid object storage or hidden trial.
+The public repository must not contain:
+- raw provider payloads or full L1 market snapshots;
+- API keys, tokens, private Telegram identifiers or secrets;
+- actionable signal direction, entry, stop, targets, confidence, hypothesis or falsification details;
+- private trade/outcome records or raw market datasets whose terms prohibit redistribution.
+
+The full actionable signal payload is delivered through private Telegram only. Before any branch write, a redaction stage must replace actionable states with `PRIVATE_TELEGRAM_ONLY` and remove all price/level/strategy-detail fields. The original in-memory L2 artifact is consumed by Telegram delivery before public redaction; it is not committed.
+
+The `signals` branch currently contains legacy files. `cpp_runtime/legacy-quarantine-manifest.v1.json` marks superseded LRT/NMT/LFS/NSS and other pre-V21 artifacts as preserved-for-audit and forbidden as V21 production inputs. Existing files were not deleted or rewritten.
+
+GitHub Actions cache is a rolling cache, not durable two-year storage. The current L1 JSON is about 83 MB and is intentionally not committed. Persist only compact, redacted run evidence, source identities, timestamps, checksums and derived coverage metrics. Re-fetch historical data only from sources whose terms permit the intended use. If exact long-term replay of non-redistributable live data becomes mandatory, a separate private storage surface is required and must be approved before provisioning; do not place those bytes in this public repository.
+
+No paid object storage, hidden trial or public raw-data release asset is permitted.
 
 ### 3.3 Reproducibility
 
@@ -359,7 +370,7 @@ No downstream strategy can use market-wide spot references as a substitute for p
 Verified:
 - Stage 1 acceptance artifact on signals branch: \`cpp_runtime/stage1-acceptance-649-attempt-1.json\`; status PASS; accepted main commit \`2fb7b1cb0b1acad6f1590104c040f1304ce5faca\`; two verified main runs #648 and #649; both Telegram deliveries confirmed (message IDs 122 and 123); both data statuses were DATA_DEGRADED; strategy engines empty and signals disabled.
 - Market-wide provider discovery probe: only CoinPaprika returned a fresh parsed response; CMC and Coinranking keys were absent; CoinGecko was disabled; zero of nine assets had a two-provider match. Status PROVIDER_DISCOVERY_PARTIAL.
-- Binance Vision AVAXUSDT USD-M 1h archive probe: 52/52 monthly archives checksum-verified, 17,520/17,520 hourly bars, 100% coverage, zero missing/duplicate bars. This is one-asset historical evidence, not nine-asset production acceptance.
+- Binance Vision AVAXUSDT USD-M 1h archive probe: 52/52 monthly archives checksum-verified, 17,520/17,520 hourly bars, 100% coverage, zero missing/duplicate bars. This is one-asset RESEARCH_ONLY evidence, not a production input or fallback because the current official dataset terms limit use to personal non-production research.
 - OKX AVAXUSDT perpetual probe: 800 OI rows covering 33.2917 days and 100 funding rows covering 33 days; both marked PASS in the probe. The two-year OKX candle request had 100% row coverage but latest age 1,106 minutes and was marked PARTIAL due staleness. These are AVAX-only observations, not a complete nine-asset federation.
 
 Not proven:
@@ -368,6 +379,7 @@ Not proven:
 - Full field-level live fallback for every critical field.
 - Stage 2 end-to-end acceptance.
 - Any strategy edge, calibration or profitability.
+- Exact long-term replay of live OKX OI/funding observations after their public API retention window; the current public repo cannot store raw restricted data.
 
 ## 8. Architecture acceptance
 
@@ -383,3 +395,14 @@ The architecture is accepted for implementation only when:
 - all stage gates and security boundaries remain intact.
 
 **Current design status:** DOCUMENTED / NOT YET IMPLEMENTED AS A COMPLETE V2 PIPELINE.
+
+## 9. Public-output privacy gate
+
+Before the first actionable strategy is enabled:
+1. Implement a deterministic public-artifact redactor.
+2. Prove with tests that no non-null `entry`, `stop`, `target`, `trigger_price`, `take_profit`, `stop_loss`, `confidence`, `hypothesis`, `falsification` or direction field is committed to the public signals branch.
+3. Preserve the full signal payload only in the private Telegram delivery path and ephemeral runner memory.
+4. Store only signal IDs/hashes and redacted outcome summaries in public history.
+5. Keep all pre-V21 files quarantined; no wildcard loading of legacy artifacts.
+
+This is a release gate, not a claim that the redactor is already implemented.
