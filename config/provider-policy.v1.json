@@ -13,8 +13,11 @@
       "data_redistribution": "PROHIBITED",
       "expected_calls_per_4h_run": 1,
       "operational_status": "LIVE_TESTED_HTTP_200",
-      "production_eligibility": "CONDITIONAL_PERSONAL_INTERNAL_USE",
-      "jurisdiction_status": "No explicit country exclusion was found in the API documentation reviewed; personal-use restriction applies and applicable-law compliance remains required."
+      "production_eligibility": "PERSONAL_USE_ONLY_OWNER_PRIVATE_OUTPUT_NO_RAW_DATA_REDISTRIBUTION",
+      "jurisdiction_status": "No explicit country exclusion was found in the API documentation reviewed; personal-use restriction applies and applicable-law compliance remains required.",
+      "output_audience": "OWNER_ONLY_PRIVATE_TELEGRAM",
+      "attribution_required": "Powered by CoinPaprika",
+      "redistribution": "NOT_PERMITTED"
     },
     "coinranking": {
       "enabled": true,
@@ -32,7 +35,12 @@
       "free_plan_positioning": "Official Free plan: 5,000 calls/month, 5 requests/second, one API key, up to 100 results/request, one year of price history, no credit card. Free key is required for reliable use; account eligibility remains unverified until key issuance.",
       "official_pricing_source": "https://coinranking.com/api/pricing",
       "official_terms_source": "https://support.coinranking.com/article/131-api-terms-conditions",
-      "expected_monthly_calls_at_four_hour_cron": 1800
+      "expected_monthly_calls_at_four_hour_cron": 1800,
+      "max_attempts_per_request": 2,
+      "worst_case_calls_per_scan": 20,
+      "worst_case_monthly_calls_31d": 3720,
+      "remaining_free_monthly_headroom": 1280,
+      "quota_budget_status": "WITHIN_FREE_TIER_WITH_TWO_ATTEMPTS_PER_REQUEST"
     },
     "coinmarketcap": {
       "enabled": true,
@@ -95,5 +103,5 @@
   "operational_rule": "Production acceptance requires at least two independent, fresh, license-eligible providers with exact identity matches for all nine candidate assets. Any pair among CoinMarketCap Free Basic, Coinranking Free, and CoinPaprika Personal may qualify. Keyless CMC and CoinGecko do not count.",
   "jurisdiction_handling": "Do not store the owner's residence in public repository configuration. Evaluate provider-published eligibility and applicable-law restrictions separately from backend network reachability; an HTTP 200 is not contractual authorization.",
   "market_wide_provider_gate_status": "BLOCKED_ONE_QUALIFIED_PROVIDER_ONLY",
-  "market_wide_provider_gate_evidence": "Latest live probe: CoinPaprika is the only fresh license-eligible provider; CoinMarketCap and CoinRanking API keys are not configured; CoinGecko, CoinCap and CoinLore are disabled or unqualified under their published terms."
+  "market_wide_provider_gate_evidence": "Latest live probe: CoinPaprika is the only fresh provider; CoinMarketCap and CoinRanking keys are not configured; CoinGecko, CoinCap and CoinLore are disabled or unqualified under their published terms. Coinranking's retry budget is now capped at 3,720 requests per 31-day month against the published 5,000-call free quota."
 }
