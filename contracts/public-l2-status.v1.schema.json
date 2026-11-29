@@ -70,10 +70,6 @@
           },
           "state": {
             "enum": [
-              "BUY_NOW",
-              "SELL_NOW",
-              "CONDITIONAL_BUY",
-              "CONDITIONAL_SELL",
               "WATCHLIST",
               "NO_QUALIFIED_SETUP",
               "MARKET_DATA_DEGRADED",
