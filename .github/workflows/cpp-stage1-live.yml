@@ -426,7 +426,9 @@ jobs:
           ASSET_COUNT=$(jq --arg name "$L1_ASSET_NAME" '[.assets[] | select(.name == $name and .state == "uploaded")] | length' artifacts/l1-release-metadata.json)
           test "$ASSET_COUNT" -eq 1
           ASSET_SIZE=$(jq --arg name "$L1_ASSET_NAME" -r '.assets[] | select(.name == $name) | .size' artifacts/l1-release-metadata.json)
+          ASSET_URL=$(jq --arg name "$L1_ASSET_NAME" -r '.assets[] | select(.name == $name) | .browser_download_url' artifacts/l1-release-metadata.json)
           test "$ASSET_SIZE" -eq "$L1_STORED_BYTES"
+          test -n "$ASSET_URL"
 
           MARKET_REFERENCE_PATH="cpp_runtime/market-reference-$RUN_ID.json"
           MARKET_REFERENCE_SHA=$(sha256sum artifacts/market_reference.v1.json | awk '{print $1}')
@@ -434,6 +436,7 @@ jobs:
 
           jq --arg release_tag "$L1_RELEASE_TAG" \
              --arg asset_name "$L1_ASSET_NAME" \
+             --arg asset_url "$ASSET_URL" \
              --arg l1_sha "$L1_STORED_SHA" \
              --argjson l1_bytes "$L1_STORED_BYTES" \
              --arg market_path "$MARKET_REFERENCE_PATH" \
@@ -444,6 +447,7 @@ jobs:
             .artifact_manifest.l1_market_data.compression = "gzip" |
             .artifact_manifest.l1_market_data.release_tag = $release_tag |
             .artifact_manifest.l1_market_data.asset_name = $asset_name |
+            .artifact_manifest.l1_market_data.asset_url = $asset_url |
             .artifact_manifest.l1_market_data.storage_sha256 = $l1_sha |
             .artifact_manifest.l1_market_data.storage_bytes = $l1_bytes |
             .artifact_manifest.market_reference.storage_path = $market_path |
@@ -678,6 +682,7 @@ jobs:
               .artifact_manifest.l1_market_data.compression == "gzip" and
               (.artifact_manifest.l1_market_data.release_tag | type == "string" and length > 0) and
               (.artifact_manifest.l1_market_data.asset_name | type == "string" and length > 0) and
+              (.artifact_manifest.l1_market_data.asset_url | type == "string" and startswith("https://")) and
               (.artifact_manifest.l1_market_data.storage_sha256 | type == "string" and length == 64) and
               .artifact_manifest.l1_market_data.storage_bytes > 0 and
               .artifact_manifest.market_reference.retained_in_signals_branch == true and
@@ -761,6 +766,12 @@ jobs:
                 selected_symbols: .profile.selected_symbols,
                 symbol_target: .profile.symbol_target,
                 l1_sha256: .artifact_manifest.l1_market_data.sha256,
+                l1_release_tag: .artifact_manifest.l1_market_data.release_tag,
+                l1_asset_name: .artifact_manifest.l1_market_data.asset_name,
+                l1_asset_url: .artifact_manifest.l1_market_data.asset_url,
+                l1_storage_sha256: .artifact_manifest.l1_market_data.storage_sha256,
+                l1_storage_bytes: .artifact_manifest.l1_market_data.storage_bytes,
+                market_reference_sha256: .artifact_manifest.market_reference.sha256,
                 l2_sha256: .artifact_manifest.l2_status.sha256,
                 universe_sha256: .artifact_manifest.universe_manifest.sha256,
                 release_sha256: .artifact_manifest.release_manifest.sha256
