@@ -1,0 +1,97 @@
+name: Research - Owner Universe USD-M Futures Backtest
+
+on:
+  push:
+    branches:
+      - phase4/strategy-validation-v1
+    paths:
+      - "research/momentum_cash_futures_backtest.py"
+      - "research/momentum_cash_backtest.py"
+      - "research/requirements.txt"
+      - "tests/test_momentum_cash_backtest.py"
+      - "tests/test_momentum_cash_futures_backtest.py"
+      - ".github/workflows/research-momentum-cash-futures-backtest.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: owner-universe-futures-research-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  futures-backtest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: research/requirements.txt
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check -r research/requirements.txt
+      - name: Run deterministic unit and methodology tests
+        run: python -m pytest -q tests/test_momentum_cash_backtest.py tests/test_momentum_cash_futures_backtest.py
+      - name: Run owner-universe USD-M perpetual backtest
+        run: python research/momentum_cash_futures_backtest.py
+      - name: Validate OOS evidence and owner acceptance thresholds
+        run: |
+          python - <<'PY'
+          import json
+          from datetime import date
+          d=json.load(open("artifacts/momentum_cash_futures_results.json", encoding="utf-8"))
+          expected=["ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT","DOGEUSDT","ADAUSDT","LINKUSDT","AVAXUSDT"]
+          assert d["research_status"] == "EXPLORATORY_NOT_APPROVED_FOR_TRADING"
+          assert d["data"]["market"] == "USD_M_PERPETUAL"
+          assert d["data"]["fixed_tradable_assets"] == expected
+          assert d["data"]["archive_integrity"] == "SHA256_CHECKSUM_VERIFIED_FOR_EVERY_DOWNLOADED_MONTHLY_ARCHIVE"
+          s=d["strategy"]
+          assert s["primary_version"] == "V1_CORE_BTC_REGIME_CROSS_SECTIONAL_TOP2"
+          assert s["primary_variant"] == "BTC_MA50"
+          assert s["entry_confirmation"]["maximum_positions"] == 2
+          assert s["entry_confirmation"]["asset_trend_filter"] is False
+          assert s["entry_confirmation"]["market_breadth_filter"] is False
+          assert s["owner_acceptance_gate"]["status"] in {"PASS","FAIL"}
+          assert s["owner_acceptance_gate"]["checks"].keys() == {
+              "OOS_MAX_DRAWDOWN_LT_30_PERCENT",
+              "OOS_PROFIT_FACTOR_GT_1_50",
+              "CSCV_PBO_LT_0_40",
+          }
+          pbo=s["walk_forward"]["pbo"]
+          assert pbo["status"] == "COMPUTED", pbo
+          assert pbo["split_count"] == 70, pbo
+          assert len(pbo["weekly_return_matrix"]) >= 32
+          ma=s["ma_variant_oos_comparison"]
+          assert set(ma) == {"BTC_MA40","BTC_MA50","BTC_MA60"}
+          for name,item in ma.items():
+              wf=item["walk_forward"]
+              assert wf["status"] == "COMPUTED", (name,wf)
+              assert wf["oos_week_count"] > 0, (name,wf)
+              assert item["owner_acceptance_gate"]["status"] in {"PASS","FAIL"}
+          cutoff=date.fromisoformat(d["data"]["data_cutoff_utc"])
+          age=(date.today()-cutoff).days
+          print("OWNER_UNIVERSE", expected)
+          print("PRIMARY", s["primary_version"], s["primary_variant"])
+          print("DATA_CUTOFF", cutoff.isoformat(), "AGE_DAYS", age,
+                "FRESHNESS", "FRESH" if age <= 3 else "STALE")
+          print("OWNER_GATE", json.dumps(s["owner_acceptance_gate"], sort_keys=True))
+          for name,item in ma.items():
+              m=item["walk_forward"]["oos_metrics"]
+              print(name, "OOS_DD",m.get("max_drawdown"),
+                    "OOS_PF",m.get("profit_factor"),
+                    "PBO",item["walk_forward"]["pbo"].get("value"),
+                    "OWNER_GATE",item["owner_acceptance_gate"]["status"])
+          PY
+      - name: Upload full OOS, PBO and year-by-year evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner-universe-usdm-futures-backtest
+          path: artifacts/momentum_cash_futures_results.json
+          if-no-files-found: warn
+          retention-days: 30
