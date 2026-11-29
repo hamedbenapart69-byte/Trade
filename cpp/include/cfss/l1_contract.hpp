@@ -62,6 +62,8 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
         throw std::invalid_argument("crypto_universe_contract_missing");
     {
         const auto& crypto_universe = contract.at("crypto_universe");
+        const std::string universe_freeze_status =
+            crypto_universe.value("selection_freeze_status", std::string{});
         if (!crypto_universe.is_object() ||
             crypto_universe.value("artifact_type", std::string{}) != "cfss_crypto_universe_v1" ||
             crypto_universe.value("status", std::string{}) != "OWNER_MANIFEST_VERIFIED" ||
@@ -70,7 +72,7 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             crypto_universe.value("freshness_status", std::string{}) != "OWNER_CONFIG" ||
             crypto_universe.value("manifest_path", std::string{}) != "config/universe.json" ||
             crypto_universe.value("manifest_sha256", std::string{}).size() != 64U ||
-            crypto_universe.value("selection_freeze_status", std::string{}) != "NOT_VERIFIED" ||
+            (universe_freeze_status != "NOT_VERIFIED" && universe_freeze_status != "FROZEN") ||
             !crypto_universe.contains("manifest_loaded_at_ms") ||
             !crypto_universe.at("manifest_loaded_at_ms").is_number_integer() ||
             !crypto_universe.contains("symbols") || !crypto_universe.at("symbols").is_array() ||
@@ -79,7 +81,7 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             !crypto_universe.contains("assets") || !crypto_universe.at("assets").is_array() ||
             crypto_universe.at("assets").size() != 9U ||
             !crypto_universe.contains("selection_freeze") || !crypto_universe.at("selection_freeze").is_object() ||
-            crypto_universe.at("selection_freeze").value("status", std::string{}) != "NOT_VERIFIED")
+            crypto_universe.at("selection_freeze").value("status", std::string{}) != universe_freeze_status)
             throw std::invalid_argument("owner_production_universe_manifest_invalid");
         for (const auto& symbol : crypto_universe.at("symbols")) {
             if (!symbol.is_string() || symbol.get<std::string>().empty() ||
