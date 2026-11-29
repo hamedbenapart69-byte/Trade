@@ -405,4 +405,4 @@ Before the first actionable strategy is enabled:
 4. Store only signal IDs/hashes and redacted outcome summaries in public history.
 5. Keep all pre-V21 files quarantined; no wildcard loading of legacy artifacts.
 
-This is a release gate, not a claim that the redactor is already implemented.
+A deterministic redactor now exists at `research/redact_public_artifacts.py`, with unit tests and strict public L2/signals/index schemas. The Stage1 workflow on this development branch invokes it after private Telegram delivery and before writing to the public signals branch, then verifies the persisted projection. This is not yet a production claim: it must pass branch CI and a complete Stage1 run after the change is merged.
