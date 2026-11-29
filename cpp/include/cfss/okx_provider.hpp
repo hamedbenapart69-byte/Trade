@@ -1379,7 +1379,8 @@ inline bool valid_cache_entry(const json& cache_entries, const json& instrument,
 inline json make_market_cache_snapshot(const std::optional<json>& old_cache,
                                        const json& refreshed_instruments,
                                        std::int64_t window_start_ms,
-                                       std::int64_t window_end_ms) {
+                                       std::int64_t window_end_ms,
+                                       const std::string& primary_provider_id = "okx") {
     std::map<std::string, json> by_instrument;
     json cache_entries = json::object();
     if (old_cache && old_cache->is_object() && old_cache->contains("instruments") &&
@@ -1411,9 +1412,9 @@ inline json make_market_cache_snapshot(const std::optional<json>& old_cache,
     return {
         {"schema_version", "1.0.0"},
         {"cache_contract_version", "1.0.0"},
-        {"provider", {{"primary_provider_id", "okx"}}},
+        {"provider", {{"primary_provider_id", primary_provider_id}}},
         {"cache_policy", {
-            {"venue", "OKX"},
+            {"venue", primary_provider_id == "okx" ? "OKX" : "NONE_POLICY_BLOCKED"},
             {"market_type", "LINEAR_PERPETUAL"},
             {"timeframes", {{"candles", "1H"}, {"funding", "8H"}, {"open_interest", "1H"}}},
             {"window_policy", "ROLLING_2Y_OHLCV_30D_DERIVATIVES"},
@@ -1426,7 +1427,7 @@ inline json make_market_cache_snapshot(const std::optional<json>& old_cache,
 
 inline json collect(int symbol_count, int years,
                        const std::optional<json>& cached_crypto_universe = std::nullopt,
-                       const std::optional<json>& cached_market_data = std::nullopt,
+                       const std::optional<json>& effective_cached_market_data = std::nullopt,
                        const std::set<std::string>& required_symbols = {},
                        const std::string& universe_manifest_sha256 = {},
                        const std::string& canonical_id_namespace = {},
@@ -1442,9 +1443,38 @@ inline json collect(int symbol_count, int years,
     const auto acquired_text = utc_iso(acquired_ms);
     (void)cached_crypto_universe; // Legacy CoinPaprika cache is deliberately not used by V21.1 production.
     const auto crypto_universe = load_crypto_universe(required_symbols, universe_manifest_sha256, canonical_id_namespace, canonical_assets, selection_freeze);
+    const auto provider_is_production_eligible = [&](const std::string& provider_id) {
+        if (!market_reference.is_object() ||
+            !market_reference.contains("futures_venue_eligibility") ||
+            !market_reference.at("futures_venue_eligibility").is_array()) return false;
+        for (const auto& policy : market_reference.at("futures_venue_eligibility")) {
+            if (policy.is_object() && policy.value("provider_id", std::string{}) == provider_id)
+                return policy.value("production_eligible", false);
+        }
+        return false;
+    };
+    const bool allow_okx = provider_is_production_eligible("okx");
+    const bool allow_kucoin = provider_is_production_eligible("kucoin");
+    const auto effective_cached_market_data = allow_okx ? cached_market_data : std::optional<json>{};
     std::size_t eligible_count = 0U, declared_count = 0U, excluded_non_crypto_count = 0U;
-    const auto selected = discover(symbol_count, crypto_universe.symbols, required_symbols,
-                                    &eligible_count, &declared_count, &excluded_non_crypto_count);
+    auto selected = discover(symbol_count, crypto_universe.symbols, required_symbols,
+                             &eligible_count, &declared_count, &excluded_non_crypto_count,
+                             allow_okx, allow_kucoin);
+    if (selected.empty()) {
+        declared_count = crypto_universe.symbols.size();
+        eligible_count = 0U;
+        for (const auto& base : crypto_universe.symbols) {
+            Instrument unavailable{};
+            unavailable.id = base + "-USDT-PERPETUAL";
+            unavailable.base = base;
+            unavailable.provider_id = "unavailable";
+            unavailable.provider_symbol = "UNAVAILABLE";
+            unavailable.contract_size = 1.0;
+            unavailable.contract_multiplier = 1.0;
+            unavailable.contract_value_currency = base;
+            selected.push_back(std::move(unavailable));
+        }
+    }
     const bool discovery_fallback_used = !selected.empty() && selected.front().provider_id != "okx";
     bool fallback_used_any = discovery_fallback_used;
     std::set<std::string> fallback_provider_ids;
@@ -1459,12 +1489,12 @@ inline json collect(int symbol_count, int years,
         std::string active_provider = item.provider_id;
         std::string provider_instrument_id = item.provider_symbol.empty() ? item.id : item.provider_symbol;
         std::string primary_provider_error;
-        bool item_fallback_used = item.provider_id != "okx";
+        bool item_fallback_used = item.provider_id != "okx" && item.provider_id != "unavailable";
         const json* cached_instrument = nullptr;
-        if (item.provider_id == "okx" && cached_market_data && cached_market_data->is_object() &&
-            cached_market_data->contains("instruments") &&
-            cached_market_data->at("instruments").is_array()) {
-            for (const auto& cached_item : cached_market_data->at("instruments")) {
+        if (item.provider_id == "okx" && effective_cached_market_data && effective_cached_market_data->is_object() &&
+            effective_cached_market_data->contains("instruments") &&
+            effective_cached_market_data->at("instruments").is_array()) {
+            for (const auto& cached_item : effective_cached_market_data->at("instruments")) {
                 if (cached_item.value("instrument_id", std::string{}) == item.id) {
                     cached_instrument = &cached_item;
                     break;
@@ -1472,9 +1502,9 @@ inline json collect(int symbol_count, int years,
             }
         }
         if (cached_instrument) {
-            const bool has_entries = cached_market_data && cached_market_data->contains("cache_entries") &&
-                cached_market_data->at("cache_entries").is_object();
-            if (!has_entries || !valid_cache_entry(cached_market_data->at("cache_entries"),
+            const bool has_entries = effective_cached_market_data && effective_cached_market_data->contains("cache_entries") &&
+                effective_cached_market_data->at("cache_entries").is_object();
+            if (!has_entries || !valid_cache_entry(effective_cached_market_data->at("cache_entries"),
                     *cached_instrument, item.id, start_ms, end_ms))
                 cached_instrument = nullptr;
         }
@@ -1723,8 +1753,8 @@ inline json collect(int symbol_count, int years,
                   << " errors=" << errors.size() << std::endl;
         if (market_cache_path &&
             (instrument_index % 25U == 0U || instrument_index == selected.size())) {
-            const auto snapshot = make_market_cache_snapshot(cached_market_data, instruments,
-                                                          start_ms, end_ms);
+            const auto snapshot = make_market_cache_snapshot(effective_cached_market_data, instruments,
+                                                          start_ms, end_ms, allow_okx ? "okx" : "none");
             cfss::write_file_atomic(*market_cache_path, snapshot.dump(2) + "\n", false);
             std::cout << "L1_CACHE_CHECKPOINT instruments="
                       << snapshot.at("instruments").size() << std::endl;
@@ -1740,7 +1770,7 @@ inline json collect(int symbol_count, int years,
         selected_ids.push_back(item.id);
         scan_material += item.id + ":" + item.provider_id + ":" + item.provider_symbol + ";";
     }
-    const std::string run_id = "okx-cpp-" + std::to_string(acquired_ms);
+    const std::string run_id = "futures-cpp-" + std::to_string(acquired_ms);
     const char* workflow_run_id_env = std::getenv("GITHUB_RUN_ID");
     const char* workflow_run_attempt_env = std::getenv("GITHUB_RUN_ATTEMPT");
     const std::string scan_id = make_scan_id(
@@ -1755,8 +1785,10 @@ inline json collect(int symbol_count, int years,
                       {"source_commit", commit ? json(commit) : json(nullptr)}}},
         {"acquired_at_utc", acquired_text},
         {"window", {{"timeframe", "1h"}, {"start_ms", start_ms}, {"end_ms", end_ms}}},
-        {"provider", {{"primary_provider_id", "okx"},
-                      {"display_name", "OKX primary with KuCoin public fallback"},
+        {"provider", {{"primary_provider_id", allow_okx ? "okx" : (allow_kucoin ? "kucoin" : "none")},
+                      {"display_name", allow_okx ? "OKX primary" :
+                          (allow_kucoin ? "KuCoin policy-approved fallback" : "No production-eligible futures provider; policy blocked")},
+                      {"provider_policy_status", (allow_okx || allow_kucoin) ? "ELIGIBLE_PROVIDER_AVAILABLE" : "NO_PRODUCTION_ELIGIBLE_FUTURES_PROVIDER"},
                       {"fallback_used", fallback_used_any},
                       {"fallback_provider_ids", json(std::vector<std::string>(fallback_provider_ids.begin(), fallback_provider_ids.end()))}}},
         {"provider_health", provider_health}, {"fear_greed", fear_greed},
