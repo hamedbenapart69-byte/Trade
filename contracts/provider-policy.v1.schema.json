@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CFSS Provider Eligibility Policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "document_version",
+    "mode",
+    "zero_cost_only",
+    "providers",
+    "operational_rule",
+    "futures_venues",
+    "derivatives_aggregators",
+    "global_eligibility_rule"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "document_version": {
+      "const": "V21.1"
+    },
+    "mode": {
+      "const": "PRIVATE_PERSONAL_USE"
+    },
+    "zero_cost_only": {
+      "const": true
+    },
+    "providers": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "operational_rule": {
+      "type": "string",
+      "minLength": 1
+    },
+    "futures_venues": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "role",
+          "network_status",
+          "terms_eligibility",
+          "iran_eligibility",
+          "production_eligible",
+          "operational_mode",
+          "reason",
+          "official_source"
+        ],
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "network_status": {
+            "type": "string"
+          },
+          "terms_eligibility": {
+            "type": "string"
+          },
+          "iran_eligibility": {
+            "type": "string"
+          },
+          "production_eligible": {
+            "type": "boolean"
+          },
+          "operational_mode": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "official_source": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      }
+    },
+    "derivatives_aggregators": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "role",
+          "license_status",
+          "iran_eligibility",
+          "production_eligible",
+          "operational_mode",
+          "reason"
+        ],
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "license_status": {
+            "type": "string"
+          },
+          "iran_eligibility": {
+            "type": "string"
+          },
+          "production_eligible": {
+            "type": "boolean"
+          },
+          "operational_mode": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "global_eligibility_rule": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
