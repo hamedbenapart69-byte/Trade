@@ -51,11 +51,14 @@ jobs:
           assert d["data"]["fixed_tradable_assets"] == expected
           assert d["data"]["archive_integrity"] == "SHA256_CHECKSUM_VERIFIED_FOR_EVERY_DOWNLOADED_MONTHLY_ARCHIVE"
           s=d["strategy"]
-          assert s["primary_version"] == "V1_CORE_BTC_REGIME_CROSS_SECTIONAL_TOP2"
+          assert s["primary_version"] in {"V1_OWNER_FORMULA_CROSS_SECTIONAL_TOP2","V2_RELATIVE_STRENGTH_20D_VS_BTC"}
           assert s["primary_variant"] == "BTC_MA50"
+          assert s["active_version"] in {"NONE","V1_OWNER_FORMULA_CROSS_SECTIONAL_TOP2","V2_RELATIVE_STRENGTH_20D_VS_BTC"}
           assert s["entry_confirmation"]["maximum_positions"] == 2
           assert s["entry_confirmation"]["asset_trend_filter"] is False
           assert s["entry_confirmation"]["market_breadth_filter"] is False
+          assert isinstance(s["entry_confirmation"]["relative_strength_filter"], bool)
+          assert s["v3_status"] == "NOT_BUILT_WAITING_FOR_V2_RESULT"
           audit=d["methodology"]["lookahead_audit"]
           assert audit["decision_schedule_utc"] == "Saturday 00:00"
           assert audit["signal_date_rule"] == "Trade Monday minus 3 calendar days"
@@ -73,13 +76,29 @@ jobs:
               "OOS_MAX_DRAWDOWN_LT_30_PERCENT",
               "OOS_PROFIT_FACTOR_GT_1_50",
               "CSCV_PBO_LT_0_40",
+              "OOS_WIN_RATE_GT_50_PERCENT",
+              "OOS_SHARPE_GE_1_20",
+              "DSR_Z_GT_1_00",
           }
           pbo=s["walk_forward"]["pbo"]
           assert pbo["status"] == "COMPUTED", pbo
           assert pbo["split_count"] == 70, pbo
+          assert pbo["variant_count"] == 15, pbo
           assert len(pbo["weekly_return_matrix"]) >= 32
+          dsr=s["walk_forward"]["dsr_z"]
+          assert dsr["status"] == "COMPUTED", dsr
+          assert dsr["trial_count"] == 15, dsr
+          assert dsr["method"].startswith("Deflated Sharpe Ratio")
           ma=s["ma_variant_oos_comparison"]
           assert set(ma) == {"BTC_MA40","BTC_MA50","BTC_MA60"}
+          assert set(s["v1_variant_comparison"]) == {"BTC_MA40","BTC_MA50","BTC_MA60"}
+          assert set(s["v2_variant_comparison"]) == {"BTC_MA40","BTC_MA50","BTC_MA60"}
+          assert s["v3_variant_comparison"]["status"] == "NOT_BUILT"
+          assert s["pbo_family"]["variant_count"] == 15
+          assert s["research_trial_count"] == 15
+          assert s["data"]["production_use"] == "NOT_ELIGIBLE"
+          assert s["data"]["archive_license"].startswith("CC BY-NC-SA 4.0")
+          assert s["methodology"]["anti_recycling_assessment"]["status"] == "OWNER_DIRECTED_RESEARCH_CHALLENGER_REQUIRES_INDEPENDENT_VALIDATION"
           for name,item in ma.items():
               wf=item["walk_forward"]
               assert wf["status"] == "COMPUTED", (name,wf)
