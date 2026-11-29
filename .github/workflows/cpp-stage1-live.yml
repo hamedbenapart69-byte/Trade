@@ -42,7 +42,7 @@ permissions:
 concurrency:
   # PR validation is isolated from the production writer. All main-branch
   # push/schedule/dispatch runs still share one serialized production group.
-  group: cpp-only-stage1-live-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}
+  group: ${{ github.event_name == 'pull_request' && 'cpp-only-stage1-live-pr' || 'cpp-only-stage1-live' }}
   cancel-in-progress: false
 
 jobs:
