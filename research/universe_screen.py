@@ -49,6 +49,11 @@ def is_compatible_public_derivative(instrument: dict) -> bool:
     )
 
 
+def market_federation_from_l1(l1: dict) -> dict:
+    market_reference = l1.get("market_reference") or {}
+    return market_reference.get("provider_federation") or l1.get("market_wide_provider_federation") or {}
+
+
 def compute_asset_statistics(instrument: dict, as_of: datetime) -> dict:
     symbol = asset_symbol(instrument)
     coverage = instrument.get("coverage") or {}
@@ -117,8 +122,7 @@ def main(input_path: str, output_path: str) -> None:
     if actual_assets != EXPECTED_ASSETS or len(stats) != 9:
         raise SystemExit(f"candidate_universe_identity_mismatch:{sorted(actual_assets)}")
 
-    market_reference = l1.get("market_reference") or {}
-    market = market_reference.get("provider_federation") or l1.get("market_wide_provider_federation") or {}
+    market = market_federation_from_l1(l1)
     provider_count = int(market.get("production_eligible_fresh_provider_count", 0))
     matched_asset_count = int(market.get("matched_asset_count", 0))
     matched_price_route_count = int(market.get("matched_price_route_count", 0))
