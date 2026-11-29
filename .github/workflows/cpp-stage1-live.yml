@@ -383,6 +383,8 @@ jobs:
           mv artifacts/run-manifest.v2.tmp.json artifacts/run-manifest.v2.json
           echo "V21_PRODUCTION_SOURCE_TREE_HASH=$SOURCE_TREE_HASH"
 
+      - name: Validate provider eligibility policy
+        run: npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/provider-policy.v1.schema.json -d config/provider-policy.v1.json --all-errors
       - name: Validate V21.0 run manifest
         run: |
           npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
