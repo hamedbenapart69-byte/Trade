@@ -1012,6 +1012,99 @@ inline json snapshot_to_json(const ProviderSnapshot& snapshot) {
     };
 }
 
+inline const MarketTicker* ticker_for_identity(
+    const ProviderSnapshot& snapshot, const AssetIdentity& identity) {
+    if (snapshot.provider_id == "coinmarketcap")
+        return find_by_provider_id(snapshot, identity.coinmarketcap_id);
+    if (snapshot.provider_id == "coinranking")
+        return find_by_external_id(snapshot, identity.coinmarketcap_id);
+    if (snapshot.provider_id == "coinpaprika")
+        return find_by_provider_id(snapshot, identity.coinpaprika_id);
+    return nullptr;
+}
+
+inline json build_spot_price_capability_routes(
+    const std::vector<AssetIdentity>& identities,
+    const ProviderSnapshot& cmc, const ProviderSnapshot& ranking,
+    const ProviderSnapshot& paprika, bool cmc_eligible,
+    bool ranking_eligible, bool paprika_eligible,
+    std::int64_t max_age_ms = 15LL * 60LL * 1000LL) {
+    ProviderCapabilityRegistry registry;
+    json capabilities = json::array();
+    const std::vector<std::pair<const ProviderSnapshot*, bool>> providers{
+        {&cmc, cmc_eligible}, {&ranking, ranking_eligible}, {&paprika, paprika_eligible}
+    };
+
+    for (const auto& provider : providers) {
+        const auto& snapshot = *provider.first;
+        std::vector<std::string> supported_assets;
+        for (const auto& identity : identities) {
+            const auto* ticker = ticker_for_identity(snapshot, identity);
+            if (!ticker || ticker->symbol != identity.canonical_symbol ||
+                !std::isfinite(ticker->price_usd) || ticker->price_usd <= 0.0) continue;
+            const auto source_ms = parse_utc_iso_ms(ticker->provider_timestamp_utc);
+            if (!source_ms) continue;
+            const auto age_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count() - *source_ms;
+            if (age_ms < 0 || age_ms > max_age_ms) continue;
+            supported_assets.push_back(identity.canonical_symbol);
+        }
+        if (supported_assets.empty()) continue;
+
+        const bool reachable = snapshot.status == "LIVE_RESPONSE_PARSED" &&
+                               snapshot.freshness_status == "FRESH";
+        const std::string license_status = provider.second
+            ? "COMPATIBLE" : snapshot.license_status;
+        const std::string runtime_status = reachable ? "REACHABLE" : "UNAVAILABLE";
+        ProviderCapability capability{
+            snapshot.provider_id, "price_usd", "SPOT_REFERENCE", "USD_PER_ASSET",
+            "USD", supported_assets, max_age_ms, 0, license_status, runtime_status
+        };
+        registry.add(capability);
+        capabilities.push_back({
+            {"provider_id", capability.provider_id},
+            {"field", capability.field},
+            {"market_scope", capability.market_scope},
+            {"unit", capability.unit},
+            {"quote_currency", capability.quote_currency},
+            {"canonical_assets", capability.canonical_assets},
+            {"max_age_ms", capability.max_age_ms},
+            {"history_days", capability.history_days},
+            {"license_status", capability.license_status},
+            {"runtime_status", capability.runtime_status}
+        });
+    }
+
+    json routes = json::array();
+    for (const auto& identity : identities) {
+        const auto eligible = registry.eligible("price_usd", "SPOT_REFERENCE",
+                                                identity.canonical_symbol);
+        json provider_ids = json::array();
+        for (const auto& capability : eligible)
+            provider_ids.push_back(capability.provider_id);
+        const std::string route_status = eligible.size() >= 2U ? "REAL_MULTI_SOURCE" :
+            (eligible.size() == 1U ? "REAL_SINGLE_SOURCE" : "UNAVAILABLE");
+        routes.push_back({
+            {"canonical_asset_id", identity.canonical_asset_id},
+            {"canonical_symbol", identity.canonical_symbol},
+            {"field", "price_usd"},
+            {"market_scope", "SPOT_REFERENCE"},
+            {"unit", "USD_PER_ASSET"},
+            {"quote_currency", "USD"},
+            {"eligible_provider_count", eligible.size()},
+            {"eligible_provider_ids", provider_ids},
+            {"route_status", route_status},
+            {"independence_basis", eligible.size() >= 2U
+                ? "DISTINCT_PROVIDER_ORGANIZATIONS_AND_AGGREGATION_PIPELINES; UPSTREAM_EXCHANGE_OVERLAP_POSSIBLE"
+                : "NOT_ESTABLISHED"}
+        });
+    }
+    return {
+        {"capabilities", capabilities},
+        {"routes", routes}
+    };
+}
+
 inline json collect_market_wide_provider_federation(bool frozen_production_universe = false) {
     auto cmc = fetch_coinmarketcap();
     auto gecko = fetch_coingecko();
@@ -1034,6 +1127,8 @@ inline json collect_market_wide_provider_federation(bool frozen_production_unive
     const auto cmc_ranking = compare_cmc_coinranking_references(cmc, ranking);
     const auto cmc_paprika = compare_cmc_coinpaprika_references(cmc, paprika);
     const auto ranking_paprika = compare_coinranking_coinpaprika_references(ranking, paprika);
+    const auto spot_price_routing = build_spot_price_capability_routes(
+        identities, cmc, ranking, paprika, cmc_eligible, ranking_eligible, paprika_eligible);
 
     json candidate_rows = json::array();
     bool btc_two_source_match = false;
@@ -1111,6 +1206,8 @@ inline json collect_market_wide_provider_federation(bool frozen_production_unive
             snapshot_health_to_json(paprika)
         })},
         {"candidate_seed", candidate_rows},
+        {"capability_registry", spot_price_routing.at("capabilities")},
+        {"field_routes", spot_price_routing.at("routes")},
         {"attribution", "Powered by CoinPaprika. Market-wide reference candidates: CoinMarketCap and Coinranking. CoinGecko is disabled under its published excluded-country terms."},
         {"limitations", json::array({
             "CoinGecko is disabled under its published excluded-country terms; HTTP reachability does not override contractual eligibility.",
