@@ -1242,63 +1242,93 @@ def main() -> None:
     # OKX volCcy, Bybit volume, Binance USD-M volume.
     frames = {symbol: add_features(raw_assets[symbol]) for symbol in ASSETS}
     btc = add_features(raw_assets[BTC])
-    variants_v0: dict[str, dict] = {}
     variants_v1: dict[str, dict] = {}
     variants_v2: dict[str, dict] = {}
-    variants_v3: dict[str, dict] = {}
-    for ma_period in (40, 50, 60):
-        panel_v0 = weekly_panel(frames, btc, funding, cutoff, btc_ma_period=ma_period,
-                                asset_trend_filter=False, risk_exit_enabled=False)
-        panel_v1 = weekly_panel(frames, btc, funding, cutoff, btc_ma_period=ma_period,
-                                asset_trend_filter=False)
-        panel_v2 = weekly_panel(frames, btc, funding, cutoff, btc_ma_period=ma_period,
-                                asset_trend_filter=True)
-        panel_v3 = weekly_panel(frames, btc, funding, cutoff, btc_ma_period=ma_period,
-                                asset_trend_filter=False, market_breadth_filter=True,
-                                breadth_min_assets=5)
-        variants_v0[str(ma_period)] = evaluate(panel_v0)
-        variants_v1[str(ma_period)] = evaluate(panel_v1)
-        variants_v2[str(ma_period)] = evaluate(panel_v2)
-        variants_v3[str(ma_period)] = evaluate(panel_v3)
-    pbo_v0 = cscv_pbo({
-        f"BTC_MA{period}": value["weekly_results"]
-        for period, value in ((40, variants_v0["40"]), (50, variants_v0["50"]), (60, variants_v0["60"]))
-    })
-    pbo_v1 = cscv_pbo({
-        f"BTC_MA{period}": value["weekly_results"]
-        for period, value in ((40, variants_v1["40"]), (50, variants_v1["50"]), (60, variants_v1["60"]))
-    })
-    pbo_v2 = cscv_pbo({
-        f"BTC_MA{period}": value["weekly_results"]
-        for period, value in ((40, variants_v2["40"]), (50, variants_v2["50"]), (60, variants_v2["60"]))
-    })
-    pbo_v3 = cscv_pbo({
-        f"BTC_MA{period}": value["weekly_results"]
-        for period, value in ((40, variants_v3["40"]), (50, variants_v3["50"]), (60, variants_v3["60"]))
-    })
-    result_v0 = variants_v0["50"]
-    wf_v0 = walk_forward(result_v0["weekly_results"])
-    wf_v0["pbo"] = pbo_v0
-    gate_v0 = gate_result(wf_v0)
-    result_v1 = variants_v1["50"]
-    wf_v1 = walk_forward(result_v1["weekly_results"])
-    wf_v1["pbo"] = pbo_v1
-    gate_v1 = gate_result(wf_v1)
-    result_v2 = variants_v2["50"]
-    wf_v2 = walk_forward(result_v2["weekly_results"])
-    wf_v2["pbo"] = pbo_v2
-    gate_v2 = gate_result(wf_v2)
-    # V1 همان منطق مالک است: BTC regime + cross-sectional score + حداکثر دو لانگ.
-    # V2/V3 فقط آزمایش‌های حساسیت هستند و حق جایگزینی خودکار منطق اصلی را ندارند.
-    result = variants_v1["50"]
-    wf = wf_v1
-    gate = gate_v1
-    owner_gate = owner_acceptance_gate(wf)
+    diag_risk_exit: dict[str, dict] = {}
+    diag_ma20_trend: dict[str, dict] = {}
+    diag_market_breadth: dict[str, dict] = {}
 
-    ma_oos_v0 = ma_variant_oos_comparison(variants_v0, pbo_v0)
-    ma_oos_v1 = ma_variant_oos_comparison(variants_v1, pbo_v1)
-    ma_oos_v2 = ma_variant_oos_comparison(variants_v2, pbo_v2)
-    ma_oos_v3 = ma_variant_oos_comparison(variants_v3, pbo_v3)
+    for ma_period in (40, 50, 60):
+        panel_v1 = weekly_panel(
+            frames, btc, funding, cutoff, btc_ma_period=ma_period,
+            asset_trend_filter=False, market_breadth_filter=False,
+            risk_exit_enabled=False, relative_strength_filter=False,
+        )
+        panel_v2 = weekly_panel(
+            frames, btc, funding, cutoff, btc_ma_period=ma_period,
+            asset_trend_filter=False, market_breadth_filter=False,
+            risk_exit_enabled=False, relative_strength_filter=True,
+            relative_strength_lookback=20,
+        )
+        panel_diag_risk = weekly_panel(
+            frames, btc, funding, cutoff, btc_ma_period=ma_period,
+            asset_trend_filter=False, market_breadth_filter=False,
+            risk_exit_enabled=True, relative_strength_filter=False,
+        )
+        panel_diag_trend = weekly_panel(
+            frames, btc, funding, cutoff, btc_ma_period=ma_period,
+            asset_trend_filter=True, market_breadth_filter=False,
+            risk_exit_enabled=False, relative_strength_filter=False,
+        )
+        panel_diag_breadth = weekly_panel(
+            frames, btc, funding, cutoff, btc_ma_period=ma_period,
+            asset_trend_filter=False, market_breadth_filter=True,
+            breadth_min_assets=5, risk_exit_enabled=False,
+            relative_strength_filter=False,
+        )
+        key = str(ma_period)
+        variants_v1[key] = evaluate(panel_v1)
+        variants_v2[key] = evaluate(panel_v2)
+        diag_risk_exit[key] = evaluate(panel_diag_risk)
+        diag_ma20_trend[key] = evaluate(panel_diag_trend)
+        diag_market_breadth[key] = evaluate(panel_diag_breadth)
+
+    family_variants = {}
+    for period in (40, 50, 60):
+        key = str(period)
+        family_variants[f"V1_OWNER_FORMULA_BTC_MA{period}"] = variants_v1[key]["weekly_results"]
+        family_variants[f"V2_RELATIVE_STRENGTH_BTC_MA{period}"] = variants_v2[key]["weekly_results"]
+        family_variants[f"DIAG_RISK_EXIT_BTC_MA{period}"] = diag_risk_exit[key]["weekly_results"]
+        family_variants[f"DIAG_MA20_TREND_BTC_MA{period}"] = diag_ma20_trend[key]["weekly_results"]
+        family_variants[f"DIAG_MARKET_BREADTH_BTC_MA{period}"] = diag_market_breadth[key]["weekly_results"]
+
+    research_trial_count = len(family_variants)
+    pbo_family = cscv_pbo(family_variants)
+
+    result_v1 = variants_v1["50"]
+    wf_v1 = walk_forward(result_v1["weekly_results"], trial_count=research_trial_count)
+    wf_v1["pbo"] = pbo_family
+    gate_v1 = gate_result(wf_v1)
+    owner_gate_v1 = owner_acceptance_gate(wf_v1)
+
+    result_v2 = variants_v2["50"]
+    wf_v2 = walk_forward(result_v2["weekly_results"], trial_count=research_trial_count)
+    wf_v2["pbo"] = pbo_family
+    gate_v2 = gate_result(wf_v2)
+    owner_gate_v2 = owner_acceptance_gate(wf_v2)
+
+    ma_oos_v1 = ma_variant_oos_comparison(variants_v1, pbo_family, research_trial_count)
+    ma_oos_v2 = ma_variant_oos_comparison(variants_v2, pbo_family, research_trial_count)
+    ma_diag_risk_exit = ma_variant_oos_comparison(diag_risk_exit, pbo_family, research_trial_count)
+    ma_diag_ma20_trend = ma_variant_oos_comparison(diag_ma20_trend, pbo_family, research_trial_count)
+    ma_diag_market_breadth = ma_variant_oos_comparison(diag_market_breadth, pbo_family, research_trial_count)
+
+    if owner_gate_v1["status"] == "PASS":
+        active_version = "V1_OWNER_FORMULA_CROSS_SECTIONAL_TOP2"
+        candidate_version = active_version
+    elif owner_gate_v2["status"] == "PASS":
+        active_version = "V2_RELATIVE_STRENGTH_20D_VS_BTC"
+        candidate_version = active_version
+    else:
+        active_version = "NONE"
+        candidate_version = "V2_RELATIVE_STRENGTH_20D_VS_BTC"
+
+    if candidate_version == "V1_OWNER_FORMULA_CROSS_SECTIONAL_TOP2":
+        result, wf, gate, owner_gate = result_v1, wf_v1, gate_v1, owner_gate_v1
+        candidate_ma_oos = ma_oos_v1
+    else:
+        result, wf, gate, owner_gate = result_v2, wf_v2, gate_v2, owner_gate_v2
+        candidate_ma_oos = ma_oos_v2
 
     funding_coverage = {
         symbol: {
