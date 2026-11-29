@@ -40,6 +40,21 @@ inline void validate_time_series(const nlohmann::json& rows, const char* field, 
         previous = timestamp;
     }
 }
+inline std::pair<bool, std::string> futures_provider_policy_status(
+    const nlohmann::json& market_reference, const std::string& provider_id) {
+    if (!market_reference.is_object() ||
+        !market_reference.contains("futures_venue_eligibility") ||
+        !market_reference.at("futures_venue_eligibility").is_array())
+        return {false, "provider_eligibility_policy_missing"};
+    for (const auto& row : market_reference.at("futures_venue_eligibility")) {
+        if (!row.is_object() || row.value("provider_id", std::string{}) != provider_id) continue;
+        if (row.value("production_eligible", false))
+            return {true, "provider_policy_allows_production"};
+        return {false, row.value("reason", std::string{"provider_policy_blocks_production"})};
+    }
+    return {false, "provider_not_present_in_eligibility_policy"};
+}
+
 inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int64_t now_ms) {
     if (!contract.is_object() || !contract.contains("schema_version") || contract.at("schema_version") != "1.2.0")
         throw std::invalid_argument("unsupported_l1_contract_schema_version");
@@ -481,8 +496,8 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             3LL * 60LL * 60LL * 1000LL);
         const bool full_data = funding_status == "AVAILABLE" && oi_status == "AVAILABLE" &&
                                funding_fresh && oi_fresh;
-        const auto& provider_federation =
-            contract.at("market_reference").at("provider_federation");
+        const auto& market_reference = contract.at("market_reference");
+        const auto& provider_federation = market_reference.at("provider_federation");
         const bool market_reference_federation_pass =
             provider_federation.value("status", std::string{}) ==
                 "TWO_FRESH_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_MATCH" &&
@@ -490,19 +505,25 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
                 "PRODUCTION_UNIVERSE_FROZEN" &&
             provider_federation.value("matched_asset_count", std::size_t{0}) == 9U &&
             provider_federation.value("matched_price_route_count", std::size_t{0}) == 9U;
+        const auto provider_policy = futures_provider_policy_status(
+            market_reference, instrument.value("provider_id", std::string{}));
+        const bool futures_provider_eligible = provider_policy.first;
         const bool admitted = candles_valid && latest_fresh && ohlcv_available && full_data &&
-                              market_reference_federation_pass;
-        const std::string reason_code = !candles_valid ? "OHLCV_EMPTY" :
+                              market_reference_federation_pass && futures_provider_eligible;
+        const std::string reason_code = !futures_provider_eligible ? "FUTURES_PROVIDER_POLICY_BLOCKED" :
+            (!candles_valid ? "OHLCV_EMPTY" :
             (!latest_fresh || !ohlcv_available ? "OHLCV_STALE_OR_UNAVAILABLE" :
              (funding_status != "AVAILABLE" ? "FUNDING_DATA_DEGRADED" :
               (!funding_fresh ? "FUNDING_STALE" :
                (oi_status != "AVAILABLE" ? "OPEN_INTEREST_DATA_DEGRADED" :
                 (!oi_fresh ? "OPEN_INTEREST_STALE" :
                  (!market_reference_federation_pass ? "MARKET_REFERENCE_FEDERATION_INCOMPLETE" :
-                  "NO_STRATEGY_ADMITTED"))))));
+                  "NO_STRATEGY_ADMITTED")))))));
         artifact["instruments"].push_back({
             {"instrument_id", instrument.at("instrument_id")}, {"symbol", instrument.at("unified_symbol")},
             {"provider_id", instrument.at("provider_id")},
+            {"provider_eligibility_status", futures_provider_eligible ? "ELIGIBLE" : "BLOCKED"},
+            {"provider_eligibility_reason", provider_policy.second},
             {"state", admitted ? "NO_QUALIFIED_SETUP" : "MARKET_DATA_DEGRADED"},
             {"reason_code", reason_code},
             {"data_quality", admitted ? "REAL" : "PARTIAL"},
