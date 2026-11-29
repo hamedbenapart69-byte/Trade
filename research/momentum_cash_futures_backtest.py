@@ -430,6 +430,74 @@ def market_breadth_assets(frames: dict[str, pd.DataFrame], asof: pd.Timestamp) -
     return sorted(above)
 
 
+def signal_date_for_monday(monday: pd.Timestamp) -> pd.Timestamp:
+    """داده تصمیم‌گیری، جمعه کامل‌شده پیش از دوشنبه ورود است."""
+    if monday.weekday() != 0:
+        raise ValueError("TRADE_WEEK_START_MUST_BE_MONDAY")
+    return monday - pd.Timedelta(days=3)
+
+
+def decision_cutoff_for_monday(monday: pd.Timestamp) -> pd.Timestamp:
+    """آخرین میلی‌ثانیه پیش از اجرای شنبه ساعت ۰۰:۰۰ UTC."""
+    if monday.weekday() != 0:
+        raise ValueError("TRADE_WEEK_START_MUST_BE_MONDAY")
+    return monday - pd.Timedelta(days=2) - pd.Timedelta(milliseconds=1)
+
+
+def trailing_funding_proxy(frame: pd.DataFrame | None, decision_cutoff: pd.Timestamp,
+                           lookback_days: int = 30, holding_hours: float = 120.0) -> dict:
+    """هزینه محافظه‌کارانه funding فقط از تاریخچه قابل‌مشاهده تا زمان تصمیم."""
+    unavailable = {
+        "complete": False, "proxy_cost": 0.0, "points": 0,
+        "coverage_days": 0.0, "median_interval_hours": None,
+        "p95_abs_rate_per_event": None, "expected_holding_events": None,
+        "reason": "NO_TRAILING_FUNDING_HISTORY",
+    }
+    if frame is None or frame.empty:
+        return unavailable
+    start = decision_cutoff - pd.Timedelta(days=lookback_days)
+    history = frame.loc[
+        (frame["time"] > start) & (frame["time"] <= decision_cutoff),
+        ["time", "last_funding_rate", "funding_interval_hours"],
+    ].dropna().sort_values("time").reset_index(drop=True)
+    if len(history) < 2:
+        return unavailable
+    rates = history["last_funding_rate"].astype(float).to_numpy()
+    intervals = history["funding_interval_hours"].astype(float).to_numpy()
+    valid = np.isfinite(rates) & np.isfinite(intervals) & (intervals > 0.0)
+    history = history.loc[valid].reset_index(drop=True)
+    rates = rates[valid]
+    intervals = intervals[valid]
+    if len(history) < 2:
+        return unavailable
+    median_interval = float(np.median(intervals))
+    coverage_days = float(
+        (history.iloc[-1]["time"] - history.iloc[0]["time"]).total_seconds() / 86400.0
+    )
+    expected_events = float(lookback_days * 24.0 / median_interval)
+    coverage_ratio = float(len(history) / expected_events) if expected_events > 0 else 0.0
+    latest_gap_hours = float(
+        (decision_cutoff - history.iloc[-1]["time"]).total_seconds() / 3600.0
+    )
+    complete = (
+        coverage_days >= float(lookback_days - 1)
+        and coverage_ratio >= 0.85
+        and latest_gap_hours <= median_interval * 1.5
+    )
+    p95_abs_rate = float(np.quantile(np.abs(rates), 0.95))
+    expected_holding_events = float(holding_hours / median_interval)
+    proxy_cost = float(p95_abs_rate * expected_holding_events)
+    return {
+        "complete": bool(complete), "proxy_cost": proxy_cost,
+        "points": int(len(history)), "coverage_days": coverage_days,
+        "coverage_ratio": coverage_ratio, "latest_gap_hours": latest_gap_hours,
+        "median_interval_hours": median_interval,
+        "p95_abs_rate_per_event": p95_abs_rate,
+        "expected_holding_events": expected_holding_events,
+        "reason": "OK" if complete else "TRAILING_FUNDING_HISTORY_GAP",
+    }
+
+
 def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
                  funding: dict[str, pd.DataFrame], cutoff: date,
                  btc_ma_period: int = 50,
@@ -450,7 +518,8 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
     mondays = pd.date_range(first_monday, last - pd.Timedelta(days=4), freq="W-MON", tz="UTC")
     rows: list[dict] = []
     for monday in mondays:
-        prior = monday - pd.Timedelta(days=1)
+        prior = signal_date_for_monday(monday)
+        decision_cutoff = decision_cutoff_for_monday(monday)
         friday = monday + pd.Timedelta(days=4)
         eligible: list[str] = []
         features: dict[str, tuple[float, float]] = {}
@@ -478,6 +547,17 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
                 returns[symbol] = risk_adjusted_exit(f, monday, friday)["return"]
             else:
                 returns[symbol] = float(friday_row["close"] / monday_row["open"] - 1.0)
+
+        funding_proxy_quality: dict[str, dict] = {}
+        funding_proxy_rejected: dict[str, dict] = {}
+        for symbol in sorted(features):
+            proxy = trailing_funding_proxy(funding.get(symbol), decision_cutoff)
+            if proxy["complete"]:
+                funding_proxy_quality[symbol] = proxy
+            else:
+                funding_proxy_rejected[symbol] = proxy
+        eligible = [symbol for symbol in sorted(features) if symbol in funding_proxy_quality]
+        returns = {symbol: returns[symbol] for symbol in eligible}
 
         regime = None
         btc_close_prior = None
@@ -512,8 +592,12 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
                 }
         ranked = sorted(scores, key=lambda symbol: (-scores[symbol], symbol))
         top2 = ranked[:TOP_N] if len(ranked) >= MIN_ELIGIBLE_ASSETS else []
-        funding_sums: dict[str, float] = {}
-        funding_complete: dict[str, bool] = {}
+        funding_actual_sums: dict[str, float] = {}
+        funding_actual_complete: dict[str, bool] = {}
+        funding_proxy_sums: dict[str, float] = {}
+        funding_proxy_complete: dict[str, bool] = {}
+        funding_cost_used: dict[str, float] = {}
+        funding_proxy_details: dict[str, dict] = {}
         funding_counts: dict[str, int] = {}
         funding_reasons: dict[str, str] = {}
         if risk_exit_enabled:
@@ -531,18 +615,26 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
                 } for symbol in top2
             }
         for symbol in top2:
-            total, complete, count, reason = funding_window(
+            total, actual_complete, count, reason = funding_window(
                 funding.get(symbol), monday, friday, exit_details[symbol]["exit_time"]
             )
-            funding_sums[symbol] = total
-            funding_complete[symbol] = complete
+            proxy = funding_proxy_quality[symbol]
+            funding_actual_sums[symbol] = total
+            funding_actual_complete[symbol] = actual_complete
+            funding_proxy_sums[symbol] = float(proxy["proxy_cost"])
+            funding_proxy_complete[symbol] = bool(proxy["complete"])
+            # کف هزینه از تاریخچه ۳۰روزه در زمان تصمیم؛ هزینه واقعی فقط می‌تواند آن را افزایش دهد.
+            funding_cost_used[symbol] = max(float(total), float(proxy["proxy_cost"]))
+            funding_proxy_details[symbol] = proxy
             funding_counts[symbol] = count
             funding_reasons[symbol] = reason
         rows.append({
             "monday": monday, "friday": friday, "year": int(monday.year),
+            "signal_date": prior,
+            "decision_cutoff_utc": decision_cutoff,
             "btc_ma_period": int(btc_ma_period),
-            "btc_close_prior_sunday": btc_close_prior,
-            "btc_sma_prior_sunday": btc_sma_prior,
+            "btc_close_signal_date": btc_close_prior,
+            "btc_sma_signal_date": btc_sma_prior,
             "eligible_assets": eligible, "scores": scores,
             "score_components": score_components,
             "ranked_assets": [
@@ -554,7 +646,13 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
             "above_ma20_assets": above_ma20_assets,
             "market_breadth_pass": breadth_pass,
             "asset_exit_details": exit_details,
-            "funding_sums": funding_sums, "funding_complete": funding_complete,
+            "funding_actual_sums": funding_actual_sums,
+            "funding_actual_complete": funding_actual_complete,
+            "funding_proxy_sums": funding_proxy_sums,
+            "funding_proxy_complete": funding_proxy_complete,
+            "funding_cost_used": funding_cost_used,
+            "funding_proxy_details": funding_proxy_details,
+            "funding_proxy_rejected": funding_proxy_rejected,
             "funding_event_counts": funding_counts, "funding_reasons": funding_reasons,
         })
     return rows
