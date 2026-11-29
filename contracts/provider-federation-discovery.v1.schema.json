@@ -1,6 +1,5 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.invalid/cfss/provider-federation-discovery.v1.schema.json",
   "title": "CFSS V21.1 Provider Federation Discovery Artifact",
   "type": "object",
   "additionalProperties": false,
