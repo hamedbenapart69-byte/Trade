@@ -603,7 +603,10 @@
           "const": 9
         },
         "crypto_universe_selection_freeze_status": {
-          "const": "NOT_VERIFIED"
+          "enum": [
+            "NOT_VERIFIED",
+            "FROZEN"
+          ]
         },
         "crypto_universe_manifest_sha256": {
           "type": "string",
