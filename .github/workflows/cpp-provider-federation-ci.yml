@@ -32,7 +32,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake g++ libcurl4-openssl-dev nlohmann-json3-dev
       - name: Validate provider eligibility policy
-        run: npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/provider-policy.v1.schema.json -d config/provider-policy.v1.json --all-errors
+        run: npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/provider-policy.v1.schema.json -d config/provider-policy.v1.json --all-errors
       - name: Configure
         run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build production L1/L2 and federation tests
