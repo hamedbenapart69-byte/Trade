@@ -152,7 +152,7 @@ int main() {
     const auto references = cfss::federation::compare_candidate_references(
         cmc_snapshot, paprika_snapshot,
         {
-            {"bitcoin", "BTC", "1", "bitcoin", "btc-bitcoin"},
+            {"cfss:asset:BTC", "BTC", "1", "bitcoin", "btc-bitcoin"},
             {"ethereum", "ETH", "1027", "ethereum", "eth-ethereum"},
             {"solana", "SOL", "5426", "solana", "sol-solana"}
         }
