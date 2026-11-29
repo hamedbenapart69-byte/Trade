@@ -103,5 +103,85 @@
   "operational_rule": "Production acceptance requires at least two independent, fresh, license-eligible providers with exact identity matches for all nine candidate assets. Any pair among CoinMarketCap Free Basic, Coinranking Free, and CoinPaprika Personal may qualify. Keyless CMC and CoinGecko do not count.",
   "jurisdiction_handling": "Do not store the owner's residence in public repository configuration. Evaluate provider-published eligibility and applicable-law restrictions separately from backend network reachability; an HTTP 200 is not contractual authorization.",
   "market_wide_provider_gate_status": "BLOCKED_ONE_QUALIFIED_PROVIDER_ONLY",
-  "market_wide_provider_gate_evidence": "Latest live probe: CoinPaprika is the only fresh provider; CoinMarketCap and CoinRanking keys are not configured; CoinGecko, CoinCap and CoinLore are disabled or unqualified under their published terms. Coinranking's retry budget is now capped at 3,720 requests per 31-day month against the published 5,000-call free quota."
+  "market_wide_provider_gate_evidence": "Latest live probe: CoinPaprika is the only fresh provider; CoinMarketCap and CoinRanking keys are not configured; CoinGecko, CoinCap and CoinLore are disabled or unqualified under their published terms. Coinranking's retry budget is now capped at 3,720 requests per 31-day month against the published 5,000-call free quota.",
+  "futures_venues": {
+    "okx": {
+      "role": "primary_perpetual_market_data",
+      "network_status": "LIVE_TESTED_FROM_GITHUB_ACTIONS",
+      "terms_eligibility": "RESTRICTED_LOCATION_RISK",
+      "iran_eligibility": "IRAN_LISTED_IN_OFFICIAL_RISK_COMPLIANCE_DISCLOSURE",
+      "production_eligible": false,
+      "operational_mode": "RESEARCH_AND_ENGINEERING_ONLY_PENDING_LEGAL_REVIEW",
+      "reason": "The official OKX Risk & Compliance Disclosure lists Iran among restricted locations and states access to all or part of the services may be restricted. Public API reachability from GitHub Actions does not resolve end-user eligibility.",
+      "official_source": "https://www.okx.com/help/risk-compliance-disclosure"
+    },
+    "binance": {
+      "role": "candidate_perpetual_market_data",
+      "network_status": "HTTP_451_PREVIOUSLY_OBSERVED",
+      "terms_eligibility": "RESTRICTED_LOCATION",
+      "iran_eligibility": "RESTRICTED",
+      "production_eligible": false,
+      "operational_mode": "DISABLED",
+      "reason": "Public API endpoint returned HTTP 451 in observed GitHub Actions probe; do not bypass geo restrictions.",
+      "official_source": "https://www.binance.com/en/terms"
+    },
+    "bybit": {
+      "role": "candidate_perpetual_market_data",
+      "network_status": "HTTP_403_PREVIOUSLY_OBSERVED",
+      "terms_eligibility": "RESTRICTED_LOCATION",
+      "iran_eligibility": "RESTRICTED_OR_UNVERIFIED",
+      "production_eligible": false,
+      "operational_mode": "DISABLED",
+      "reason": "Public API endpoint returned HTTP 403 in observed GitHub Actions probe; no adapter qualification.",
+      "official_source": "https://www.bybit.com/en/legal/terms-of-service"
+    },
+    "kucoin": {
+      "role": "partial_perpetual_fallback",
+      "network_status": "LIVE_TESTED",
+      "terms_eligibility": "UNVERIFIED_FOR_IRAN",
+      "iran_eligibility": "UNVERIFIED",
+      "production_eligible": false,
+      "operational_mode": "RESEARCH_ONLY_PENDING_REGIONAL_TERMS_VERIFICATION",
+      "reason": "Partial adapter covers OHLCV and funding but hourly OI retention is 7 days, not 30 days. Regional eligibility for an Iran-resident end user is not verified.",
+      "official_source": "https://www.kucoin.com/legal/terms-of-use"
+    },
+    "mexc": {
+      "role": "candidate_perpetual_fallback",
+      "network_status": "HTTP_200_PREVIOUSLY_OBSERVED",
+      "terms_eligibility": "RESTRICTED_COUNTRY_TERMS",
+      "iran_eligibility": "RESTRICTED",
+      "production_eligible": false,
+      "operational_mode": "DISABLED",
+      "reason": "Official MEXC terms list Iran among restricted jurisdictions; public endpoint reachability does not override service eligibility.",
+      "official_source": "https://www.mexc.com/terms"
+    },
+    "bitget": {
+      "role": "candidate_perpetual_fallback",
+      "network_status": "HTTP_200_PREVIOUSLY_OBSERVED",
+      "terms_eligibility": "RESTRICTED_COUNTRY_TERMS",
+      "iran_eligibility": "RESTRICTED",
+      "production_eligible": false,
+      "operational_mode": "DISABLED",
+      "reason": "Official Bitget terms restrict services in Iran; public endpoint reachability does not override user eligibility.",
+      "official_source": "https://www.bitget.com/legal/terms-of-use"
+    }
+  },
+  "derivatives_aggregators": {
+    "coinalyze": {
+      "role": "candidate_market_wide_derivatives_reference",
+      "access": "free_api_key_required",
+      "plan_cost_usd": 0,
+      "rate_limit_calls_per_minute": 40,
+      "intraday_history_limit_points": 2000,
+      "daily_history_retention": "UNLIMITED_PER_OFFICIAL_API_DOCUMENTATION",
+      "license_status": "DISCLAIMER_NOT_INTENDED_FOR_TRADING_PURPOSES",
+      "iran_eligibility": "NOT_VERIFIED",
+      "production_eligible": false,
+      "operational_mode": "RESEARCH_ONLY_PENDING_WRITTEN_PERMISSION_AND_REGIONAL_REVIEW",
+      "reason": "The provider's official disclaimer says its information is not intended for trading purposes. It cannot be used as a production signal source without written clarification.",
+      "official_api_source": "https://api.coinalyze.net/v1/doc/",
+      "official_disclaimer_source": "https://coinalyze.net/disclaimer/"
+    }
+  },
+  "global_eligibility_rule": "A provider is production-eligible only when network reachability, terms/license permission, target-user jurisdiction eligibility, field coverage, freshness, and operational tests all pass. HTTP 200 alone is never eligibility. Providers marked production_eligible=false may be used only for the expressly stated research/engineering purpose."
 }
