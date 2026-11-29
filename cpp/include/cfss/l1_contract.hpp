@@ -156,6 +156,12 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
         require_string(provider, "endpoint");
         require_string(provider, "transport_status");
         require_string(provider, "status");
+        require_string(provider, "terms_eligibility");
+        require_string(provider, "iran_eligibility");
+        require_string(provider, "eligibility_reason");
+        if (!provider.contains("production_eligible") ||
+            !provider.at("production_eligible").is_boolean())
+            throw std::invalid_argument("market_reference_provider_eligibility_invalid");
         if (!provider.contains("authentication_required") ||
             !provider.at("authentication_required").is_boolean() ||
             !provider.contains("retrieved_at_ms") ||
