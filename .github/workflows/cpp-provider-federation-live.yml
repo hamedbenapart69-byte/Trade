@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - v21.1/provider-federation-v1
+      - v21.1/stage2-architecture-and-federation-v2
     paths:
       - "cpp/include/cfss/provider_federation.hpp"
       - "cpp/apps/provider_federation_probe/**"
