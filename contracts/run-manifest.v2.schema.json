@@ -44,6 +44,10 @@
       "type": "integer",
       "minimum": 0
     },
+    "workflow_run_attempt": {
+      "type": "integer",
+      "minimum": 1
+    },
     "scan_id": {
       "type": "string",
       "pattern": "^scan-[0-9a-f]{64}$"
