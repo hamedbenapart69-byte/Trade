@@ -1407,68 +1407,101 @@ def main() -> None:
             },
         },
         "strategy": {
-            "primary_version": "V1_CORE_BTC_REGIME_CROSS_SECTIONAL_TOP2",
+            "primary_version": candidate_version,
+            "active_version": active_version,
             "primary_variant": "BTC_MA50",
-            "risk_exit": {"trailing_stop_pct": 15.0, "asset_close_ma_exit_period": 20},
+            "candidate_gate_status": owner_gate["status"],
+            "v1_status": owner_gate_v1["status"],
+            "v2_status": owner_gate_v2["status"],
+            "v3_status": "NOT_BUILT_WAITING_FOR_V2_RESULT",
+            "confidence": "NOT_CALIBRATED",
+            "expected_value": "NOT_CALIBRATED",
+            "hypothesis": (
+                "In BTC close > MA50 regimes, the two highest-scoring eligible altcoin futures "
+                "contracts, ranked by 0.5*cross_sectional_z(Volume_Z20) + "
+                "0.5*cross_sectional_z(Wilder_RSI14), outperform a cash benchmark over the "
+                "following Monday-to-Friday holding window."
+            ),
+            "falsification": (
+                "Reject the candidate if OOS MaxDD is not <30%, OOS Profit Factor is not >1.5, "
+                "CSCV PBO is not <0.40, OOS win rate is not >50%, OOS Sharpe is <1.2, "
+                "or multi-trial DSR Z is <=1.0."
+            ),
             "entry_confirmation": {
                 "minimum_eligible_assets": MIN_ELIGIBLE_ASSETS,
                 "maximum_positions": TOP_N,
                 "asset_trend_filter": False,
                 "market_breadth_filter": False,
+                "relative_strength_filter": candidate_version == "V2_RELATIVE_STRENGTH_20D_VS_BTC",
+                "relative_strength_lookback": 20,
             },
+            "funding_cost_model": "MAX_REALIZED_FUNDING_AND_TRAILING_30D_P95_ABSOLUTE_RATE_PROXY",
             "entire_period": {k: v for k, v in result["entire_period"].items() if k != "weekly_results"},
             "year_by_year": result["year_by_year"],
             "walk_forward": wf,
             "acceptance_gate": gate,
             "owner_acceptance_gate": owner_gate,
             "owner_targets": {
-                "full_period": {
-                    "max_drawdown_below_30_percent": result["entire_period"]["metrics"]["max_drawdown"] is not None and result["entire_period"]["metrics"]["max_drawdown"] > -0.30,
-                    "profit_factor_above_1_50": result["entire_period"]["metrics"]["profit_factor"] is not None and result["entire_period"]["metrics"]["profit_factor"] > 1.50,
-                    "pbo_below_0_40": pbo_v1.get("value") is not None and pbo_v1["value"] < 0.40,
-                },
                 "oos": {
                     "max_drawdown_below_30_percent": wf["oos_metrics"]["max_drawdown"] is not None and wf["oos_metrics"]["max_drawdown"] > -0.30,
                     "profit_factor_above_1_50": wf["oos_metrics"]["profit_factor"] is not None and wf["oos_metrics"]["profit_factor"] > 1.50,
-                    "pbo_below_0_40": pbo_v1.get("value") is not None and pbo_v1["value"] < 0.40,
-                },
+                    "pbo_below_0_40": pbo_family.get("value") is not None and pbo_family["value"] < 0.40,
+                    "win_rate_above_50_percent": wf["oos_metrics"]["win_rate"] is not None and wf["oos_metrics"]["win_rate"] > 0.50,
+                    "sharpe_at_least_1_20": wf["oos_metrics"]["sharpe_ratio"] is not None and wf["oos_metrics"]["sharpe_ratio"] >= 1.20,
+                    "dsr_z_above_1_00": wf["dsr_z"].get("value") is not None and wf["dsr_z"]["value"] > 1.00,
+                }
             },
-            "historical_no_risk_exit_reference": {
-                "version": "V0_NO_EARLY_EXIT",
-                "entire_period": {k: v for k, v in result_v0["entire_period"].items() if k != "weekly_results"},
-                "walk_forward": wf_v0,
-                "acceptance_gate": gate_v0,
-                "pbo": pbo_v0,
-                "ma_variant_comparison": {
-                    f"BTC_MA{period}": {
-                        "entire_period": {k: v for k, v in variants_v0[str(period)]["entire_period"].items() if k != "weekly_results"},
-                    } for period in (40, 50, 60)
-                },
-            },
+            "research_trial_count": research_trial_count,
+            "research_trial_family": sorted(family_variants),
+            "pbo_family": pbo_family,
             "v1_baseline": {
-                "version": "V1_15PCT_TRAIL_PLUS_MA20_EXIT",
+                "version": "V1_OWNER_FORMULA_CROSS_SECTIONAL_TOP2",
+                "hypothesis": "Cross-sectional relative leadership from volume surprise plus RSI momentum in BTC MA50 bullish regimes.",
                 "entire_period": {k: v for k, v in result_v1["entire_period"].items() if k != "weekly_results"},
                 "walk_forward": wf_v1,
                 "acceptance_gate": gate_v1,
-                "owner_acceptance_gate": owner_acceptance_gate(wf_v1),
-                "pbo": pbo_v1,
+                "owner_acceptance_gate": owner_gate_v1,
+                "pbo": pbo_family,
                 "ma_variant_oos_comparison": ma_oos_v1,
             },
             "v2_baseline": {
-                "version": "V2_ASSET_MA20_TREND_CONFIRMATION",
+                "version": "V2_RELATIVE_STRENGTH_20D_VS_BTC",
+                "hypothesis": "In BTC MA50 bullish regimes, only alts outperforming BTC over the previous 20 daily observations remain eligible; the unchanged owner score selects the top two.",
+                "falsification": "The same six OOS acceptance checks used for V1; no threshold tuning.",
                 "entire_period": {k: v for k, v in result_v2["entire_period"].items() if k != "weekly_results"},
                 "walk_forward": wf_v2,
                 "acceptance_gate": gate_v2,
-                "owner_acceptance_gate": owner_acceptance_gate(wf_v2),
-                "pbo": pbo_v2,
+                "owner_acceptance_gate": owner_gate_v2,
+                "pbo": pbo_family,
                 "ma_variant_oos_comparison": ma_oos_v2,
             },
-            "variant_comparison": ma_oos_v1,
-            "ma_variant_oos_comparison": ma_oos_v1,
-            "v0_variant_comparison": ma_oos_v0,
+            "legacy_diagnostics": {
+                "risk_exit_overlay": {
+                    "status": "DIAGNOSTIC_ONLY",
+                    "ma_variant_oos_comparison": ma_diag_risk_exit,
+                },
+                "asset_ma20_trend_filter": {
+                    "status": "DIAGNOSTIC_ONLY",
+                    "ma_variant_oos_comparison": ma_diag_ma20_trend,
+                },
+                "market_breadth_filter": {
+                    "status": "DIAGNOSTIC_ONLY",
+                    "ma_variant_oos_comparison": ma_diag_market_breadth,
+                },
+            },
+            "version_history": [
+                {"version": "V1_OWNER_FORMULA_CROSS_SECTIONAL_TOP2", "status": owner_gate_v1["status"], "failed_checks": owner_gate_v1["failed_checks"]},
+                {"version": "V2_RELATIVE_STRENGTH_20D_VS_BTC", "status": owner_gate_v2["status"], "failed_checks": owner_gate_v2["failed_checks"]},
+                {"version": "V3", "status": "NOT_BUILT", "reason": "V3 is permitted only after the actual V2 result is FAIL."},
+            ],
+            "variant_comparison": candidate_ma_oos,
+            "ma_variant_oos_comparison": candidate_ma_oos,
             "v1_variant_comparison": ma_oos_v1,
             "v2_variant_comparison": ma_oos_v2,
-            "v3_variant_comparison": ma_oos_v3,
+            "v3_variant_comparison": {
+                "status": "NOT_BUILT",
+                "reason": "V3 is not built before a verified V2 FAIL.",
+            },
         },
     }
     Path("artifacts").mkdir(exist_ok=True)
