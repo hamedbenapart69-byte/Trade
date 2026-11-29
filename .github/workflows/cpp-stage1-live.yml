@@ -40,8 +40,9 @@ permissions:
   actions: read
 
 concurrency:
-  # همهٔ اجراها یک signals branch مشترک را می‌نویسند؛ اجرای هم‌زمان ممنوع است.
-  group: cpp-only-stage1-live
+  # PR validation is isolated from the production writer. All main-branch
+  # push/schedule/dispatch runs still share one serialized production group.
+  group: cpp-only-stage1-live-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}
   cancel-in-progress: false
 
 jobs:
