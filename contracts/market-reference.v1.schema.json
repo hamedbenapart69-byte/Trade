@@ -243,6 +243,53 @@
           }
         }
       }
+    },
+    "derivatives_aggregator_eligibility": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "production_eligible": {
+            "type": "boolean"
+          },
+          "terms_eligibility": {
+            "type": "string",
+            "minLength": 1
+          },
+          "iran_eligibility": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "supported_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unsupported_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "provider_id",
+          "production_eligible",
+          "terms_eligibility",
+          "iran_eligibility",
+          "reason"
+        ],
+        "additionalProperties": true
+      }
     }
   },
   "$defs": {
