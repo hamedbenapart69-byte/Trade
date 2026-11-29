@@ -17,7 +17,10 @@
       "jurisdiction_status": "No explicit country exclusion was found in the API documentation reviewed; personal-use restriction applies and applicable-law compliance remains required.",
       "output_audience": "OWNER_ONLY_PRIVATE_TELEGRAM",
       "attribution_required": "Powered by CoinPaprika",
-      "redistribution": "NOT_PERMITTED"
+      "redistribution": "NOT_PERMITTED",
+      "production_eligible": true,
+      "regional_eligibility_status": "NO_EXPLICIT_COUNTRY_EXCLUSION_FOUND_IN_REVIEWED_API_DOCUMENTATION",
+      "eligibility_scope": "PRIVATE_PERSONAL_USE_ONLY_NO_RAW_DATA_REDISTRIBUTION"
     },
     "coinranking": {
       "enabled": true,
@@ -40,7 +43,10 @@
       "worst_case_calls_per_scan": 20,
       "worst_case_monthly_calls_31d": 3720,
       "remaining_free_monthly_headroom": 1280,
-      "quota_budget_status": "WITHIN_FREE_TIER_WITH_TWO_ATTEMPTS_PER_REQUEST"
+      "quota_budget_status": "WITHIN_FREE_TIER_WITH_TWO_ATTEMPTS_PER_REQUEST",
+      "production_eligible": false,
+      "regional_eligibility_status": "ACCOUNT_ELIGIBILITY_PENDING",
+      "eligibility_scope": "PRIVATE_INTERNAL_USE_ONLY_AFTER_FREE_KEY_ISSUANCE"
     },
     "coinmarketcap": {
       "enabled": true,
@@ -59,7 +65,10 @@
       "production_eligibility": "PENDING_AUTHENTICATED_FREE_BASIC_KEY_AND_ACCOUNT_ELIGIBILITY",
       "official_faq_source": "https://coinmarketcap.com/faq/",
       "official_pricing_source": "https://coinmarketcap.com/api/pricing/",
-      "jurisdiction_status": "API personal terms require compliance with applicable law including OFAC; no account/key is configured and account eligibility is not verified. Keep excluded from production until an authenticated free key and eligibility are confirmed."
+      "jurisdiction_status": "API personal terms require compliance with applicable law including OFAC; no account/key is configured and account eligibility is not verified. Keep excluded from production until an authenticated free key and eligibility are confirmed.",
+      "production_eligible": false,
+      "regional_eligibility_status": "ACCOUNT_ELIGIBILITY_PENDING",
+      "eligibility_scope": "FREE_BASIC_KEY_AND_ACCOUNT_ELIGIBILITY_REQUIRED"
     },
     "coingecko": {
       "enabled": false,
@@ -72,7 +81,9 @@
       "source": "https://support.coingecko.com/articles/1193865412-excluded-countries-list",
       "official_api_terms": "https://www.coingecko.com/en/api_terms",
       "operational_status": "DISABLED_WITHOUT_REQUEST",
-      "production_eligibility": "BLOCKED_WHILE_EXCLUSION_APPLIES"
+      "production_eligibility": "BLOCKED_WHILE_EXCLUSION_APPLIES",
+      "production_eligible": false,
+      "regional_eligibility_status": "BLOCKED_BY_PROVIDER_TERMS"
     },
     "coincap": {
       "enabled": false,
@@ -84,7 +95,9 @@
       "reason": "CoinCap terms prohibit use by persons residing or present in jurisdictions sanctioned by OFAC. Do not use where this restriction applies; HTTP reachability is not eligibility.",
       "source": "https://www.coincap.io/terms-of-service?tab=terms",
       "operational_status": "DISABLED_PENDING_ELIGIBILITY",
-      "production_eligibility": "NOT_QUALIFIED_WHERE_RESTRICTION_APPLIES"
+      "production_eligibility": "NOT_QUALIFIED_WHERE_RESTRICTION_APPLIES",
+      "production_eligible": false,
+      "regional_eligibility_status": "BLOCKED_BY_PROVIDER_TERMS"
     },
     "coinlore": {
       "enabled": false,
@@ -97,7 +110,9 @@
       "source": "https://www.coinlore.com/terms-of-use",
       "api_documentation": "https://www.coinlore.com/cryptocurrency-data-api/terms",
       "operational_status": "DISABLED_PENDING_WRITTEN_PERMISSION",
-      "production_eligibility": "NOT_QUALIFIED"
+      "production_eligibility": "NOT_QUALIFIED",
+      "production_eligible": false,
+      "regional_eligibility_status": "BLOCKED_BY_PROVIDER_TERMS"
     }
   },
   "operational_rule": "Production acceptance requires at least two independent, fresh, license-eligible providers with exact identity matches for all nine candidate assets. Any pair among CoinMarketCap Free Basic, Coinranking Free, and CoinPaprika Personal may qualify. Keyless CMC and CoinGecko do not count.",
