@@ -407,11 +407,8 @@ jobs:
           for pair in \
             "universe_manifest.json:universe-manifest-${RUN_ID}.json" \
             "release_manifest.json:release-manifest-${RUN_ID}.json" \
-            "l2-status.v1.json:l2-status-${RUN_ID}.json" \
             "provider-health.v1.json:provider-health-${RUN_ID}.json" \
             "fear-greed.v1.json:fear-greed-${RUN_ID}.json" \
-            "signals.json:signals-${RUN_ID}.json" \
-            "history.csv:history-${RUN_ID}.csv" \
             "performance.json:performance-${RUN_ID}.json" \
             "coverage.json:coverage-${RUN_ID}.json" \
             "system_status.json:system-status-${RUN_ID}.json"; do
@@ -477,7 +474,8 @@ jobs:
                 (.value.telegram_message_id | type) == "number" and
                 .value.telegram_message_id > 0)
           ' artifacts/signals-branch-telegram-outbox.v1.json >/dev/null
-          for path in             "l2-status-${RUN_ID}.json"             "provider-health-${RUN_ID}.json"             "fear-greed-${RUN_ID}.json"             "universe-manifest-${RUN_ID}.json"             "release-manifest-${RUN_ID}.json"             "signals-${RUN_ID}.json"             "history-${RUN_ID}.csv"             "performance-${RUN_ID}.json"             "coverage-${RUN_ID}.json"             "system-status-${RUN_ID}.json"; do
+          for path in             "l2-status-${RUN_ID}.json"             "provider-health-${RUN_ID}.json"             "fear-greed-${RUN_ID}.json"             "universe-manifest-${RUN_ID}.json"             "release-manifest-${RUN_ID}.json"             "signals-${RUN_ID}.json"             "history-${RUN_ID}.csv"             "performance-${RUN_ID}.json"             "coverage-${RUN_ID}.json"             "system-status-${RUN_ID}.json" \
+            "public-artifact-index-${RUN_ID}.json"; do
             git -C signals-state cat-file -e "origin/signals:cpp_runtime/$path"
           done
           echo "SIGNALS_BRANCH_REMOTE_PERSISTENCE_PASS run_id=$RUN_ID"
