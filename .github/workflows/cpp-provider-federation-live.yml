@@ -1,6 +1,11 @@
 name: V21.1 Market-Wide Provider Federation Live Gate
 
 on:
+  push:
+    branches:
+      - v21.1/stage2-architecture-and-federation-v2
+    paths:
+      - "cpp/include/cfss/provider_federation.hpp"
   workflow_dispatch:
 
 permissions:
