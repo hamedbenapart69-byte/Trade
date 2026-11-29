@@ -128,6 +128,159 @@ def verify_archive(job: tuple[str, str]) -> dict:
         }
 
 
+
+def probe_okx_avax() -> dict:
+    """Check whether OKX exposes AVAX swap plus 30d hourly OI/funding history."""
+    base = "https://www.okx.com"
+    inst_id = "AVAX-USDT-SWAP"
+    result = {
+        "provider": "okx",
+        "instrument_id": inst_id,
+        "instrument_status": "NOT_TESTED",
+        "open_interest_status": "NOT_TESTED",
+        "funding_status": "NOT_TESTED",
+        "open_interest_rows": 0,
+        "open_interest_coverage_days": None,
+        "open_interest_latest_age_minutes": None,
+        "open_interest_max_gap_hours": None,
+        "funding_rows": 0,
+        "funding_coverage_days": None,
+        "limitations": [],
+    }
+    try:
+        response = requests.get(
+            f"{base}/api/v5/public/instruments",
+            params={"instType": "SWAP", "instId": inst_id},
+            timeout=TIMEOUT,
+        )
+        payload = response.json()
+        if response.status_code != 200 or payload.get("code") != "0":
+            result["instrument_status"] = "API_ERROR"
+            result["instrument_error"] = {
+                "http_status": response.status_code,
+                "code": payload.get("code"),
+                "msg": payload.get("msg"),
+            }
+            return result
+        instruments = payload.get("data") or []
+        if not instruments:
+            result["instrument_status"] = "NOT_LISTED"
+            result["limitations"].append("OKX did not return the requested AVAX-USDT-SWAP instrument.")
+            return result
+        instrument = instruments[0]
+        result["instrument_status"] = (
+            "LIVE" if instrument.get("state") == "live" else f"NOT_LIVE:{instrument.get('state')}"
+        )
+        result["contract_metadata"] = {
+            "instId": instrument.get("instId"),
+            "ctType": instrument.get("ctType"),
+            "settleCcy": instrument.get("settleCcy"),
+            "ctVal": instrument.get("ctVal"),
+            "ctValCcy": instrument.get("ctValCcy"),
+            "state": instrument.get("state"),
+        }
+        if result["instrument_status"] != "LIVE":
+            return result
+
+        # Public OI history returns at most 100 rows per request.
+        # The 1H endpoint retains up to 1,440 points; request 8 pages for 30 days.
+        oi_by_ts = {}
+        end_cursor = None
+        pages = 0
+        for _ in range(12):
+            params = {"instId": inst_id, "period": "1H", "limit": "100"}
+            if end_cursor is not None:
+                params["end"] = str(end_cursor)
+            oi_response = requests.get(
+                f"{base}/api/v5/rubik/stat/contracts/open-interest-history",
+                params=params,
+                timeout=TIMEOUT,
+            )
+            oi_payload = oi_response.json()
+            if oi_response.status_code != 200 or oi_payload.get("code") != "0":
+                result["open_interest_status"] = "API_ERROR"
+                result["open_interest_error"] = {
+                    "http_status": oi_response.status_code,
+                    "code": oi_payload.get("code"),
+                    "msg": oi_payload.get("msg"),
+                }
+                break
+            rows = oi_payload.get("data") or []
+            if not rows:
+                break
+            pages += 1
+            for row in rows:
+                try:
+                    ts = int(row.get("ts"))
+                    oi_usd = float(row.get("oiUsd"))
+                    oi_coin = float(row.get("oiCcy"))
+                    oi_contracts = float(row.get("oi"))
+                except (TypeError, ValueError):
+                    continue
+                if oi_usd > 0 and oi_coin > 0 and oi_contracts > 0:
+                    oi_by_ts[ts] = row
+            oldest = min(int(row["ts"]) for row in rows if row.get("ts") is not None)
+            if oldest <= int((datetime.now(timezone.utc) - timedelta(days=30)).timestamp() * 1000):
+                break
+            end_cursor = oldest - 1
+        oi_ts = sorted(oi_by_ts)
+        result["open_interest_pages"] = pages
+        result["open_interest_rows"] = len(oi_ts)
+        if oi_ts:
+            span_ms = oi_ts[-1] - oi_ts[0]
+            result["open_interest_coverage_days"] = round(span_ms / 86_400_000, 4)
+            result["open_interest_latest_age_minutes"] = round(
+                (datetime.now(timezone.utc).timestamp() * 1000 - oi_ts[-1]) / 60_000, 2
+            )
+            gaps = [(right - left) / 3_600_000 for left, right in zip(oi_ts, oi_ts[1:])]
+            result["open_interest_max_gap_hours"] = round(max(gaps), 4) if gaps else 0
+            result["open_interest_status"] = (
+                "PASS"
+                if len(oi_ts) >= 720
+                and result["open_interest_coverage_days"] >= 29.5
+                and result["open_interest_latest_age_minutes"] <= 120
+                and result["open_interest_max_gap_hours"] <= 2.0
+                else "PARTIAL"
+            )
+        else:
+            result["open_interest_status"] = result.get("open_interest_status", "UNAVAILABLE")
+
+        funding_response = requests.get(
+            f"{base}/api/v5/public/funding-rate-history",
+            params={"instId": inst_id, "limit": "100"},
+            timeout=TIMEOUT,
+        )
+        funding_payload = funding_response.json()
+        if funding_response.status_code == 200 and funding_payload.get("code") == "0":
+            funding_rows = funding_payload.get("data") or []
+            funding_ts = sorted(
+                int(row["fundingTime"]) for row in funding_rows if row.get("fundingTime")
+            )
+            result["funding_rows"] = len(funding_ts)
+            if funding_ts:
+                result["funding_coverage_days"] = round(
+                    (funding_ts[-1] - funding_ts[0]) / 86_400_000, 4
+                )
+            result["funding_status"] = (
+                "PASS"
+                if len(funding_ts) >= 90
+                and result["funding_coverage_days"] is not None
+                and result["funding_coverage_days"] >= 29.5
+                else "PARTIAL"
+            )
+        else:
+            result["funding_status"] = "API_ERROR"
+            result["funding_error"] = {
+                "http_status": funding_response.status_code,
+                "code": funding_payload.get("code"),
+                "msg": funding_payload.get("msg"),
+            }
+    except (requests.RequestException, ValueError, KeyError) as exc:
+        result["probe_error"] = type(exc).__name__
+        result["limitations"].append(str(exc)[:300])
+    return result
+
+
 def main() -> None:
     jobs = archive_jobs()
     with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
@@ -159,9 +312,11 @@ def main() -> None:
         and max_gap_hours == 1
     )
 
+    okx_avax = probe_okx_avax()
     output = {
         "schema_version": "1.0.0",
         "artifact_type": "binance_vision_usdm_1h_ohlcv_history_probe",
+        "okx_avax_oi_funding_probe": okx_avax,
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "provider": "binance_vision",
         "symbol": SYMBOL,
@@ -206,6 +361,10 @@ def main() -> None:
         "missing_bars": len(missing),
         "duplicate_rows": duplicates,
         "max_gap_hours": max_gap_hours,
+        "okx_avax_instrument_status": okx_avax.get("instrument_status"),
+        "okx_avax_open_interest_status": okx_avax.get("open_interest_status"),
+        "okx_avax_open_interest_rows": okx_avax.get("open_interest_rows"),
+        "okx_avax_funding_status": okx_avax.get("funding_status"),
     }, indent=2))
     if not history_pass:
         raise SystemExit(1)
