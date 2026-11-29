@@ -176,6 +176,9 @@ struct ProviderCapability {
     std::int64_t history_days{0};
     std::string license_status{"NOT_VERIFIED"};
     std::string runtime_status{"NOT_TESTED"};
+    bool production_eligible{false};
+    std::string regional_eligibility_status{"UNVERIFIED"};
+    std::string eligibility_scope{"NOT_ESTABLISHED"};
 };
 
 struct CanonicalRecord {
@@ -195,6 +198,7 @@ struct CanonicalRecord {
     std::string quality_status{"NOT_VERIFIED"};
     std::string data_class{"UNAVAILABLE"};
     std::string license_status{"NOT_VERIFIED"};
+    bool production_eligible{false};
 };
 
 class ProviderCapabilityRegistry {
@@ -226,7 +230,7 @@ public:
                           canonical_symbol) != item.canonical_assets.end();
             if (item.field == field && item.market_scope == market_scope &&
                 asset_supported && item.license_status == "COMPATIBLE" &&
-                item.runtime_status == "REACHABLE") {
+                item.runtime_status == "REACHABLE" && item.production_eligible) {
                 result.push_back(item);
             }
         }
@@ -252,7 +256,7 @@ inline bool fallback_compatible(const CanonicalRecord& required,
         candidate.retrieved_at_ms <= 0 || candidate.provider_timestamp_ms > now_ms ||
         candidate.retrieved_at_ms > now_ms ||
         candidate.quality_status != "VALID" || candidate.data_class != "REAL" ||
-        candidate.license_status != "COMPATIBLE") {
+        candidate.license_status != "COMPATIBLE" || !candidate.production_eligible) {
         return false;
     }
     return std::isfinite(candidate.value) &&
@@ -1074,7 +1078,8 @@ inline json build_spot_price_capability_routes(
         const std::string runtime_status = reachable ? "REACHABLE" : "UNAVAILABLE";
         ProviderCapability capability{
             snapshot.provider_id, "price_usd", "SPOT_REFERENCE", "USD_PER_ASSET",
-            "USD", supported_assets, max_age_ms, 0, license_status, runtime_status
+            "USD", supported_assets, max_age_ms, 0, license_status, runtime_status,
+            provider.second, snapshot.regional_eligibility_status, snapshot.eligibility_scope
         };
         registry.add(capability);
         capabilities.push_back({
@@ -1087,7 +1092,10 @@ inline json build_spot_price_capability_routes(
             {"max_age_ms", capability.max_age_ms},
             {"history_days", capability.history_days},
             {"license_status", capability.license_status},
-            {"runtime_status", capability.runtime_status}
+            {"runtime_status", capability.runtime_status},
+            {"production_eligible", capability.production_eligible},
+            {"regional_eligibility_status", capability.regional_eligibility_status},
+            {"eligibility_scope", capability.eligibility_scope}
         });
     }
 
