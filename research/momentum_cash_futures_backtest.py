@@ -466,14 +466,19 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
                 returns[symbol] = float(friday_row["close"] / monday_row["open"] - 1.0)
 
         regime = None
+        btc_close_prior = None
+        btc_sma_prior = None
         if prior in btc_i.index:
             benchmark = btc_i.loc[prior]
             if isinstance(benchmark, pd.DataFrame): benchmark = benchmark.iloc[-1]
+            btc_close_prior = float(benchmark["close"])
             if pd.notna(benchmark["sma_regime"]):
-                regime = bool(float(benchmark["close"]) > float(benchmark["sma_regime"]))
+                btc_sma_prior = float(benchmark["sma_regime"])
+                regime = bool(btc_close_prior > btc_sma_prior)
 
         breadth_pass = (not market_breadth_filter) or (len(above_ma20_assets) >= breadth_min_assets)
         scores: dict[str, float] = {}
+        score_components: dict[str, dict] = {}
         if regime is True and breadth_pass and len(eligible) >= MIN_ELIGIBLE_ASSETS:
             volume = pd.Series({symbol: features[symbol][0] for symbol in eligible})
             rsi = pd.Series({symbol: features[symbol][1] for symbol in eligible})
@@ -481,6 +486,16 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
             if zv.notna().all() and zr.notna().all():
                 composite = 0.5 * zv + 0.5 * zr
                 scores = {symbol: float(composite[symbol]) for symbol in eligible}
+                score_components = {
+                    symbol: {
+                        "volume_z20_raw": float(features[symbol][0]),
+                        "rsi14_wilder_raw": float(features[symbol][1]),
+                        "volume_z20_cross_sectional_z": float(zv[symbol]),
+                        "rsi14_cross_sectional_z": float(zr[symbol]),
+                        "score": float(composite[symbol]),
+                    }
+                    for symbol in eligible
+                }
         ranked = sorted(scores, key=lambda symbol: (-scores[symbol], symbol))
         top2 = ranked[:TOP_N] if len(ranked) >= MIN_ELIGIBLE_ASSETS else []
         funding_sums: dict[str, float] = {}
@@ -512,7 +527,15 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
         rows.append({
             "monday": monday, "friday": friday, "year": int(monday.year),
             "btc_ma_period": int(btc_ma_period),
-            "eligible_assets": eligible, "scores": scores, "top2": top2,
+            "btc_close_prior_sunday": btc_close_prior,
+            "btc_sma_prior_sunday": btc_sma_prior,
+            "eligible_assets": eligible, "scores": scores,
+            "score_components": score_components,
+            "ranked_assets": [
+                {"symbol": symbol, **score_components[symbol]}
+                for symbol in ranked
+            ],
+            "top2": top2,
             "asset_returns": returns, "btc_bull_regime": regime,
             "above_ma20_assets": above_ma20_assets,
             "market_breadth_pass": breadth_pass,
@@ -531,6 +554,116 @@ def extended_metrics(returns: list[float], invested_mask: list[bool] | None = No
     result["invested_sample_count"] = int(len(active))
     result["average_weekly_return"] = round(float(np.mean(values)), 10) if len(values) else None
     result["average_invested_week_return"] = round(float(np.mean(active)), 10) if len(active) else None
+    return result
+
+
+def drawdown_diagnostics(rows: list[dict]) -> dict:
+    if not rows:
+        return {"status": "UNAVAILABLE", "reason": "NO_WEEKLY_ROWS"}
+    equity = 1.0
+    peak = 1.0
+    peak_friday = None
+    max_dd = 0.0
+    max_dd_peak_friday = None
+    max_dd_peak_equity = 1.0
+    max_dd_trough_friday = None
+    recovery_friday = None
+    worst_weeks = []
+    for row in rows:
+        weekly_return = float(row.get("net_return", 0.0))
+        equity *= max(0.0, 1.0 + weekly_return)
+        friday = row.get("friday")
+        if equity >= peak:
+            peak = equity
+            peak_friday = friday
+        drawdown = equity / peak - 1.0 if peak > 0.0 else -1.0
+        if drawdown < max_dd:
+            max_dd = drawdown
+            max_dd_peak_friday = peak_friday
+            max_dd_peak_equity = peak
+            max_dd_trough_friday = friday
+            recovery_friday = None
+        elif max_dd_trough_friday is not None and recovery_friday is None and equity >= max_dd_peak_equity:
+            recovery_friday = friday
+        worst_weeks.append(row)
+    worst = sorted(worst_weeks, key=lambda item: float(item.get("net_return", 0.0)))[:10]
+    return {
+        "status": "COMPUTED",
+        "max_drawdown": round(float(max_dd), 10),
+        "max_drawdown_peak_friday": str(max_dd_peak_friday) if max_dd_peak_friday is not None else None,
+        "max_drawdown_trough_friday": str(max_dd_trough_friday) if max_dd_trough_friday is not None else None,
+        "max_drawdown_recovery_friday": str(recovery_friday) if recovery_friday is not None else None,
+        "ending_equity": round(float(equity), 10),
+        "worst_weeks": [
+            {
+                "monday": str(item.get("monday")),
+                "friday": str(item.get("friday")),
+                "state": item.get("state"),
+                "net_return": item.get("net_return"),
+                "selected_assets": item.get("selected_assets", []),
+                "selected_asset_details": item.get("selected_asset_details", []),
+                "ranked_assets": item.get("ranked_assets", [])[:5],
+                "btc_close_prior_sunday": item.get("btc_close_prior_sunday"),
+                "btc_sma_prior_sunday": item.get("btc_sma_prior_sunday"),
+                "btc_ma_period": item.get("btc_ma_period"),
+            }
+            for item in worst
+        ],
+    }
+
+
+def asset_contribution_summary(rows: list[dict]) -> dict:
+    totals: dict[str, dict] = {}
+    for row in rows:
+        for detail in row.get("selected_asset_details", []):
+            symbol = detail["symbol"]
+            acc = totals.setdefault(symbol, {
+                "selected_weeks": 0, "positive_contribution_weeks": 0,
+                "gross_contribution_sum": 0.0, "funding_cost_contribution_sum": 0.0,
+                "trading_cost_contribution_sum": 0.0, "net_contribution_sum": 0.0,
+            })
+            acc["selected_weeks"] += 1
+            acc["positive_contribution_weeks"] += int(detail["net_contribution"] > 0.0)
+            acc["gross_contribution_sum"] += detail["gross_contribution"]
+            acc["funding_cost_contribution_sum"] += detail["funding_cost_contribution"]
+            acc["trading_cost_contribution_sum"] += detail["trading_cost_contribution"]
+            acc["net_contribution_sum"] += detail["net_contribution"]
+    output = {}
+    for symbol, values in sorted(totals.items()):
+        count = values["selected_weeks"]
+        output[symbol] = {
+            key: (int(value) if key in {"selected_weeks", "positive_contribution_weeks"}
+                  else round(float(value), 10))
+            for key, value in values.items()
+        }
+        output[symbol]["positive_contribution_rate"] = round(
+            values["positive_contribution_weeks"] / count, 8
+        ) if count else None
+    return output
+
+
+def regime_segmentation(rows: list[dict]) -> dict:
+    buckets = {
+        "BTC_ABOVE_SELECTED_MA": [],
+        "BTC_AT_OR_BELOW_SELECTED_MA": [],
+        "BTC_MA_UNAVAILABLE": [],
+    }
+    for row in rows:
+        regime = row.get("btc_bull_regime")
+        key = ("BTC_ABOVE_SELECTED_MA" if regime is True else
+               "BTC_AT_OR_BELOW_SELECTED_MA" if regime is False else
+               "BTC_MA_UNAVAILABLE")
+        buckets[key].append(row)
+    result = {}
+    for key, group in buckets.items():
+        returns = [float(item["net_return"]) for item in group]
+        invested = [item.get("state") == "INVESTED_LONG_TOP2" for item in group]
+        result[key] = {
+            "weeks": len(group),
+            "invested_weeks": sum(invested),
+            "cash_weeks": len(group) - sum(invested),
+            "metrics": extended_metrics(returns, invested),
+        }
     return result
 
 
@@ -572,9 +705,34 @@ def evaluate(panel: list[dict]) -> dict:
             chosen = []
             cash_reasons[reason] += 1
 
+        selected_asset_details = []
+        if reason == "INVESTED_LONG_TOP2":
+            weight = 1.0 / len(chosen)
+            for symbol in chosen:
+                asset_gross = float(row["asset_returns"][symbol])
+                asset_funding = float(row["funding_sums"][symbol])
+                asset_trading = ROUND_TRIP_COST
+                selected_asset_details.append({
+                    "symbol": symbol, "portfolio_weight": weight,
+                    "gross_return": asset_gross,
+                    "funding_cost": asset_funding,
+                    "trading_cost": asset_trading,
+                    "gross_contribution": weight * asset_gross,
+                    "funding_cost_contribution": weight * asset_funding,
+                    "trading_cost_contribution": weight * asset_trading,
+                    "net_contribution": weight * (asset_gross - asset_funding - asset_trading),
+                    "exit_detail": row.get("asset_exit_details", {}).get(symbol, {}),
+                })
         item = {
             "monday": row["monday"], "friday": row["friday"], "year": row["year"],
+            "btc_ma_period": row.get("btc_ma_period", regime_period),
+            "btc_bull_regime": row.get("btc_bull_regime"),
+            "btc_close_prior_sunday": row.get("btc_close_prior_sunday"),
+            "btc_sma_prior_sunday": row.get("btc_sma_prior_sunday"),
             "state": reason, "selected_assets": chosen,
+            "ranked_assets": row.get("ranked_assets", []),
+            "score_components": row.get("score_components", {}),
+            "selected_asset_details": selected_asset_details,
             "gross_return": gross, "trading_cost": trading_cost,
             "funding_cost": funding_cost, "net_return": net,
             "funding_event_counts": row["funding_event_counts"],
@@ -611,6 +769,9 @@ def evaluate(panel: list[dict]) -> dict:
             "invested_weeks": invested, "cash_weeks": total - invested,
             "cash_pct": round(100.0 * (total - invested) / total, 6) if total else None,
             "cash_reason_counts": cash_reasons,
+            "drawdown_diagnostics": drawdown_diagnostics(all_rows),
+            "asset_contribution_summary": asset_contribution_summary(all_rows),
+            "regime_segmentation": regime_segmentation(all_rows),
             "funding_cost_sum": round(float(sum(item["funding_cost"] for item in all_rows)), 10),
             "trading_cost_sum": round(float(sum(item["trading_cost"] for item in all_rows)), 10),
             "cash_time_definition": "Share of non-overlapping Monday-open-to-Friday-close weekly windows with zero exposure; includes regime, feature, eligibility and funding-data cash.",
@@ -749,6 +910,9 @@ def walk_forward(results: list[dict]) -> dict:
         "oos_end": str(oos_rows[-1]["friday"].date()) if oos_rows else None,
         "oos_week_count": len(oos_rows),
         "oos_metrics": oos_metrics,
+        "oos_drawdown_diagnostics": drawdown_diagnostics(oos_rows),
+        "oos_asset_contribution_summary": asset_contribution_summary(oos_rows),
+        "oos_regime_segmentation": regime_segmentation(oos_rows),
         "dsr_z": {"status": "COMPUTED_SINGLE_TRIAL", "value": dsr, "trial_count": 1,
                   "method": "Single-trial Sharpe significance Z; no cross-variant selection/deflation because no variant family was searched."},
         "pbo": pbo, "brier_score": brier, "folds": folds,
