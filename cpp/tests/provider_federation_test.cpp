@@ -7,6 +7,22 @@
 using cfss::federation::json;
 
 int main() {
+    const auto quota = cfss::federation::coinranking_quota_budget();
+    if (quota.value("monthly_free_call_limit", std::int64_t{0}) != 5000LL ||
+        quota.value("worst_case_monthly_calls", std::int64_t{0}) != 3720LL ||
+        quota.value("remaining_monthly_headroom", std::int64_t{0}) != 1280LL ||
+        !quota.value("within_free_quota", false)) {
+        std::cerr << "Coinranking worst-case quota budget is not within the published free limit\n";
+        return EXIT_FAILURE;
+    }
+    cfss::federation::ProviderSnapshot quota_snapshot;
+    quota_snapshot.provider_id = "coinranking";
+    const auto quota_health = cfss::federation::snapshot_health_to_json(quota_snapshot);
+    if (!quota_health.contains("quota_budget") ||
+        quota_health.at("quota_budget").value("worst_case_monthly_calls", std::int64_t{0}) != 3720LL) {
+        std::cerr << "Coinranking quota budget is missing from provider health evidence\n";
+        return EXIT_FAILURE;
+    }
     const json cmc_fixture = {
         {"data", json::array({
             {
