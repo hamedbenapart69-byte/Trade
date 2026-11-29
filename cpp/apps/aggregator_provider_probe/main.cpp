@@ -78,7 +78,9 @@ int main() {
         }}
     };
 
-    bool all_ok = true;
+    bool requests_ok = true;
+    int optimistfi_assets = 0;
+    int marketlight_assets = 0;
     int complete_assets = 0;
     json optimistfi_status = {{"provider","OptimistFi"},{"endpoint","/api/perps/assets/{base}"},{"status","PASS_TECHNICAL_ONLY"}};
     json marketlight_status = {{"provider","Marketlight"},{"endpoint","/api/public/derivatives?base={base}"},{"status","PASS_TECHNICAL_ONLY"}};
@@ -88,6 +90,7 @@ int main() {
         try {
             const auto opt_http = get_json("https://optimistfi.com/api/perps/assets/" + base);
             const auto opt = cfss::aggregator::parse_optimistfi_asset(json::parse(opt_http.body), base);
+            ++optimistfi_assets;
             asset_report["optimistfi"] = {
                 {"as_of",opt.as_of},{"price",opt.price},{"volume24h_usd",opt.volume_24h_usd},
                 {"open_interest_usd",opt.open_interest_usd},{"funding_rate_hourly",opt.funding_rate_hourly},
@@ -97,15 +100,22 @@ int main() {
             const auto ml_payload = json::parse(ml_http.body);
             const auto ml = cfss::aggregator::parse_marketlight_derivatives(ml_payload, base);
             const auto overlap = cfss::aggregator::venue_overlap_count(opt, ml);
-            const bool ml_coverage_ok = ml.oi_daily_days >= 29.0 && ml.oi_daily_points >= 30 &&
-                                        ml.funding_history_days >= 29.0 && ml.funding_history_points >= 30;
+            const bool oi_daily_30d_met = ml.oi_daily_days >= 30.0 && ml.oi_daily_points >= 31;
+            const bool funding_history_30d_met = ml.funding_history_days >= 30.0 &&
+                                                 ml.funding_history_points >= 90;
+            const bool oi_hourly_30d_met = ml.oi_hourly_days >= 30.0;
+            const bool ml_coverage_ok = oi_daily_30d_met && funding_history_30d_met;
             const bool overlap_ok = overlap >= 2;
+            if (oi_daily_30d_met) ++marketlight_assets;
             asset_report["marketlight"] = {
                 {"updated_ms",ml.updated_ms},
                 {"oi_daily_points",ml.oi_daily_points},{"oi_daily_coverage_days",ml.oi_daily_days},
                 {"oi_hourly_points",ml.oi_hourly_points},{"oi_hourly_coverage_days",ml.oi_hourly_days},
                 {"funding_history_points_max_exchange",ml.funding_history_points},
                 {"funding_history_coverage_days_max_exchange",ml.funding_history_days},
+                {"oi_daily_30d_met",oi_daily_30d_met},
+                {"oi_hourly_30d_met",oi_hourly_30d_met},
+                {"funding_history_30d_met",funding_history_30d_met},
                 {"venues",ml.venues}
             };
             asset_report["marketlight_raw_derivatives"] = {
@@ -114,32 +124,34 @@ int main() {
             };
             asset_report["cross_source"] = {
                 {"overlapping_venues",overlap},{"minimum_overlap_met",overlap_ok},
-                {"marketlight_30d_oi_and_funding_coverage_met",ml_coverage_ok}
+                {"marketlight_30d_daily_oi_coverage_met",oi_daily_30d_met},
+                {"marketlight_30d_hourly_oi_coverage_met",oi_hourly_30d_met},
+                {"marketlight_30d_funding_coverage_met",funding_history_30d_met},
+                {"marketlight_required_coverage_met",ml_coverage_ok}
             };
             asset_report["status"] = (ml_coverage_ok && overlap_ok) ? "TECHNICAL_PASS" : "DEGRADED";
             if (ml_coverage_ok && overlap_ok) ++complete_assets;
-            else all_ok = false;
         } catch (const std::exception& ex) {
             asset_report["status"] = "FAIL";
             asset_report["error"] = ex.what();
-            all_ok = false;
+            requests_ok = false;
         }
         report["assets"].push_back(asset_report);
     }
 
-    optimistfi_status["covered_assets"] = complete_assets;
+    optimistfi_status["covered_assets"] = optimistfi_assets;
     optimistfi_status["required_assets"] = static_cast<int>(bases.size());
-    optimistfi_status["status"] = all_ok ? "TECHNICAL_PASS" : "DEGRADED";
-    marketlight_status["covered_assets"] = complete_assets;
+    optimistfi_status["status"] = optimistfi_assets == static_cast<int>(bases.size()) ? "TECHNICAL_PASS" : "DEGRADED";
+    marketlight_status["covered_assets"] = marketlight_assets;
     marketlight_status["required_assets"] = static_cast<int>(bases.size());
-    marketlight_status["status"] = all_ok ? "TECHNICAL_PASS" : "DEGRADED";
+    marketlight_status["status"] = marketlight_assets == static_cast<int>(bases.size()) ? "DAILY_OI_PASS_FUNDING_COVERAGE_PARTIAL" : "DEGRADED";
     report["providers"]["optimistfi"] = optimistfi_status;
     report["providers"]["marketlight"] = marketlight_status;
-    report["technical_status"] = all_ok ? "PASS" : "FAIL";
+    report["technical_status"] = complete_assets == static_cast<int>(bases.size()) ? "PASS" : "DEGRADED";
     report["production_eligibility"] = "NEEDS_TERMS_REVIEW_AND_FULL_OHLCV_SOURCE";
     write_json("artifacts/aggregator_provider_probe.json", report);
 
     std::cout << "TECHNICAL_STATUS=" << report["technical_status"].get<std::string>()
               << " COVERED_ASSETS=" << complete_assets << "/" << bases.size() << "\n";
-    return all_ok ? 0 : 2;
+    return requests_ok ? 0 : 2;
 }
