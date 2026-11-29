@@ -490,6 +490,27 @@ jobs:
             "public-artifact-index-${RUN_ID}.json"; do
             git -C signals-state cat-file -e "origin/signals:cpp_runtime/$path"
           done
+          git -C signals-state show "origin/signals:cpp_runtime/l2-status-${RUN_ID}.json" > artifacts/signals-branch-public-l2.json
+          git -C signals-state show "origin/signals:cpp_runtime/signals-${RUN_ID}.json" > artifacts/signals-branch-public-signals.json
+          git -C signals-state show "origin/signals:cpp_runtime/history-${RUN_ID}.csv" > artifacts/signals-branch-public-history.csv
+          jq -e '
+            .artifact_type == "cfss_l2_status_public_v1" and
+            .public_redaction_status == "APPLIED" and
+            (.instruments | length == 9) and
+            all(.instruments[]; .actionable == false and
+                (.state != "BUY_NOW" and .state != "SELL_NOW" and
+                 .state != "CONDITIONAL_BUY" and .state != "CONDITIONAL_SELL"))
+          ' artifacts/signals-branch-public-l2.json >/dev/null
+          jq -e '
+            .artifact_type == "cfss_signals_public_v1" and
+            .signal_count == 0 and (.signals | length == 0) and
+            .status_report_count == 9 and
+            all(.status_report[]; .actionable == false and
+                (.state != "BUY_NOW" and .state != "SELL_NOW" and
+                 .state != "CONDITIONAL_BUY" and .state != "CONDITIONAL_SELL"))
+          ' artifacts/signals-branch-public-signals.json >/dev/null
+          ! grep -Eq ',(BUY_NOW|SELL_NOW|CONDITIONAL_BUY|CONDITIONAL_SELL),|,true,' artifacts/signals-branch-public-history.csv
+          echo "PUBLIC_SIGNAL_REDACTION_REMOTE_VERIFIED=true"
           echo "SIGNALS_BRANCH_REMOTE_PERSISTENCE_PASS run_id=$RUN_ID"
 
       - name: Enforce V21 Stage 1 acceptance gate
