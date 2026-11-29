@@ -6,7 +6,9 @@
 #include <cmath>
 #include <cstdint>
 #include <map>
+#include <limits>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -68,8 +70,9 @@ inline DerivativesSnapshot parse_derivatives(
 
     const json oi = payload.value("oi", json::object());
     const json funding = payload.value("funding", json::object());
-    const std::int64_t oi_as_of_ms = oi.contains("asOfMs") && integer_value(oi.at("asOfMs"), const_cast<std::int64_t&>(oi_as_of_ms))
-        ? oi_as_of_ms : 0;
+    std::int64_t oi_as_of_ms = 0;
+    if (oi.is_object() && oi.contains("asOfMs"))
+        (void)integer_value(oi.at("asOfMs"), oi_as_of_ms);
 
     const auto append_oi = [&](std::int64_t timestamp_ms, double value_usd,
                                const std::string& interval, const std::string& exchange,
