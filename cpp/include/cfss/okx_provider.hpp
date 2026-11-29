@@ -356,7 +356,11 @@ inline json fetch_market_reference(
     coinpaprika_provider["asset_count"] = canonical_assets.size();
     coinpaprika_provider["valid_asset_count"] = 0;
     coinpaprika_provider["fresh_asset_count"] = 0;
-    try {
+    if (!paprika_policy.value("production_eligible", false)) {
+        coinpaprika_provider["status"] = "BLOCKED_BY_POLICY";
+        coinpaprika_provider["transport_status"] = "NOT_REQUESTED_POLICY_BLOCKED";
+        coinpaprika_provider["error_code"] = "PROVIDER_POLICY_BLOCKED";
+    } else try {
         const auto response = get("https://api.coinpaprika.com/v1/tickers");
         coinpaprika_provider["http_status"] = response.status;
         coinpaprika_provider["transport_status"] =
@@ -450,7 +454,11 @@ inline json fetch_market_reference(
     okx_provider["asset_count"] = canonical_assets.size();
     okx_provider["valid_asset_count"] = 0;
     okx_provider["fresh_asset_count"] = 0;
-    try {
+    if (!okx_policy.value("production_eligible", false)) {
+        okx_provider["status"] = "BLOCKED_BY_POLICY";
+        okx_provider["transport_status"] = "NOT_REQUESTED_POLICY_BLOCKED";
+        okx_provider["error_code"] = "PROVIDER_POLICY_BLOCKED";
+    } else try {
         const auto response = request("/api/v5/market/index-tickers?quoteCcy=USDT");
         okx_provider["http_status"] = 200;
         okx_provider["transport_status"] = "OK";
