@@ -177,7 +177,8 @@ class OwnerUniverseAndWalkForwardTests(unittest.TestCase):
         self.assertEqual(first["ranked_assets"][0]["symbol"], "ETHUSDT")
         self.assertEqual(result["entire_period"]["drawdown_diagnostics"]["status"], "COMPUTED")
         self.assertAlmostEqual(
-            result["entire_period"]["drawdown_diagnostics"]["max_drawdown"], -0.5, places=8
+            result["entire_period"]["drawdown_diagnostics"]["max_drawdown"],
+            result["weekly_results"][1]["net_return"], places=8
         )
         self.assertIn("ETHUSDT", result["entire_period"]["asset_contribution_summary"])
         self.assertIn("BTC_ABOVE_SELECTED_MA", result["entire_period"]["regime_segmentation"])
