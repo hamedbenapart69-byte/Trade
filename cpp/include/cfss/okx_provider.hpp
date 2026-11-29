@@ -1465,13 +1465,20 @@ inline json collect(int symbol_count, int years,
         eligible_count = 0U;
         for (const auto& base : crypto_universe.symbols) {
             Instrument unavailable{};
-            unavailable.id = base + "-USDT-PERPETUAL";
+            unavailable.id = "UNAVAILABLE:" + base + "USDT";
             unavailable.base = base;
+            unavailable.quote = "USDT";
+            unavailable.settle = "USDT";
             unavailable.provider_id = "unavailable";
             unavailable.provider_symbol = "UNAVAILABLE";
-            unavailable.contract_size = 1.0;
-            unavailable.contract_multiplier = 1.0;
-            unavailable.contract_value_currency = base;
+            unavailable.contract_size = 0.0;
+            unavailable.contract_multiplier = 0.0;
+            unavailable.contract_value_currency.clear();
+            unavailable.tick_size = 0.0;
+            unavailable.lot_size = 0.0;
+            unavailable.min_size = 0.0;
+            unavailable.listing_time_ms = 0;
+            unavailable.turnover = 0.0;
             selected.push_back(std::move(unavailable));
         }
     }
@@ -1683,21 +1690,26 @@ inline json collect(int symbol_count, int years,
         if (oi_status == "AVAILABLE" && oi_freshness.status != "FRESH")
             oi_status = "PARTIAL";
         const bool kucoin_active = active_provider == "kucoin";
-        const std::string instrument_endpoint = kucoin_active
-            ? "https://api-futures.kucoin.com/api/v1/contracts/active"
-            : "/api/v5/public/instruments?instType=SWAP";
-        const std::string ticker_endpoint = kucoin_active
-            ? "https://api-futures.kucoin.com/api/v1/contracts/active"
-            : "/api/v5/market/tickers?instType=SWAP";
-        const std::string ohlcv_endpoint = kucoin_active
-            ? "https://api-futures.kucoin.com/api/v1/kline/query"
-            : "/api/v5/market/history-candles";
-        const std::string funding_endpoint = kucoin_active
-            ? "https://api-futures.kucoin.com/api/v1/contract/funding-rates"
-            : "/api/v5/public/funding-rate-history";
-        const std::string open_interest_endpoint = kucoin_active
-            ? "https://api.kucoin.com/api/ua/v2/market/open-interest"
-            : "/api/v5/rubik/stat/contracts/open-interest-history";
+        const std::string instrument_endpoint = item.provider_id == "unavailable"
+            ? "NOT_REQUESTED_POLICY_BLOCKED" : (kucoin_active
+                ? "https://api-futures.kucoin.com/api/v1/contracts/active"
+                : "/api/v5/public/instruments?instType=SWAP");
+        const std::string ticker_endpoint = item.provider_id == "unavailable"
+            ? "NOT_REQUESTED_POLICY_BLOCKED" : (kucoin_active
+                ? "https://api-futures.kucoin.com/api/v1/contracts/active"
+                : "/api/v5/market/tickers?instType=SWAP");
+        const std::string ohlcv_endpoint = item.provider_id == "unavailable"
+            ? "NOT_REQUESTED_POLICY_BLOCKED" : (kucoin_active
+                ? "https://api-futures.kucoin.com/api/v1/kline/query"
+                : "/api/v5/market/history-candles");
+        const std::string funding_endpoint = item.provider_id == "unavailable"
+            ? "NOT_REQUESTED_POLICY_BLOCKED" : (kucoin_active
+                ? "https://api-futures.kucoin.com/api/v1/contract/funding-rates"
+                : "/api/v5/public/funding-rate-history");
+        const std::string open_interest_endpoint = item.provider_id == "unavailable"
+            ? "NOT_REQUESTED_POLICY_BLOCKED" : (kucoin_active
+                ? "https://api.kucoin.com/api/ua/v2/market/open-interest"
+                : "/api/v5/rubik/stat/contracts/open-interest-history");
         json provenance = {
             {"instrument_endpoint", instrument_endpoint},
             {"ticker_endpoint", ticker_endpoint},
@@ -1715,15 +1727,17 @@ inline json collect(int symbol_count, int years,
             {"unified_symbol", effective_item.base + "/USDT:USDT"},
             {"base", effective_item.base}, {"quote", effective_item.quote}, {"settle", effective_item.settle},
             {"contract_type", "linear_perpetual"},
-            {"contract_size", effective_item.contract_size},
-            {"contract_multiplier", effective_item.contract_multiplier},
-            {"contract_value_currency", effective_item.contract_value_currency},
-            {"tick_size", effective_item.tick_size},
-            {"lot_size", effective_item.lot_size}, {"min_size", effective_item.min_size},
-            {"listing_time_ms", effective_item.listing_time_ms},
-            {"turnover_24h_usd", effective_item.turnover},
+            {"contract_size", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.contract_size)},
+            {"contract_multiplier", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.contract_multiplier)},
+            {"contract_value_currency", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.contract_value_currency)},
+            {"tick_size", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.tick_size)},
+            {"lot_size", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.lot_size)},
+            {"min_size", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.min_size)},
+            {"listing_time_ms", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.listing_time_ms)},
+            {"turnover_24h_usd", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.turnover)},
             {"liquidity_threshold_usd", 10000000.0},
-            {"liquidity_status", passes_liquidity(effective_item.turnover) ? "ELIGIBLE" : "BELOW_THRESHOLD_PINNED"},
+            {"liquidity_status", item.provider_id == "unavailable" ? "UNAVAILABLE" :
+                (passes_liquidity(effective_item.turnover) ? "ELIGIBLE" : "BELOW_THRESHOLD_PINNED")},
             {"provider_id", active_provider}, {"timeframe", "1h"}, {"candles", candles},
             {"provenance", provenance},
             {"funding", funding}, {"open_interest", oi},
