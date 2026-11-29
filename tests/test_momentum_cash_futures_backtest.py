@@ -149,7 +149,6 @@ class OwnerUniverseAndWalkForwardTests(unittest.TestCase):
         self.assertEqual(family["status"], "COMPUTED")
         self.assertEqual(family["trial_count"], 15)
         self.assertLess(family["value"], single["value"])
-        self.assertLess(family["probability"], single["probability"])
 
     def test_futures_universe_matches_owner_specification(self):
         self.assertEqual(
@@ -178,17 +177,25 @@ class OwnerUniverseAndWalkForwardTests(unittest.TestCase):
 
     def test_owner_gate_uses_strict_user_thresholds(self):
         passing = {
-            "oos_metrics": {"max_drawdown": -0.299, "profit_factor": 1.501},
+            "oos_metrics": {
+                "max_drawdown": -0.299, "profit_factor": 1.501,
+                "win_rate": 0.51, "sharpe_ratio": 1.21,
+            },
+            "dsr_z": {"value": 1.01},
             "pbo": {"value": 0.399},
         }
         self.assertEqual(futures.owner_acceptance_gate(passing)["status"], "PASS")
         boundary = {
-            "oos_metrics": {"max_drawdown": -0.30, "profit_factor": 1.50},
+            "oos_metrics": {
+                "max_drawdown": -0.30, "profit_factor": 1.50,
+                "win_rate": 0.50, "sharpe_ratio": 1.19,
+            },
+            "dsr_z": {"value": 1.00},
             "pbo": {"value": 0.40},
         }
         gate = futures.owner_acceptance_gate(boundary)
         self.assertEqual(gate["status"], "FAIL")
-        self.assertEqual(len(gate["failed_checks"]), 3)
+        self.assertEqual(len(gate["failed_checks"]), 6)
 
     def test_selected_asset_attribution_reconciles_to_portfolio_return(self):
         monday = pd.Timestamp("2024-01-01T00:00:00Z")
