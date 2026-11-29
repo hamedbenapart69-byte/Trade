@@ -545,7 +545,23 @@ inline json fetch_market_reference(
         coinpaprika_provider.value("status", std::string{}) == "LIVE" &&
         okx_provider.value("status", std::string{}) == "LIVE";
     const auto provider_federation =
-        cfss::federation::collect_market_wide_provider_federation(production_universe_frozen);
+        cfss::federation::collect_market_wide_provider_federation(
+            production_universe_frozen, provider_policy);
+    json futures_venue_eligibility = json::array();
+    const auto futures_policy = provider_policy.value("futures_venues", json::object());
+    for (auto it = futures_policy.begin(); it != futures_policy.end(); ++it) {
+        if (!it.value().is_object()) continue;
+        futures_venue_eligibility.push_back({
+            {"provider_id", it.key()},
+            {"production_eligible", it.value().value("production_eligible", false)},
+            {"terms_eligibility", it.value().value("terms_eligibility", std::string{"NOT_VERIFIED"})},
+            {"iran_eligibility", it.value().value("iran_eligibility", std::string{"UNVERIFIED"})},
+            {"operational_mode", it.value().value("operational_mode", std::string{"DISABLED"})},
+            {"network_status", it.value().value("network_status", std::string{"NOT_TESTED"})},
+            {"reason", it.value().value("reason", std::string{"provider_policy_missing"})},
+            {"official_source", it.value().value("official_source", std::string{})}
+        });
+    }
     return {
         {"schema_version", "1.0.0"},
         {"artifact_type", "cfss_market_reference_v1"},
@@ -557,6 +573,7 @@ inline json fetch_market_reference(
         {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
         {"price_deviation_calibration_status", "NOT_CALIBRATED"},
         {"providers", json::array({coinpaprika_provider, okx_provider})},
+        {"futures_venue_eligibility", futures_venue_eligibility},
         {"coinpaprika", {{"assets", coinpaprika_rows}}},
         {"okx_index", {{"assets", okx_rows}}},
         {"cross_source_comparisons", comparisons},
