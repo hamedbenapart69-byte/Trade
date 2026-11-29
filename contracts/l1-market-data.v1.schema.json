@@ -340,6 +340,24 @@
                 "mark_price_currency": {
                   "type": "string",
                   "minLength": 1
+                },
+                "exchange": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "funding_interval_hours": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "exclusiveMinimum": 0
+                },
+                "aggregation_scope": {
+                  "type": "string",
+                  "enum": [
+                    "SINGLE_VENUE",
+                    "AGGREGATED_MULTI_VENUE"
+                  ]
                 }
               }
             }
@@ -383,7 +401,11 @@
                   "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
                 },
                 "open_interest_unit": {
-                  "const": "contracts"
+                  "type": "string",
+                  "enum": [
+                    "contracts",
+                    "usd_notional"
+                  ]
                 },
                 "open_interest_base": {
                   "type": [
@@ -398,6 +420,25 @@
                 },
                 "open_interest_value_currency": {
                   "const": "USD"
+                },
+                "interval": {
+                  "type": "string",
+                  "enum": [
+                    "1h",
+                    "1d",
+                    "snapshot"
+                  ]
+                },
+                "aggregation_scope": {
+                  "type": "string",
+                  "enum": [
+                    "SINGLE_VENUE",
+                    "AGGREGATED_MULTI_VENUE"
+                  ]
+                },
+                "exchange": {
+                  "type": "string",
+                  "minLength": 1
                 }
               }
             }
