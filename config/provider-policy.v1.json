@@ -196,6 +196,75 @@
       "reason": "The provider's official disclaimer says its information is not intended for trading purposes. It cannot be used as a production signal source without written clarification.",
       "official_api_source": "https://api.coinalyze.net/v1/doc/",
       "official_disclaimer_source": "https://coinalyze.net/disclaimer/"
+    },
+    "marketlight": {
+      "role": "licensed_market_wide_derivatives_reference",
+      "access": "public_keyless",
+      "plan_cost_usd": 0,
+      "license_status": "CC_BY_4_0",
+      "license_source": "https://creativecommons.org/licenses/by/4.0/",
+      "official_api_source": "https://marketlight.ai/developers",
+      "data_redistribution": "ALLOWED_WITH_ATTRIBUTION",
+      "attribution_required": "Marketlight public derivatives API — CC BY 4.0",
+      "supported_fields": [
+        "open_interest_usd",
+        "funding_rate_history",
+        "current_open_interest_by_exchange",
+        "current_funding_by_exchange"
+      ],
+      "unsupported_fields": [
+        "OHLCV",
+        "futures_close_price",
+        "futures_volume",
+        "historical_futures_candles"
+      ],
+      "expected_calls_per_4h_run": 9,
+      "api_key_required": false,
+      "regional_eligibility_status": "NO_EXPLICIT_COUNTRY_EXCLUSION_FOUND_IN_REVIEWED_PUBLIC_API_DOCUMENTATION; APPLICABLE_LAW_REVIEW_REQUIRED",
+      "observed_coverage": {
+        "required_assets": 9,
+        "technically_reachable_assets": 9,
+        "daily_open_interest_days": 90,
+        "hourly_open_interest_days": 6.9583,
+        "funding_history_days": 29.3333,
+        "funding_coverage_requirement_days": 30,
+        "funding_history_status": "PARTIAL_BELOW_30_DAY_REQUIREMENT"
+      },
+      "production_eligible": true,
+      "operational_mode": "PRODUCTION_OI_AND_FUNDING_ONLY_SUBJECT_TO_PER_FIELD_COVERAGE_GATES",
+      "reason": "Public keyless API and CC BY 4.0 license support attributed reuse for derivatives OI/funding fields. Live probe covered all nine assets; daily OI history is 90 days, hourly OI history is about seven days, and funding history is 29.33 days, below the mandatory 30-day requirement. No futures OHLCV, close-price, or volume series is exposed by the documented API; it cannot qualify as the price/volume signal source."
+    },
+    "optimistfi": {
+      "role": "candidate_cross_venue_perpetual_market_snapshot",
+      "access": "public_keyless",
+      "plan_cost_usd": 0,
+      "license_status": "NOT_VERIFIED_NO_PUBLIC_TERMS_OR_DATA_LICENSE_CONFIRMED",
+      "data_redistribution": "NOT_VERIFIED",
+      "official_api_source": "https://optimistfi.com/api/perps/assets/{base}",
+      "supported_fields": [
+        "current_aggregated_perpetual_price",
+        "rolling_24h_volume_usd",
+        "current_open_interest_usd",
+        "current_funding_rate_hourly",
+        "venue_count"
+      ],
+      "unsupported_fields": [
+        "historical_crypto_ohlcv",
+        "historical_daily_close_series",
+        "historical_volume_series"
+      ],
+      "expected_calls_per_4h_run": 9,
+      "api_key_required": false,
+      "regional_eligibility_status": "NOT_VERIFIED",
+      "observed_coverage": {
+        "required_assets": 9,
+        "technically_reachable_assets": 9,
+        "historical_crypto_ohlcv": "UNAVAILABLE",
+        "terms_status": "UNVERIFIED"
+      },
+      "production_eligible": false,
+      "operational_mode": "RESEARCH_AND_ENGINEERING_ONLY_PENDING_WRITTEN_TERMS_AND_LICENSE_REVIEW",
+      "reason": "Live public endpoint returned current aggregated perpetual snapshots for all nine assets, including price and rolling 24h volume, with multiple venues. No published terms/data license was verified and no historical crypto OHLCV was exposed. Do not use for production signals or redistribute its data until terms and scope are confirmed."
     }
   },
   "global_eligibility_rule": "A provider is production-eligible only when network reachability, terms/license permission, target-user jurisdiction eligibility, field coverage, freshness, and operational tests all pass. HTTP 200 alone is never eligibility. Providers marked production_eligible=false may be used only for the expressly stated research/engineering purpose."
