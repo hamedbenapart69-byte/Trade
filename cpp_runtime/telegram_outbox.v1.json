@@ -348,6 +348,39 @@
       "telegram_message_id": 90,
       "updated_at_epoch_ms": 1795452147038
     },
+    "scan-c00b2d95236eb1a38ce114a1d190dfa5b4d4ed80a915817fa1c88be3ce9debef:status:1": {
+      "attempts": 1,
+      "http_status": 200,
+      "last_error": null,
+      "payload_fingerprint": "c53296b95278cb64",
+      "scan_id": "scan-c00b2d95236eb1a38ce114a1d190dfa5b4d4ed80a915817fa1c88be3ce9debef",
+      "source_run_id": "okx-cpp-1795951141202",
+      "status": "DELIVERED",
+      "telegram_message_id": 117,
+      "updated_at_epoch_ms": 1795951335204
+    },
+    "scan-c00b2d95236eb1a38ce114a1d190dfa5b4d4ed80a915817fa1c88be3ce9debef:status:2": {
+      "attempts": 1,
+      "http_status": 200,
+      "last_error": null,
+      "payload_fingerprint": "963692b855daad7f",
+      "scan_id": "scan-c00b2d95236eb1a38ce114a1d190dfa5b4d4ed80a915817fa1c88be3ce9debef",
+      "source_run_id": "okx-cpp-1795951141202",
+      "status": "DELIVERED",
+      "telegram_message_id": 118,
+      "updated_at_epoch_ms": 1795951336492
+    },
+    "scan-c00b2d95236eb1a38ce114a1d190dfa5b4d4ed80a915817fa1c88be3ce9debef:status:3": {
+      "attempts": 1,
+      "http_status": 200,
+      "last_error": null,
+      "payload_fingerprint": "6921b45a6f168983",
+      "scan_id": "scan-c00b2d95236eb1a38ce114a1d190dfa5b4d4ed80a915817fa1c88be3ce9debef",
+      "source_run_id": "okx-cpp-1795951141202",
+      "status": "DELIVERED",
+      "telegram_message_id": 119,
+      "updated_at_epoch_ms": 1795951337976
+    },
     "scan-c87a95b8f1213a60bf4925d73201f9edeb51ac75f5a9661c58cd82c2b5eb3833:status:1": {
       "attempts": 1,
       "http_status": 200,
