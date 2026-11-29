@@ -85,7 +85,7 @@ class PublicArtifactRedactionTests(unittest.TestCase):
                 row["confidence_status"] + "," + str(row["actionable"]).lower() + "," +
                 str(row["latest_candle_timestamp_ms"])
             )
-        public = redact_history_csv(header + "\\n" + "\\n".join(rows) + "\\n")
+        public = redact_history_csv(header + "\n" + "\n".join(rows) + "\n")
         self.assertIn("PRIVATE_TELEGRAM_ONLY", public)
         self.assertNotIn("BUY_NOW", public)
         self.assertIn(",false,", public)
