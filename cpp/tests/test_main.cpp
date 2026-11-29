@@ -525,6 +525,17 @@ int main() {
         complete_item.at("reason_code") != "MARKET_REFERENCE_FEDERATION_INCOMPLETE") {
         std::cerr << "C10 incomplete market-reference federation did not fail closed\n"; return EXIT_FAILURE;
     }
+    auto policy_blocked_contract = complete_contract;
+    policy_blocked_contract["market_reference"]["futures_venue_eligibility"][0]["production_eligible"] = false;
+    policy_blocked_contract["market_reference"]["providers"][1]["production_eligible"] = false;
+    const auto policy_blocked_artifact = cfss::build_l2_artifact(policy_blocked_contract, now_ms);
+    const auto& policy_blocked_item = policy_blocked_artifact.at("instruments").at(0);
+    if (policy_blocked_item.at("state") != "MARKET_DATA_DEGRADED" ||
+        policy_blocked_item.at("actionable") != false ||
+        policy_blocked_item.at("provider_eligibility_status") != "BLOCKED" ||
+        policy_blocked_item.at("reason_code") != "FUTURES_PROVIDER_POLICY_BLOCKED") {
+        std::cerr << "Restricted futures provider was not blocked at L2\n"; return EXIT_FAILURE;
+    }
     auto stale_funding_contract = complete_contract;
     stale_funding_contract["instruments"][0]["coverage"]["funding_latest_age_ms"] =
         17LL * 60LL * 60LL * 1000LL;
