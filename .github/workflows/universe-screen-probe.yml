@@ -52,6 +52,8 @@ jobs:
           test -s artifacts/l1-market-data.v1.json
           test -s artifacts/l2-status.v1.json
           sha256sum artifacts/l1-market-data.v1.json
+      - name: Validate provider eligibility policy
+        run: npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/provider-policy.v1.schema.json -d config/provider-policy.v1.json --all-errors
       - name: Validate L1 and market reference contracts
         run: |
           npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
