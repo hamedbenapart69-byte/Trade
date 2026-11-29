@@ -1,6 +1,17 @@
 import unittest
 
-from research.universe_screen import is_compatible_public_derivative
+from research.universe_screen import is_compatible_public_derivative, market_federation_from_l1
+
+
+class MarketFederationArtifactTests(unittest.TestCase):
+    def test_reads_nested_market_reference_federation(self):
+        expected = {"status": "PROVIDER_DISCOVERY_PARTIAL", "matched_asset_count": 0}
+        l1 = {"market_reference": {"provider_federation": expected}}
+        self.assertEqual(market_federation_from_l1(l1), expected)
+
+    def test_does_not_treat_legacy_reference_status_as_federation(self):
+        l1 = {"market_reference": {"provider_federation_status": "INCOMPLETE"}}
+        self.assertEqual(market_federation_from_l1(l1), {})
 
 
 class DerivativeIdentityTests(unittest.TestCase):
