@@ -1146,15 +1146,15 @@ inline json collect_market_wide_provider_federation(bool frozen_production_unive
 
         std::string classification = "UNAVAILABLE";
         std::string pair = "NONE";
+        double price_difference_bps = 0.0;
         if (cr_match || cp_match || rp_match) {
             classification = "TWO_SOURCE_IDENTITY_MATCHED";
             double best_difference = std::numeric_limits<double>::max();
-            double best_price_difference_bps = 0.0;
             const auto consider = [&](bool matched, const CrossProviderReference& row,
                                       const std::string& pair_name) {
                 if (matched && row.price_difference_bps < best_difference) {
                     best_difference = row.price_difference_bps;
-                    best_price_difference_bps = row.price_difference_bps;
+                    price_difference_bps = row.price_difference_bps;
                     pair = pair_name;
                 }
             };
@@ -1173,23 +1173,9 @@ inline json collect_market_wide_provider_federation(bool frozen_production_unive
         }
         if (identities[i].canonical_symbol == "BTC" &&
             classification == "TWO_SOURCE_IDENTITY_MATCHED") btc_two_source_match = true;
-        double price_difference_bps = 0.0;
-        std::string price_deviation_status = "UNAVAILABLE";
-        if (classification == "TWO_SOURCE_IDENTITY_MATCHED") {
-            const auto* left = find_by_provider_id(cmc, identities[i].coinmarketcap_id);
-            const auto* right = find_by_provider_id(paprika, identities[i].coinpaprika_id);
-            const auto* ranking_ticker = find_by_external_id(ranking, identities[i].coinmarketcap_id);
-            const auto* selected_left = left ? left : ranking_ticker;
-            const auto* selected_right = right ? right : (ranking_ticker ? left : nullptr);
-            if (selected_left && selected_right && selected_left->price_usd > 0.0 &&
-                selected_right->price_usd > 0.0) {
-                const double midpoint = (selected_left->price_usd + selected_right->price_usd) / 2.0;
-                price_difference_bps = midpoint > 0.0
-                    ? std::abs(selected_left->price_usd - selected_right->price_usd) / midpoint * 10000.0
-                    : 0.0;
-                price_deviation_status = "OBSERVED_NOT_CALIBRATED";
-            }
-        }
+        const std::string price_deviation_status =
+            classification == "TWO_SOURCE_IDENTITY_MATCHED"
+                ? "OBSERVED_NOT_CALIBRATED" : "UNAVAILABLE";
         candidate_rows.push_back({
             {"canonical_asset_id", identities[i].canonical_asset_id},
             {"canonical_symbol", identities[i].canonical_symbol},
