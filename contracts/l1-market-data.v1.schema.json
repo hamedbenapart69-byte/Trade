@@ -525,31 +525,52 @@
             }
           },
           "contract_multiplier": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "exclusiveMinimum": 0
           },
           "contract_value_currency": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "minLength": 1
           },
           "tick_size": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "exclusiveMinimum": 0
           },
           "lot_size": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "exclusiveMinimum": 0
           },
           "min_size": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "exclusiveMinimum": 0
           },
           "listing_time_ms": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 1
           },
           "turnover_24h_usd": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "exclusiveMinimum": 0
           },
           "liquidity_threshold_usd": {
@@ -559,7 +580,8 @@
           "liquidity_status": {
             "enum": [
               "ELIGIBLE",
-              "BELOW_THRESHOLD_PINNED"
+              "BELOW_THRESHOLD_PINNED",
+              "UNAVAILABLE"
             ]
           }
         }
