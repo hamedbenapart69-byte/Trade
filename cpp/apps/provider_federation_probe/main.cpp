@@ -39,7 +39,18 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
     try {
-        const auto output = cfss::federation::collect_market_wide_provider_federation();
+        bool production_universe_frozen = false;
+        const std::filesystem::path universe_path{"config/universe.json"};
+        if (std::filesystem::exists(universe_path)) {
+            std::ifstream universe_input(universe_path, std::ios::binary);
+            if (!universe_input) throw std::runtime_error("provider_federation_universe_open_failed");
+            const auto universe = json::parse(universe_input);
+            production_universe_frozen =
+                universe.value("selection_freeze", json::object())
+                    .value("status", std::string{}) == "FROZEN";
+        }
+        const auto output =
+            cfss::federation::collect_market_wide_provider_federation(production_universe_frozen);
         write_output(argc == 2 ? argv[1] : "-", output);
         const bool pass = output.value("status", std::string{}) ==
             "TWO_FRESH_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_MATCH";
