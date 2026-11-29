@@ -173,3 +173,50 @@ The prior live run is not accepted as a complete V21.1 Stage 1 run. The followin
 - Telegram outbound is verified for the historical run (HTTP 200; message IDs 111, 112, 113). Owner-side receipt in Iran remains NOT_VERIFIED. The inbound/replay proof came from the prior qualifying manifest, not this specific run.
 
 **Disposition:** V21.0 vertical-slice evidence = VERIFIED; V21.1 exact-nine and federation acceptance = NOT_MET; Stage 1 overall = IN PROGRESS. The correction branch `fix/v21.1-nine-asset-stage1-20261128` and PR #188 implement the first exact-nine reconciliation, but PR validation and live nine-asset L1/L2/L3 acceptance remain pending. No Stage 2 work is authorized.
+
+
+## 11. Owner-authorized Stage boundary amendment — 2026-11-29
+
+**Authority:** explicit owner instruction in the 2026-11-29 project directive. This amendment clarifies stage boundaries; it does not weaken any statistical, risk, data-integrity or security gate.
+
+### Stage 1 — exact-nine operational vertical slice
+
+Stage 1 is accepted only after two consecutive independent executions on `main`, both using the same `production_source_hash`, and each proving:
+
+1. C++20 production build and all registered CTest tests pass on the GitHub Actions runner.
+2. The production input comes from `config/universe.json` and contains exactly BTC, ETH, SOL, BNB, XRP, DOGE, ADA, LINK and AVAX; no additional production symbol is permitted.
+3. L1 returns and validates the nine-asset input with source provenance, timestamps, schema and honest field quality labels.
+4. C++ L2 emits exactly nine unique C10 rows; every row has an allowed state, and Stage 1 cannot emit an actionable strategy signal because no strategy is admitted.
+5. L3 sends the report through Telegram, receives a positive API message_id, and persists the delivery receipt/outbox and run artifacts on the `signals` branch.
+6. The latest two actual main-branch workflow runs—not merely the latest two available manifests—are the qualifying runs. Both must have distinct run_id/scan_id, exactly nine rows, delivered Telegram receipts and the same production source-tree hash.
+7. The aggregate PASS is written as an immutable `stage1-acceptance-*.json` record on the `signals` branch.
+
+A truthful `DATA_DEGRADED` run may satisfy the Stage 1 *operational reporting* objective only when all nine C10 rows are present, all required provenance and quality states are explicit, no row is actionable, and Telegram delivery succeeds. This does not mean market data is fully healthy or that signals are eligible.
+
+### Explicitly deferred to Stage 2 — not Stage 1 acceptance criteria
+
+The following V21.1 requirements remain mandatory but are evaluated in Stage 2:
+
+- Two independent live-tested market-wide reference sources with comparable overlapping fields.
+- Provider capability registry and deterministic field-level routing.
+- Full provider adapters, fallback equivalence, circuit breakers, bounded retries and recovery.
+- Field freshness, history coverage, quota and failure-injection acceptance.
+- Objective audit of the owner-pinned nine-asset list and its selection/freeze provenance. The nine symbols themselves remain immutable under the owner's explicit instruction; no replacement or tenth asset may be silently introduced.
+- Full provider terms and license assessment. CoinGecko's Iran-related official terms restriction must be disclosed; owner risk acceptance does not convert a restricted entitlement into verified contractual eligibility and no access control may be bypassed.
+
+Until Stage 2 passes, `provider_federation_status=INCOMPLETE` and `universe_selection_freeze_status=NOT_VERIFIED` are honest, permitted Stage 1 outputs. They must not be rewritten to PASS merely to satisfy the Stage 1 gate.
+
+### Telegram scope
+
+Stage 1 requires outbound Telegram delivery and a positive persisted `message_id`. Inbound `/status` polling and replay are optional diagnostics, not acceptance requirements; Telegram is the delivery channel, while all signal decisions remain in C++ Compute.
+
+### Cost convention
+
+The owner-approved research cost convention is 0.06% per side (0.12% round-trip), consisting of 0.04% commission plus 0.02% conservative slippage per side, plus actual funding. No dependent backtest may use a different interpretation without a versioned owner amendment.
+
+### Evidence snapshot
+
+- PR #188 head `ef63cbd80b4f8a6f4160124ab43d365810ead828`: C++ Foundation, root CI and Policy Guard succeeded; the PR-event Stage 1 job completed exact-nine L1/L2 and schema checks but skipped Telegram and signals-branch persistence by design.
+- Main run #624 (`46256381654`, 2026-11-29): C++ build, CTest, L1/L2, Telegram outbound and signals-branch persistence succeeded, with message IDs 117–119; it is disqualified because its manifest reports 46 selected symbols, not nine. The final gate correctly failed because the latest two main manifests did not share the same production source-tree hash.
+- Branch run #622 (`okx-cpp-1795891734066`): exact-nine L1/L2 and outbound Telegram were exercised on the correction branch; message_id 116 was persisted. Its nine L2 rows were explicitly `MARKET_DATA_DEGRADED` because market-reference federation remained incomplete. This is branch integration evidence, not main-branch Stage 1 acceptance.
+- Stage 1 overall remains **IN PROGRESS / NOT ACCEPTED** until two qualifying main runs and the immutable aggregate acceptance record exist.

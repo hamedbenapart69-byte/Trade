@@ -33,8 +33,12 @@ The production path is designed for free-tier infrastructure and public APIs. It
 | Stage | Scope | Current evidence status |
 |---|---|---|
 | 0 | V21 architecture and source acceptance | **PASS** — owner accepted V21.0 and Architecture Design V1 on 2026-11-23; source register updated on the V21 branch |
-| 1 | V21 C++ L1/L2/L3 foundation and Telegram | **IN PROGRESS — V21.1 NONCONFORMANCE FOUND** — prior 50-symbol V21.0 vertical-slice evidence does not satisfy the exact nine-asset production contract; see the 2026-11-28 audit |
-| 2+ | Independent research hypotheses, calibration, risk and OOS validation | **NOT STARTED / GATED** — no strategy engine is approved or calibrated |
+| 1 | C++ L1/L2/L3 vertical slice for the exact nine assets, fail-closed C10 reporting and Telegram outbound | **IN PROGRESS** — PR #188 has live exact-nine L1/L2 evidence and a branch L3 receipt; two qualifying main-branch runs remain pending |
+| 2 | V21.1 provider federation, field-level routing, freshness, fallback and recovery | **NOT STARTED / GATED** — mandatory before Stage 3; no provider equivalence is claimed |
+| 3 | Market-regime classification and independent short-squeeze safety | **NOT STARTED / GATED** — requires Stage 2 PASS |
+| 4+ | Independent research hypotheses, falsification, OOS validation, calibration and risk | **NOT STARTED / GATED** — no strategy engine is approved or calibrated |
+
+Stage 1 proves only the exact-nine C++ reporting and Telegram delivery path. Provider federation and objective universe-selection validation remain explicitly incomplete/not verified and are Stage 2 requirements; their status must never be presented as PASS before that stage succeeds.
 
 The previous V18.2 stage evidence remains historical evidence only. It does not establish acceptance under V21. LRT, NMT and VTM are rejected by V21 and must not be executed, renamed, or reused as production strategy engines.
 
@@ -64,7 +68,7 @@ PROXY, UNAVAILABLE, NOT_CALIBRATED and no-signal outputs must remain explicit. N
 - [Stage roadmap and gates](docs/ROADMAP.md)
 - [GitHub Actions](https://github.com/hamedbenapart69-byte/Trade/actions)
 
-V21 production workflow (Stage 1 IN PROGRESS; V21.1 acceptance requirements remain incomplete):
+V21 production workflow (Stage 1 exact-nine vertical slice; two consecutive main-branch acceptance runs pending):
 - [C++ V21 Stage 1 live pipeline](.github/workflows/cpp-stage1-live.yml)
 
 Rejected strategy workflows and their legacy LFS/NSS/liquidity precursor and Telegram-report paths are retained for audit but permanently non-runnable under V21. The exact denylist is enforced by `.github/scripts/rejected_workflow_guard.py`.
