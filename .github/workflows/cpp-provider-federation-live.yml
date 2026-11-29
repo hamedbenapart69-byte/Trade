@@ -2,6 +2,11 @@ name: V21.1 Market-Wide Provider Federation Live Gate
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - v21.1/stage2-architecture-and-federation-v2
+    paths:
+      - docs/evidence/trigger-stage2-live.txt
 
 permissions:
   contents: read

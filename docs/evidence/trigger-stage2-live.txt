@@ -1,0 +1,2 @@
+Stage 2 provider federation live gate trigger.
+Purpose: obtain real runner evidence of provider reachability, freshness, eligibility and exact-identity matches for the nine assets. Evidence-only; no signals, no orders.
