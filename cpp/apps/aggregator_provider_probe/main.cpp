@@ -144,7 +144,8 @@ int main() {
     optimistfi_status["status"] = optimistfi_assets == static_cast<int>(bases.size()) ? "TECHNICAL_PASS" : "DEGRADED";
     marketlight_status["covered_assets"] = marketlight_assets;
     marketlight_status["required_assets"] = static_cast<int>(bases.size());
-    marketlight_status["status"] = marketlight_assets == static_cast<int>(bases.size()) ? "DAILY_OI_PASS_FUNDING_COVERAGE_PARTIAL" : "DEGRADED";
+    marketlight_status["status"] = complete_assets == static_cast<int>(bases.size()) ? "TECHNICAL_PASS" :
+        (marketlight_assets == static_cast<int>(bases.size()) ? "DAILY_OI_PASS_FUNDING_COVERAGE_PARTIAL" : "DEGRADED");
     report["providers"]["optimistfi"] = optimistfi_status;
     report["providers"]["marketlight"] = marketlight_status;
     report["technical_status"] = complete_assets == static_cast<int>(bases.size()) ? "PASS" : "DEGRADED";
