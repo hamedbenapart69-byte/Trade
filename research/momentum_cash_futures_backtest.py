@@ -504,7 +504,9 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
                  asset_trend_filter: bool = False,
                  market_breadth_filter: bool = False,
                  breadth_min_assets: int = 5,
-                 risk_exit_enabled: bool = True) -> list[dict]:
+                 risk_exit_enabled: bool = True,
+                 relative_strength_filter: bool = False,
+                 relative_strength_lookback: int = 20) -> list[dict]:
     indexed = {symbol: frame.set_index("date") for symbol, frame in frames.items()}
     if asset_trend_filter or market_breadth_filter:
         for frame in indexed.values():
@@ -548,15 +550,50 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
             else:
                 returns[symbol] = float(friday_row["close"] / monday_row["open"] - 1.0)
 
+        btc_return_lookback = None
+        btc_position = btc_i.index.get_indexer([prior])[0] if prior in btc_i.index else -1
+        if btc_position >= relative_strength_lookback:
+            btc_now = float(btc_i.iloc[btc_position]["close"])
+            btc_then = float(btc_i.iloc[btc_position - relative_strength_lookback]["close"])
+            if btc_then > 0.0:
+                btc_return_lookback = btc_now / btc_then - 1.0
+
+        relative_strength_values: dict[str, float] = {}
+        relative_strength_rejected: dict[str, float] = {}
+        for symbol in sorted(features):
+            frame = indexed[symbol]
+            position = frame.index.get_indexer([prior])[0]
+            if position >= relative_strength_lookback:
+                then_close = float(frame.iloc[position - relative_strength_lookback]["close"])
+                now_close = float(frame.iloc[position]["close"])
+                if then_close > 0.0:
+                    asset_return = now_close / then_close - 1.0
+                    relative_strength_values[symbol] = asset_return
+                    if btc_return_lookback is not None and asset_return <= btc_return_lookback:
+                        relative_strength_rejected[symbol] = asset_return
+            elif relative_strength_filter:
+                relative_strength_rejected[symbol] = float("nan")
+
+        if relative_strength_filter:
+            eligible = [
+                symbol for symbol in sorted(features)
+                if btc_return_lookback is not None
+                and symbol in relative_strength_values
+                and relative_strength_values[symbol] > btc_return_lookback
+            ]
+        else:
+            eligible = sorted(features)
+
         funding_proxy_quality: dict[str, dict] = {}
         funding_proxy_rejected: dict[str, dict] = {}
-        for symbol in sorted(features):
+        for symbol in eligible:
             proxy = trailing_funding_proxy(funding.get(symbol), decision_cutoff)
             if proxy["complete"]:
                 funding_proxy_quality[symbol] = proxy
             else:
                 funding_proxy_rejected[symbol] = proxy
-        eligible = [symbol for symbol in sorted(features) if symbol in funding_proxy_quality]
+        relative_strength_eligible_count = len(eligible)
+        eligible = [symbol for symbol in eligible if symbol in funding_proxy_quality]
         returns = {symbol: returns[symbol] for symbol in eligible}
 
         regime = None
@@ -586,6 +623,13 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
                         "rsi14_wilder_raw": float(features[symbol][1]),
                         "volume_z20_cross_sectional_z": float(zv[symbol]),
                         "rsi14_cross_sectional_z": float(zr[symbol]),
+                        "asset_return_20d": relative_strength_values.get(symbol),
+                        "btc_return_20d": btc_return_lookback,
+                        "relative_strength_vs_btc_20d": (
+                            relative_strength_values.get(symbol) - btc_return_lookback
+                            if relative_strength_values.get(symbol) is not None and btc_return_lookback is not None
+                            else None
+                        ),
                         "score": float(composite[symbol]),
                     }
                     for symbol in eligible
@@ -637,6 +681,12 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
             "btc_sma_signal_date": btc_sma_prior,
             "eligible_assets": eligible, "scores": scores,
             "score_components": score_components,
+            "relative_strength_filter": bool(relative_strength_filter),
+            "relative_strength_lookback": int(relative_strength_lookback),
+            "btc_return_20d": btc_return_lookback,
+            "relative_strength_values": relative_strength_values,
+            "relative_strength_rejected": relative_strength_rejected,
+            "relative_strength_eligible_count": relative_strength_eligible_count,
             "ranked_assets": [
                 {"symbol": symbol, **score_components[symbol]}
                 for symbol in ranked
@@ -799,6 +849,7 @@ def evaluate(panel: list[dict]) -> dict:
         f"BTC_SMA{regime_period}_UNAVAILABLE": 0,
         "INSUFFICIENT_ELIGIBLE_ASSETS": 0, "FEATURE_CROSS_SECTION_INVALID": 0,
         "FUNDING_HISTORY_INSUFFICIENT": 0, "INSUFFICIENT_MARKET_BREADTH": 0,
+        "INSUFFICIENT_RELATIVE_STRENGTH_ASSETS": 0,
     }
     for row in panel:
         chosen = list(row["top2"])
@@ -810,8 +861,12 @@ def evaluate(panel: list[dict]) -> dict:
         elif not row.get("market_breadth_pass", True):
             reason = "INSUFFICIENT_MARKET_BREADTH"
         elif len(row["eligible_assets"]) < MIN_ELIGIBLE_ASSETS:
-            reason = ("FUNDING_HISTORY_INSUFFICIENT"
-                      if row.get("funding_proxy_rejected") else "INSUFFICIENT_ELIGIBLE_ASSETS")
+            if row.get("relative_strength_filter") and row.get("relative_strength_eligible_count", 0) < MIN_ELIGIBLE_ASSETS:
+                reason = "INSUFFICIENT_RELATIVE_STRENGTH_ASSETS"
+            elif row.get("funding_proxy_rejected"):
+                reason = "FUNDING_HISTORY_INSUFFICIENT"
+            else:
+                reason = "INSUFFICIENT_ELIGIBLE_ASSETS"
         elif not row["scores"] or len(chosen) != TOP_N:
             reason = "FEATURE_CROSS_SECTION_INVALID"
         elif not all(row["funding_proxy_complete"].get(symbol, False) for symbol in chosen):
@@ -865,6 +920,11 @@ def evaluate(panel: list[dict]) -> dict:
             "state": reason, "selected_assets": chosen,
             "ranked_assets": row.get("ranked_assets", []),
             "score_components": row.get("score_components", {}),
+            "relative_strength_filter": row.get("relative_strength_filter", False),
+            "relative_strength_lookback": row.get("relative_strength_lookback", 20),
+            "btc_return_20d": row.get("btc_return_20d"),
+            "relative_strength_values": row.get("relative_strength_values", {}),
+            "relative_strength_rejected": row.get("relative_strength_rejected", {}),
             "selected_asset_details": selected_asset_details,
             "gross_return": gross, "trading_cost": trading_cost,
             "funding_cost": funding_cost, "net_return": net,
