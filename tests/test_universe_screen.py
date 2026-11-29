@@ -1,6 +1,6 @@
 import unittest
 
-from research.universe_screen import is_compatible_public_derivative, market_federation_from_l1
+from research.universe_screen import apply_provider_eligibility, is_compatible_public_derivative, market_federation_from_l1
 
 
 class MarketFederationArtifactTests(unittest.TestCase):
@@ -12,6 +12,23 @@ class MarketFederationArtifactTests(unittest.TestCase):
     def test_does_not_treat_legacy_reference_status_as_federation(self):
         l1 = {"market_reference": {"provider_federation_status": "INCOMPLETE"}}
         self.assertEqual(market_federation_from_l1(l1), {})
+
+
+class ProviderEligibilityTests(unittest.TestCase):
+    def test_http_reachable_provider_is_not_eligible_when_policy_blocks_it(self):
+        stats = [{"venue_provider_id": "okx"} for _ in range(9)]
+        policy = {"futures_venues": {"okx": {
+            "production_eligible": False,
+            "reason": "Iran eligibility not verified",
+        }}}
+        count = apply_provider_eligibility(stats, policy)
+        self.assertEqual(count, 0)
+        self.assertTrue(all(row["production_eligibility_status"] == "BLOCKED" for row in stats))
+
+    def test_unknown_provider_fails_closed(self):
+        stats = [{"venue_provider_id": "unknown"}]
+        self.assertEqual(apply_provider_eligibility(stats, {"futures_venues": {}}), 0)
+        self.assertEqual(stats[0]["production_eligibility_status"], "BLOCKED")
 
 
 class DerivativeIdentityTests(unittest.TestCase):
