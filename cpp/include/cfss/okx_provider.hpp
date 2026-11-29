@@ -295,8 +295,14 @@ inline std::optional<std::int64_t> parse_iso_utc_ms(const std::string& value) {
     return static_cast<std::int64_t>(seconds) * 1000LL;
 }
 
-inline json fetch_market_reference(const json& canonical_assets, bool production_universe_frozen = false) {
+inline json fetch_market_reference(
+    const json& canonical_assets, bool production_universe_frozen = false,
+    const json& provider_policy = json::object()) {
     const auto retrieved_at = now_ms();
+    const auto paprika_policy = provider_policy.value("providers", json::object())
+        .value("coinpaprika", json::object());
+    const auto okx_policy = provider_policy.value("futures_venues", json::object())
+        .value("okx", json::object());
     json coinpaprika_rows = json::array();
     json okx_rows = json::array();
     json coinpaprika_provider{
@@ -308,10 +314,12 @@ inline json fetch_market_reference(const json& canonical_assets, bool production
         {"calls_per_run", 1},
         {"monthly_call_limit", 20000},
         {"max_update_interval_seconds", 600},
-        {"terms_eligibility", "NOT_VERIFIED"},
-        {"iran_eligibility", "NOT_VERIFIED"},
-        {"attribution_status", "NOT_VERIFIED"},
-        {"raw_data_redistribution", "NOT_ALLOWED"},
+        {"terms_eligibility", paprika_policy.value("license_status", std::string{"NOT_VERIFIED"})},
+        {"iran_eligibility", paprika_policy.value("regional_eligibility_status", std::string{"UNVERIFIED"})},
+        {"production_eligible", paprika_policy.value("production_eligible", false)},
+        {"eligibility_reason", paprika_policy.value("jurisdiction_status", std::string{"provider_policy_missing"})},
+        {"attribution_status", paprika_policy.contains("attribution_required") ? "REQUIRED" : "NOT_VERIFIED"},
+        {"raw_data_redistribution", paprika_policy.value("data_redistribution", std::string{"NOT_ALLOWED"})},
         {"retrieved_at_ms", retrieved_at},
         {"http_status", nullptr},
         {"transport_status", "NOT_TESTED"},
@@ -322,6 +330,10 @@ inline json fetch_market_reference(const json& canonical_assets, bool production
         {"source_class", "EXCHANGE_PUBLISHED_COMPOSITE_INDEX"},
         {"endpoint", "https://www.okx.com/api/v5/market/index-tickers?quoteCcy=USDT"},
         {"authentication_required", false},
+        {"terms_eligibility", okx_policy.value("terms_eligibility", std::string{"NOT_VERIFIED"})},
+        {"iran_eligibility", okx_policy.value("iran_eligibility", std::string{"UNVERIFIED"})},
+        {"production_eligible", okx_policy.value("production_eligible", false)},
+        {"eligibility_reason", okx_policy.value("reason", std::string{"provider_policy_missing"})},
         {"retrieved_at_ms", retrieved_at},
         {"http_status", nullptr},
         {"transport_status", "NOT_TESTED"},
