@@ -1427,7 +1427,7 @@ inline json make_market_cache_snapshot(const std::optional<json>& old_cache,
 
 inline json collect(int symbol_count, int years,
                        const std::optional<json>& cached_crypto_universe = std::nullopt,
-                       const std::optional<json>& effective_cached_market_data = std::nullopt,
+                       const std::optional<json>& cached_market_data = std::nullopt,
                        const std::set<std::string>& required_symbols = {},
                        const std::string& universe_manifest_sha256 = {},
                        const std::string& canonical_id_namespace = {},
@@ -1475,7 +1475,8 @@ inline json collect(int symbol_count, int years,
             selected.push_back(std::move(unavailable));
         }
     }
-    const bool discovery_fallback_used = !selected.empty() && selected.front().provider_id != "okx";
+    const bool discovery_fallback_used = !selected.empty() &&
+        selected.front().provider_id != "okx" && selected.front().provider_id != "unavailable";
     bool fallback_used_any = discovery_fallback_used;
     std::set<std::string> fallback_provider_ids;
     if (discovery_fallback_used) fallback_provider_ids.insert(selected.front().provider_id);
