@@ -123,6 +123,34 @@ class OwnerUniverseAndWalkForwardTests(unittest.TestCase):
         self.assertAlmostEqual(result["coverage_days"], 29.3333333, places=5)
         self.assertAlmostEqual(result["proxy_cost"], 0.003, places=8)
 
+    def test_relative_strength_gate_uses_strict_outperformance_vs_btc(self):
+        qualified, rejected = futures.relative_strength_gate(
+            {"ETHUSDT": 0.12, "SOLUSDT": 0.05, "LINKUSDT": -0.08},
+            0.05,
+        )
+        self.assertEqual(qualified, ["ETHUSDT"])
+        self.assertEqual(rejected, {"SOLUSDT": 0.05, "LINKUSDT": -0.08})
+
+    def test_relative_strength_gate_rejects_all_when_benchmark_missing(self):
+        qualified, rejected = futures.relative_strength_gate(
+            {"ETHUSDT": 0.12, "SOLUSDT": 0.05}, None
+        )
+        self.assertEqual(qualified, [])
+        self.assertEqual(rejected, {"ETHUSDT": 0.12, "SOLUSDT": 0.05})
+
+    def test_deflated_sharpe_penalizes_multiple_research_trials(self):
+        returns = [
+            0.012 + 0.018 * (((index * 17) % 13) - 6) / 6.0
+            for index in range(160)
+        ]
+        single = futures.deflated_sharpe_ratio(returns, 1)
+        family = futures.deflated_sharpe_ratio(returns, 15)
+        self.assertEqual(single["status"], "COMPUTED")
+        self.assertEqual(family["status"], "COMPUTED")
+        self.assertEqual(family["trial_count"], 15)
+        self.assertLess(family["value"], single["value"])
+        self.assertLess(family["probability"], single["probability"])
+
     def test_futures_universe_matches_owner_specification(self):
         self.assertEqual(
             futures.ASSETS,
