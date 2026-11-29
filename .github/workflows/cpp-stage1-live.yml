@@ -130,9 +130,21 @@ jobs:
             (.assets | type == "array" and length == 9) and
             ((.assets | map(.canonical_id) | unique | length) == 9) and
             ((.assets | map(.symbol)) == .symbols) and
-            (.selection_freeze.status == "NOT_VERIFIED") and
-            (.selection_freeze.selection_timestamp_utc == null) and
-            (.selection_freeze.source_snapshot_hashes == [])
+            (
+              (.selection_freeze.status == "NOT_VERIFIED" and
+               .selection_freeze.selection_timestamp_utc == null and
+               .selection_freeze.selection_rules_version == null and
+               .selection_freeze.source_snapshot_hashes == []) or
+              (.selection_freeze.status == "FROZEN" and
+               (.selection_freeze.selection_timestamp_utc | type) == "string" and
+               (.selection_freeze.selection_timestamp_utc | length) > 0 and
+               (.selection_freeze.selection_rules_version | type) == "string" and
+               (.selection_freeze.selection_rules_version | length) > 0 and
+               (.selection_freeze.source_snapshot_hashes | type) == "array" and
+               (.selection_freeze.source_snapshot_hashes | length) > 0 and
+               all(.selection_freeze.source_snapshot_hashes[]; test("^[a-f0-9]{64}$")) and
+               (.selection_freeze.owner_approval_reference | length) > 0)
+            )
           ' config/universe.json >/dev/null
           ./build/market_pipeline --collect-okx "$SYMBOLS" "$YEARS" \
             artifacts/l1-market-data.v1.json artifacts/l2-status.v1.json \
