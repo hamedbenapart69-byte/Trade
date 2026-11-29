@@ -215,19 +215,32 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             freeze.at("source_snapshot_hashes").is_array() &&
             freeze.contains("exclusions") && freeze.at("exclusions").is_array() &&
             !freeze.value("owner_approval_reference", std::string{}).empty();
-        const bool freeze_pending =
-            freeze_status == "NOT_VERIFIED" &&
-            freeze.at("selection_timestamp_utc").is_null() &&
-            freeze.at("selection_rules_version").is_null() &&
-            freeze.at("source_snapshot_hashes").empty() &&
-            freeze.at("exclusions").empty();
-        const bool freeze_accepted =
-            freeze_status == "FROZEN" &&
-            freeze.at("selection_timestamp_utc").is_string() &&
-            !freeze.at("selection_timestamp_utc").get<std::string>().empty() &&
-            freeze.at("selection_rules_version").is_string() &&
-            !freeze.at("selection_rules_version").get<std::string>().empty() &&
-            !freeze.at("source_snapshot_hashes").empty();
+        bool freeze_pending = false;
+        bool freeze_accepted = false;
+        if (freeze_common_valid) {
+            freeze_pending =
+                freeze_status == "NOT_VERIFIED" &&
+                freeze.at("selection_timestamp_utc").is_null() &&
+                freeze.at("selection_rules_version").is_null() &&
+                freeze.at("source_snapshot_hashes").empty() &&
+                freeze.at("exclusions").empty();
+            const auto& snapshot_hashes = freeze.at("source_snapshot_hashes");
+            const bool hashes_valid = std::all_of(
+                snapshot_hashes.begin(), snapshot_hashes.end(), [](const nlohmann::json& value) {
+                    if (!value.is_string()) return false;
+                    const auto hash = value.get<std::string>();
+                    return hash.size() == 64U && std::all_of(hash.begin(), hash.end(), [](char c) {
+                        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+                    });
+                });
+            freeze_accepted =
+                freeze_status == "FROZEN" &&
+                freeze.at("selection_timestamp_utc").is_string() &&
+                !freeze.at("selection_timestamp_utc").get<std::string>().empty() &&
+                freeze.at("selection_rules_version").is_string() &&
+                !freeze.at("selection_rules_version").get<std::string>().empty() &&
+                !snapshot_hashes.empty() && hashes_valid;
+        }
         if (!freeze_common_valid || (!freeze_pending && !freeze_accepted))
             throw std::runtime_error("owner_universe_selection_freeze_metadata_invalid");
         if (required_symbols.size() != 9U || !required_symbols.contains("BTC"))
