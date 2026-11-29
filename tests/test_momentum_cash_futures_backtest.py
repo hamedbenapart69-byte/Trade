@@ -114,7 +114,7 @@ class OwnerUniverseAndWalkForwardTests(unittest.TestCase):
         times = pd.date_range(end=cutoff - pd.Timedelta(hours=8), periods=89, freq="8h")
         frame = pd.DataFrame({
             "time": list(times) + [cutoff + pd.Timedelta(hours=8)],
-            "last_funding_rate": [0.0001] * 88 + [0.0002, 0.50],
+            "last_funding_rate": [0.0001] * 79 + [0.0002] * 10 + [0.50],
             "funding_interval_hours": [8.0] * 90,
         })
         result = futures.trailing_funding_proxy(frame, cutoff)
