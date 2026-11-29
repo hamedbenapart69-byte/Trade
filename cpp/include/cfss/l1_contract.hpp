@@ -166,6 +166,39 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
     if (reference_provider_ids != std::set<std::string>{"coinpaprika", "okx_index"})
         throw std::invalid_argument("market_reference_provider_set_invalid");
 
+    if (!market_reference.contains("futures_venue_eligibility") ||
+        !market_reference.at("futures_venue_eligibility").is_array() ||
+        market_reference.at("futures_venue_eligibility").empty())
+        throw std::invalid_argument("futures_venue_eligibility_policy_missing");
+    std::set<std::string> futures_policy_provider_ids;
+    bool okx_policy_seen = false;
+    for (const auto& policy : market_reference.at("futures_venue_eligibility")) {
+        require_string(policy, "provider_id");
+        require_string(policy, "terms_eligibility");
+        require_string(policy, "iran_eligibility");
+        require_string(policy, "operational_mode");
+        require_string(policy, "network_status");
+        require_string(policy, "reason");
+        require_string(policy, "official_source");
+        if (!policy.contains("production_eligible") ||
+            !policy.at("production_eligible").is_boolean() ||
+            !futures_policy_provider_ids.insert(policy.at("provider_id").get<std::string>()).second)
+            throw std::invalid_argument("futures_venue_eligibility_policy_invalid");
+        if (policy.at("provider_id") == "okx") {
+            okx_policy_seen = true;
+            const auto okx_index = std::find_if(market_reference.at("providers").begin(),
+                market_reference.at("providers").end(), [](const auto& provider) {
+                    return provider.value("provider_id", std::string{}) == "okx_index";
+                });
+            if (okx_index == market_reference.at("providers").end() ||
+                okx_index->value("production_eligible", true) !=
+                    policy.at("production_eligible").get<bool>())
+                throw std::invalid_argument("okx_index_and_futures_eligibility_policy_mismatch");
+        }
+    }
+    if (!okx_policy_seen)
+        throw std::invalid_argument("active_futures_provider_policy_missing_okx");
+
     const auto validate_reference_rows = [&canonical_asset_ids](const nlohmann::json& rows,
                                                                   const std::string& provider_id,
                                                                   bool include_volume) {
