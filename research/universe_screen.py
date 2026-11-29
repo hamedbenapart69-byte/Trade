@@ -35,6 +35,20 @@ def asset_symbol(instrument: dict) -> str:
     raise ValueError(f"unsupported instrument identity: {instrument_id}")
 
 
+def is_compatible_public_derivative(instrument: dict) -> bool:
+    """بررسی هویت قرارداد خطی USDT؛ پوشش هر فیلد در availability جداگانه است."""
+    instrument_id = str(instrument.get("instrument_id", ""))
+    base = str(instrument.get("base", ""))
+    return (
+        bool(base)
+        and instrument_id == f"{base}-USDT-SWAP"
+        and instrument.get("quote") == "USDT"
+        and instrument.get("settle") == "USDT"
+        and instrument.get("contract_type") == "linear_perpetual"
+        and bool(instrument.get("provider_id"))
+    )
+
+
 def compute_asset_statistics(instrument: dict, as_of: datetime) -> dict:
     symbol = asset_symbol(instrument)
     coverage = instrument.get("coverage") or {}
@@ -119,10 +133,16 @@ def main(input_path: str, output_path: str) -> None:
             if pd.notna(value) and float(value) > 0.70:
                 high_corr_pairs.append({"left": left, "right": right, "correlation": round(float(value), 6)})
 
-    all_derivatives = all(
-        item.get("availability") == "AVAILABLE" and
-        str(item.get("instrument_id", "")).endswith("-USDT-SWAP")
+    compatible_symbols = [
+        str(item.get("base", ""))
         for item in instruments
+        if is_compatible_public_derivative(item)
+    ]
+    all_derivatives = (
+        len(instruments) == len(EXPECTED_ASSETS)
+        and len(compatible_symbols) == len(EXPECTED_ASSETS)
+        and set(compatible_symbols) == EXPECTED_ASSETS
+        and len(set(compatible_symbols)) == len(compatible_symbols)
     )
     all_ohlcv = all(
         item["ohlcv_rows"] >= MIN_HOURLY_BARS_2Y and
@@ -174,7 +194,7 @@ def main(input_path: str, output_path: str) -> None:
         {
             "id": 3, "name": "compatible_public_derivatives_instrument",
             "status": "PASS" if all_derivatives else "FAIL",
-            "evidence": f"{sum(x.get('availability') == 'AVAILABLE' for x in instruments)}/9 active USDT swap instruments available.",
+            "evidence": f"{sum(is_compatible_public_derivative(x) for x in instruments)}/9 compatible USDT linear perpetual instrument records; availability is a per-field object, not a contract-status string.",
         },
         {
             "id": 4, "name": "historical_ohlcv_depth_and_continuity",
