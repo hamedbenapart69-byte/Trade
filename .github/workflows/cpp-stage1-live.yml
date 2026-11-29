@@ -109,8 +109,8 @@ jobs:
             echo "No previous main run manifest exists."
             exit 0
           fi
-          jq -s '
-            map(select(.branch == "main"))
+          jq -s --argjson current_run_number "$GITHUB_RUN_NUMBER" '
+            map(select(.branch == "main" and .workflow_run_number < $current_run_number))
             | sort_by([.workflow_run_number, (.workflow_run_attempt // 1)])
             | last // {}
           ' "${manifests[@]}" > artifacts/previous-l1-run-manifest.json
