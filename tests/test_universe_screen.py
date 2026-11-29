@@ -60,5 +60,5 @@ class DerivativeIdentityTests(unittest.TestCase):
         self.assertFalse(is_compatible_public_derivative(item))
 
 
-if __class__ == "__main__":
+if __name__ == "__main__":
     unittest.main()
