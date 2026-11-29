@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 #include <cstdint>
 #include <set>
 #include <stdexcept>
@@ -144,10 +145,26 @@ inline MarketlightCoverage parse_marketlight_derivatives(const json& response, c
     return out;
 }
 
+inline std::string normalize_venue(std::string venue) {
+    std::transform(venue.begin(), venue.end(), venue.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    for (const std::string suffix : {"-futures", "-perp", "-swap", "-perpetual"}) {
+        if (venue.size() >= suffix.size() &&
+            venue.compare(venue.size() - suffix.size(), suffix.size(), suffix) == 0) {
+            venue.resize(venue.size() - suffix.size());
+            break;
+        }
+    }
+    return venue;
+}
+
 inline int venue_overlap_count(const OptimistFiAsset& optimistfi, const MarketlightCoverage& marketlight) {
-    std::set<std::string> left(optimistfi.venues.begin(), optimistfi.venues.end());
+    std::set<std::string> left;
+    for (const auto& venue : optimistfi.venues) left.insert(normalize_venue(venue));
     int overlap = 0;
-    for (const auto& venue : marketlight.venues) if (left.contains(venue)) ++overlap;
+    for (const auto& venue : marketlight.venues) {
+        if (left.contains(normalize_venue(venue))) ++overlap;
+    }
     return overlap;
 }
 

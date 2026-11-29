@@ -34,7 +34,7 @@ int main() {
         {"base","BTC"},{"updatedMs",1700000000000LL},
         {"oi",{
             {"daily",oi_daily},{"hourly",json::array()},
-            {"byExchange",json::array({{{"exchange","binance"}},{{"exchange","okx"}}})}
+            {"byExchange",json::array({{{"exchange","binance-futures"}},{{"exchange","okx-swap"}}})}
         }},
         {"funding",{
             {"history",{{"binance",funding_series}}},
