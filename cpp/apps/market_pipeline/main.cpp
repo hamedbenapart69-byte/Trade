@@ -247,8 +247,18 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             throw std::runtime_error("owner_universe_manifest_not_exactly_nine_assets");
         const std::string universe_manifest_sha256 = cfss::sha256_hex(universe_manifest_input_raw);
 
+        const std::filesystem::path provider_policy_path{"config/provider-policy.v1.json"};
+        std::ifstream provider_policy_input(provider_policy_path, std::ios::binary);
+        if (!provider_policy_input)
+            throw std::runtime_error("provider_policy_open_failed");
+        const auto provider_policy = json::parse(provider_policy_input);
+        if (provider_policy.value("schema_version", std::string{}) != "1.0.0" ||
+            !provider_policy.contains("futures_venues") ||
+            !provider_policy.contains("providers"))
+            throw std::runtime_error("provider_policy_contract_invalid");
+
         const auto market_reference = cfss::okx::fetch_market_reference(
-            universe_json.at("assets"), freeze_status == "FROZEN");
+            universe_json.at("assets"), freeze_status == "FROZEN", provider_policy);
         auto contract = cfss::okx::collect(symbols, years, std::nullopt,
                                             cached_market_data, required_symbols,
                                             universe_manifest_sha256,
