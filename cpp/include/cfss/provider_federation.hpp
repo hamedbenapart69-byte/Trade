@@ -150,7 +150,20 @@ struct ProviderSnapshot {
     std::string license_status{"NOT_VERIFIED"};
     int request_attempts{0};
     std::vector<MarketTicker> tickers;
+    bool production_eligible{false};
+    std::string regional_eligibility_status{"UNVERIFIED"};
+    std::string eligibility_scope{"NOT_ESTABLISHED"};
 };
+
+inline void apply_provider_policy(ProviderSnapshot& snapshot, const json& provider_policy) {
+    const auto providers = provider_policy.value("providers", json::object());
+    const auto policy = providers.value(snapshot.provider_id, json::object());
+    snapshot.production_eligible = policy.value("production_eligible", false);
+    snapshot.regional_eligibility_status =
+        policy.value("regional_eligibility_status", std::string{"UNVERIFIED"});
+    snapshot.eligibility_scope =
+        policy.value("eligibility_scope", policy.value("production_eligibility", std::string{"NOT_ESTABLISHED"}));
+}
 
 struct ProviderCapability {
     std::string provider_id;
@@ -977,6 +990,9 @@ inline json snapshot_health_to_json(const ProviderSnapshot& snapshot) {
         {"provider_id", snapshot.provider_id},
         {"status", snapshot.status},
         {"license_status", snapshot.license_status},
+        {"production_eligible", snapshot.production_eligible},
+        {"regional_eligibility_status", snapshot.regional_eligibility_status},
+        {"eligibility_scope", snapshot.eligibility_scope},
         {"retrieved_at_utc", snapshot.retrieved_at_utc},
         {"http_status", snapshot.http_status},
         {"error", snapshot.error},
@@ -1105,11 +1121,16 @@ inline json build_spot_price_capability_routes(
     };
 }
 
-inline json collect_market_wide_provider_federation(bool frozen_production_universe = false) {
+inline json collect_market_wide_provider_federation(
+    bool frozen_production_universe, const json& provider_policy) {
     auto cmc = fetch_coinmarketcap();
     auto gecko = fetch_coingecko();
     auto ranking = fetch_coinranking();
     auto paprika = fetch_coinpaprika();
+    apply_provider_policy(cmc, provider_policy);
+    apply_provider_policy(gecko, provider_policy);
+    apply_provider_policy(ranking, provider_policy);
+    apply_provider_policy(paprika, provider_policy);
 
     const auto& identities = candidate_identity_seed();
     const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -1118,11 +1139,11 @@ inline json collect_market_wide_provider_federation(bool frozen_production_unive
     evaluate_snapshot_freshness(ranking, identities, now_ms, 15LL * 60LL * 1000LL);
     evaluate_snapshot_freshness(paprika, identities, now_ms, 15LL * 60LL * 1000LL);
 
-    const bool cmc_eligible = cmc.freshness_status == "FRESH" &&
+    const bool cmc_eligible = cmc.production_eligible && cmc.freshness_status == "FRESH" &&
         cmc.license_status == "PERSONAL_FREE_BASIC_API_KEY";
-    const bool ranking_eligible = ranking.freshness_status == "FRESH" &&
+    const bool ranking_eligible = ranking.production_eligible && ranking.freshness_status == "FRESH" &&
         ranking.license_status == "PERSONAL_INTERNAL_USE_FREE_PLAN";
-    const bool paprika_eligible = paprika.freshness_status == "FRESH" &&
+    const bool paprika_eligible = paprika.production_eligible && paprika.freshness_status == "FRESH" &&
         paprika.license_status == "PERSONAL_USE_ONLY";
     const auto cmc_ranking = compare_cmc_coinranking_references(cmc, ranking);
     const auto cmc_paprika = compare_cmc_coinpaprika_references(cmc, paprika);
@@ -1229,7 +1250,7 @@ inline json collect_market_wide_provider_federation(bool frozen_production_unive
             "CoinMarketCap keyless access is evaluation-only. Production eligibility requires the free Basic API key and an eligible account.",
             "Coinranking free tier requires COINRANKING_API_KEY and internal-use compliance; account eligibility must be confirmed by key issuance. The 4-hour schedule is budgeted at no more than 3,720 requests per 31-day month under two attempts per request, below the published 5,000-call quota.",
             "CoinPaprika free API is personal-use only; no raw ticker payload is redistributed.",
-            "Provider account eligibility must be confirmed separately from backend HTTP reachability.",
+            "Provider account and target-user jurisdiction eligibility are explicit production gates; backend HTTP reachability is not eligibility.",
             "Raw provider ticker payloads and absolute market metrics are not emitted to public workflow artifacts.",
             "Market-wide spot references are not perpetual contract prices.",
             "This reference federation does not provide futures OHLCV, funding, open interest or order-book depth.",
