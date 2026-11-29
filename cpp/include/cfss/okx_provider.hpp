@@ -214,9 +214,11 @@ inline CryptoUniverse load_crypto_universe(
         !std::all_of(manifest_sha256.begin(), manifest_sha256.end(),
                      [](unsigned char ch) { return std::isxdigit(ch) != 0; }))
         throw std::invalid_argument("owner_universe_manifest_sha256_invalid");
+    const std::string selection_freeze_status =
+        selection_freeze.value("status", std::string{});
     if (canonical_id_namespace != "cfss:asset" || !canonical_assets.is_array() ||
         canonical_assets.size() != 9U || !selection_freeze.is_object() ||
-        selection_freeze.value("status", std::string{}) != "NOT_VERIFIED")
+        (selection_freeze_status != "NOT_VERIFIED" && selection_freeze_status != "FROZEN"))
         throw std::invalid_argument("owner_universe_canonical_metadata_invalid");
 
     json symbol_array = json::array();
@@ -240,7 +242,7 @@ inline CryptoUniverse load_crypto_universe(
         {"manifest_loaded_at_ms", retrieved_at},
         {"manifest_path", "config/universe.json"},
         {"manifest_sha256", manifest_sha256},
-        {"selection_freeze_status", "NOT_VERIFIED"},
+        {"selection_freeze_status", selection_freeze_status},
         {"canonical_id_namespace", canonical_id_namespace},
         {"assets", canonical_assets},
         {"selection_freeze", selection_freeze},
@@ -1689,7 +1691,7 @@ inline json collect(int symbol_count, int years,
                       {"crypto_universe_symbol_count", crypto_universe.symbols.size()},
                       {"crypto_universe_symbols_sha256", crypto_universe.artifact.at("symbols_sha256")},
                       {"crypto_universe_manifest_sha256", crypto_universe.artifact.at("manifest_sha256")},
-                      {"crypto_universe_selection_freeze_status", "NOT_VERIFIED"},
+                      {"crypto_universe_selection_freeze_status", crypto_universe.artifact.at("selection_freeze_status")},
                       {"excluded_non_crypto_count", excluded_non_crypto_count},
                       {"eligible_count", eligible_count},
                       {"selected_count", selected.size()}, {"target_count", symbol_count},
