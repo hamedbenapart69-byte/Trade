@@ -1237,7 +1237,7 @@ def main() -> None:
                 "funding": "Conservative floor: maximum of realized funding-event sum during the holding window and a trailing-30-day 95th-percentile absolute funding-rate proxy computed at decision time.",
                 "application": "Round-trip fee and slippage charged on invested weeks; funding cost floor is applied per selected asset and averaged across equal-weight positions. Future funding availability is not an entry condition.",
             },
-            "funding_window": "Realized funding events from Monday 00:00 UTC through Friday 23:59:59.999 UTC are used only for PnL cost measurement. A separate trailing 30-day history-quality gate and P95 absolute-rate cost floor use only information available by Saturday 00:00 UTC.",
+            "funding_window": "Realized funding events strictly after Monday 00:00 UTC and through Friday 23:59:59.999 UTC are used only for PnL cost measurement. A separate trailing 30-day history-quality gate and P95 absolute-rate cost floor use only information available by Saturday 00:00 UTC.",
             "walk_forward": "6-month rolling history / 2-month test / 1-month step; fixed rules are not fitted. Overlapping OOS weeks are counted once in the combined OOS series.",
             "universe_bias": "The eight assets were fixed from prior research and are not a point-in-time universe. Results remain exploratory.",
             "lookahead_audit": {
