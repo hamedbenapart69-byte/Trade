@@ -17,7 +17,8 @@
     "coinpaprika",
     "okx_index",
     "cross_source_comparisons",
-    "provider_federation"
+    "provider_federation",
+    "futures_venue_eligibility"
   ],
   "properties": {
     "schema_version": {
@@ -84,7 +85,11 @@
           "retrieved_at_ms",
           "http_status",
           "transport_status",
-          "status"
+          "status",
+          "terms_eligibility",
+          "iran_eligibility",
+          "production_eligible",
+          "eligibility_reason"
         ],
         "properties": {
           "provider_id": {
@@ -123,6 +128,21 @@
               "DEGRADED",
               "UNAVAILABLE"
             ]
+          },
+          "terms_eligibility": {
+            "type": "string",
+            "minLength": 1
+          },
+          "iran_eligibility": {
+            "type": "string",
+            "minLength": 1
+          },
+          "production_eligible": {
+            "type": "boolean"
+          },
+          "eligibility_reason": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "additionalProperties": true
@@ -172,6 +192,57 @@
     },
     "provider_federation": {
       "$ref": "#/$defs/providerFederation"
+    },
+    "futures_venue_eligibility": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider_id",
+          "production_eligible",
+          "terms_eligibility",
+          "iran_eligibility",
+          "operational_mode",
+          "network_status",
+          "reason",
+          "official_source"
+        ],
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "production_eligible": {
+            "type": "boolean"
+          },
+          "terms_eligibility": {
+            "type": "string",
+            "minLength": 1
+          },
+          "iran_eligibility": {
+            "type": "string",
+            "minLength": 1
+          },
+          "operational_mode": {
+            "type": "string",
+            "minLength": 1
+          },
+          "network_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "official_source": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      }
     }
   },
   "$defs": {
