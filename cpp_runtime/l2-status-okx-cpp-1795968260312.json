@@ -1,0 +1,109 @@
+{
+  "artifact_sha256": "6911a74d5d7a6ceb8bdc4e883ef3ebbe0d5fc97c67c023ac1d24c9f42abca5c4",
+  "artifact_type": "cfss_l2_status_v1",
+  "created_at_epoch_ms": 1795968474982,
+  "instruments": [
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "BTC-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1795964400000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "BTC/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "ADA-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1795964400000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "ADA/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "AVAX-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1795964400000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "AVAX/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "BNB-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1795964400000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "BNB/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "DOGE-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1795964400000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "DOGE/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "ETH-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1795964400000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "ETH/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "LINK-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1795964400000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "LINK/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "SOL-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1795964400000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "SOL/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "XRP-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1795964400000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "XRP/USDT:USDT"
+    }
+  ],
+  "source_run_id": "okx-cpp-1795968260312",
+  "source_scan_id": "scan-9f3546dd1c27be0fd9e710ab5568aa4666767174d46a443c108be877ef153b9f",
+  "source_schema_version": "1.0.0"
+}
