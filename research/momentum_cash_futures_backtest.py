@@ -22,9 +22,13 @@ import pandas as pd
 import requests
 
 from momentum_cash_backtest import (
-    ASSETS, BTC, MIN_ELIGIBLE_ASSETS, TOP_N, WARMUP_OBSERVATIONS,
+    ASSETS as _SPOT_PROXY_ASSETS, BTC, MIN_ELIGIBLE_ASSETS, TOP_N, WARMUP_OBSERVATIONS,
     ROUND_TRIP_COST, WEEKS_PER_YEAR, add_features, zscore, metrics, month_range, month_of,
 )
+
+# سبد مجاز مالک پروژه؛ BTC فقط معیار رژیم است و هرگز دارایی قابل معامله نیست.
+ASSETS = ("ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+          "DOGEUSDT", "ADAUSDT", "LINKUSDT", "AVAXUSDT")
 
 BASE = "https://data.binance.vision/data/futures/um"
 SCAN_START = "2019-01"
@@ -507,6 +511,7 @@ def weekly_panel(frames: dict[str, pd.DataFrame], btc: pd.DataFrame,
             funding_reasons[symbol] = reason
         rows.append({
             "monday": monday, "friday": friday, "year": int(monday.year),
+            "btc_ma_period": int(btc_ma_period),
             "eligible_assets": eligible, "scores": scores, "top2": top2,
             "asset_returns": returns, "btc_bull_regime": regime,
             "above_ma20_assets": above_ma20_assets,
@@ -532,17 +537,20 @@ def extended_metrics(returns: list[float], invested_mask: list[bool] | None = No
 def evaluate(panel: list[dict]) -> dict:
     by_year: dict[int, list[dict]] = {}
     all_rows: list[dict] = []
+    regime_period = int(panel[0].get("btc_ma_period", 50)) if panel else 50
     cash_reasons = {
-        "BTC_AT_OR_BELOW_SMA50": 0, "BTC_SMA50_UNAVAILABLE": 0,
+        f"BTC_AT_OR_BELOW_SMA{regime_period}": 0,
+        f"BTC_SMA{regime_period}_UNAVAILABLE": 0,
         "INSUFFICIENT_ELIGIBLE_ASSETS": 0, "FEATURE_CROSS_SECTION_INVALID": 0,
         "FUNDING_DATA_UNAVAILABLE": 0, "INSUFFICIENT_MARKET_BREADTH": 0,
     }
     for row in panel:
         chosen = list(row["top2"])
+        regime_period = int(row.get("btc_ma_period", 50))
         if row["btc_bull_regime"] is False:
-            reason = "BTC_AT_OR_BELOW_SMA50"
+            reason = f"BTC_AT_OR_BELOW_SMA{regime_period}"
         elif row["btc_bull_regime"] is None:
-            reason = "BTC_SMA50_UNAVAILABLE"
+            reason = f"BTC_SMA{regime_period}_UNAVAILABLE"
         elif not row.get("market_breadth_pass", True):
             reason = "INSUFFICIENT_MARKET_BREADTH"
         elif len(row["eligible_assets"]) < MIN_ELIGIBLE_ASSETS:
@@ -767,6 +775,45 @@ def gate_result(wf: dict) -> dict:
             "checks": checks, "failed_checks": [key for key, passed in checks.items() if not passed]}
 
 
+def owner_acceptance_gate(wf: dict) -> dict:
+    """آستانه‌های صریح مالک: DD<30%، PF>1.5 و CSCV PBO<0.40."""
+    metrics_oos = wf.get("oos_metrics", {})
+    dd = metrics_oos.get("max_drawdown")
+    pf = metrics_oos.get("profit_factor")
+    pbo = wf.get("pbo", {}).get("value")
+    checks = {
+        "OOS_MAX_DRAWDOWN_LT_30_PERCENT": dd is not None and dd > -0.30,
+        "OOS_PROFIT_FACTOR_GT_1_50": pf is not None and pf > 1.50,
+        "CSCV_PBO_LT_0_40": pbo is not None and pbo < 0.40,
+    }
+    return {
+        "gate": "OWNER_PRODUCTION_ACCEPTANCE",
+        "status": "PASS" if all(checks.values()) else "FAIL",
+        "checks": checks,
+        "failed_checks": [name for name, passed in checks.items() if not passed],
+    }
+
+
+def ma_variant_oos_comparison(variants: dict[str, dict], pbo: dict) -> dict:
+    """برای هر MA، OOS مستقل محاسبه می‌شود؛ انتخاب بر مبنای کل نمونه ممنوع است."""
+    comparison: dict[str, dict] = {}
+    for period in (40, 50, 60):
+        item = variants[str(period)]
+        wf = walk_forward(item["weekly_results"])
+        wf["pbo"] = pbo
+        comparison[f"BTC_MA{period}"] = {
+            "entire_period": {
+                key: value for key, value in item["entire_period"].items()
+                if key != "weekly_results"
+            },
+            "walk_forward": wf,
+            "legacy_research_gate": gate_result(wf),
+            "owner_acceptance_gate": owner_acceptance_gate(wf),
+            "year_by_year": item.get("year_by_year", {}),
+        }
+    return comparison
+
+
 def main() -> None:
     now = datetime.now(timezone.utc).date()
     last_complete_month_end = date(now.year, now.month, 1) - timedelta(days=1)
@@ -829,10 +876,17 @@ def main() -> None:
     wf_v2 = walk_forward(result_v2["weekly_results"])
     wf_v2["pbo"] = pbo_v2
     gate_v2 = gate_result(wf_v2)
-    result = variants_v3["50"]
-    wf = walk_forward(result["weekly_results"])
-    wf["pbo"] = pbo_v3
-    gate = gate_result(wf)
+    # V1 همان منطق مالک است: BTC regime + cross-sectional score + حداکثر دو لانگ.
+    # V2/V3 فقط آزمایش‌های حساسیت هستند و حق جایگزینی خودکار منطق اصلی را ندارند.
+    result = variants_v1["50"]
+    wf = wf_v1
+    gate = gate_v1
+    owner_gate = owner_acceptance_gate(wf)
+
+    ma_oos_v0 = ma_variant_oos_comparison(variants_v0, pbo_v0)
+    ma_oos_v1 = ma_variant_oos_comparison(variants_v1, pbo_v1)
+    ma_oos_v2 = ma_variant_oos_comparison(variants_v2, pbo_v2)
+    ma_oos_v3 = ma_variant_oos_comparison(variants_v3, pbo_v3)
 
     funding_coverage = {
         symbol: {
@@ -875,7 +929,7 @@ def main() -> None:
             "risk_exit_cost_timing": "Funding is counted through the daily exit bar close; because daily OHLCV cannot identify the intraday stop timestamp, same-day funding treatment is conservative.",
 
             "ranking": "0.5 * cross_section_z(Volume_Z20) + 0.5 * cross_section_z(RSI_14)",
-            "features": "Volume_Z20 uses base-asset futures volume (OKX volCcy / Bybit volume / Binance USD-M volume); Wilder RSI14 uses daily futures closes. Both use data through prior Sunday only.",
+            "features": "Volume_Z20 uses base-asset volume from Binance USD-M Futures daily klines; Wilder RSI14 uses daily USD-M futures closes. Both features are cross-sectionally z-scored within the eligible universe and use data through prior Sunday only.",
             "cross_section": "Fixed eight tradable assets; minimum four eligible symbols; deterministic score-descending then symbol-ascending tie-break.",
             "execution": "Decision from prior Sunday; enter Monday open; exit at the first risk condition (15% trailing stop or daily close below MA20) or Friday close, whichever occurs first; non-overlapping weekly windows.",
             "portfolio": "Bull regime: 100% long top two, equal 50/50, 1x notional. Bear regime: 100% cash. No shorts.",
@@ -890,24 +944,30 @@ def main() -> None:
             "universe_bias": "The eight assets were fixed from prior research and are not a point-in-time universe. Results remain exploratory.",
         },
         "strategy": {
-            "primary_version": "V3_MARKET_BREADTH_CONFIRMATION",
+            "primary_version": "V1_CORE_BTC_REGIME_CROSS_SECTIONAL_TOP2",
             "primary_variant": "BTC_MA50",
             "risk_exit": {"trailing_stop_pct": 15.0, "asset_close_ma_exit_period": 20},
-            "entry_confirmation": {"minimum_alt_assets_above_ma20": 5, "universe_size_ex_btc": 8},
+            "entry_confirmation": {
+                "minimum_eligible_assets": MIN_ELIGIBLE_ASSETS,
+                "maximum_positions": TOP_N,
+                "asset_trend_filter": False,
+                "market_breadth_filter": False,
+            },
             "entire_period": {k: v for k, v in result["entire_period"].items() if k != "weekly_results"},
             "year_by_year": result["year_by_year"],
             "walk_forward": wf,
             "acceptance_gate": gate,
+            "owner_acceptance_gate": owner_gate,
             "owner_targets": {
                 "full_period": {
                     "max_drawdown_below_30_percent": result["entire_period"]["metrics"]["max_drawdown"] is not None and result["entire_period"]["metrics"]["max_drawdown"] > -0.30,
                     "profit_factor_above_1_50": result["entire_period"]["metrics"]["profit_factor"] is not None and result["entire_period"]["metrics"]["profit_factor"] > 1.50,
-                    "pbo_below_0_40": pbo_v3.get("value") is not None and pbo_v3["value"] < 0.40,
+                    "pbo_below_0_40": pbo_v1.get("value") is not None and pbo_v1["value"] < 0.40,
                 },
                 "oos": {
                     "max_drawdown_below_30_percent": wf["oos_metrics"]["max_drawdown"] is not None and wf["oos_metrics"]["max_drawdown"] > -0.30,
                     "profit_factor_above_1_50": wf["oos_metrics"]["profit_factor"] is not None and wf["oos_metrics"]["profit_factor"] > 1.50,
-                    "pbo_below_0_40": pbo_v3.get("value") is not None and pbo_v3["value"] < 0.40,
+                    "pbo_below_0_40": pbo_v1.get("value") is not None and pbo_v1["value"] < 0.40,
                 },
             },
             "historical_no_risk_exit_reference": {
@@ -927,37 +987,24 @@ def main() -> None:
                 "entire_period": {k: v for k, v in result_v1["entire_period"].items() if k != "weekly_results"},
                 "walk_forward": wf_v1,
                 "acceptance_gate": gate_v1,
+                "owner_acceptance_gate": owner_acceptance_gate(wf_v1),
                 "pbo": pbo_v1,
+                "ma_variant_oos_comparison": ma_oos_v1,
             },
             "v2_baseline": {
                 "version": "V2_ASSET_MA20_TREND_CONFIRMATION",
                 "entire_period": {k: v for k, v in result_v2["entire_period"].items() if k != "weekly_results"},
                 "walk_forward": wf_v2,
                 "acceptance_gate": gate_v2,
+                "owner_acceptance_gate": owner_acceptance_gate(wf_v2),
                 "pbo": pbo_v2,
+                "ma_variant_oos_comparison": ma_oos_v2,
             },
-            "variant_comparison": {
-                f"BTC_MA{period}": {
-                    "entire_period": {k: v for k, v in variants_v3[str(period)]["entire_period"].items() if k != "weekly_results"},
-                    "year_by_year": variants_v3[str(period)]["year_by_year"],
-                } for period in (40, 50, 60)
-            },
-            "v1_variant_comparison": {
-                f"BTC_MA{period}": {
-                    "entire_period": {k: v for k, v in variants_v1[str(period)]["entire_period"].items() if k != "weekly_results"},
-                } for period in (40, 50, 60)
-            },
-            "v2_variant_comparison": {
-                f"BTC_MA{period}": {
-                    "entire_period": {k: v for k, v in variants_v2[str(period)]["entire_period"].items() if k != "weekly_results"},
-                } for period in (40, 50, 60)
-            },
-            "v3_variant_comparison": {
-                f"BTC_MA{period}": {
-                    "entire_period": {k: v for k, v in variants_v3[str(period)]["entire_period"].items() if k != "weekly_results"},
-                    "year_by_year": variants_v3[str(period)]["year_by_year"],
-                } for period in (40, 50, 60)
-            },
+            "variant_comparison": ma_oos_v1,
+            "v0_variant_comparison": ma_oos_v0,
+            "v1_variant_comparison": ma_oos_v1,
+            "v2_variant_comparison": ma_oos_v2,
+            "v3_variant_comparison": ma_oos_v3,
         },
     }
     Path("artifacts").mkdir(exist_ok=True)
