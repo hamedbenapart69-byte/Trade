@@ -394,6 +394,7 @@ jobs:
           L1_RAW_BYTES=$(stat -c%s artifacts/l1-market-data.v1.json)
           L1_STORED_SHA=$(sha256sum "signals-state/$L1_STORAGE_PATH" | awk '{print $1}')
           L1_STORED_BYTES=$(stat -c%s "signals-state/$L1_STORAGE_PATH")
+          test "$L1_STORED_BYTES" -lt 95000000
           EXPECTED_RAW_SHA=$(jq -r '.artifact_manifest.l1_market_data.sha256' artifacts/run-manifest.v2.json)
           EXPECTED_RAW_BYTES=$(jq -r '.artifact_manifest.l1_market_data.bytes' artifacts/run-manifest.v2.json)
           test "$L1_RAW_SHA" = "$EXPECTED_RAW_SHA"
@@ -591,6 +592,29 @@ jobs:
             exit 1
           fi
 
+          # Re-verify the actual compressed L1 and market-reference objects for
+          # both runs, not merely the booleans and hashes in their manifests.
+          for index in 0 1; do
+            L1_PATH=$(jq -r ".[$index].artifact_manifest.l1_market_data.storage_path" artifacts/stage1-acceptance-last-two.json)
+            L1_STORED_SHA=$(jq -r ".[$index].artifact_manifest.l1_market_data.storage_sha256" artifacts/stage1-acceptance-last-two.json)
+            L1_RAW_SHA=$(jq -r ".[$index].artifact_manifest.l1_market_data.sha256" artifacts/stage1-acceptance-last-two.json)
+            L1_RAW_BYTES=$(jq -r ".[$index].artifact_manifest.l1_market_data.bytes" artifacts/stage1-acceptance-last-two.json)
+            L1_STORED_BYTES=$(jq -r ".[$index].artifact_manifest.l1_market_data.storage_bytes" artifacts/stage1-acceptance-last-two.json)
+            git -C signals-state cat-file -e "origin/signals:$L1_PATH"
+            git -C signals-state show "origin/signals:$L1_PATH" > "artifacts/stage1-l1-$index.json.gz"
+            test "$(stat -c%s "artifacts/stage1-l1-$index.json.gz")" -eq "$L1_STORED_BYTES"
+            test "$(sha256sum "artifacts/stage1-l1-$index.json.gz" | awk '{print $1}')" = "$L1_STORED_SHA"
+            gzip -t "artifacts/stage1-l1-$index.json.gz"
+            test "$(gzip -dc "artifacts/stage1-l1-$index.json.gz" | sha256sum | awk '{print $1}')" = "$L1_RAW_SHA"
+            test "$(gzip -dc "artifacts/stage1-l1-$index.json.gz" | wc -c)" -eq "$L1_RAW_BYTES"
+
+            MARKET_PATH=$(jq -r ".[$index].artifact_manifest.market_reference.storage_path" artifacts/stage1-acceptance-last-two.json)
+            MARKET_SHA=$(jq -r ".[$index].artifact_manifest.market_reference.storage_sha256" artifacts/stage1-acceptance-last-two.json)
+            git -C signals-state cat-file -e "origin/signals:$MARKET_PATH"
+            git -C signals-state show "origin/signals:$MARKET_PATH" > "artifacts/stage1-market-reference-$index.json"
+            test "$(sha256sum "artifacts/stage1-market-reference-$index.json" | awk '{print $1}')" = "$MARKET_SHA"
+          done
+
           SOURCE_TREE_HASH=$(git ls-tree -r HEAD -- cpp contracts config cmake scripts CMakeLists.txt CMakePresets.json .github/workflows/cpp-stage1-live.yml | sha256sum | awk '{print $1}')
           jq -e --arg sha "$GITHUB_SHA" --arg source_hash "$SOURCE_TREE_HASH" \
                 --argjson current "$GITHUB_RUN_NUMBER" --slurpfile latest artifacts/stage1-latest-main-runs.json '
@@ -622,7 +646,9 @@ jobs:
               (.artifact_manifest.l1_market_data.storage_sha256 | type == "string" and length == 64) and
               .artifact_manifest.l1_market_data.storage_bytes > 0 and
               .artifact_manifest.market_reference.retained_in_signals_branch == true and
+              (.artifact_manifest.market_reference.storage_path | type == "string" and length > 0) and
               (.artifact_manifest.market_reference.storage_sha256 | type == "string" and length == 64) and
+              .artifact_manifest.market_reference.storage_bytes > 0 and
               .artifact_manifest.l2_status.retained_in_signals_branch == true and
               .artifact_manifest.provider_health.retained_in_signals_branch == true and
               .artifact_manifest.crypto_universe.retained_in_signals_branch == true and
