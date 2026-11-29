@@ -125,8 +125,13 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
         throw std::invalid_argument("market_reference_contract_invalid");
 
     std::set<std::string> canonical_asset_ids;
-    for (const auto& asset : contract.at("crypto_universe").at("assets"))
-        canonical_asset_ids.insert(asset.value("canonical_id", std::string{}));
+    std::map<std::string, std::string> canonical_symbols_by_id;
+    for (const auto& asset : contract.at("crypto_universe").at("assets")) {
+        const auto id = asset.value("canonical_id", std::string{});
+        const auto symbol = asset.value("base_symbol", std::string{});
+        canonical_asset_ids.insert(id);
+        canonical_symbols_by_id.emplace(id, symbol);
+    }
     std::set<std::string> reference_provider_ids;
     for (const auto& provider : market_reference.at("providers")) {
         require_string(provider, "provider_id");
@@ -237,7 +242,8 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
         require_string(candidate, "matched_provider_pair");
         require_string(candidate, "price_deviation_status");
         const auto id = candidate.at("canonical_asset_id").get<std::string>();
-        if (!canonical_asset_ids.contains(id) || !candidate_asset_ids.insert(id).second)
+        if (!canonical_asset_ids.contains(id) || !candidate_asset_ids.insert(id).second ||
+            candidate.at("canonical_symbol") != canonical_symbols_by_id.at(id))
             throw std::invalid_argument("market_wide_candidate_asset_identity_invalid");
         if (candidate.at("classification") == "TWO_SOURCE_IDENTITY_MATCHED") {
             ++two_source_candidate_count;
@@ -272,6 +278,7 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
         require_string(route, "independence_basis");
         const auto id = route.at("canonical_asset_id").get<std::string>();
         if (!canonical_asset_ids.contains(id) || !route_asset_ids.insert(id).second ||
+            route.at("canonical_symbol") != canonical_symbols_by_id.at(id) ||
             route.at("field") != "price_usd" ||
             route.at("market_scope") != "SPOT_REFERENCE" ||
             route.at("unit") != "USD_PER_ASSET" ||
@@ -322,7 +329,9 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             capability.at("max_age_ms").get<std::int64_t>() <= 0)
             throw std::invalid_argument("market_wide_capability_registry_invalid");
         for (const auto& symbol : capability.at("canonical_assets")) {
-            if (!symbol.is_string() || symbol.get<std::string>().empty())
+            if (!symbol.is_string() || symbol.get<std::string>().empty() ||
+                std::none_of(canonical_symbols_by_id.begin(), canonical_symbols_by_id.end(),
+                    [&symbol](const auto& entry) { return entry.second == symbol.get<std::string>(); }))
                 throw std::invalid_argument("market_wide_capability_asset_invalid");
         }
     }
