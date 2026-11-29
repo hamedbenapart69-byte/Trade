@@ -50,7 +50,8 @@ Observed:
 - **D1 — DATA:** only one provider yielded fresh parsed observations; no second provider overlapped across the nine candidates.
 - **D6 — EXPECTATIONS:** the v1 assumption that the second source would be usable keylessly was false. The current Coinranking free plan requires an API key; CMC production qualification requires its authenticated free Basic key and account eligibility. HTTP reachability alone cannot qualify a provider.
 - **D2 — ASSUMPTION (license boundary):** a free keyless plan is not equivalent to permission for public redistribution. CoinPaprika Free is personal-use only; keep the output private to the owner, do not publish raw ticker payloads, and include the required attribution. If the delivery audience or use changes, re-qualify the license before use.
-- **D3 — IMPLEMENTATION:** the candidate screen's instrument availability is a per-field object, not a string. The branch's corrected contract tests now validate derivative identity independently from per-field availability; the previous string/object mismatch must not be reintroduced.
+- **D3 — IMPLEMENTATION:** the first federation candidate seed used provider-specific external IDs (`bitcoin`, `ethereum`, etc.) as canonical IDs. The production universe uses `cfss:asset:<SYMBOL>`; the mismatch is now corrected in v2, and the L1 contract checks exact canonical ID and symbol equality. The candidate screen's instrument availability is also a per-field object, not a string; the corrected screen tests validate instrument identity independently from field availability.
+- **D2 — TERMS / PRODUCTION ELIGIBILITY:** Binance Vision's official dataset terms updated 2026-08-26 restrict use to personal non-production research/backtesting. The AVAX archive probe is valid archive-integrity evidence only; it is RESEARCH_ONLY and cannot count as a production source, production fallback or production strategy-validation dataset.
 
 No acceptance threshold was relaxed. No production universe was frozen.
 
@@ -70,7 +71,13 @@ No acceptance threshold was relaxed. No production universe was frozen.
 9. Use deterministic capability routing and strict fallback compatibility; no spot/perpetual substitution.
 10. Preserve provider health, quota budget, attribution, license status, and raw payload hashes in internal evidence.
 
-**v2 status:** DESIGN COMPLETE / IMPLEMENTATION NOT YET TESTED.
+**v2 status:** PARTIAL IMPLEMENTATION / OFFLINE C++ TESTS PASS / LIVE PROVIDER GATE NOT PASSED.
+- C++ provider federation probe, field capability registry and per-asset price routes added.
+- L1 contract now embeds and validates the federation artifact; L2 admission reads the nested federation status and requires the exact nine-asset frozen state.
+- Canonical IDs are aligned to `cfss:asset:<SYMBOL>`.
+- Coinranking retry count is capped at two attempts per request; the 31-day worst-case request budget is 3,720.
+- The nine-asset screen was ported to consume the nested L1 market-reference federation artifact.
+- The live provider gate still requires an actual second eligible provider and a verified universe freeze; neither has been proven.
 
 **v2 acceptance:** not granted. It requires real provider key issuance and live tests, complete nine-asset matches, full L1/L2/L3 integration and the 14 criteria above.
 
@@ -81,7 +88,7 @@ A separate read-only Binance Vision probe (run \`46289444080\`, artifact \`binan
 - OKX AVAX-USDT-SWAP: 800 OI rows covering 33.2917 days; 100 funding rows covering 33 days.
 - OKX AVAX 1h OHLCV: 17,520/17,520 bars, but latest source age was 1,106.09 minutes and status PARTIAL due staleness.
 
-This proves a one-asset historical archive route and AVAX derivatives observations only. It does not prove all nine assets, live Binance access, two market-wide providers, or a complete fallback route.
+This proves a one-asset archive-integrity result only. Because the current Binance Vision dataset terms restrict use to personal non-production research, it is not eligible for production signals or production fallback. It does not prove all nine assets, live Binance access, two market-wide providers, or a complete production fallback route.
 
 ## L1 / L2 / L3 requirements
 
@@ -110,9 +117,9 @@ This proves a one-asset historical archive route and AVAX derivatives observatio
 STAGE 2 — PROVIDER FEDERATION & NINE-ASSET EVIDENCE
 ├── Acceptance: 14 criteria; two independent live market-wide providers; exact nine-asset evidence; L1/L2/L3
 ├── v1 → FAIL → D1/D6 + one fresh provider, 0/9 two-source matches, two optional keys absent
-├── v2 → DESIGN COMPLETE / IMPLEMENTATION PENDING → quota-aware authenticated federation + canonical L1/L2 integration
-├── v3 → NOT_BUILT → R11; no v2 live FAIL has yet been measured
-├── Active: v2 design; production remains fail-closed
+├── v2 → PARTIAL IMPLEMENTATION / TESTS PASS / LIVE FAIL → D1/D2: no second credentialed provider; no frozen universe; Binance Vision research-only
+├── v3 → NOT_BUILT → R11; v2 implementation has not yet completed live acceptance
+├── Active: v2 implementation; production remains fail-closed
 └── Handoff: remain in Stage 2; no Stage 3 until Stage 2 PASS and required approval
 \`\`\`
 
