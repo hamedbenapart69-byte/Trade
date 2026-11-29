@@ -419,6 +419,21 @@
         },
         "retained_in_signals_branch": {
           "type": "boolean"
+        },
+        "compression": {
+          "enum": ["gzip"]
+        },
+        "storage_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "storage_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "storage_bytes": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     }
