@@ -570,6 +570,20 @@ inline json fetch_market_reference(
             {"official_source", it.value().value("official_source", std::string{})}
         });
     }
+    json derivatives_aggregator_eligibility = json::array();
+    const auto derivatives_policy = provider_policy.value("derivatives_aggregators", json::object());
+    for (auto it = derivatives_policy.begin(); it != derivatives_policy.end(); ++it) {
+        if (!it.value().is_object()) continue;
+        derivatives_aggregator_eligibility.push_back({
+            {"provider_id", it.key()},
+            {"production_eligible", it.value().value("production_eligible", false)},
+            {"terms_eligibility", it.value().value("license_status", std::string{"NOT_VERIFIED"})},
+            {"iran_eligibility", it.value().value("regional_eligibility_status", std::string{"UNVERIFIED"})},
+            {"reason", it.value().value("reason", std::string{"provider_policy_missing"})},
+            {"supported_fields", it.value().value("supported_fields", json::array())},
+            {"unsupported_fields", it.value().value("unsupported_fields", json::array())}
+        });
+    }
     return {
         {"schema_version", "1.0.0"},
         {"artifact_type", "cfss_market_reference_v1"},
@@ -582,6 +596,7 @@ inline json fetch_market_reference(
         {"price_deviation_calibration_status", "NOT_CALIBRATED"},
         {"providers", json::array({coinpaprika_provider, okx_provider})},
         {"futures_venue_eligibility", futures_venue_eligibility},
+        {"derivatives_aggregator_eligibility", derivatives_aggregator_eligibility},
         {"coinpaprika", {{"assets", coinpaprika_rows}}},
         {"okx_index", {{"assets", okx_rows}}},
         {"cross_source_comparisons", comparisons},
