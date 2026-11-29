@@ -1212,7 +1212,7 @@ inline json probe_provider_health(const json& market_reference) {
             probed = true;
         }
         const bool reachable = probed && transport == CURLE_OK && http_status == 200L;
-        std::string fallback_status = !production_eligible ? "BLOCKED_BY_POLICY" :
+        std::string fallback_status = !production_eligible ? "UNAVAILABLE" :
             (provider_id == "okx" ? "PRIMARY" :
              (std::string{probe.adapter} == "REFERENCE_ONLY" ? "REFERENCE_ONLY" : "UNAVAILABLE"));
         std::string fallback_equivalence = "NOT_PROVEN";
@@ -1227,8 +1227,8 @@ inline json probe_provider_health(const json& market_reference) {
             {"iran_eligibility", eligibility.value("iran_eligibility", std::string{"UNVERIFIED"})},
             {"eligibility_reason", eligibility.value("reason", std::string{"provider_policy_missing"})},
             {"checked_at_utc", checked_at},
-            {"connectivity_status", !probed ? "NOT_PROBED_POLICY_BLOCKED" : (reachable ? "HTTP_REACHABLE" : "UNAVAILABLE")},
-            {"http_status", probed ? json(http_status) : json(nullptr)},
+            {"connectivity_status", reachable ? "HTTP_REACHABLE" : "UNAVAILABLE"},
+            {"http_status", probed ? json(http_status) : json(0L)},
             {"transport_status", !probed ? "NOT_REQUESTED_POLICY_BLOCKED" :
                 (transport == CURLE_OK ? "OK" : curl_easy_strerror(transport))},
             {"adapter_status", probe.adapter},
