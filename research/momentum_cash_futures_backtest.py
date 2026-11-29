@@ -710,13 +710,15 @@ def drawdown_diagnostics(rows: list[dict]) -> dict:
             {
                 "monday": str(item.get("monday")),
                 "friday": str(item.get("friday")),
+                "signal_date": str(item.get("signal_date")),
+                "decision_cutoff_utc": str(item.get("decision_cutoff_utc")),
                 "state": item.get("state"),
                 "net_return": item.get("net_return"),
                 "selected_assets": item.get("selected_assets", []),
                 "selected_asset_details": item.get("selected_asset_details", []),
                 "ranked_assets": item.get("ranked_assets", [])[:5],
-                "btc_close_prior_sunday": item.get("btc_close_prior_sunday"),
-                "btc_sma_prior_sunday": item.get("btc_sma_prior_sunday"),
+                "btc_close_signal_date": item.get("btc_close_signal_date"),
+                "btc_sma_signal_date": item.get("btc_sma_signal_date"),
                 "btc_ma_period": item.get("btc_ma_period"),
             }
             for item in worst
@@ -796,7 +798,7 @@ def evaluate(panel: list[dict]) -> dict:
         f"BTC_AT_OR_BELOW_SMA{regime_period}": 0,
         f"BTC_SMA{regime_period}_UNAVAILABLE": 0,
         "INSUFFICIENT_ELIGIBLE_ASSETS": 0, "FEATURE_CROSS_SECTION_INVALID": 0,
-        "FUNDING_DATA_UNAVAILABLE": 0, "INSUFFICIENT_MARKET_BREADTH": 0,
+        "FUNDING_HISTORY_INSUFFICIENT": 0, "INSUFFICIENT_MARKET_BREADTH": 0,
     }
     for row in panel:
         chosen = list(row["top2"])
@@ -808,17 +810,18 @@ def evaluate(panel: list[dict]) -> dict:
         elif not row.get("market_breadth_pass", True):
             reason = "INSUFFICIENT_MARKET_BREADTH"
         elif len(row["eligible_assets"]) < MIN_ELIGIBLE_ASSETS:
-            reason = "INSUFFICIENT_ELIGIBLE_ASSETS"
+            reason = ("FUNDING_HISTORY_INSUFFICIENT"
+                      if row.get("funding_proxy_rejected") else "INSUFFICIENT_ELIGIBLE_ASSETS")
         elif not row["scores"] or len(chosen) != TOP_N:
             reason = "FEATURE_CROSS_SECTION_INVALID"
-        elif not all(row["funding_complete"].get(symbol, False) for symbol in chosen):
-            reason = "FUNDING_DATA_UNAVAILABLE"
+        elif not all(row["funding_proxy_complete"].get(symbol, False) for symbol in chosen):
+            reason = "FUNDING_HISTORY_INSUFFICIENT"
         else:
             reason = "INVESTED_LONG_TOP2"
 
         if reason == "INVESTED_LONG_TOP2":
             gross = float(np.mean([row["asset_returns"][symbol] for symbol in chosen]))
-            funding_cost = float(np.mean([row["funding_sums"][symbol] for symbol in chosen]))
+            funding_cost = float(np.mean([row["funding_cost_used"][symbol] for symbol in chosen]))
             trading_cost = ROUND_TRIP_COST
             net = gross - trading_cost - funding_cost
         else:
@@ -831,12 +834,19 @@ def evaluate(panel: list[dict]) -> dict:
             weight = 1.0 / len(chosen)
             for symbol in chosen:
                 asset_gross = float(row["asset_returns"][symbol])
-                asset_funding = float(row["funding_sums"][symbol])
+                asset_funding = float(row["funding_cost_used"][symbol])
+                asset_actual_funding = float(row["funding_actual_sums"][symbol])
+                asset_proxy_funding = float(row["funding_proxy_sums"][symbol])
+                asset_actual_complete = bool(row["funding_actual_complete"][symbol])
                 asset_trading = ROUND_TRIP_COST
                 selected_asset_details.append({
                     "symbol": symbol, "portfolio_weight": weight,
                     "gross_return": asset_gross,
                     "funding_cost": asset_funding,
+                    "funding_actual_cost": asset_actual_funding,
+                    "funding_proxy_floor": asset_proxy_funding,
+                    "funding_actual_complete": asset_actual_complete,
+                    "funding_cost_source": "MAX_ACTUAL_AND_TRAILING_30D_P95_ABSOLUTE_PROXY",
                     "trading_cost": asset_trading,
                     "gross_contribution": weight * asset_gross,
                     "funding_cost_contribution": weight * asset_funding,
@@ -846,10 +856,12 @@ def evaluate(panel: list[dict]) -> dict:
                 })
         item = {
             "monday": row["monday"], "friday": row["friday"], "year": row["year"],
+            "signal_date": row.get("signal_date"),
+            "decision_cutoff_utc": row.get("decision_cutoff_utc"),
             "btc_ma_period": row.get("btc_ma_period", regime_period),
             "btc_bull_regime": row.get("btc_bull_regime"),
-            "btc_close_prior_sunday": row.get("btc_close_prior_sunday"),
-            "btc_sma_prior_sunday": row.get("btc_sma_prior_sunday"),
+            "btc_close_signal_date": row.get("btc_close_signal_date"),
+            "btc_sma_signal_date": row.get("btc_sma_signal_date"),
             "state": reason, "selected_assets": chosen,
             "ranked_assets": row.get("ranked_assets", []),
             "score_components": row.get("score_components", {}),
@@ -858,6 +870,7 @@ def evaluate(panel: list[dict]) -> dict:
             "funding_cost": funding_cost, "net_return": net,
             "funding_event_counts": row["funding_event_counts"],
             "funding_reasons": row["funding_reasons"],
+            "funding_cost_model": "MAX_REALIZED_AND_TRAILING_30D_P95_ABSOLUTE_PROXY",
             "market_breadth_count": len(row.get("above_ma20_assets", [])),
             "market_breadth_assets": row.get("above_ma20_assets", []),
             "exit_details": row.get("asset_exit_details", {}),
@@ -881,7 +894,7 @@ def evaluate(panel: list[dict]) -> dict:
     invested = sum(item["state"] == "INVESTED_LONG_TOP2" for item in all_rows)
     total = len(all_rows)
     return {
-        "strategy": "MOMENTUM_CASH_LONG_TOP2_WITH_REAL_FUNDING_AND_RISK_EXITS",
+        "strategy": "MOMENTUM_CASH_LONG_TOP2_FRIDAY_SIGNAL_WITH_TRAILING_FUNDING_PROXY_FLOOR",
         "year_by_year": yearly,
         "entire_period": {
             "start_monday": str(all_rows[0]["monday"].date()) if all_rows else None,
