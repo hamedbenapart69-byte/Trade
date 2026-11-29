@@ -57,6 +57,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev
 
+      - name: Validate GitHub Release CLI
+        run: |
+          command -v gh
+          gh --version
+          gh release create --help >/dev/null
+          gh release download --help >/dev/null
+
       - name: Record toolchain
         run: |
           cmake --version
@@ -386,7 +393,7 @@ jobs:
           test -s artifacts/l1-market-data.v1.json
           test -s artifacts/market_reference.v1.json
 
-          # Immutable, lossless L1 snapshot goes to a GitHub Release asset,
+          # Versioned, lossless L1 snapshot goes to a GitHub Release asset,
           # not Git history. Compact manifests stay on the signals branch.
           L1_ASSET_NAME="l1-market-data-$RUN_ID.json.gz"
           L1_RELEASE_TAG="cfss-data-$RUN_ID"
@@ -404,8 +411,8 @@ jobs:
           test "$(gzip -dc "artifacts/$L1_ASSET_NAME" | sha256sum | awk '{print $1}')" = "$L1_RAW_SHA"
           test "$(gzip -dc "artifacts/$L1_ASSET_NAME" | wc -c)" -eq "$L1_RAW_BYTES"
 
-          # One release per run avoids mutable-release assumptions and allows
-          # every snapshot to be independently addressed and verified.
+          # One dedicated release per run gives each snapshot its own address
+          # and allows independent integrity verification.
           gh release create "$L1_RELEASE_TAG" "artifacts/$L1_ASSET_NAME" \
             --target "$GITHUB_SHA" \
             --title "CFSS L1 snapshot $RUN_ID" \
