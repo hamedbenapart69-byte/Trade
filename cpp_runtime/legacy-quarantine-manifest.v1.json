@@ -1,0 +1,123 @@
+{
+  "schema_version": "1.0.0",
+  "manifest_type": "CFSS_V21_LEGACY_ARTIFACT_QUARANTINE",
+  "created_at_utc": "2026-11-29",
+  "controlling_source": "V21.0 Master Source and V21.1 binding addendum",
+  "status": "QUARANTINED_NOT_DELETED",
+  "rule": "The files listed below are preserved for audit/history only. They are not production inputs, do not establish current strategy acceptance, and must not be loaded by the V21 pipeline.",
+  "current_production_baseline": {
+    "branch": "main",
+    "universe": "exact nine owner-pinned assets",
+    "stage1_acceptance": "cpp_runtime/stage1-acceptance-649-attempt-1.json",
+    "latest_run_manifest": "cpp_runtime/run-manifest-okx-cpp-1795969497362.json",
+    "latest_l2_status": "cpp_runtime/l2-status-okx-cpp-1795969497362.json",
+    "active_strategies_enabled": false,
+    "active_signals_enabled": false,
+    "latest_l2_state": "all nine assets MARKET_DATA_DEGRADED; no actionable signals"
+  },
+  "quarantined_artifacts": [
+    {
+      "path": "cpp_runtime/lrt_candidates_stage5_v1.json",
+      "reason": "LRT rejected by V21 master source; legacy research only"
+    },
+    {
+      "path": "cpp_runtime/nmt_candidates_stage5_v1.json",
+      "reason": "NMT rejected by V21 master source; legacy research only"
+    },
+    {
+      "path": "cpp_runtime/dual_engine_stage5_v1.json",
+      "reason": "legacy dual-engine artifact; not an active production engine"
+    },
+    {
+      "path": "cpp_runtime/lfs_stage2_v2.json",
+      "reason": "legacy LFS implementation; do not reactivate or reuse without new registered hypothesis"
+    },
+    {
+      "path": "cpp_runtime/nss_stage3_v2.json",
+      "reason": "legacy NSS implementation; do not reactivate or reuse without new registered hypothesis"
+    },
+    {
+      "path": "cpp_runtime/nss_stage5_v2.json",
+      "reason": "legacy NSS artifact; not current production evidence"
+    },
+    {
+      "path": "cpp_runtime/liquidity_stage4_v1.json",
+      "reason": "legacy liquidity stage; superseded and not production-qualified"
+    },
+    {
+      "path": "cpp_runtime/liquidity_stage5_v1.json.gz",
+      "reason": "legacy liquidity stage; superseded and not production-qualified"
+    },
+    {
+      "path": "cpp_runtime/liquidity_stage5_v1.json.sha256",
+      "reason": "checksum for quarantined legacy liquidity artifact"
+    },
+    {
+      "path": "cpp_runtime/meta_cognition_stage6_v1.json",
+      "reason": "legacy calibration/meta-cognition artifact; not current OOS proof"
+    },
+    {
+      "path": "cpp_runtime/stage7_risk_gate.v1.json",
+      "reason": "legacy risk-gate artifact; not the active V21 risk gate"
+    },
+    {
+      "path": "cpp_runtime/lfs_stage2_telegram_outbox.v1.json",
+      "reason": "legacy notification outbox"
+    },
+    {
+      "path": "cpp_runtime/nss_stage3_telegram_outbox.v1.json",
+      "reason": "legacy notification outbox"
+    },
+    {
+      "path": "cpp_runtime/nss_stage3_v2_telegram_outbox.v1.json",
+      "reason": "legacy notification outbox"
+    },
+    {
+      "path": "cpp_runtime/liquidity_stage4_telegram_outbox.v1.json",
+      "reason": "legacy notification outbox"
+    },
+    {
+      "path": "cpp_runtime/meta_cognition_stage6_telegram_outbox.v1.json",
+      "reason": "legacy notification outbox"
+    },
+    {
+      "path": "cpp_runtime/dual_engine_stage5_telegram_outbox.v1.json",
+      "reason": "legacy notification outbox"
+    },
+    {
+      "path": "cpp_runtime/stage2_provider_gate_telegram_outbox.v1.json",
+      "reason": "legacy stage-gate notification; not a current acceptance record"
+    },
+    {
+      "path": "cpp_runtime/shadow_candidate_registry.v1.json",
+      "reason": "legacy shadow registry; not a current accepted engine"
+    },
+    {
+      "path": "cpp_runtime/shadow_risk_snapshot.v1.json",
+      "reason": "legacy shadow risk snapshot; not a current accepted engine"
+    },
+    {
+      "path": "cpp_runtime/scalp_outcome_ledger.v1.json",
+      "reason": "legacy outcome ledger; not validated against current V21 universe"
+    },
+    {
+      "path": "cpp_runtime/outcome_ledger.v1.json",
+      "reason": "legacy outcome ledger; not validated against current V21 universe"
+    },
+    {
+      "path": "cpp_runtime/daily_outcome_ledger.v1.json",
+      "reason": "legacy outcome ledger; not validated against current V21 universe"
+    },
+    {
+      "path": "signals.json",
+      "reason": "legacy top-level signal file; not the active V21 C++ output"
+    },
+    {
+      "path": "history.csv",
+      "reason": "legacy top-level history contains symbols outside the owner-pinned nine-asset universe"
+    }
+  ],
+  "active_v21_artifacts_pattern": "cpp_runtime/*-okx-cpp-1795969497362.* plus cpp_runtime/stage1-acceptance-649-attempt-1.json",
+  "enforcement": "V21 production code must read only explicitly versioned current contracts and must never discover/load files by broad wildcard from this quarantine list.",
+  "deletion_policy": "No listed artifact was deleted, overwritten, renamed, or history-rewritten."
+}
