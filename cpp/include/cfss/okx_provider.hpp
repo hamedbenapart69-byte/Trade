@@ -3,6 +3,7 @@
 #include "cfss/atomic_file.hpp"
 #include "cfss/kucoin_provider.hpp"
 #include "cfss/provider_resilience.hpp"
+#include "cfss/provider_federation.hpp"
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
 
@@ -292,7 +293,7 @@ inline std::optional<std::int64_t> parse_iso_utc_ms(const std::string& value) {
     return static_cast<std::int64_t>(seconds) * 1000LL;
 }
 
-inline json fetch_market_reference(const json& canonical_assets) {
+inline json fetch_market_reference(const json& canonical_assets, bool production_universe_frozen = false) {
     const auto retrieved_at = now_ms();
     json coinpaprika_rows = json::array();
     json okx_rows = json::array();
@@ -529,6 +530,8 @@ inline json fetch_market_reference(const json& canonical_assets) {
     const bool technical_pass =
         coinpaprika_provider.value("status", std::string{}) == "LIVE" &&
         okx_provider.value("status", std::string{}) == "LIVE";
+    const auto provider_federation =
+        cfss::federation::collect_market_wide_provider_federation(production_universe_frozen);
     return {
         {"schema_version", "1.0.0"},
         {"artifact_type", "cfss_market_reference_v1"},
@@ -542,7 +545,8 @@ inline json fetch_market_reference(const json& canonical_assets) {
         {"providers", json::array({coinpaprika_provider, okx_provider})},
         {"coinpaprika", {{"assets", coinpaprika_rows}}},
         {"okx_index", {{"assets", okx_rows}}},
-        {"cross_source_comparisons", comparisons}
+        {"cross_source_comparisons", comparisons},
+        {"provider_federation", provider_federation}
     };
 }
 
