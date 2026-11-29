@@ -734,6 +734,7 @@ jobs:
             .[1].workflow_run_number == $latest[0][1].run_number and
             .[1].workflow_run_attempt == $latest[0][1].run_attempt and
             .[1].workflow_run_number == $current and
+            .[1].workflow_run_attempt == ${{ github.run_attempt }} and
             .[1].repository_commit == $sha and
             all(.[];
               .production_source_hash == $source_hash and
