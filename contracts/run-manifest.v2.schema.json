@@ -44,10 +44,6 @@
       "type": "integer",
       "minimum": 0
     },
-    "workflow_run_attempt": {
-      "type": "integer",
-      "minimum": 1
-    },
     "scan_id": {
       "type": "string",
       "pattern": "^scan-[0-9a-f]{64}$"
@@ -423,34 +419,6 @@
         },
         "retained_in_signals_branch": {
           "type": "boolean"
-        },
-        "retained_in_github_release": {
-          "type": "boolean"
-        },
-        "retained_in_actions_cache": {
-          "type": "boolean"
-        },
-        "cache_key": {
-          "type": "string",
-          "minLength": 1
-        },
-        "cache_encryption": {
-          "enum": ["AES-256-CBC-PBKDF2-SHA256"]
-        },
-        "cache_retention_policy": {
-          "type": "string",
-          "minLength": 1
-        },
-        "compression": {
-          "enum": ["gzip"]
-        },
-        "storage_sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
-        },
-        "storage_bytes": {
-          "type": "integer",
-          "minimum": 1
         }
       }
     }
