@@ -1,23 +1,6 @@
 name: V21.1 Market-Wide Provider Federation Live Gate
 
 on:
-  push:
-    branches:
-      - v21.1/provider-federation-v1
-      - v21.1/stage2-architecture-and-federation-v2
-    paths:
-      - "cpp/include/cfss/provider_federation.hpp"
-      - "cpp/include/cfss/okx_provider.hpp"
-      - "cpp/include/cfss/l1_contract.hpp"
-      - "cpp/apps/provider_federation_probe/**"
-      - "cpp/apps/market_pipeline/main.cpp"
-      - "cpp/tests/provider_federation_test.cpp"
-      - "contracts/l1-market-data.v1.schema.json"
-      - "contracts/market-reference.v1.schema.json"
-      - "contracts/provider-federation-discovery.v1.schema.json"
-      - "config/provider-policy.v1.json"
-      - "config/universe.json"
-      - ".github/workflows/cpp-provider-federation-live.yml"
   workflow_dispatch:
 
 permissions:
