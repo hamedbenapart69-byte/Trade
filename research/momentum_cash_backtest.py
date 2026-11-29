@@ -154,20 +154,46 @@ def download_symbol(symbol: str, first_month: str, complete_months: list[str],
     return out
 
 
+def wilder_rsi(close: pd.Series, period: int = 14) -> pd.Series:
+    """RSI دقیق وایلدر با seed برابر میانگین سادهٔ ۱۴ تغییر نخست."""
+    values = pd.to_numeric(close, errors="coerce").to_numpy(dtype=float)
+    result = np.full(len(values), np.nan, dtype=float)
+    if period <= 0:
+        raise ValueError("RSI_PERIOD_MUST_BE_POSITIVE")
+    if len(values) <= period or not np.isfinite(values).all():
+        return pd.Series(result, index=close.index, dtype=float)
+
+    delta = np.diff(values)
+    gains = np.maximum(delta, 0.0)
+    losses = np.maximum(-delta, 0.0)
+    avg_gain = float(np.mean(gains[:period]))
+    avg_loss = float(np.mean(losses[:period]))
+
+    def rsi_value(gain: float, loss: float) -> float:
+        if gain == 0.0 and loss == 0.0:
+            return 50.0
+        if loss == 0.0:
+            return 100.0
+        if gain == 0.0:
+            return 0.0
+        rs = gain / loss
+        return 100.0 - 100.0 / (1.0 + rs)
+
+    result[period] = rsi_value(avg_gain, avg_loss)
+    for index in range(period + 1, len(values)):
+        delta_index = index - 1
+        avg_gain = ((period - 1) * avg_gain + gains[delta_index]) / period
+        avg_loss = ((period - 1) * avg_loss + losses[delta_index]) / period
+        result[index] = rsi_value(avg_gain, avg_loss)
+    return pd.Series(result, index=close.index, dtype=float)
+
+
 def add_features(frame: pd.DataFrame) -> pd.DataFrame:
     x = frame.copy().sort_values("date").reset_index(drop=True)
     mean = x["volume"].rolling(20, min_periods=20).mean()
     std = x["volume"].rolling(20, min_periods=20).std(ddof=0)
     x["volume_z20"] = (x["volume"] - mean) / std.replace(0.0, np.nan)
-    delta = x["close"].diff()
-    gain = delta.clip(lower=0.0)
-    loss = -delta.clip(upper=0.0)
-    avg_gain = gain.ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
-    avg_loss = loss.ewm(alpha=1 / 14, adjust=False, min_periods=14).mean()
-    rs = avg_gain / avg_loss.replace(0.0, np.nan)
-    x["rsi14"] = 100.0 - 100.0 / (1.0 + rs)
-    x.loc[(avg_loss == 0.0) & (avg_gain > 0.0), "rsi14"] = 100.0
-    x.loc[(avg_gain == 0.0) & (avg_loss > 0.0), "rsi14"] = 0.0
+    x["rsi14"] = wilder_rsi(x["close"], 14)
     x["observations_since_inception"] = np.arange(1, len(x) + 1)
     return x
 
