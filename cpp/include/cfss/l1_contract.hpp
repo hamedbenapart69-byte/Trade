@@ -247,7 +247,8 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
                 throw std::invalid_argument("market_wide_candidate_deviation_invalid");
         } else if (candidate.at("classification") == "ONE_SOURCE_IDENTITY_MATCHED" ||
                    candidate.at("classification") == "UNAVAILABLE") {
-            if (!candidate.at("price_difference_bps").is_null() ||
+            if (!candidate.contains("price_difference_bps") ||
+                !candidate.at("price_difference_bps").is_null() ||
                 candidate.at("price_deviation_status") != "UNAVAILABLE")
                 throw std::invalid_argument("market_wide_candidate_unavailable_deviation_invalid");
         } else {
@@ -469,8 +470,15 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             3LL * 60LL * 60LL * 1000LL);
         const bool full_data = funding_status == "AVAILABLE" && oi_status == "AVAILABLE" &&
                                funding_fresh && oi_fresh;
+        const auto& provider_federation =
+            contract.at("market_reference").at("provider_federation");
         const bool market_reference_federation_pass =
-            contract.at("market_reference").value("provider_federation_status", std::string{"INCOMPLETE"}) == "PASS";
+            provider_federation.value("status", std::string{}) ==
+                "TWO_FRESH_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_MATCH" &&
+            provider_federation.value("production_universe_status", std::string{}) ==
+                "PRODUCTION_UNIVERSE_FROZEN" &&
+            provider_federation.value("matched_asset_count", std::size_t{0}) == 9U &&
+            provider_federation.value("matched_price_route_count", std::size_t{0}) == 9U;
         const bool admitted = candles_valid && latest_fresh && ohlcv_available && full_data &&
                               market_reference_federation_pass;
         const std::string reason_code = !candles_valid ? "OHLCV_EMPTY" :
