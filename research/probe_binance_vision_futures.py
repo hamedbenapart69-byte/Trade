@@ -209,17 +209,26 @@ def probe_okx_avax() -> dict:
             if not rows:
                 break
             pages += 1
+            page_timestamps = []
             for row in rows:
                 try:
-                    ts = int(row.get("ts"))
-                    oi_usd = float(row.get("oiUsd"))
-                    oi_coin = float(row.get("oiCcy"))
-                    oi_contracts = float(row.get("oi"))
+                    if isinstance(row, dict):
+                        ts = int(row.get("ts", row.get("timestamp")))
+                        oi_value = float(row.get("oi", row.get("openInterestAmount")))
+                    elif isinstance(row, list) and len(row) >= 2:
+                        ts = int(row[0])
+                        oi_value = float(row[1])
+                    else:
+                        continue
                 except (TypeError, ValueError):
                     continue
-                if oi_usd > 0 and oi_coin > 0 and oi_contracts > 0:
+                if ts > 0:
+                    page_timestamps.append(ts)
+                if oi_value > 0:
                     oi_by_ts[ts] = row
-            oldest = min(int(row["ts"]) for row in rows if row.get("ts") is not None)
+            if not page_timestamps:
+                break
+            oldest = min(page_timestamps)
             if oldest <= int((datetime.now(timezone.utc) - timedelta(days=30)).timestamp() * 1000):
                 break
             end_cursor = oldest - 1
@@ -254,7 +263,9 @@ def probe_okx_avax() -> dict:
         if funding_response.status_code == 200 and funding_payload.get("code") == "0":
             funding_rows = funding_payload.get("data") or []
             funding_ts = sorted(
-                int(row["fundingTime"]) for row in funding_rows if row.get("fundingTime")
+                int(row.get("fundingTime", row.get("ts")))
+                for row in funding_rows
+                if isinstance(row, dict) and row.get("fundingTime", row.get("ts"))
             )
             result["funding_rows"] = len(funding_ts)
             if funding_ts:
