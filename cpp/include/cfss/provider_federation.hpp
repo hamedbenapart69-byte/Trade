@@ -597,6 +597,30 @@ inline ProviderSnapshot fetch_coinpaprika() {
     return snapshot;
 }
 
+inline json coinranking_quota_budget() {
+    constexpr std::int64_t monthly_free_calls = 5000;
+    constexpr std::int64_t assets_per_scan = 9;
+    constexpr std::int64_t listing_calls_per_scan = 1;
+    constexpr std::int64_t max_attempts_per_request = 2;
+    constexpr std::int64_t scans_per_day = 6;
+    constexpr std::int64_t days_per_budget_month = 31;
+    constexpr std::int64_t calls_per_scan = listing_calls_per_scan + assets_per_scan;
+    constexpr std::int64_t worst_case_calls_per_scan = calls_per_scan * max_attempts_per_request;
+    constexpr std::int64_t worst_case_monthly_calls =
+        worst_case_calls_per_scan * scans_per_day * days_per_budget_month;
+    return {
+        {"monthly_free_call_limit", monthly_free_calls},
+        {"expected_calls_per_scan", calls_per_scan},
+        {"max_attempts_per_request", max_attempts_per_request},
+        {"worst_case_calls_per_scan", worst_case_calls_per_scan},
+        {"scans_per_day", scans_per_day},
+        {"budget_days", days_per_budget_month},
+        {"worst_case_monthly_calls", worst_case_monthly_calls},
+        {"remaining_monthly_headroom", monthly_free_calls - worst_case_monthly_calls},
+        {"within_free_quota", worst_case_monthly_calls <= monthly_free_calls}
+    };
+}
+
 inline ProviderSnapshot fetch_coinranking(
     const std::vector<AssetIdentity>& identities = candidate_identity_seed()) {
     ProviderSnapshot snapshot;
@@ -615,7 +639,7 @@ inline ProviderSnapshot fetch_coinranking(
     const std::vector<std::string> headers{"x-access-token: " + api_key};
     const auto listing = http_get(
         "https://api.coinranking.com/v2/coins?limit=100&orderBy=marketCap&orderDirection=desc",
-        20L, 3, headers);
+        20L, 2, headers);
     snapshot.request_attempts = listing.attempts;
     snapshot.http_status = listing.status;
     if (listing.transport != CURLE_OK || listing.status != 200L) {
@@ -653,7 +677,7 @@ inline ProviderSnapshot fetch_coinranking(
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(250));
             const auto detail = http_get(
-                std::string{"https://api.coinranking.com/v2/coin/"} + uuid, 20L, 3, headers);
+                std::string{"https://api.coinranking.com/v2/coin/"} + uuid, 20L, 2, headers);
             snapshot.request_attempts += detail.attempts;
             snapshot.http_status = detail.status;
             if (detail.transport != CURLE_OK || detail.status != 200L) {
@@ -959,6 +983,8 @@ inline json snapshot_health_to_json(const ProviderSnapshot& snapshot) {
         {"endpoint_used", snapshot.endpoint_used},
         {"freshness_status", snapshot.freshness_status},
         {"request_attempts", snapshot.request_attempts},
+        {"quota_budget", snapshot.provider_id == "coinranking"
+            ? coinranking_quota_budget() : json(nullptr)},
         {"ticker_count", snapshot.tickers.size()}
     };
 }
@@ -979,7 +1005,10 @@ inline json snapshot_to_json(const ProviderSnapshot& snapshot) {
         {"retrieved_at_utc", snapshot.retrieved_at_utc}, {"http_status", snapshot.http_status},
         {"error", snapshot.error}, {"endpoint_used", snapshot.endpoint_used},
         {"freshness_status", snapshot.freshness_status},
-        {"request_attempts", snapshot.request_attempts}, {"ticker_count", tickers.size()}, {"tickers", tickers}
+        {"request_attempts", snapshot.request_attempts},
+        {"quota_budget", snapshot.provider_id == "coinranking"
+            ? coinranking_quota_budget() : json(nullptr)},
+        {"ticker_count", tickers.size()}, {"tickers", tickers}
     };
 }
 
@@ -1082,11 +1111,11 @@ inline json collect_market_wide_provider_federation(bool frozen_production_unive
             snapshot_health_to_json(paprika)
         })},
         {"candidate_seed", candidate_rows},
-        {"attribution", "Market-wide reference data sources: CoinMarketCap, Coinranking and CoinPaprika. CoinGecko is disabled under its published excluded-country terms."},
+        {"attribution", "Powered by CoinPaprika. Market-wide reference candidates: CoinMarketCap and Coinranking. CoinGecko is disabled under its published excluded-country terms."},
         {"limitations", json::array({
             "CoinGecko is disabled under its published excluded-country terms; HTTP reachability does not override contractual eligibility.",
             "CoinMarketCap keyless access is evaluation-only. Production eligibility requires the free Basic API key and an eligible account.",
-            "Coinranking free tier requires COINRANKING_API_KEY and internal-use compliance; account eligibility must be confirmed by key issuance.",
+            "Coinranking free tier requires COINRANKING_API_KEY and internal-use compliance; account eligibility must be confirmed by key issuance. The 4-hour schedule is budgeted at no more than 3,720 requests per 31-day month under two attempts per request, below the published 5,000-call quota.",
             "CoinPaprika free API is personal-use only; no raw ticker payload is redistributed.",
             "Provider account eligibility must be confirmed separately from backend HTTP reachability.",
             "Raw provider ticker payloads and absolute market metrics are not emitted to public workflow artifacts.",
