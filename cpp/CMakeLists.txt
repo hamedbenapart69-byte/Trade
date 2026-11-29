@@ -204,3 +204,14 @@ endif()
 
 message(STATUS "CFSS C++ standard: C++${CMAKE_CXX_STANDARD}")
 message(STATUS "CFSS libcurl version: ${CURL_VERSION_STRING}")
+
+add_executable(aggregator_provider_probe apps/aggregator_provider_probe/main.cpp)
+target_include_directories(aggregator_provider_probe PRIVATE include)
+target_link_libraries(aggregator_provider_probe PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
+target_compile_features(aggregator_provider_probe PRIVATE cxx_std_20)
+
+add_executable(aggregator_provider_tests tests/aggregator_provider_test.cpp)
+target_include_directories(aggregator_provider_tests PRIVATE include)
+target_link_libraries(aggregator_provider_tests PRIVATE nlohmann_json::nlohmann_json)
+target_compile_features(aggregator_provider_tests PRIVATE cxx_std_20)
+add_test(NAME aggregator_provider_tests COMMAND aggregator_provider_tests)
