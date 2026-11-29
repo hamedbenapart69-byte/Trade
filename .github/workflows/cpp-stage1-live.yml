@@ -112,6 +112,8 @@ jobs:
         env:
           SYMBOLS: ${{ inputs.symbols || (github.event_name == 'schedule' && '100' || '2') }}
           YEARS: ${{ inputs.years || '2' }}
+          # V21.1: pin L1/L2 to the nine-asset production manifest (fail-closed if any asset is missing).
+          CFSS_UNIVERSE_MANIFEST: config/universe.json
         run: |
           mkdir -p artifacts shared-cache
           # Stage 1 must not inherit symbol candidates from rejected legacy strategy state.

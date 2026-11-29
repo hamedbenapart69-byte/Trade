@@ -1,4 +1,5 @@
 #pragma once
+#include "cfss/universe_manifest.hpp"
 #include "cfss/hash.hpp"
 #include "cfss/atomic_file.hpp"
 #include "cfss/kucoin_provider.hpp"
@@ -1059,8 +1060,22 @@ inline json collect(int symbol_count, int years,
     const auto acquired_text = utc_iso(acquired_ms);
     const auto crypto_universe = load_crypto_universe(cached_crypto_universe);
     std::size_t eligible_count = 0U, declared_count = 0U, excluded_non_crypto_count = 0U;
-    const auto selected = discover(symbol_count, crypto_universe.symbols, required_symbols,
-                                    &eligible_count, &declared_count, &excluded_non_crypto_count);
+    // V21.1: when CFSS_UNIVERSE_MANIFEST is set, the production universe is pinned to the
+    // nine-asset manifest. Discovery is widened to the maximum and required_symbols guarantee
+    // that every manifest asset is considered; a missing asset fails closed.
+    std::optional<cfss::universe::Manifest> pinned_manifest;
+    if (const char* manifest_path = std::getenv(cfss::universe::kManifestEnv);
+        manifest_path != nullptr && *manifest_path != '\0')
+        pinned_manifest = cfss::universe::load_manifest(manifest_path);
+    std::set<std::string> effective_required = required_symbols;
+    if (pinned_manifest)
+        effective_required.insert(pinned_manifest->bases.begin(), pinned_manifest->bases.end());
+    auto discovered = discover(pinned_manifest ? 100 : symbol_count, crypto_universe.symbols,
+                               effective_required, &eligible_count, &declared_count,
+                               &excluded_non_crypto_count);
+    const auto selected = pinned_manifest
+        ? cfss::universe::restrict_to_manifest(discovered, *pinned_manifest)
+        : std::move(discovered);
     const bool discovery_fallback_used = !selected.empty() && selected.front().provider_id != "okx";
     bool fallback_used_any = discovery_fallback_used;
     std::set<std::string> fallback_provider_ids;
