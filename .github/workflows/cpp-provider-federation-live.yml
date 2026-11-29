@@ -63,3 +63,5 @@ jobs:
                  .matched_provider_pair == "coinranking+coinpaprika"))] | length) == 9
           ' artifacts/provider-federation-discovery.v1.json >/dev/null
           echo "V21_1_TWO_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_PASS"
+
+# 2026-11-29: Re-run the read-only federation probe; no Telegram delivery or production write.
