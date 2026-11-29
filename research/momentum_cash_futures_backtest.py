@@ -37,6 +37,20 @@ MAX_WORKERS = 24
 GAP_TOLERANCE_HOURS = 0.35
 
 
+def json_default(value):
+    if isinstance(value, pd.Timestamp):
+        return value.isoformat()
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.floating):
+        return float(value)
+    if isinstance(value, np.bool_):
+        return bool(value)
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    raise TypeError(f"unsupported_json_type:{type(value).__name__}")
+
+
 def archive_url(kind: str, symbol: str, month: str) -> str:
     if kind == "klines":
         return f"{BASE}/monthly/klines/{symbol}/1d/{symbol}-1d-{month}.zip"
@@ -1183,7 +1197,7 @@ def main() -> None:
     }
     Path("artifacts").mkdir(exist_ok=True)
     Path("artifacts/momentum_cash_futures_results.json").write_text(
-        json.dumps(output, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
+        json.dumps(output, ensure_ascii=False, indent=2, allow_nan=False, default=json_default) + "\n",
         encoding="utf-8",
     )
     print(json.dumps({
@@ -1191,7 +1205,7 @@ def main() -> None:
         "data_cutoff_utc": output["data"]["data_cutoff_utc"],
         "oos": wf.get("oos_metrics"),
         "gate": gate,
-    }, ensure_ascii=False, indent=2, allow_nan=False))
+    }, ensure_ascii=False, indent=2, allow_nan=False, default=json_default))
 
 
 if __name__ == "__main__":
