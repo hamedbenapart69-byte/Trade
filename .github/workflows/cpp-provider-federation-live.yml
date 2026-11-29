@@ -7,6 +7,10 @@ on:
       - v21.1/stage2-architecture-and-federation-v2
     paths:
       - docs/evidence/trigger-stage2-live.txt
+      - cpp/apps/provider_federation_probe/**
+      - cpp/include/cfss/provider_federation.hpp
+      - cpp/CMakeLists.txt
+      - .github/workflows/cpp-provider-federation-live.yml
 
 permissions:
   contents: read
