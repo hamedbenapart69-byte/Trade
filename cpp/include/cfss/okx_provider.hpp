@@ -4,6 +4,7 @@
 #include "cfss/kucoin_provider.hpp"
 #include "cfss/provider_resilience.hpp"
 #include "cfss/provider_federation.hpp"
+#include "cfss/marketlight_provider.hpp"
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
 
@@ -1459,17 +1460,20 @@ inline json collect(int symbol_count, int years,
     (void)cached_crypto_universe; // Legacy CoinPaprika cache is deliberately not used by V21.1 production.
     const auto crypto_universe = load_crypto_universe(required_symbols, universe_manifest_sha256, canonical_id_namespace, canonical_assets, selection_freeze);
     const auto provider_is_production_eligible = [&](const std::string& provider_id) {
-        if (!market_reference.is_object() ||
-            !market_reference.contains("futures_venue_eligibility") ||
-            !market_reference.at("futures_venue_eligibility").is_array()) return false;
-        for (const auto& policy : market_reference.at("futures_venue_eligibility")) {
-            if (policy.is_object() && policy.value("provider_id", std::string{}) == provider_id)
-                return policy.value("production_eligible", false);
+        if (!market_reference.is_object()) return false;
+        for (const char* policy_field : {"futures_venue_eligibility", "derivatives_aggregator_eligibility"}) {
+            if (!market_reference.contains(policy_field) ||
+                !market_reference.at(policy_field).is_array()) continue;
+            for (const auto& policy : market_reference.at(policy_field)) {
+                if (policy.is_object() && policy.value("provider_id", std::string{}) == provider_id)
+                    return policy.value("production_eligible", false);
+            }
         }
         return false;
     };
     const bool allow_okx = provider_is_production_eligible("okx");
     const bool allow_kucoin = provider_is_production_eligible("kucoin");
+    const bool allow_marketlight = provider_is_production_eligible("marketlight");
     const auto effective_cached_market_data = allow_okx ? cached_market_data : std::optional<json>{};
     std::size_t eligible_count = 0U, declared_count = 0U, excluded_non_crypto_count = 0U;
     auto selected = discover(symbol_count, crypto_universe.symbols, required_symbols,
@@ -1480,12 +1484,12 @@ inline json collect(int symbol_count, int years,
         eligible_count = 0U;
         for (const auto& base : crypto_universe.symbols) {
             Instrument unavailable{};
-            unavailable.id = "UNAVAILABLE:" + base + "USDT";
+            unavailable.id = (allow_marketlight ? "MARKETLIGHT:" : "UNAVAILABLE:") + base + "USDT";
             unavailable.base = base;
             unavailable.quote = "USDT";
             unavailable.settle = "USDT";
-            unavailable.provider_id = "unavailable";
-            unavailable.provider_symbol = "UNAVAILABLE";
+            unavailable.provider_id = allow_marketlight ? "marketlight" : "unavailable";
+            unavailable.provider_symbol = allow_marketlight ? base : "UNAVAILABLE";
             unavailable.contract_size = 0.0;
             unavailable.contract_multiplier = 0.0;
             unavailable.contract_value_currency.clear();
@@ -1498,7 +1502,10 @@ inline json collect(int symbol_count, int years,
         }
     }
     const bool discovery_fallback_used = !selected.empty() &&
-        selected.front().provider_id != "okx" && selected.front().provider_id != "unavailable";
+        selected.front().provider_id != "okx" &&
+        selected.front().provider_id != "kucoin" &&
+        selected.front().provider_id != "marketlight" &&
+        selected.front().provider_id != "unavailable";
     bool fallback_used_any = discovery_fallback_used;
     std::set<std::string> fallback_provider_ids;
     if (discovery_fallback_used) fallback_provider_ids.insert(selected.front().provider_id);
@@ -1512,7 +1519,9 @@ inline json collect(int symbol_count, int years,
         std::string active_provider = item.provider_id;
         std::string provider_instrument_id = item.provider_symbol.empty() ? item.id : item.provider_symbol;
         std::string primary_provider_error;
-        bool item_fallback_used = item.provider_id != "okx" && item.provider_id != "unavailable";
+        bool item_fallback_used = item.provider_id != "okx" &&
+            item.provider_id != "kucoin" && item.provider_id != "marketlight" &&
+            item.provider_id != "unavailable";
         const json* cached_instrument = nullptr;
         if (item.provider_id == "okx" && effective_cached_market_data && effective_cached_market_data->is_object() &&
             effective_cached_market_data->contains("instruments") &&
@@ -1819,6 +1828,7 @@ inline json collect(int symbol_count, int years,
                       {"display_name", allow_okx ? "OKX primary" :
                           (allow_kucoin ? "KuCoin policy-approved fallback" : "No production-eligible futures provider; policy blocked")},
                       {"provider_policy_status", (allow_okx || allow_kucoin) ? "ELIGIBLE_PROVIDER_AVAILABLE" : "NO_PRODUCTION_ELIGIBLE_FUTURES_PROVIDER"},
+                      {"derivatives_aggregator_id", allow_marketlight ? "marketlight" : "none"},
                       {"fallback_used", fallback_used_any},
                       {"fallback_provider_ids", json(std::vector<std::string>(fallback_provider_ids.begin(), fallback_provider_ids.end()))}}},
         {"provider_health", provider_health}, {"fear_greed", fear_greed},
