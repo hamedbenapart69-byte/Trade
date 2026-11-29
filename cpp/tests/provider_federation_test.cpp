@@ -323,6 +323,9 @@ int main() {
     cmc_live.status = "LIVE_RESPONSE_PARSED";
     cmc_live.freshness_status = "FRESH";
     cmc_live.license_status = "PERSONAL_FREE_BASIC_API_KEY";
+    cmc_live.production_eligible = true;
+    cmc_live.regional_eligibility_status = "CONFIRMED";
+    cmc_live.eligibility_scope = "PRIVATE_PERSONAL_USE";
     cmc_live.tickers.push_back({"coinmarketcap", "1", "BTC", "Bitcoin",
         fresh_timestamp, 100000.0, 2000000000000.0, 30000000000.0, 1, ""});
     cfss::federation::ProviderSnapshot paprika_live;
@@ -330,6 +333,9 @@ int main() {
     paprika_live.status = "LIVE_RESPONSE_PARSED";
     paprika_live.freshness_status = "FRESH";
     paprika_live.license_status = "PERSONAL_USE_ONLY";
+    paprika_live.production_eligible = true;
+    paprika_live.regional_eligibility_status = "CONFIRMED";
+    paprika_live.eligibility_scope = "PRIVATE_PERSONAL_USE";
     paprika_live.tickers.push_back({"coinpaprika", "btc-bitcoin", "BTC", "Bitcoin",
         fresh_timestamp, 100010.0, 2000100000000.0, 30010000000.0, 1, ""});
     cfss::federation::ProviderSnapshot ranking_unavailable;
@@ -358,6 +364,7 @@ int main() {
         1795737605000LL, "VALID", "REAL", "COMPATIBLE"
     };
     auto compatible = required;
+    compatible.production_eligible = true;
     compatible.provider_id = "venue-b";
     compatible.provider_instrument_id = "XBTUSDTM";
     if (!cfss::federation::fallback_compatible(required, compatible, 1795737610000LL, 900000LL)) {
@@ -374,11 +381,14 @@ int main() {
     proxy_fallback.data_class = "PROXY";
     auto stale_fallback = compatible;
     stale_fallback.provider_timestamp_ms = 1795730000000LL;
+    auto policy_blocked_fallback = compatible;
+    policy_blocked_fallback.production_eligible = false;
     if (cfss::federation::fallback_compatible(required, same_provider, 1795737610000LL, 900000LL) ||
         cfss::federation::fallback_compatible(required, incompatible_scope, 1795737610000LL, 900000LL) ||
         cfss::federation::fallback_compatible(required, incompatible_unit, 1795737610000LL, 900000LL) ||
         cfss::federation::fallback_compatible(required, proxy_fallback, 1795737610000LL, 900000LL) ||
-        cfss::federation::fallback_compatible(required, stale_fallback, 1795737610000LL, 900000LL)) {
+        cfss::federation::fallback_compatible(required, stale_fallback, 1795737610000LL, 900000LL) ||
+        cfss::federation::fallback_compatible(required, policy_blocked_fallback, 1795737610000LL, 900000LL)) {
         std::cerr << "incompatible or proxy fallback was accepted\n";
         return EXIT_FAILURE;
     }
