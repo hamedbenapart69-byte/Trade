@@ -66,6 +66,23 @@ def test_constant_cross_section_is_not_given_a_fake_zscore():
     assert scores.isna().all()
 
 
+def test_wilder_rsi_uses_sma_seed_then_recursive_smoothing():
+    closes = [
+        44.34, 44.09, 44.15, 43.61, 44.33, 44.83, 45.10,
+        45.42, 45.84, 46.08, 45.89, 46.03, 45.61, 46.28,
+        46.28, 46.00, 46.03, 46.41, 46.22, 45.64, 46.21,
+    ]
+    rsi = model.wilder_rsi(pd.Series(closes), 14)
+    assert np.isnan(rsi.iloc[13])
+    assert math.isclose(float(rsi.iloc[14]), 70.4641350211, rel_tol=0.0, abs_tol=1e-9)
+    assert math.isclose(float(rsi.iloc[15]), 66.2496185536, rel_tol=0.0, abs_tol=1e-9)
+
+
+def test_flat_market_rsi_is_neutral():
+    rsi = model.wilder_rsi(pd.Series([100.0] * 15), 14)
+    assert math.isclose(float(rsi.iloc[14]), 50.0, rel_tol=0.0, abs_tol=1e-12)
+
+
 def test_wilder_rsi_and_volume_features_are_warmed_up_without_future_rows():
     n = 70
     frame = pd.DataFrame({
