@@ -227,7 +227,7 @@ jobs:
           L1_ENCRYPTED_BYTES=$(stat -c%s artifacts/l1-cache/l1-market-data.v1.json.gz.enc)
           test "$(gzip -dc artifacts/l1-cache/l1-market-data.v1.json.gz | sha256sum | awk '{print $1}')" = "$L1_RAW_SHA"
           test "$(gzip -dc artifacts/l1-cache/l1-market-data.v1.json.gz | wc -c)" -eq "$L1_RAW_BYTES"
-          echo "L1_CACHE_KEY=cfss-l1-evidence-$GITHUB_RUN_ID" >> "$GITHUB_ENV"
+          echo "L1_CACHE_KEY=cfss-l1-evidence-$GITHUB_RUN_ID-attempt-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
           echo "L1_RAW_SHA=$L1_RAW_SHA" >> "$GITHUB_ENV"
           echo "L1_RAW_BYTES=$L1_RAW_BYTES" >> "$GITHUB_ENV"
           echo "L1_ENCRYPTED_SHA=$L1_ENCRYPTED_SHA" >> "$GITHUB_ENV"
@@ -239,7 +239,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: artifacts/l1-cache/l1-market-data.v1.json.gz.enc
-          key: cfss-l1-evidence-${{ github.run_id }}
+          key: cfss-l1-evidence-${{ github.run_id }}-attempt-${{ github.run_attempt }}
 
       - name: Verify current encrypted L1 cache can be restored
         id: verify_l1_cache
@@ -704,7 +704,7 @@ jobs:
               L1_CACHE_FILE="artifacts/previous-l1-market-data.v1.json.gz.enc"
             else
               test "$CURRENT_L1_CACHE_HIT" = "true"
-              test "$L1_CACHE_KEY" = "cfss-l1-evidence-$GITHUB_RUN_ID"
+              test "$L1_CACHE_KEY" = "cfss-l1-evidence-$GITHUB_RUN_ID-attempt-$GITHUB_RUN_ATTEMPT"
               L1_CACHE_FILE="artifacts/l1-cache/l1-market-data.v1.json.gz.enc"
             fi
             test -s "$L1_CACHE_FILE"
