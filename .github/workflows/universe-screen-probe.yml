@@ -53,7 +53,7 @@ jobs:
           test -s artifacts/l2-status.v1.json
           sha256sum artifacts/l1-market-data.v1.json
       - name: Validate provider eligibility policy
-        run: npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/provider-policy.v1.schema.json -d config/provider-policy.v1.json --all-errors
+        run: npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/provider-policy.v1.schema.json -d config/provider-policy.v1.json --all-errors
       - name: Test public artifact redaction on live L1/L2 outputs
         run: |
           set -euo pipefail
@@ -62,16 +62,16 @@ jobs:
             --signals artifacts/signals.json \
             --history artifacts/history.csv \
             --output-dir artifacts/public
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/public-l2-status.v1.schema.json -d artifacts/public/l2-status-public.v1.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/public-signals.v1.schema.json -d artifacts/public/signals-public.v1.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/public-artifact-index.v1.schema.json -d artifacts/public/public-artifact-index.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/public-l2-status.v1.schema.json -d artifacts/public/l2-status-public.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/public-signals.v1.schema.json -d artifacts/public/signals-public.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/public-artifact-index.v1.schema.json -d artifacts/public/public-artifact-index.v1.json --all-errors
           echo "LIVE_PUBLIC_REDACTION_TEST=PASS"
       - name: Validate L1 and market reference contracts
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/market-reference.v1.schema.json -d artifacts/market_reference.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/market-reference.v1.schema.json -d artifacts/market_reference.v1.json --all-errors
           jq '.provider_federation' artifacts/market_reference.v1.json > artifacts/provider-federation-discovery.v1.json
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/provider-federation-discovery.v1.schema.json -d artifacts/provider-federation-discovery.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/provider-federation-discovery.v1.schema.json -d artifacts/provider-federation-discovery.v1.json --all-errors
       - name: Run evidence-only nine-asset screen
         run: |
           python research/universe_screen.py artifacts/l1-market-data.v1.json artifacts/universe-screen.v1.json --provider-policy config/provider-policy.v1.json

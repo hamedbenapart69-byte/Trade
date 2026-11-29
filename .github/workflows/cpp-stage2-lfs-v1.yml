@@ -68,7 +68,7 @@ jobs:
         if: ${{ github.event_name != 'pull_request' }}
         run: |
           ./build/lfs_v2_probe stage2-evidence/l1-market-data.v1.json stage2-evidence/lfs-v2.json
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/lfs-v2-proxy.v1.schema.json -d stage2-evidence/lfs-v2.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/lfs-v2-proxy.v1.schema.json -d stage2-evidence/lfs-v2.json --all-errors
           jq -r '.instruments[] | [.symbol, .status, .data_class, (.score // "UNAVAILABLE"), ("coverage=" + (.component_coverage.available_scores|tostring) + "/5"), ("long_short_rows=" + (.long_short_rows|tostring))] | @tsv' stage2-evidence/lfs-v2.json
           sha256sum stage2-evidence/lfs-v2.json
       - name: Run unit and LFS v1 contract tests

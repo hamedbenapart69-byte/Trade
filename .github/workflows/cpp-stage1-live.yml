@@ -168,22 +168,22 @@ jobs:
 
       - name: Validate L1 against the versioned JSON Schema
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
       - name: Validate V21.1 universe manifest
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/crypto-universe.v1.schema.json -d artifacts/universe_manifest.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/crypto-universe.v1.schema.json -d artifacts/universe_manifest.json --all-errors
 
       - name: Validate V21.1 release manifest
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/release-manifest.v1.schema.json -d artifacts/release_manifest.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/release-manifest.v1.schema.json -d artifacts/release_manifest.json --all-errors
 
       - name: Validate run manifest
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
 
       - name: Validate L2 against the versioned JSON Schema
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/l2-status.v1.schema.json -d artifacts/l2-status.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/l2-status.v1.schema.json -d artifacts/l2-status.v1.json --all-errors
 
       - name: C++ artifact integrity and state coverage summary
         run: |
@@ -360,10 +360,10 @@ jobs:
 
       - name: Validate required signals performance coverage and system-status artifacts
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/signals.v1.schema.json -d artifacts/signals.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/performance.v1.schema.json -d artifacts/performance.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/coverage.v1.schema.json -d artifacts/coverage.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/system-status.v1.schema.json -d artifacts/system_status.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/signals.v1.schema.json -d artifacts/signals.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/performance.v1.schema.json -d artifacts/performance.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/coverage.v1.schema.json -d artifacts/coverage.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/system-status.v1.schema.json -d artifacts/system_status.json --all-errors
 
       - name: Validate history CSV header and row count
         run: |
@@ -384,10 +384,10 @@ jobs:
           echo "V21_PRODUCTION_SOURCE_TREE_HASH=$SOURCE_TREE_HASH"
 
       - name: Validate provider eligibility policy
-        run: npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/provider-policy.v1.schema.json -d config/provider-policy.v1.json --all-errors
+        run: npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/provider-policy.v1.schema.json -d config/provider-policy.v1.json --all-errors
       - name: Validate V21.0 run manifest
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
       - name: Redact public signal artifacts before persistence
         run: |
           set -euo pipefail
@@ -396,9 +396,9 @@ jobs:
             --signals artifacts/signals.json \
             --history artifacts/history.csv \
             --output-dir artifacts/public
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/public-l2-status.v1.schema.json -d artifacts/public/l2-status-public.v1.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/public-signals.v1.schema.json -d artifacts/public/signals-public.v1.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/public-artifact-index.v1.schema.json -d artifacts/public/public-artifact-index.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/public-l2-status.v1.schema.json -d artifacts/public/l2-status-public.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/public-signals.v1.schema.json -d artifacts/public/signals-public.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/public-artifact-index.v1.schema.json -d artifacts/public/public-artifact-index.v1.json --all-errors
           for file in l2-status-public.v1.json signals-public.v1.json history-public.csv; do
             expected=$(jq -r --arg file "$file" '.artifacts[$file].sha256' artifacts/public/public-artifact-index.v1.json)
             actual=$(sha256sum "artifacts/public/$file" | awk '{print $1}')
