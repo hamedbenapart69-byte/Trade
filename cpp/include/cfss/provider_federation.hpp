@@ -339,15 +339,15 @@ inline void evaluate_snapshot_freshness(ProviderSnapshot& snapshot,
 // This is a discovery seed only. Membership is not a production-universe decision.
 inline const std::vector<AssetIdentity>& candidate_identity_seed() {
     static const std::vector<AssetIdentity> seed{
-        {"bitcoin", "BTC", "1", "bitcoin", "btc-bitcoin"},
-        {"ethereum", "ETH", "1027", "ethereum", "eth-ethereum"},
-        {"solana", "SOL", "5426", "solana", "sol-solana"},
-        {"binance-coin", "BNB", "1839", "binancecoin", "bnb-binance-coin"},
-        {"ripple", "XRP", "52", "ripple", "xrp-xrp"},
-        {"dogecoin", "DOGE", "74", "dogecoin", "doge-dogecoin"},
-        {"cardano", "ADA", "2010", "cardano", "ada-cardano"},
-        {"chainlink", "LINK", "1975", "chainlink", "link-chainlink"},
-        {"avalanche", "AVAX", "5805", "avalanche-2", "avax-avalanche"}
+        {"cfss:asset:BTC", "BTC", "1", "bitcoin", "btc-bitcoin"},
+        {"cfss:asset:ETH", "ETH", "1027", "ethereum", "eth-ethereum"},
+        {"cfss:asset:SOL", "SOL", "5426", "solana", "sol-solana"},
+        {"cfss:asset:BNB", "BNB", "1839", "binancecoin", "bnb-binance-coin"},
+        {"cfss:asset:XRP", "XRP", "52", "ripple", "xrp-xrp"},
+        {"cfss:asset:DOGE", "DOGE", "74", "dogecoin", "doge-dogecoin"},
+        {"cfss:asset:ADA", "ADA", "2010", "cardano", "ada-cardano"},
+        {"cfss:asset:LINK", "LINK", "1975", "chainlink", "link-chainlink"},
+        {"cfss:asset:AVAX", "AVAX", "5805", "avalanche-2", "avax-avalanche"}
     };
     return seed;
 }
