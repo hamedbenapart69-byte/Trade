@@ -29,7 +29,7 @@
       "reason": "legacy dual-engine artifact; not an active production engine"
     },
     {
-      "path": "cpp_runtime/lfs_stage2_v2.json",
+      "path": "cpp_runtime/lfs_stage5_v2.json",
       "reason": "legacy LFS implementation; do not reactivate or reuse without new registered hypothesis"
     },
     {
