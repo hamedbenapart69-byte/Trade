@@ -39,8 +39,8 @@ jobs:
       - name: Configure and build provider probe
         run: |
           cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --target provider_federation_probe provider_federation_tests --parallel 2
-          ctest --test-dir build -R provider_federation_tests --output-on-failure
+          cmake --build build --target market_pipeline cfss_unit_tests provider_federation_probe provider_federation_tests --parallel 2
+          ctest --test-dir build -R "cfss_unit_tests|provider_federation_tests" --output-on-failure
       - name: Probe authenticated and public market-wide providers
         continue-on-error: true
         env:
