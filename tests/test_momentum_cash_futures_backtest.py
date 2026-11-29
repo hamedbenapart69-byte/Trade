@@ -97,6 +97,72 @@ class FundingAndMetricsTests(unittest.TestCase):
 
 
 
+class OwnerUniverseAndWalkForwardTests(unittest.TestCase):
+    def test_futures_universe_matches_owner_specification(self):
+        self.assertEqual(
+            futures.ASSETS,
+            ("ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT",
+             "DOGEUSDT", "ADAUSDT", "LINKUSDT", "AVAXUSDT"),
+        )
+        self.assertEqual(futures.BTC, "BTCUSDT")
+        self.assertNotIn(futures.BTC, futures.ASSETS)
+
+    def test_cash_reason_is_ma_variant_specific(self):
+        monday = pd.Timestamp("2024-01-01T00:00:00Z")
+        panel = [{
+            "monday": monday, "friday": monday + pd.Timedelta(days=4),
+            "year": 2024, "btc_ma_period": 40, "btc_bull_regime": False,
+            "market_breadth_pass": True, "eligible_assets": [], "scores": {},
+            "top2": [], "asset_returns": {}, "funding_sums": {},
+            "funding_complete": {}, "funding_event_counts": {}, "funding_reasons": {},
+            "exit_details": {},
+        }]
+        result = futures.evaluate(panel)
+        reasons = result["entire_period"]["cash_reason_counts"]
+        self.assertEqual(reasons["BTC_AT_OR_BELOW_SMA40"], 1)
+        self.assertNotIn("BTC_AT_OR_BELOW_SMA50", reasons)
+
+    def test_owner_gate_uses_strict_user_thresholds(self):
+        passing = {
+            "oos_metrics": {"max_drawdown": -0.299, "profit_factor": 1.501},
+            "pbo": {"value": 0.399},
+        }
+        self.assertEqual(futures.owner_acceptance_gate(passing)["status"], "PASS")
+        boundary = {
+            "oos_metrics": {"max_drawdown": -0.30, "profit_factor": 1.50},
+            "pbo": {"value": 0.40},
+        }
+        gate = futures.owner_acceptance_gate(boundary)
+        self.assertEqual(gate["status"], "FAIL")
+        self.assertEqual(len(gate["failed_checks"]), 3)
+
+    def test_each_ma_variant_receives_independent_oos_report(self):
+        dates = pd.date_range("2020-01-06", periods=200, freq="W-MON", tz="UTC")
+        variants = {}
+        for period, shift in ((40, 0.001), (50, 0.0), (60, -0.001)):
+            weekly = []
+            for i, monday in enumerate(dates):
+                weekly.append({
+                    "monday": monday, "friday": monday + pd.Timedelta(days=4),
+                    "net_return": (0.01 if i % 3 else -0.012) + shift,
+                    "state": "INVESTED_LONG_TOP2" if i % 2 else "CASH",
+                })
+            variants[str(period)] = {
+                "weekly_results": weekly,
+                "entire_period": {"metrics": {"max_drawdown": -0.1, "profit_factor": 1.6}},
+                "year_by_year": {},
+            }
+        comparison = futures.ma_variant_oos_comparison(
+            variants, {"status": "COMPUTED", "value": 0.2}
+        )
+        self.assertEqual(set(comparison), {"BTC_MA40", "BTC_MA50", "BTC_MA60"})
+        for item in comparison.values():
+            self.assertEqual(item["walk_forward"]["status"], "COMPUTED")
+            self.assertGreater(item["walk_forward"]["oos_week_count"], 0)
+            self.assertIn("max_drawdown", item["walk_forward"]["oos_metrics"])
+            self.assertIn("owner_acceptance_gate", item)
+
+
 class RiskExitAndPboTests(unittest.TestCase):
     def _daily_frame(self, start="2024-01-01", count=35):
         dates = pd.date_range(start, periods=count, freq="D", tz="UTC")
