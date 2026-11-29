@@ -71,7 +71,9 @@
           "data_quality",
           "confidence_status",
           "actionable",
-          "latest_candle_timestamp_ms"
+          "latest_candle_timestamp_ms",
+          "provider_eligibility_status",
+          "provider_eligibility_reason"
         ],
         "properties": {
           "instrument_id": {
@@ -117,6 +119,17 @@
           "latest_candle_timestamp_ms": {
             "type": "integer",
             "minimum": 0
+          },
+          "provider_eligibility_status": {
+            "enum": [
+              "ELIGIBLE",
+              "BLOCKED",
+              "UNVERIFIED"
+            ]
+          },
+          "provider_eligibility_reason": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }
