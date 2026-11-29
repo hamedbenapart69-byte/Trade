@@ -314,6 +314,44 @@ int main() {
         return EXIT_FAILURE;
     }
 
+    const std::vector<cfss::federation::AssetIdentity> one_asset{
+        {"bitcoin", "BTC", "1", "bitcoin", "btc-bitcoin"}
+    };
+    const auto fresh_timestamp = cfss::federation::utc_now_iso();
+    cfss::federation::ProviderSnapshot cmc_live;
+    cmc_live.provider_id = "coinmarketcap";
+    cmc_live.status = "LIVE_RESPONSE_PARSED";
+    cmc_live.freshness_status = "FRESH";
+    cmc_live.license_status = "PERSONAL_FREE_BASIC_API_KEY";
+    cmc_live.tickers.push_back({"coinmarketcap", "1", "BTC", "Bitcoin",
+        fresh_timestamp, 100000.0, 2000000000000.0, 30000000000.0, 1, ""});
+    cfss::federation::ProviderSnapshot paprika_live;
+    paprika_live.provider_id = "coinpaprika";
+    paprika_live.status = "LIVE_RESPONSE_PARSED";
+    paprika_live.freshness_status = "FRESH";
+    paprika_live.license_status = "PERSONAL_USE_ONLY";
+    paprika_live.tickers.push_back({"coinpaprika", "btc-bitcoin", "BTC", "Bitcoin",
+        fresh_timestamp, 100010.0, 2000100000000.0, 30010000000.0, 1, ""});
+    cfss::federation::ProviderSnapshot ranking_unavailable;
+    ranking_unavailable.provider_id = "coinranking";
+    ranking_unavailable.status = "NOT_CONFIGURED";
+    ranking_unavailable.freshness_status = "UNAVAILABLE";
+    ranking_unavailable.license_status = "PERSONAL_INTERNAL_USE_FREE_PLAN";
+    const auto two_source_routes = cfss::federation::build_spot_price_capability_routes(
+        one_asset, cmc_live, ranking_unavailable, paprika_live, true, false, true);
+    if (two_source_routes.at("routes").size() != 1U ||
+        two_source_routes.at("routes").at(0).value("route_status", std::string{}) != "REAL_MULTI_SOURCE" ||
+        two_source_routes.at("routes").at(0).value("eligible_provider_count", std::size_t{0}) != 2U) {
+        std::cerr << "two-source field-level spot price routing failed\n";
+        return EXIT_FAILURE;
+    }
+    const auto single_source_routes = cfss::federation::build_spot_price_capability_routes(
+        one_asset, cmc_live, ranking_unavailable, paprika_live, true, false, false);
+    if (single_source_routes.at("routes").at(0).value("route_status", std::string{}) != "REAL_SINGLE_SOURCE") {
+        std::cerr << "single-source route was not distinguished from multi-source consensus\n";
+        return EXIT_FAILURE;
+    }
+
     const cfss::federation::CanonicalRecord required{
         "bitcoin", "BTC", "venue-a", "BTC-USDT-SWAP", "PERPETUAL", "open_interest",
         1000.0, "contracts", "USDT", "1h", 1795737600000LL, 1795737600000LL,
