@@ -618,6 +618,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           PREVIOUS_L1_CACHE_HIT: ${{ steps.restore_previous_l1.outputs.cache-hit }}
+          PREVIOUS_L1_CACHE_KEY: ${{ steps.previous_l1.outputs.cache_key }}
+          CURRENT_L1_CACHE_HIT: ${{ steps.verify_l1_cache.outputs.cache-hit }}
         shell: bash
         run: |
           set -euo pipefail
@@ -698,10 +700,12 @@ jobs:
             L1_STORED_BYTES=$(jq -r ".[$index].artifact_manifest.l1_market_data.storage_bytes" artifacts/stage1-acceptance-last-two.json)
             if [ "$index" -eq 0 ]; then
               test "$PREVIOUS_L1_CACHE_HIT" = "true"
+              test "$L1_CACHE_KEY" = "$PREVIOUS_L1_CACHE_KEY"
               L1_CACHE_FILE="artifacts/previous-l1-market-data.v1.json.gz.enc"
             else
-              L1_CACHE_FILE="artifacts/l1-cache/l1-market-data.v1.json.gz.enc"
               test "$CURRENT_L1_CACHE_HIT" = "true"
+              test "$L1_CACHE_KEY" = "cfss-l1-evidence-$GITHUB_RUN_ID"
+              L1_CACHE_FILE="artifacts/l1-cache/l1-market-data.v1.json.gz.enc"
             fi
             test -s "$L1_CACHE_FILE"
             test "$(sha256sum "$L1_CACHE_FILE" | awk '{print $1}')" = "$L1_STORED_SHA"
