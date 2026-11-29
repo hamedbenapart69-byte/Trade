@@ -48,8 +48,12 @@ void add_market_reference_fixture(nlohmann::json& contract) {
     contract["market_reference"] = {
         {"artifact_type","cfss_market_reference_v1"},{"provider_federation_status","INCOMPLETE"},{"eligibility_status","NOT_VERIFIED"},
         {"providers",nlohmann::json::array({
-            {{"provider_id","coinpaprika"},{"source_class","market_reference"},{"endpoint","fixture://coinpaprika"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}},
-            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}}
+            {{"provider_id","coinpaprika"},{"source_class","market_reference"},{"endpoint","fixture://coinpaprika"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1},{"terms_eligibility","PERSONAL_USE_ONLY"},{"iran_eligibility","NO_EXPLICIT_COUNTRY_EXCLUSION_FOUND"},{"production_eligible",true},{"eligibility_reason","private personal use only"}},
+            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1},{"terms_eligibility","RESTRICTED_LOCATION_RISK"},{"iran_eligibility","IRAN_LISTED"},{"production_eligible",true},{"eligibility_reason","fixture eligible for L2 unit tests"}}
+        })},
+        {"futures_venue_eligibility",nlohmann::json::array({
+            {{"provider_id","okx"},{"production_eligible",true},{"terms_eligibility","TEST_ELIGIBLE"},{"iran_eligibility","TEST_CONFIRMED"},{"operational_mode","TEST_ONLY"},{"network_status","FIXTURE"},{"reason","fixture eligible for L2 unit tests"},{"official_source","https://example.com/okx"}},
+            {{"provider_id","kucoin"},{"production_eligible",false},{"terms_eligibility","UNVERIFIED"},{"iran_eligibility","UNVERIFIED"},{"operational_mode","DISABLED"},{"network_status","NOT_TESTED"},{"reason","not verified"},{"official_source","https://example.com/kucoin"}}
         })},
         {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},{"cross_source_comparisons",cmp}};
     nlohmann::json provider_health = nlohmann::json::array();
@@ -57,7 +61,9 @@ void add_market_reference_fixture(nlohmann::json& contract) {
             "coinmarketcap", "coingecko", "coinranking", "coinpaprika"}) {
         provider_health.push_back({
             {"provider_id", provider_id}, {"status", "NOT_CONFIGURED"},
-            {"license_status", "NOT_VERIFIED"}, {"retrieved_at_utc", "2026-11-29T00:00:00Z"},
+            {"license_status", "NOT_VERIFIED"}, {"production_eligible", false},
+            {"regional_eligibility_status", "UNVERIFIED"}, {"eligibility_scope", "TEST_FIXTURE"},
+            {"retrieved_at_utc", "2026-11-29T00:00:00Z"},
             {"http_status", 0}, {"error", ""}, {"endpoint_used", "fixture://unavailable"},
             {"freshness_status", "UNAVAILABLE"}, {"request_attempts", 0},
             {"quota_budget", nullptr}, {"ticker_count", 0}
