@@ -1149,10 +1149,12 @@ inline json collect_market_wide_provider_federation(bool frozen_production_unive
         if (cr_match || cp_match || rp_match) {
             classification = "TWO_SOURCE_IDENTITY_MATCHED";
             double best_difference = std::numeric_limits<double>::max();
+            double best_price_difference_bps = 0.0;
             const auto consider = [&](bool matched, const CrossProviderReference& row,
                                       const std::string& pair_name) {
                 if (matched && row.price_difference_bps < best_difference) {
                     best_difference = row.price_difference_bps;
+                    best_price_difference_bps = row.price_difference_bps;
                     pair = pair_name;
                 }
             };
@@ -1171,11 +1173,31 @@ inline json collect_market_wide_provider_federation(bool frozen_production_unive
         }
         if (identities[i].canonical_symbol == "BTC" &&
             classification == "TWO_SOURCE_IDENTITY_MATCHED") btc_two_source_match = true;
+        double price_difference_bps = 0.0;
+        std::string price_deviation_status = "UNAVAILABLE";
+        if (classification == "TWO_SOURCE_IDENTITY_MATCHED") {
+            const auto* left = find_by_provider_id(cmc, identities[i].coinmarketcap_id);
+            const auto* right = find_by_provider_id(paprika, identities[i].coinpaprika_id);
+            const auto* ranking_ticker = find_by_external_id(ranking, identities[i].coinmarketcap_id);
+            const auto* selected_left = left ? left : ranking_ticker;
+            const auto* selected_right = right ? right : (ranking_ticker ? left : nullptr);
+            if (selected_left && selected_right && selected_left->price_usd > 0.0 &&
+                selected_right->price_usd > 0.0) {
+                const double midpoint = (selected_left->price_usd + selected_right->price_usd) / 2.0;
+                price_difference_bps = midpoint > 0.0
+                    ? std::abs(selected_left->price_usd - selected_right->price_usd) / midpoint * 10000.0
+                    : 0.0;
+                price_deviation_status = "OBSERVED_NOT_CALIBRATED";
+            }
+        }
         candidate_rows.push_back({
             {"canonical_asset_id", identities[i].canonical_asset_id},
             {"canonical_symbol", identities[i].canonical_symbol},
             {"classification", classification},
-            {"matched_provider_pair", pair}
+            {"matched_provider_pair", pair},
+            {"price_difference_bps", classification == "TWO_SOURCE_IDENTITY_MATCHED"
+                ? json(price_difference_bps) : json(nullptr)},
+            {"price_deviation_status", price_deviation_status}
         });
     }
     const int live_provider_count =
@@ -1184,8 +1206,14 @@ inline json collect_market_wide_provider_federation(bool frozen_production_unive
         (paprika.status == "LIVE_RESPONSE_PARSED" ? 1 : 0);
     const int eligible_fresh_provider_count =
         (cmc_eligible ? 1 : 0) + (ranking_eligible ? 1 : 0) + (paprika_eligible ? 1 : 0);
+    const auto matched_price_route_count = static_cast<std::size_t>(std::count_if(
+        spot_price_routing.at("routes").begin(), spot_price_routing.at("routes").end(),
+        [](const json& route) {
+            return route.value("route_status", std::string{}) == "REAL_MULTI_SOURCE";
+        }));
     const bool pass = eligible_fresh_provider_count >= 2 &&
-        btc_two_source_match && matched_asset_count == identities.size();
+        btc_two_source_match && matched_asset_count == identities.size() &&
+        matched_price_route_count == identities.size();
 
     return {
         {"schema_version", "1.0.0"},
@@ -1198,6 +1226,7 @@ inline json collect_market_wide_provider_federation(bool frozen_production_unive
         {"live_provider_count", live_provider_count},
         {"production_eligible_fresh_provider_count", eligible_fresh_provider_count},
         {"matched_asset_count", matched_asset_count},
+        {"matched_price_route_count", matched_price_route_count},
         {"required_asset_count", identities.size()},
         {"providers", json::array({
             snapshot_health_to_json(cmc),
