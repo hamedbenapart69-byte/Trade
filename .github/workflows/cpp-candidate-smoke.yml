@@ -17,6 +17,8 @@ on:
       - "cpp/**"
       - "contracts/**"
       - "config/universe.v21.1.candidate.json"
+      - "research/universe_screen.py"
+      - "research/requirements.txt"
       - ".github/workflows/cpp-candidate-smoke.yml"
   workflow_dispatch:
 
