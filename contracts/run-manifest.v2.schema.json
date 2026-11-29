@@ -423,24 +423,22 @@
         "retained_in_github_release": {
           "type": "boolean"
         },
+        "retained_in_actions_cache": {
+          "type": "boolean"
+        },
+        "cache_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cache_encryption": {
+          "enum": ["AES-256-CBC-PBKDF2-SHA256"]
+        },
+        "cache_retention_policy": {
+          "type": "string",
+          "minLength": 1
+        },
         "compression": {
           "enum": ["gzip"]
-        },
-        "storage_path": {
-          "type": "string",
-          "minLength": 1
-        },
-        "release_tag": {
-          "type": "string",
-          "minLength": 1
-        },
-        "asset_name": {
-          "type": "string",
-          "minLength": 1
-        },
-        "asset_url": {
-          "type": "string",
-          "minLength": 1
         },
         "storage_sha256": {
           "type": "string",
