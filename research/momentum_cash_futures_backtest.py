@@ -311,7 +311,7 @@ def funding_window(frame: pd.DataFrame, monday: pd.Timestamp, friday: pd.Timesta
     times = frame["time"].astype("int64").to_numpy()
     start_ns = monday.value
     end_ns = close_time.value
-    left = int(np.searchsorted(times, start_ns, side="right"))
+    left = int(np.searchsorted(times, start_ns, side="left"))
     right = int(np.searchsorted(times, end_ns, side="right"))
     prior_index = left - 1
     if prior_index < 0 or right <= left:
