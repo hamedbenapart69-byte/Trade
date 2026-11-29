@@ -656,13 +656,22 @@ def regime_segmentation(rows: list[dict]) -> dict:
         buckets[key].append(row)
     result = {}
     for key, group in buckets.items():
-        returns = [float(item["net_return"]) for item in group]
-        invested = [item.get("state") == "INVESTED_LONG_TOP2" for item in group]
+        returns = np.asarray([float(item["net_return"]) for item in group], dtype=float)
+        invested = sum(item.get("state") == "INVESTED_LONG_TOP2" for item in group)
         result[key] = {
             "weeks": len(group),
-            "invested_weeks": sum(invested),
-            "cash_weeks": len(group) - sum(invested),
-            "metrics": extended_metrics(returns, invested),
+            "invested_weeks": invested,
+            "cash_weeks": len(group) - invested,
+            "conditional_performance": {
+                "compounded_return": round(float(np.prod(1.0 + returns) - 1.0), 10) if len(returns) else None,
+                "mean_weekly_return": round(float(np.mean(returns)), 10) if len(returns) else None,
+                "median_weekly_return": round(float(np.median(returns)), 10) if len(returns) else None,
+                "weekly_volatility": round(float(np.std(returns, ddof=0)), 10) if len(returns) else None,
+                "positive_week_rate": round(float(np.mean(returns > 0.0)), 8) if len(returns) else None,
+                "positive_weeks": int(np.sum(returns > 0.0)),
+                "negative_weeks": int(np.sum(returns < 0.0)),
+                "zero_return_weeks": int(np.sum(returns == 0.0)),
+            },
         }
     return result
 
