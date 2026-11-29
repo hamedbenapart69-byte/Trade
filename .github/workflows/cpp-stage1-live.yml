@@ -111,7 +111,7 @@ jobs:
           fi
           jq -s '
             map(select(.branch == "main"))
-            | sort_by(.workflow_run_number)
+            | sort_by([.workflow_run_number, (.workflow_run_attempt // 1)])
             | last // {}
           ' "${manifests[@]}" > artifacts/previous-l1-run-manifest.json
           CACHE_KEY=$(jq -r '.artifact_manifest.l1_market_data.cache_key // empty' artifacts/previous-l1-run-manifest.json)
@@ -493,11 +493,13 @@ jobs:
           MARKET_REFERENCE_BYTES=$(stat -c%s artifacts/market_reference.v1.json)
 
           jq --arg cache_key "$L1_CACHE_KEY" \
+             --argjson run_attempt "$GITHUB_RUN_ATTEMPT" \
              --arg encrypted_sha "$L1_ENCRYPTED_SHA" \
              --argjson encrypted_bytes "$L1_ENCRYPTED_BYTES" \
              --arg market_path "$MARKET_REFERENCE_PATH" \
              --arg market_sha "$MARKET_REFERENCE_SHA" \
              --argjson market_bytes "$MARKET_REFERENCE_BYTES" '
+            .workflow_run_attempt = $run_attempt |
             .artifact_manifest.l1_market_data.retained_in_signals_branch = false |
             .artifact_manifest.l1_market_data.retained_in_github_release = false |
             .artifact_manifest.l1_market_data.retained_in_actions_cache = true |
@@ -667,21 +669,21 @@ jobs:
             > artifacts/main-stage1-workflow-runs.json
           jq '[.workflow_runs[]
                 | select(.head_branch == "main" and .event != "pull_request")
-                | {id, run_number, head_sha, event}]
-              | sort_by(.run_number) | .[-2:]' \
+                | {id, run_number, run_attempt, head_sha, event}]
+              | sort_by([.run_number, .run_attempt]) | .[-2:]' \
             artifacts/main-stage1-workflow-runs.json > artifacts/stage1-latest-main-runs.json
           test "$(jq 'length' artifacts/stage1-latest-main-runs.json)" -eq 2
           jq -e --argjson run_id "$GITHUB_RUN_ID" --argjson run_number "$GITHUB_RUN_NUMBER" '
             .[1].id == $run_id and .[1].run_number == $run_number
           ' artifacts/stage1-latest-main-runs.json >/dev/null
 
-          RUN_NUMBERS=$(jq -c '[.[].run_number]' artifacts/stage1-latest-main-runs.json)
+          LATEST_RUNS=$(cat artifacts/stage1-latest-main-runs.json)
           mapfile -t manifests < <(find signals-state/cpp_runtime -maxdepth 1 -type f -name 'run-manifest-*.json' | sort)
           test "${#manifests[@]}" -gt 0
-          jq -s --argjson numbers "$RUN_NUMBERS" '
+          jq -s --argjson runs "$LATEST_RUNS" '
             [.[] | select(.branch == "main") as $m
-              | select($numbers | index($m.workflow_run_number) != null)]
-            | sort_by(.workflow_run_number)
+              | select(any($runs[]; .run_number == $m.workflow_run_number and .run_attempt == ($m.workflow_run_attempt // 1)))]
+            | sort_by([.workflow_run_number, (.workflow_run_attempt // 1)])
           ' "${manifests[@]}" > artifacts/stage1-acceptance-last-two.json
 
           VALID_COUNT=$(jq 'length' artifacts/stage1-acceptance-last-two.json)
@@ -728,7 +730,9 @@ jobs:
                 --argjson current "$GITHUB_RUN_NUMBER" --slurpfile latest artifacts/stage1-latest-main-runs.json '
             length == 2 and
             .[0].workflow_run_number == $latest[0][0].run_number and
+            .[0].workflow_run_attempt == $latest[0][0].run_attempt and
             .[1].workflow_run_number == $latest[0][1].run_number and
+            .[1].workflow_run_attempt == $latest[0][1].run_attempt and
             .[1].workflow_run_number == $current and
             .[1].repository_commit == $sha and
             all(.[];
@@ -833,7 +837,7 @@ jobs:
               acceptance_run_number: $run_number,
               required_consecutive_main_runs: 2,
               verified_main_runs: ($manifests[0] | map({
-                workflow_run_number, repository_commit, production_source_hash,
+                workflow_run_number, workflow_run_attempt, repository_commit, production_source_hash,
                 run_id, scan_id, run_status, telegram_send_status, telegram_message_ids,
                 selected_symbols: .profile.selected_symbols,
                 symbol_target: .profile.symbol_target,
