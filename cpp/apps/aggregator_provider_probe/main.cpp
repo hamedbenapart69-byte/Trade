@@ -69,9 +69,11 @@ int main() {
         {"required_bases", bases},
         {"providers", json::object()},
         {"assets", json::array()},
+        {"data_attribution", "Marketlight public derivatives API — CC BY 4.0; attribution required"},
         {"limitations", {
             {"historical_ohlcv_from_optimistfi","UNAVAILABLE_CRYPTO_HISTORY_NOT_IN_PUBLIC_DATASET"},
             {"historical_ohlcv_from_marketlight_api","NOT_EXPOSED_IN_DOCUMENTED_PUBLIC_API"},
+            {"optimistfi_terms","NOT_VERIFIED_NO_PUBLIC_TERMS_OR_DATA_LICENSE_CONFIRMED"},
             {"production_use","NOT_APPROVED_BY_THIS_TECHNICAL_PROBE"}
         }}
     };
@@ -92,7 +94,8 @@ int main() {
                 {"venue_count",opt.venue_count},{"venues",opt.venues}
             };
             const auto ml_http = get_json("https://marketlight.ai/api/public/derivatives?base=" + base);
-            const auto ml = cfss::aggregator::parse_marketlight_derivatives(json::parse(ml_http.body), base);
+            const auto ml_payload = json::parse(ml_http.body);
+            const auto ml = cfss::aggregator::parse_marketlight_derivatives(ml_payload, base);
             const auto overlap = cfss::aggregator::venue_overlap_count(opt, ml);
             const bool ml_coverage_ok = ml.oi_daily_days >= 29.0 && ml.oi_daily_points >= 30 &&
                                         ml.funding_history_days >= 29.0 && ml.funding_history_points >= 30;
@@ -104,6 +107,10 @@ int main() {
                 {"funding_history_points_max_exchange",ml.funding_history_points},
                 {"funding_history_coverage_days_max_exchange",ml.funding_history_days},
                 {"venues",ml.venues}
+            };
+            asset_report["marketlight_raw_derivatives"] = {
+                {"oi", ml_payload.value("oi", json::object())},
+                {"funding", ml_payload.value("funding", json::object())}
             };
             asset_report["cross_source"] = {
                 {"overlapping_venues",overlap},{"minimum_overlap_met",overlap_ok},
