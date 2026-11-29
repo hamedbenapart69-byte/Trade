@@ -1179,15 +1179,7 @@ inline json probe_provider_health(const json& market_reference) {
     };
     json providers = json::array();
     for (const auto& probe : probes) {
-        const auto response = get(probe.url, 12L);
-        const bool reachable = response.transport == CURLE_OK && response.status == 200;
         const std::string provider_id{probe.id};
-        std::string fallback_status = provider_id == "okx" ? "PRIMARY" :
-            (std::string{probe.adapter} == "REFERENCE_ONLY" ? "REFERENCE_ONLY" : "UNAVAILABLE");
-        std::string fallback_equivalence = "NOT_PROVEN";
-        std::string fallback_reason = provider_id == "okx" ? "primary_provider" :
-            (std::string{probe.adapter} == "REFERENCE_ONLY" ? "not_a_futures_fallback" :
-             (!reachable ? "provider_endpoint_unreachable" : "adapter_live_equivalence_not_proven"));
         json eligibility = json::object();
         if (market_reference.is_object() &&
             market_reference.contains("futures_venue_eligibility") &&
@@ -1199,22 +1191,42 @@ inline json probe_provider_health(const json& market_reference) {
                 }
             }
         }
+        const bool production_eligible = eligibility.value("production_eligible", false);
+        long http_status = 0L;
+        CURLcode transport = CURLE_FAILED_INIT;
+        bool probed = false;
+        if (production_eligible) {
+            const auto response = get(probe.url, 12L);
+            http_status = response.status;
+            transport = response.transport;
+            probed = true;
+        }
+        const bool reachable = probed && transport == CURLE_OK && http_status == 200L;
+        std::string fallback_status = !production_eligible ? "BLOCKED_BY_POLICY" :
+            (provider_id == "okx" ? "PRIMARY" :
+             (std::string{probe.adapter} == "REFERENCE_ONLY" ? "REFERENCE_ONLY" : "UNAVAILABLE"));
+        std::string fallback_equivalence = "NOT_PROVEN";
+        std::string fallback_reason = !production_eligible ? "provider_policy_not_production_eligible" :
+            (provider_id == "okx" ? "primary_provider" :
+             (std::string{probe.adapter} == "REFERENCE_ONLY" ? "not_a_futures_fallback" :
+              (!reachable ? "provider_endpoint_unreachable" : "adapter_live_equivalence_not_proven")));
         json entry = {
             {"provider_id", probe.id}, {"fallback_rank", probe.rank}, {"endpoint", probe.url},
-            {"production_eligible", eligibility.value("production_eligible", false)},
+            {"production_eligible", production_eligible},
             {"terms_eligibility", eligibility.value("terms_eligibility", std::string{"NOT_VERIFIED"})},
             {"iran_eligibility", eligibility.value("iran_eligibility", std::string{"UNVERIFIED"})},
             {"eligibility_reason", eligibility.value("reason", std::string{"provider_policy_missing"})},
             {"checked_at_utc", checked_at},
-            {"connectivity_status", reachable ? "HTTP_REACHABLE" : "UNAVAILABLE"},
-            {"http_status", response.status},
-            {"transport_status", curl_easy_strerror(response.transport)},
+            {"connectivity_status", !probed ? "NOT_PROBED_POLICY_BLOCKED" : (reachable ? "HTTP_REACHABLE" : "UNAVAILABLE")},
+            {"http_status", probed ? json(http_status) : json(nullptr)},
+            {"transport_status", !probed ? "NOT_REQUESTED_POLICY_BLOCKED" :
+                (transport == CURLE_OK ? "OK" : curl_easy_strerror(transport))},
             {"adapter_status", probe.adapter},
             {"fallback_status", fallback_status},
             {"fallback_equivalence", fallback_equivalence},
             {"fallback_reason", fallback_reason}
         };
-        if (provider_id == "kucoin" && reachable) {
+        if (provider_id == "kucoin" && production_eligible && reachable) {
             try {
                 const auto live = cfss::kucoin::live_probe("BTC");
                 entry["fallback_probe"] = live;
@@ -1230,12 +1242,15 @@ inline json probe_provider_health(const json& market_reference) {
                 entry["fallback_reason"] = std::string{"kucoin_public_live_probe_error:"} + e.what();
             }
         }
-        if (provider_id == "okx")
+        if (!production_eligible) {
+            entry["circuit_breaker_state"] = "NOT_APPLICABLE_POLICY_BLOCKED";
+        } else if (provider_id == "okx") {
             entry["circuit_breaker_state"] = cfss::resilience::okx_circuit_breaker().state();
-        else if (provider_id == "kucoin")
+        } else if (provider_id == "kucoin") {
             entry["circuit_breaker_state"] = cfss::resilience::kucoin_circuit_breaker().state();
-        else
+        } else {
             entry["circuit_breaker_state"] = "NOT_APPLICABLE";
+        }
         providers.push_back(std::move(entry));
         std::this_thread::sleep_for(std::chrono::milliseconds(150));
     }
