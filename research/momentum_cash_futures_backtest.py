@@ -1001,6 +1001,7 @@ def main() -> None:
                 "ma_variant_oos_comparison": ma_oos_v2,
             },
             "variant_comparison": ma_oos_v1,
+            "ma_variant_oos_comparison": ma_oos_v1,
             "v0_variant_comparison": ma_oos_v0,
             "v1_variant_comparison": ma_oos_v1,
             "v2_variant_comparison": ma_oos_v2,
