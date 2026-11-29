@@ -819,7 +819,7 @@
       ],
       "properties": {
         "schema_version": {
-          "const": "1.1.0"
+          "const": "1.2.0"
         },
         "checked_at_utc": {
           "type": "string",
@@ -841,7 +841,11 @@
               "adapter_status",
               "fallback_status",
               "fallback_equivalence",
-              "fallback_reason"
+              "fallback_reason",
+              "production_eligible",
+              "terms_eligibility",
+              "iran_eligibility",
+              "eligibility_reason"
             ],
             "properties": {
               "provider_id": {
@@ -966,6 +970,21 @@
                   "HALF_OPEN",
                   "NOT_APPLICABLE"
                 ]
+              },
+              "production_eligible": {
+                "type": "boolean"
+              },
+              "terms_eligibility": {
+                "type": "string",
+                "minLength": 1
+              },
+              "iran_eligibility": {
+                "type": "string",
+                "minLength": 1
+              },
+              "eligibility_reason": {
+                "type": "string",
+                "minLength": 1
               }
             }
           }
