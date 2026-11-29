@@ -26,18 +26,33 @@ inline void validate_nullable_number(const nlohmann::json& value, std::string_vi
                                      bool positive = false) {
     if (!value.is_null()) (void)require_finite_number(value, field, positive);
 }
-inline void validate_time_series(const nlohmann::json& rows, const char* field, std::int64_t now_ms) {
+inline void validate_time_series(
+    const nlohmann::json& rows, const char* field, std::int64_t now_ms,
+    std::initializer_list<const char*> unique_fields = {}) {
     if (!rows.is_array()) throw std::invalid_argument(std::string("contract_series_not_array:") + field);
     std::int64_t previous = 0;
+    std::string previous_key;
+    bool first = true;
     for (const auto& row : rows) {
         if (!row.is_object() || !row.contains("timestamp_ms") || !row.at("timestamp_ms").is_number_integer())
             throw std::invalid_argument(std::string("contract_timestamp_invalid:") + field);
         const auto timestamp = row.at("timestamp_ms").get<std::int64_t>();
-        if (timestamp <= previous || timestamp <= 0)
-            throw std::invalid_argument(std::string("contract_timestamp_not_strictly_increasing:") + field);
+        std::string key;
+        for (const auto* unique_field : unique_fields) {
+            key += row.contains(unique_field) && row.at(unique_field).is_string()
+                ? row.at(unique_field).get<std::string>() : "";
+            key.push_back('\x1f');
+        }
+        const bool duplicate_or_out_of_order = !first &&
+            (timestamp < previous ||
+             (timestamp == previous && (unique_fields.size() == 0U || key <= previous_key)));
+        if (timestamp <= 0 || duplicate_or_out_of_order)
+            throw std::invalid_argument(std::string("contract_timestamp_or_composite_key_not_increasing:") + field);
         if (timestamp > now_ms)
             throw std::invalid_argument(std::string("contract_future_timestamp:") + field);
         previous = timestamp;
+        previous_key = std::move(key);
+        first = false;
     }
 }
 inline std::pair<bool, std::string> futures_provider_policy_status(
