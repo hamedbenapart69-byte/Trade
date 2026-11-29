@@ -1240,3 +1240,5 @@ inline json collect_market_wide_provider_federation(bool frozen_production_unive
 }
 
 } // namespace cfss::federation
+
+// V21.1 live validation checkpoint: schema and canonical routes.
