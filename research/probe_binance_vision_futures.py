@@ -12,6 +12,7 @@ import io
 import json
 import re
 import zipfile
+import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -292,6 +293,112 @@ def probe_okx_avax() -> dict:
     return result
 
 
+
+def probe_okx_avax_ohlcv() -> dict:
+    """Check full 2y 1H AVAX history through the public OKX history-candles endpoint."""
+    base = "https://www.okx.com"
+    inst_id = "AVAX-USDT-SWAP"
+    start_ms = int(START_UTC.timestamp() * 1000)
+    end_ms = int(END_EXCLUSIVE_UTC.timestamp() * 1000)
+    by_ts = {}
+    pages = 0
+    errors = []
+    after_cursor = None
+    for _ in range(200):
+        params = {"instId": inst_id, "bar": "1H", "limit": "100"}
+        if after_cursor is not None:
+            params["after"] = str(after_cursor)
+        try:
+            response = requests.get(
+                f"{base}/api/v5/market/history-candles",
+                params=params,
+                timeout=TIMEOUT,
+            )
+            payload = response.json()
+        except (requests.RequestException, ValueError) as exc:
+            errors.append(type(exc).__name__)
+            break
+        if response.status_code != 200 or payload.get("code") != "0":
+            errors.append(
+                f"HTTP_{response.status_code}:OKX_{payload.get('code')}:{payload.get('msg')}"
+            )
+            break
+        rows = payload.get("data") or []
+        if not rows:
+            break
+        pages += 1
+        page_timestamps = []
+        for row in rows:
+            if not isinstance(row, list) or len(row) < 6:
+                continue
+            try:
+                ts = int(row[0])
+                close_price = float(row[4])
+                confirm = str(row[8]) if len(row) > 8 else "unknown"
+            except (TypeError, ValueError):
+                continue
+            if start_ms <= ts < end_ms and close_price > 0:
+                by_ts[ts] = {"close": close_price, "confirm": confirm}
+            page_timestamps.append(ts)
+        if not page_timestamps:
+            break
+        oldest = min(page_timestamps)
+        if oldest <= start_ms:
+            break
+        after_cursor = oldest - 1
+        time.sleep(0.12)
+
+    expected = {
+        start_ms + i * 3_600_000
+        for i in range(EXPECTED_BARS)
+    }
+    observed = set(by_ts)
+    missing = sorted(expected - observed)
+    extra = sorted(observed - expected)
+    ordered = sorted(observed)
+    duplicates = 0
+    max_gap_hours = max(
+        ((right - left) / 3_600_000 for left, right in zip(ordered, ordered[1:])),
+        default=0,
+    )
+    latest_age_minutes = (
+        (datetime.now(timezone.utc).timestamp() * 1000 - ordered[-1]) / 60_000
+        if ordered else None
+    )
+    status = (
+        "PASS"
+        if len(observed) == EXPECTED_BARS
+        and not missing
+        and not extra
+        and max_gap_hours == 1
+        and latest_age_minutes is not None
+        and latest_age_minutes <= 120
+        and not errors
+        else "PARTIAL"
+    )
+    return {
+        "provider": "okx",
+        "instrument_id": inst_id,
+        "interval": "1H",
+        "window_start_utc": START_UTC.isoformat(),
+        "window_end_exclusive_utc": END_EXCLUSIVE_UTC.isoformat(),
+        "expected_bars": EXPECTED_BARS,
+        "observed_unique_bars": len(observed),
+        "coverage_pct": round(100.0 * len(observed) / EXPECTED_BARS, 4),
+        "missing_bars": len(missing),
+        "extra_timestamps": len(extra),
+        "max_gap_hours": round(max_gap_hours, 4),
+        "latest_age_minutes": round(latest_age_minutes, 2) if latest_age_minutes is not None else None,
+        "pages": pages,
+        "errors": errors,
+        "status": status,
+        "limitations": [
+            "This is venue-specific OKX USDT-margined perpetual OHLCV.",
+            "No data from another venue is stitched into this series.",
+        ],
+    }
+
+
 def main() -> None:
     jobs = archive_jobs()
     with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
@@ -324,7 +431,9 @@ def main() -> None:
     )
 
     okx_avax = probe_okx_avax()
+    okx_avax_ohlcv = probe_okx_avax_ohlcv()
     output = {
+        "okx_avax_ohlcv_probe": okx_avax_ohlcv,
         "schema_version": "1.0.0",
         "artifact_type": "binance_vision_usdm_1h_ohlcv_history_probe",
         "okx_avax_oi_funding_probe": okx_avax,
@@ -373,6 +482,8 @@ def main() -> None:
         "duplicate_rows": duplicates,
         "max_gap_hours": max_gap_hours,
         "okx_avax_instrument_status": okx_avax.get("instrument_status"),
+        "okx_avax_ohlcv_status": okx_avax_ohlcv.get("status"),
+        "okx_avax_ohlcv_rows": okx_avax_ohlcv.get("observed_unique_bars"),
         "okx_avax_open_interest_status": okx_avax.get("open_interest_status"),
         "okx_avax_open_interest_rows": okx_avax.get("open_interest_rows"),
         "okx_avax_funding_status": okx_avax.get("funding_status"),
