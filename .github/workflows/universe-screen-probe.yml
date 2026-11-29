@@ -1,11 +1,6 @@
 name: V21.1 Nine-Asset Universe Evidence Screen
 
 on:
-  push:
-    branches:
-      - v21.1/stage2-architecture-and-federation-v2
-    paths:
-      - ".github/workflows/universe-screen-probe.yml"
   workflow_dispatch:
 
 permissions:
