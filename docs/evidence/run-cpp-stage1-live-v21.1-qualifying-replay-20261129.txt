@@ -1,0 +1,52 @@
+# V21 Stage 1 — qualifying main-branch replay trigger
+
+Date: 2026-11-29
+
+This evidence marker is intentionally added under a path watched by
+`.github/workflows/cpp-stage1-live.yml` so that a fresh main-branch
+production run can verify the second consecutive execution on the exact
+same production source tree. It does not modify C++, configuration,
+acceptance thresholds, strategy logic, secrets, or production data.
+
+## Prior qualifying run candidate
+
+- Workflow: C++ V21 Stage 1 Live Vertical Slice
+- Run number: 626
+- Run ID: 46276022537
+- Repository commit: `c1a7f2c7c68652b414ab99cfd36f46cc54539757`
+- Production source-tree SHA-256:
+  `18166154dc2a347140e6bb1d2e10eb527c9cf8a5819eec4b47dbf13b2f0be9f8`
+- Persistent run ID: `okx-cpp-1795964648929`
+- Selected/target assets: 9/9
+- C10 rows: BTC, ADA, AVAX, BNB, DOGE, ETH, LINK, SOL, XRP
+- L2 state: all nine `MARKET_DATA_DEGRADED`, reason
+  `MARKET_REFERENCE_FEDERATION_INCOMPLETE`
+- Actionable signals: 0
+- Confidence: `NOT_CALIBRATED`
+- Release decision: `BLOCKED`
+- Signals enabled: false
+- Telegram: `DELIVERED`, message ID 120
+- Persistent evidence branch: `signals`
+
+## Qualification boundary
+
+Run 626 is an operational Stage 1 vertical-slice candidate only. It does
+not establish provider federation, objective universe freeze, strategy
+edge, calibration, or permission to release actionable signals. Those
+requirements remain fail-closed and must be satisfied by their respective
+later gates.
+
+The Stage 1 aggregate gate requires two distinct consecutive main-branch
+runs on the same production source-tree hash, with nine C10 rows, safe
+no-signal output, Telegram delivery receipts, and persistent artifacts.
+This marker merely requests the second live run; it does not pre-assert
+or manufacture its result.
+
+## Reproducibility
+
+Inspect run 626 and its immutable manifest in the `signals` branch:
+`cpp_runtime/run-manifest-okx-cpp-1795964648929.json`.
+
+The follow-up run must independently produce its own run ID, scan ID,
+artifact hashes and Telegram receipt. If any criterion fails, Stage 1
+remains pending.
