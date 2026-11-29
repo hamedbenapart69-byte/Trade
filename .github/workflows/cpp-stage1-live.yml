@@ -380,8 +380,50 @@ jobs:
             exit 0
           fi
           RUN_ID=$(jq -r .run_id artifacts/run-manifest.v2.json)
+          test -s artifacts/l1-market-data.v1.json
+          test -s artifacts/market_reference.v1.json
+
+          # Preserve the complete L1 input deterministically in compressed form.
+          # The original raw hash and size remain separately recorded.
+          L1_STORAGE_PATH="cpp_runtime/l1-market-data-$RUN_ID.json.gz"
+          mkdir -p "signals-state/$(dirname "$L1_STORAGE_PATH")"
+          gzip -n -9 -c artifacts/l1-market-data.v1.json > "signals-state/$L1_STORAGE_PATH"
+          gzip -t "signals-state/$L1_STORAGE_PATH"
+          L1_RAW_SHA=$(sha256sum artifacts/l1-market-data.v1.json | awk '{print $1}')
+          L1_RAW_BYTES=$(stat -c%s artifacts/l1-market-data.v1.json)
+          L1_STORED_SHA=$(sha256sum "signals-state/$L1_STORAGE_PATH" | awk '{print $1}')
+          L1_STORED_BYTES=$(stat -c%s "signals-state/$L1_STORAGE_PATH")
+          EXPECTED_RAW_SHA=$(jq -r '.artifact_manifest.l1_market_data.sha256' artifacts/run-manifest.v2.json)
+          EXPECTED_RAW_BYTES=$(jq -r '.artifact_manifest.l1_market_data.bytes' artifacts/run-manifest.v2.json)
+          test "$L1_RAW_SHA" = "$EXPECTED_RAW_SHA"
+          test "$L1_RAW_BYTES" = "$EXPECTED_RAW_BYTES"
+          test "$(gzip -dc "signals-state/$L1_STORAGE_PATH" | sha256sum | awk '{print $1}')" = "$L1_RAW_SHA"
+          test "$(gzip -dc "signals-state/$L1_STORAGE_PATH" | wc -c)" -eq "$L1_RAW_BYTES"
+
+          MARKET_REFERENCE_PATH="cpp_runtime/market-reference-$RUN_ID.json"
+          MARKET_REFERENCE_SHA=$(sha256sum artifacts/market_reference.v1.json | awk '{print $1}')
+          MARKET_REFERENCE_BYTES=$(stat -c%s artifacts/market_reference.v1.json)
+
+          jq --arg l1_path "$L1_STORAGE_PATH" \
+             --arg l1_sha "$L1_STORED_SHA" \
+             --argjson l1_bytes "$L1_STORED_BYTES" \
+             --arg market_path "$MARKET_REFERENCE_PATH" \
+             --arg market_sha "$MARKET_REFERENCE_SHA" \
+             --argjson market_bytes "$MARKET_REFERENCE_BYTES" '
+            .artifact_manifest.l1_market_data.retained_in_signals_branch = true |
+            .artifact_manifest.l1_market_data.compression = "gzip" |
+            .artifact_manifest.l1_market_data.storage_path = $l1_path |
+            .artifact_manifest.l1_market_data.storage_sha256 = $l1_sha |
+            .artifact_manifest.l1_market_data.storage_bytes = $l1_bytes |
+            .artifact_manifest.market_reference.storage_path = $market_path |
+            .artifact_manifest.market_reference.storage_sha256 = $market_sha |
+            .artifact_manifest.market_reference.storage_bytes = $market_bytes
+          ' artifacts/run-manifest.v2.json > artifacts/run-manifest.v2.tmp.json
+          mv artifacts/run-manifest.v2.tmp.json artifacts/run-manifest.v2.json
+          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
+
           mkdir -p signals-state/cpp_runtime
-          cp artifacts/run-manifest.v2.json "signals-state/cpp_runtime/run-manifest-${RUN_ID}.json"
+          cp artifacts/run-manifest.v2.json "signals-state/cpp_runtime/run-manifest-$RUN_ID.json"
           for pair in \
             "universe_manifest.json:universe-manifest-${RUN_ID}.json" \
             "release_manifest.json:release-manifest-${RUN_ID}.json" \
@@ -392,6 +434,7 @@ jobs:
             "history.csv:history-${RUN_ID}.csv" \
             "performance.json:performance-${RUN_ID}.json" \
             "coverage.json:coverage-${RUN_ID}.json" \
+            "market_reference.v1.json:market-reference-${RUN_ID}.json" \
             "system_status.json:system-status-${RUN_ID}.json"; do
             src="${pair%%:*}"
             dst="${pair#*:}"
@@ -437,6 +480,27 @@ jobs:
           git -C signals-state cat-file -e "origin/signals:$MANIFEST_PATH"
           git -C signals-state show "origin/signals:$MANIFEST_PATH" > artifacts/signals-branch-current-manifest.json
           cmp artifacts/run-manifest.v2.json artifacts/signals-branch-current-manifest.json
+
+          L1_STORAGE_PATH=$(jq -r '.artifact_manifest.l1_market_data.storage_path' artifacts/run-manifest.v2.json)
+          L1_STORAGE_SHA=$(jq -r '.artifact_manifest.l1_market_data.storage_sha256' artifacts/run-manifest.v2.json)
+          L1_RAW_SHA=$(jq -r '.artifact_manifest.l1_market_data.sha256' artifacts/run-manifest.v2.json)
+          L1_RAW_BYTES=$(jq -r '.artifact_manifest.l1_market_data.bytes' artifacts/run-manifest.v2.json)
+          L1_STORAGE_BYTES=$(jq -r '.artifact_manifest.l1_market_data.storage_bytes' artifacts/run-manifest.v2.json)
+          test "$(jq -r '.artifact_manifest.l1_market_data.retained_in_signals_branch' artifacts/run-manifest.v2.json)" = "true"
+          git -C signals-state cat-file -e "origin/signals:$L1_STORAGE_PATH"
+          git -C signals-state show "origin/signals:$L1_STORAGE_PATH" > artifacts/l1-market-data-persisted.json.gz
+          test "$(stat -c%s artifacts/l1-market-data-persisted.json.gz)" -eq "$L1_STORAGE_BYTES"
+          test "$(sha256sum artifacts/l1-market-data-persisted.json.gz | awk '{print $1}')" = "$L1_STORAGE_SHA"
+          gzip -t artifacts/l1-market-data-persisted.json.gz
+          test "$(gzip -dc artifacts/l1-market-data-persisted.json.gz | sha256sum | awk '{print $1}')" = "$L1_RAW_SHA"
+          test "$(gzip -dc artifacts/l1-market-data-persisted.json.gz | wc -c)" -eq "$L1_RAW_BYTES"
+
+          MARKET_REFERENCE_PATH=$(jq -r '.artifact_manifest.market_reference.storage_path' artifacts/run-manifest.v2.json)
+          MARKET_REFERENCE_SHA=$(jq -r '.artifact_manifest.market_reference.storage_sha256' artifacts/run-manifest.v2.json)
+          git -C signals-state cat-file -e "origin/signals:$MARKET_REFERENCE_PATH"
+          git -C signals-state show "origin/signals:$MARKET_REFERENCE_PATH" > artifacts/market-reference-persisted.json
+          test "$(sha256sum artifacts/market-reference-persisted.json | awk '{print $1}')" = "$MARKET_REFERENCE_SHA"
+
           git -C signals-state cat-file -e "origin/signals:cpp_runtime/telegram_outbox.v1.json"
           git -C signals-state show "origin/signals:cpp_runtime/telegram_outbox.v1.json" > artifacts/signals-branch-telegram-outbox.v1.json
           SCAN_ID=$(jq -r '.scan_id' artifacts/run-manifest.v2.json)
@@ -447,7 +511,7 @@ jobs:
                 (.value.telegram_message_id | type) == "number" and
                 .value.telegram_message_id > 0)
           ' artifacts/signals-branch-telegram-outbox.v1.json >/dev/null
-          for path in             "l2-status-${RUN_ID}.json"             "provider-health-${RUN_ID}.json"             "fear-greed-${RUN_ID}.json"             "universe-manifest-${RUN_ID}.json"             "release-manifest-${RUN_ID}.json"             "signals-${RUN_ID}.json"             "history-${RUN_ID}.csv"             "performance-${RUN_ID}.json"             "coverage-${RUN_ID}.json"             "system-status-${RUN_ID}.json"; do
+          for path in             "l2-status-${RUN_ID}.json"             "provider-health-${RUN_ID}.json"             "fear-greed-${RUN_ID}.json"             "universe-manifest-${RUN_ID}.json"             "release-manifest-${RUN_ID}.json"             "signals-${RUN_ID}.json"             "history-${RUN_ID}.csv"             "performance-${RUN_ID}.json"             "coverage-${RUN_ID}.json"             "market-reference-${RUN_ID}.json"             "system-status-${RUN_ID}.json"; do
             git -C signals-state cat-file -e "origin/signals:cpp_runtime/$path"
           done
           echo "SIGNALS_BRANCH_REMOTE_PERSISTENCE_PASS run_id=$RUN_ID"
@@ -551,6 +615,13 @@ jobs:
               (.dataset_hash | type == "string" and length == 64) and
               (.artifact_manifest.l1_market_data.sha256 | type == "string" and length == 64) and
               .artifact_manifest.l1_market_data.bytes > 0 and
+              .artifact_manifest.l1_market_data.retained_in_signals_branch == true and
+              .artifact_manifest.l1_market_data.compression == "gzip" and
+              (.artifact_manifest.l1_market_data.storage_path | type == "string" and length > 0) and
+              (.artifact_manifest.l1_market_data.storage_sha256 | type == "string" and length == 64) and
+              .artifact_manifest.l1_market_data.storage_bytes > 0 and
+              .artifact_manifest.market_reference.retained_in_signals_branch == true and
+              (.artifact_manifest.market_reference.storage_sha256 | type == "string" and length == 64) and
               .artifact_manifest.l2_status.retained_in_signals_branch == true and
               .artifact_manifest.provider_health.retained_in_signals_branch == true and
               .artifact_manifest.crypto_universe.retained_in_signals_branch == true and
