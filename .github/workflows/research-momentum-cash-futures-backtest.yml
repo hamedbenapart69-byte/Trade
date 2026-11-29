@@ -43,7 +43,7 @@ jobs:
         run: |
           python - <<'PY'
           import json
-          from datetime import date
+          from datetime import date, datetime, timedelta
           d=json.load(open("artifacts/momentum_cash_futures_results.json", encoding="utf-8"))
           expected=["ETHUSDT","SOLUSDT","BNBUSDT","XRPUSDT","DOGEUSDT","ADAUSDT","LINKUSDT","AVAXUSDT"]
           assert d["research_status"] == "EXPLORATORY_NOT_APPROVED_FOR_TRADING"
@@ -56,6 +56,13 @@ jobs:
           assert s["entry_confirmation"]["maximum_positions"] == 2
           assert s["entry_confirmation"]["asset_trend_filter"] is False
           assert s["entry_confirmation"]["market_breadth_filter"] is False
+          audit=d["methodology"]["lookahead_audit"]
+          assert audit["decision_schedule_utc"] == "Saturday 00:00"
+          assert audit["signal_date_rule"] == "Trade Monday minus 3 calendar days"
+          assert audit["features_use_only_data_at_or_before_signal_candle"] is True
+          assert audit["funding_history_quality_uses_only_data_at_or_before_decision_cutoff"] is True
+          assert audit["future_funding_completeness_never_gates_entry"] is True
+          assert "trailing-30-day 95th-percentile absolute funding-rate proxy" in d["methodology"]["costs"]["funding"]
           assert s["owner_acceptance_gate"]["status"] in {"PASS","FAIL"}
           assert s["entire_period"]["drawdown_diagnostics"]["status"] == "COMPUTED"
           assert isinstance(s["entire_period"]["asset_contribution_summary"], dict)
@@ -80,6 +87,13 @@ jobs:
               assert item["owner_acceptance_gate"]["status"] in {"PASS","FAIL"}
               assert wf["oos_drawdown_diagnostics"]["status"] == "COMPUTED"
               assert isinstance(wf["oos_asset_contribution_summary"], dict)
+              for worst in wf["oos_drawdown_diagnostics"]["worst_weeks"]:
+                  monday=datetime.fromisoformat(str(worst["monday"]))
+                  signal=datetime.fromisoformat(str(worst["signal_date"]))
+                  assert signal.date() == monday.date() - timedelta(days=3), (name,worst)
+                  cutoff_ts=datetime.fromisoformat(str(worst["decision_cutoff_utc"]))
+                  assert cutoff_ts.date() == signal.date()
+                  assert cutoff_ts.hour == 23 and cutoff_ts.minute == 59
           cutoff=date.fromisoformat(d["data"]["data_cutoff_utc"])
           age=(date.today()-cutoff).days
           print("OWNER_UNIVERSE", expected)
