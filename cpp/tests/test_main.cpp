@@ -52,6 +52,45 @@ void add_market_reference_fixture(nlohmann::json& contract) {
             {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}}
         })},
         {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},{"cross_source_comparisons",cmp}};
+    nlohmann::json provider_health = nlohmann::json::array();
+    for (const auto& provider_id : std::array<std::string, 4>{
+            "coinmarketcap", "coingecko", "coinranking", "coinpaprika"}) {
+        provider_health.push_back({
+            {"provider_id", provider_id}, {"status", "NOT_CONFIGURED"},
+            {"license_status", "NOT_VERIFIED"}, {"retrieved_at_utc", "2026-11-29T00:00:00Z"},
+            {"http_status", 0}, {"error", ""}, {"endpoint_used", "fixture://unavailable"},
+            {"freshness_status", "UNAVAILABLE"}, {"request_attempts", 0},
+            {"quota_budget", nullptr}, {"ticker_count", 0}
+        });
+    }
+    nlohmann::json candidates = nlohmann::json::array();
+    nlohmann::json routes = nlohmann::json::array();
+    for (const auto& base : bases) {
+        const auto id = "cfss:asset:" + base;
+        candidates.push_back({
+            {"canonical_asset_id", id}, {"canonical_symbol", base},
+            {"classification", "UNAVAILABLE"}, {"matched_provider_pair", "NONE"},
+            {"price_difference_bps", nullptr}, {"price_deviation_status", "UNAVAILABLE"}
+        });
+        routes.push_back({
+            {"canonical_asset_id", id}, {"canonical_symbol", base},
+            {"field", "price_usd"}, {"market_scope", "SPOT_REFERENCE"},
+            {"unit", "USD_PER_ASSET"}, {"quote_currency", "USD"},
+            {"eligible_provider_count", 0}, {"eligible_provider_ids", nlohmann::json::array()},
+            {"route_status", "UNAVAILABLE"}, {"independence_basis", "NOT_ESTABLISHED"}
+        });
+    }
+    contract["market_reference"]["provider_federation"] = {
+        {"schema_version", "1.0.0"}, {"status", "PROVIDER_DISCOVERY_PARTIAL"},
+        {"generated_at_utc", "2026-11-29T00:00:00Z"},
+        {"production_universe_status", "DISCOVERY_ONLY_NOT_FROZEN"},
+        {"live_provider_count", 0}, {"production_eligible_fresh_provider_count", 0},
+        {"matched_asset_count", 0}, {"matched_price_route_count", 0},
+        {"required_asset_count", 9}, {"providers", provider_health},
+        {"candidate_seed", candidates}, {"capability_registry", nlohmann::json::array()},
+        {"field_routes", routes}, {"attribution", "fixture-only"},
+        {"limitations", nlohmann::json::array({"fixture; not live provider evidence"})}
+    };
 }
 
 nlohmann::json sample_contract(std::int64_t now_ms) {
