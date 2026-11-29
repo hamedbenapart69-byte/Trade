@@ -190,6 +190,150 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
                                  "market_reference_price_deviation");
     }
 
+    if (!market_reference.contains("provider_federation") ||
+        !market_reference.at("provider_federation").is_object())
+        throw std::invalid_argument("market_wide_provider_federation_missing");
+    const auto& federation = market_reference.at("provider_federation");
+    const std::string federation_status = federation.value("status", std::string{});
+    const std::string production_universe_status =
+        federation.value("production_universe_status", std::string{});
+    if (federation.value("schema_version", std::string{}) != "1.0.0" ||
+        (federation_status != "PROVIDER_DISCOVERY_PARTIAL" &&
+         federation_status != "TWO_FRESH_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_MATCH") ||
+        (production_universe_status != "DISCOVERY_ONLY_NOT_FROZEN" &&
+         production_universe_status != "PRODUCTION_UNIVERSE_FROZEN") ||
+        federation.value("required_asset_count", std::size_t{0}) != 9U ||
+        !federation.contains("providers") || !federation.at("providers").is_array() ||
+        federation.at("providers").size() != 4U ||
+        !federation.contains("candidate_seed") || !federation.at("candidate_seed").is_array() ||
+        federation.at("candidate_seed").size() != 9U ||
+        !federation.contains("capability_registry") || !federation.at("capability_registry").is_array() ||
+        !federation.contains("field_routes") || !federation.at("field_routes").is_array() ||
+        federation.at("field_routes").size() != 9U)
+        throw std::invalid_argument("market_wide_provider_federation_contract_invalid");
+
+    const std::set<std::string> allowed_aggregators{
+        "coinmarketcap", "coingecko", "coinranking", "coinpaprika"
+    };
+    std::set<std::string> observed_aggregators;
+    for (const auto& provider : federation.at("providers")) {
+        require_string(provider, "provider_id");
+        require_string(provider, "status");
+        require_string(provider, "license_status");
+        require_string(provider, "freshness_status");
+        if (!allowed_aggregators.contains(provider.at("provider_id").get<std::string>()) ||
+            !observed_aggregators.insert(provider.at("provider_id").get<std::string>()).second)
+            throw std::invalid_argument("market_wide_provider_identity_invalid");
+    }
+    if (observed_aggregators != allowed_aggregators)
+        throw std::invalid_argument("market_wide_provider_set_incomplete");
+
+    std::set<std::string> candidate_asset_ids;
+    std::size_t two_source_candidate_count = 0U;
+    for (const auto& candidate : federation.at("candidate_seed")) {
+        require_string(candidate, "canonical_asset_id");
+        require_string(candidate, "canonical_symbol");
+        require_string(candidate, "classification");
+        require_string(candidate, "matched_provider_pair");
+        require_string(candidate, "price_deviation_status");
+        const auto id = candidate.at("canonical_asset_id").get<std::string>();
+        if (!canonical_asset_ids.contains(id) || !candidate_asset_ids.insert(id).second)
+            throw std::invalid_argument("market_wide_candidate_asset_identity_invalid");
+        if (candidate.at("classification") == "TWO_SOURCE_IDENTITY_MATCHED") {
+            ++two_source_candidate_count;
+            if (!candidate.contains("price_difference_bps") ||
+                !candidate.at("price_difference_bps").is_number() ||
+                candidate.at("price_deviation_status") != "OBSERVED_NOT_CALIBRATED")
+                throw std::invalid_argument("market_wide_candidate_deviation_invalid");
+        } else if (candidate.at("classification") == "ONE_SOURCE_IDENTITY_MATCHED" ||
+                   candidate.at("classification") == "UNAVAILABLE") {
+            if (!candidate.at("price_difference_bps").is_null() ||
+                candidate.at("price_deviation_status") != "UNAVAILABLE")
+                throw std::invalid_argument("market_wide_candidate_unavailable_deviation_invalid");
+        } else {
+            throw std::invalid_argument("market_wide_candidate_classification_invalid");
+        }
+    }
+    if (candidate_asset_ids != canonical_asset_ids ||
+        federation.value("matched_asset_count", std::size_t{0}) != two_source_candidate_count)
+        throw std::invalid_argument("market_wide_candidate_coverage_invalid");
+
+    std::set<std::string> route_asset_ids;
+    std::size_t multi_source_route_count = 0U;
+    for (const auto& route : federation.at("field_routes")) {
+        require_string(route, "canonical_asset_id");
+        require_string(route, "canonical_symbol");
+        require_string(route, "field");
+        require_string(route, "market_scope");
+        require_string(route, "unit");
+        require_string(route, "quote_currency");
+        require_string(route, "route_status");
+        require_string(route, "independence_basis");
+        const auto id = route.at("canonical_asset_id").get<std::string>();
+        if (!canonical_asset_ids.contains(id) || !route_asset_ids.insert(id).second ||
+            route.at("field") != "price_usd" ||
+            route.at("market_scope") != "SPOT_REFERENCE" ||
+            route.at("unit") != "USD_PER_ASSET" ||
+            route.at("quote_currency") != "USD" ||
+            !route.contains("eligible_provider_ids") ||
+            !route.at("eligible_provider_ids").is_array())
+            throw std::invalid_argument("market_wide_field_route_identity_invalid");
+        const auto& provider_ids = route.at("eligible_provider_ids");
+        const auto provider_count = route.value("eligible_provider_count", std::size_t{0});
+        std::set<std::string> unique_provider_ids;
+        for (const auto& provider_id : provider_ids) {
+            if (!provider_id.is_string() ||
+                !allowed_aggregators.contains(provider_id.get<std::string>()) ||
+                !unique_provider_ids.insert(provider_id.get<std::string>()).second)
+                throw std::invalid_argument("market_wide_field_route_provider_invalid");
+        }
+        if (provider_count != provider_ids.size())
+            throw std::invalid_argument("market_wide_field_route_provider_count_invalid");
+        const auto route_status = route.at("route_status").get<std::string>();
+        if ((route_status == "REAL_MULTI_SOURCE" && provider_count >= 2U) ||
+            (route_status == "REAL_SINGLE_SOURCE" && provider_count == 1U) ||
+            (route_status == "UNAVAILABLE" && provider_count == 0U)) {
+            if (route_status == "REAL_MULTI_SOURCE") ++multi_source_route_count;
+        } else {
+            throw std::invalid_argument("market_wide_field_route_status_invalid");
+        }
+    }
+    if (route_asset_ids != canonical_asset_ids ||
+        federation.value("matched_price_route_count", std::size_t{0}) != multi_source_route_count)
+        throw std::invalid_argument("market_wide_field_route_coverage_invalid");
+
+    for (const auto& capability : federation.at("capability_registry")) {
+        require_string(capability, "provider_id");
+        require_string(capability, "field");
+        require_string(capability, "market_scope");
+        require_string(capability, "unit");
+        require_string(capability, "quote_currency");
+        require_string(capability, "license_status");
+        require_string(capability, "runtime_status");
+        if (!allowed_aggregators.contains(capability.at("provider_id").get<std::string>()) ||
+            capability.at("field") != "price_usd" ||
+            capability.at("market_scope") != "SPOT_REFERENCE" ||
+            capability.at("unit") != "USD_PER_ASSET" ||
+            capability.at("quote_currency") != "USD" ||
+            !capability.contains("canonical_assets") ||
+            !capability.at("canonical_assets").is_array() ||
+            !capability.contains("max_age_ms") || !capability.at("max_age_ms").is_number_integer() ||
+            capability.at("max_age_ms").get<std::int64_t>() <= 0)
+            throw std::invalid_argument("market_wide_capability_registry_invalid");
+        for (const auto& symbol : capability.at("canonical_assets")) {
+            if (!symbol.is_string() || symbol.get<std::string>().empty())
+                throw std::invalid_argument("market_wide_capability_asset_invalid");
+        }
+    }
+
+    if (federation_status == "TWO_FRESH_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_MATCH" &&
+        (production_universe_status != "PRODUCTION_UNIVERSE_FROZEN" ||
+         federation.value("production_eligible_fresh_provider_count", 0) < 2 ||
+         federation.value("matched_asset_count", std::size_t{0}) != 9U ||
+         federation.value("matched_price_route_count", std::size_t{0}) != 9U ||
+         two_source_candidate_count != 9U || multi_source_route_count != 9U))
+        throw std::invalid_argument("market_wide_provider_federation_false_pass");
+
     require_string(contract.at("provider"), "primary_provider_id");
     if (!contract.contains("instruments") || !contract.at("instruments").is_array() || contract.at("instruments").empty())
         throw std::invalid_argument("contract_instruments_missing");
