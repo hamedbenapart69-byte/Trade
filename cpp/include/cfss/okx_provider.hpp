@@ -15,6 +15,8 @@
 #include <ctime>
 #include <limits>
 #include <iostream>
+#include <iomanip>
+#include <sstream>
 #include <filesystem>
 #include <functional>
 #include <cstdlib>
@@ -183,74 +185,54 @@ struct CryptoUniverse {
     json artifact;
 };
 
-inline CryptoUniverse load_crypto_universe(const std::optional<json>& cached = std::nullopt) {
+inline CryptoUniverse load_crypto_universe(
+    const std::set<std::string>& required_symbols,
+    const std::string& manifest_sha256,
+    const std::string& canonical_id_namespace,
+    const json& canonical_assets,
+    const json& selection_freeze) {
     const auto retrieved_at = now_ms();
-    try {
-        const auto response = get("https://api.coinpaprika.com/v1/coins", 30L);
-        if (response.transport != CURLE_OK || response.status != 200)
-            throw std::runtime_error("coinpaprika_http_or_transport_unavailable");
-        const auto payload = json::parse(response.body);
-        if (!payload.is_array()) throw std::runtime_error("coinpaprika_coin_list_shape_invalid");
-        std::set<std::string> symbols;
-        for (const auto& row : payload) {
-            if (!row.is_object() || !row.value("is_active", false)) continue;
-            const auto symbol = uppercase_symbol(row.value("symbol", std::string{}));
-            const auto type = row.value("type", std::string{});
-            if (valid_crypto_symbol(symbol) && (type == "coin" || type == "token"))
-                symbols.insert(symbol);
-        }
-        if (symbols.size() < 500U || !symbols.contains("BTC"))
-            throw std::runtime_error("coinpaprika_coin_list_coverage_insufficient");
-        json symbol_array = json::array();
-        std::string hash_material;
-        for (const auto& symbol : symbols) {
-            symbol_array.push_back(symbol);
-            hash_material += symbol + "\n";
-        }
-        json artifact{
-            {"schema_version", "1.0.0"}, {"artifact_type", "cfss_crypto_universe_v1"},
-            {"status", "VERIFIED"}, {"provider_id", "coinpaprika"},
-            {"source_endpoint", "https://api.coinpaprika.com/v1/coins"},
-            {"attribution", "CoinPaprika"}, {"freshness_status", "LIVE"},
-            {"fetched_at_ms", retrieved_at}, {"retrieved_at_ms", retrieved_at},
-            {"symbol_count", symbols.size()}, {"symbols_sha256", cfss::sha256_hex(hash_material)},
-            {"symbols", symbol_array}
-        };
-        return {std::move(symbols), std::move(artifact)};
-    } catch (const std::exception&) {
-        if (!cached || !cached->is_object() ||
-            cached->value("artifact_type", std::string{}) != "cfss_crypto_universe_v1" ||
-            cached->value("status", std::string{}) != "VERIFIED" ||
-            cached->value("provider_id", std::string{}) != "coinpaprika" ||
-            cached->value("source_endpoint", std::string{}) != "https://api.coinpaprika.com/v1/coins" ||
-            cached->value("attribution", std::string{}) != "CoinPaprika" ||
-            !cached->contains("symbols") || !cached->at("symbols").is_array())
-            throw std::runtime_error("crypto_universe_live_reference_failed_and_no_valid_cache");
-        const auto fetched_at = cached->value("fetched_at_ms", std::int64_t{0});
-        if (fetched_at <= 0 || retrieved_at < fetched_at ||
-            retrieved_at - fetched_at > 7LL * 86'400'000LL)
-            throw std::runtime_error("crypto_universe_cache_stale");
-        std::set<std::string> symbols;
-        for (const auto& value : cached->at("symbols")) {
-            if (!value.is_string())
-                throw std::runtime_error("crypto_universe_cache_symbol_type_invalid");
-            const auto symbol = uppercase_symbol(value.get<std::string>());
-            if (!valid_crypto_symbol(symbol))
-                throw std::runtime_error("crypto_universe_cache_symbol_format_invalid");
-            symbols.insert(symbol);
-        }
-        if (symbols.size() < 500U || !symbols.contains("BTC") ||
-            cached->value("symbol_count", std::size_t{0}) != symbols.size())
-            throw std::runtime_error("crypto_universe_cache_coverage_insufficient");
-        std::string hash_material;
-        for (const auto& symbol : symbols) hash_material += symbol + "\n";
-        if (cached->value("symbols_sha256", std::string{}) != cfss::sha256_hex(hash_material))
-            throw std::runtime_error("crypto_universe_cache_hash_mismatch");
-        auto artifact = *cached;
-        artifact["freshness_status"] = "CACHED";
-        artifact["retrieved_at_ms"] = retrieved_at;
-        return {std::move(symbols), std::move(artifact)};
+    if (required_symbols.size() != 9U || !required_symbols.contains("BTC"))
+        throw std::invalid_argument("owner_universe_manifest_must_contain_exactly_nine_assets_including_btc");
+    if (manifest_sha256.size() != 64U ||
+        !std::all_of(manifest_sha256.begin(), manifest_sha256.end(),
+                     [](unsigned char ch) { return std::isxdigit(ch) != 0; }))
+        throw std::invalid_argument("owner_universe_manifest_sha256_invalid");
+    if (canonical_id_namespace != "cfss:asset" || !canonical_assets.is_array() ||
+        canonical_assets.size() != 9U || !selection_freeze.is_object() ||
+        selection_freeze.value("status", std::string{}) != "NOT_VERIFIED")
+        throw std::invalid_argument("owner_universe_canonical_metadata_invalid");
+
+    json symbol_array = json::array();
+    std::string hash_material;
+    for (const auto& raw_symbol : required_symbols) {
+        const auto symbol = uppercase_symbol(raw_symbol);
+        if (!valid_crypto_symbol(symbol) || is_known_non_crypto_underlying(symbol))
+            throw std::invalid_argument("owner_universe_manifest_symbol_invalid:" + symbol);
+        symbol_array.push_back(symbol);
+        hash_material += symbol + "\n";
     }
+
+    json artifact{
+        {"schema_version", "1.0.0"},
+        {"artifact_type", "cfss_crypto_universe_v1"},
+        {"status", "OWNER_MANIFEST_VERIFIED"},
+        {"provider_id", "owner_manifest"},
+        {"source_endpoint", "config/universe.json"},
+        {"attribution", "Owner-configured V21.1 production universe"},
+        {"freshness_status", "OWNER_CONFIG"},
+        {"manifest_loaded_at_ms", retrieved_at},
+        {"manifest_path", "config/universe.json"},
+        {"manifest_sha256", manifest_sha256},
+        {"selection_freeze_status", "NOT_VERIFIED"},
+        {"canonical_id_namespace", canonical_id_namespace},
+        {"assets", canonical_assets},
+        {"selection_freeze", selection_freeze},
+        {"symbol_count", required_symbols.size()},
+        {"symbols_sha256", cfss::sha256_hex(hash_material)},
+        {"symbols", symbol_array}
+    };
+    return {required_symbols, std::move(artifact)};
 }
 
 inline bool is_verified_crypto_underlying(const std::string& raw_symbol,
@@ -284,6 +266,271 @@ inline std::optional<double> number(const json& value) {
     }
     return std::nullopt;
 }
+inline std::optional<std::int64_t> parse_iso_utc_ms(const std::string& value) {
+    if (value.size() < 19U) return std::nullopt;
+    std::tm parsed{};
+    std::istringstream input(value.substr(0U, 19U));
+    input >> std::get_time(&parsed, "%Y-%m-%dT%H:%M:%S");
+    if (input.fail()) return std::nullopt;
+    const auto seconds = timegm(&parsed);
+    if (seconds < 0) return std::nullopt;
+    return static_cast<std::int64_t>(seconds) * 1000LL;
+}
+
+inline json fetch_market_reference(const json& canonical_assets) {
+    const auto retrieved_at = now_ms();
+    json coinpaprika_rows = json::array();
+    json okx_rows = json::array();
+    json coinpaprika_provider{
+        {"provider_id", "coinpaprika"},
+        {"source_class", "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR"},
+        {"endpoint", "https://api.coinpaprika.com/v1/tickers"},
+        {"access_tier", "FREE_PERSONAL_NONCOMMERCIAL"},
+        {"authentication_required", false},
+        {"calls_per_run", 1},
+        {"monthly_call_limit", 20000},
+        {"max_update_interval_seconds", 600},
+        {"terms_eligibility", "NOT_VERIFIED"},
+        {"iran_eligibility", "NOT_VERIFIED"},
+        {"attribution_status", "NOT_VERIFIED"},
+        {"raw_data_redistribution", "NOT_ALLOWED"},
+        {"retrieved_at_ms", retrieved_at},
+        {"http_status", nullptr},
+        {"transport_status", "NOT_TESTED"},
+        {"status", "UNAVAILABLE"}
+    };
+    json okx_provider{
+        {"provider_id", "okx_index"},
+        {"source_class", "EXCHANGE_PUBLISHED_COMPOSITE_INDEX"},
+        {"endpoint", "https://www.okx.com/api/v5/market/index-tickers?quoteCcy=USDT"},
+        {"authentication_required", false},
+        {"retrieved_at_ms", retrieved_at},
+        {"http_status", nullptr},
+        {"transport_status", "NOT_TESTED"},
+        {"status", "UNAVAILABLE"}
+    };
+
+    for (const auto& asset : canonical_assets) {
+        coinpaprika_rows.push_back({
+            {"canonical_id", asset.value("canonical_id", std::string{})},
+            {"symbol", asset.value("symbol", std::string{})},
+            {"provider_id", "coinpaprika"},
+            {"provider_asset_id", nullptr}, {"source_timestamp", nullptr},
+            {"source_timestamp_ms", nullptr}, {"retrieved_at_ms", retrieved_at},
+            {"source_age_ms", nullptr}, {"price_usd", nullptr},
+            {"spot_volume_24h_usd", nullptr}, {"market_cap_usd", nullptr},
+            {"freshness_status", "UNAVAILABLE"}, {"data_quality", "UNAVAILABLE"},
+            {"mapping_status", "NOT_TESTED"}
+        });
+    }
+    coinpaprika_provider["asset_count"] = canonical_assets.size();
+    coinpaprika_provider["valid_asset_count"] = 0;
+    coinpaprika_provider["fresh_asset_count"] = 0;
+    try {
+        const auto response = get("https://api.coinpaprika.com/v1/tickers");
+        coinpaprika_provider["http_status"] = response.status;
+        coinpaprika_provider["transport_status"] =
+            response.transport == CURLE_OK ? "OK" : curl_easy_strerror(response.transport);
+        if (response.transport == CURLE_OK && response.status == 200L) {
+            const auto parsed = json::parse(response.body);
+            if (parsed.is_array()) {
+                std::size_t valid_count = 0U;
+                std::size_t fresh_count = 0U;
+                std::size_t asset_index = 0U;
+                for (const auto& asset : canonical_assets) {
+                    const auto base = asset.value("base_symbol", std::string{});
+                    const auto name = asset.value("canonical_name", std::string{});
+                    std::vector<json> matches;
+                    for (const auto& row : parsed) {
+                        if (row.is_object() &&
+                            row.value("symbol", std::string{}) == base &&
+                            row.value("name", std::string{}) == name)
+                            matches.push_back(row);
+                    }
+                    json record{
+                        {"canonical_id", asset.value("canonical_id", std::string{})},
+                        {"symbol", asset.value("symbol", std::string{})},
+                        {"provider_id", "coinpaprika"},
+                        {"provider_asset_id", nullptr},
+                        {"source_timestamp", nullptr},
+                        {"source_timestamp_ms", nullptr},
+                        {"retrieved_at_ms", retrieved_at},
+                        {"source_age_ms", nullptr},
+                        {"price_usd", nullptr},
+                        {"spot_volume_24h_usd", nullptr},
+                        {"market_cap_usd", nullptr},
+                        {"freshness_status", "UNAVAILABLE"},
+                        {"data_quality", "UNAVAILABLE"},
+                        {"mapping_status", matches.empty() ? "NOT_FOUND" : (matches.size() == 1U ? "MATCHED" : "AMBIGUOUS")}
+                    };
+                    if (matches.size() == 1U) {
+                        const auto& row = matches.front();
+                        const auto source_timestamp = row.value("last_updated", std::string{});
+                        const auto source_ms = parse_iso_utc_ms(source_timestamp);
+                        const auto usd = row.value("quotes", json::object()).value("USD", json::object());
+                        const auto price = number(usd.value("price", json{}));
+                        const auto volume = number(usd.value("volume_24h", json{}));
+                        const auto market_cap = number(usd.value("market_cap", json{}));
+                        record["provider_asset_id"] = row.value("id", std::string{});
+                        record["source_timestamp"] = source_timestamp;
+                        if (source_ms) {
+                            const auto age = retrieved_at - *source_ms;
+                            record["source_timestamp_ms"] = *source_ms;
+                            record["source_age_ms"] = age;
+                            record["freshness_status"] =
+                                (age >= 0 && age <= 600000LL) ? "LIVE" : "STALE";
+                        } else {
+                            record["freshness_status"] = "INVALID_TIMESTAMP";
+                        }
+                        if (price && *price > 0.0 && volume && *volume >= 0.0 &&
+                            market_cap && *market_cap >= 0.0 && source_ms) {
+                            record["price_usd"] = *price;
+                            record["spot_volume_24h_usd"] = *volume;
+                            record["market_cap_usd"] = *market_cap;
+                            record["data_quality"] = "REAL";
+                            ++valid_count;
+                            if (record["freshness_status"] == "LIVE") ++fresh_count;
+                        }
+                    }
+                    coinpaprika_rows[asset_index++] = std::move(record);
+                }
+                coinpaprika_provider["asset_count"] = coinpaprika_rows.size();
+                coinpaprika_provider["valid_asset_count"] = valid_count;
+                coinpaprika_provider["fresh_asset_count"] = fresh_count;
+                coinpaprika_provider["status"] =
+                    (valid_count == canonical_assets.size() && fresh_count == canonical_assets.size())
+                        ? "LIVE" : "DEGRADED";
+            }
+        }
+    } catch (const std::exception&) {
+        coinpaprika_provider["error_code"] = "COINPAPRIKA_FETCH_FAILED";
+    }
+
+    for (const auto& asset : canonical_assets) {
+        const auto base = asset.value("base_symbol", std::string{});
+        okx_rows.push_back({
+            {"canonical_id", asset.value("canonical_id", std::string{})},
+            {"symbol", asset.value("symbol", std::string{})},
+            {"provider_id", "okx_index"}, {"provider_asset_id", base + "-USDT"},
+            {"source_timestamp_ms", nullptr}, {"retrieved_at_ms", retrieved_at},
+            {"source_age_ms", nullptr}, {"price_usd", nullptr},
+            {"freshness_status", "UNAVAILABLE"}, {"data_quality", "UNAVAILABLE"}
+        });
+    }
+    okx_provider["asset_count"] = canonical_assets.size();
+    okx_provider["valid_asset_count"] = 0;
+    okx_provider["fresh_asset_count"] = 0;
+    try {
+        const auto response = request("/api/v5/market/index-tickers?quoteCcy=USDT");
+        okx_provider["http_status"] = 200;
+        okx_provider["transport_status"] = "OK";
+        std::map<std::string, json> by_inst;
+        if (response.contains("data") && response.at("data").is_array()) {
+            for (const auto& row : response.at("data")) {
+                if (row.is_object()) by_inst[row.value("instId", std::string{})] = row;
+            }
+        }
+        std::size_t valid_count = 0U;
+        std::size_t fresh_count = 0U;
+        std::size_t asset_index = 0U;
+        for (const auto& asset : canonical_assets) {
+            const auto base = asset.value("base_symbol", std::string{});
+            const auto inst_id = base + "-USDT";
+            json record{
+                {"canonical_id", asset.value("canonical_id", std::string{})},
+                {"symbol", asset.value("symbol", std::string{})},
+                {"provider_id", "okx_index"},
+                {"provider_asset_id", inst_id},
+                {"source_timestamp_ms", nullptr},
+                {"retrieved_at_ms", retrieved_at},
+                {"source_age_ms", nullptr},
+                {"price_usd", nullptr},
+                {"freshness_status", "UNAVAILABLE"},
+                {"data_quality", "UNAVAILABLE"}
+            };
+            const auto it = by_inst.find(inst_id);
+            if (it != by_inst.end()) {
+                const auto price = number(it->second.value("idxPx", json{}));
+                const auto ts_text = it->second.value("ts", std::string{});
+                std::int64_t source_ms = 0;
+                try { source_ms = std::stoll(ts_text); } catch (...) { source_ms = 0; }
+                if (source_ms > 0) {
+                    const auto age = retrieved_at - source_ms;
+                    record["source_timestamp_ms"] = source_ms;
+                    record["source_age_ms"] = age;
+                    record["freshness_status"] =
+                        (age >= 0 && age <= 60000LL) ? "LIVE" : "STALE";
+                } else {
+                    record["freshness_status"] = "INVALID_TIMESTAMP";
+                }
+                if (price && *price > 0.0 && source_ms > 0) {
+                    record["price_usd"] = *price;
+                    record["data_quality"] = "REAL";
+                    ++valid_count;
+                    if (record["freshness_status"] == "LIVE") ++fresh_count;
+                }
+            }
+            okx_rows[asset_index++] = std::move(record);
+        }
+        okx_provider["asset_count"] = okx_rows.size();
+        okx_provider["valid_asset_count"] = valid_count;
+        okx_provider["fresh_asset_count"] = fresh_count;
+        okx_provider["status"] =
+            (valid_count == canonical_assets.size() && fresh_count == canonical_assets.size())
+                ? "LIVE" : "DEGRADED";
+    } catch (const std::exception&) {
+        okx_provider["error_code"] = "OKX_INDEX_FETCH_FAILED";
+    }
+
+    std::map<std::string, json> coinpaprika_by_id;
+    std::map<std::string, json> okx_by_id;
+    for (const auto& row : coinpaprika_rows) coinpaprika_by_id[row.value("canonical_id", std::string{})] = row;
+    for (const auto& row : okx_rows) okx_by_id[row.value("canonical_id", std::string{})] = row;
+    json comparisons = json::array();
+    for (const auto& asset : canonical_assets) {
+        const auto id = asset.value("canonical_id", std::string{});
+        const auto cp = coinpaprika_by_id.find(id);
+        const auto ok = okx_by_id.find(id);
+        json comparison{
+            {"canonical_id", id},
+            {"symbol", asset.value("symbol", std::string{})},
+            {"coinpaprika_price_usd", nullptr},
+            {"okx_index_price_usd", nullptr},
+            {"price_deviation_pct", nullptr},
+            {"deviation_status", "NOT_CALIBRATED"}
+        };
+        if (cp != coinpaprika_by_id.end() && ok != okx_by_id.end()) {
+            const auto cp_price = number(cp->second.value("price_usd", json{}));
+            const auto ok_price = number(ok->second.value("price_usd", json{}));
+            if (cp_price && ok_price && *ok_price > 0.0) {
+                comparison["coinpaprika_price_usd"] = *cp_price;
+                comparison["okx_index_price_usd"] = *ok_price;
+                comparison["price_deviation_pct"] = std::abs(*cp_price - *ok_price) / *ok_price * 100.0;
+            }
+        }
+        comparisons.push_back(std::move(comparison));
+    }
+
+    const bool technical_pass =
+        coinpaprika_provider.value("status", std::string{}) == "LIVE" &&
+        okx_provider.value("status", std::string{}) == "LIVE";
+    return {
+        {"schema_version", "1.0.0"},
+        {"artifact_type", "cfss_market_reference_v1"},
+        {"generated_at_ms", retrieved_at},
+        {"overlapping_fields", json::array({"price_usd"})},
+        {"technical_status", technical_pass ? "PASS" : "INCOMPLETE"},
+        {"provider_federation_status", "INCOMPLETE"},
+        {"eligibility_status", "NOT_VERIFIED"},
+        {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
+        {"price_deviation_calibration_status", "NOT_CALIBRATED"},
+        {"providers", json::array({coinpaprika_provider, okx_provider})},
+        {"coinpaprika", {{"assets", coinpaprika_rows}}},
+        {"okx_index", {{"assets", okx_rows}}},
+        {"cross_source_comparisons", comparisons}
+    };
+}
+
 inline std::int64_t timestamp(const json& value) {
     if (value.is_number_integer()) return value.get<std::int64_t>();
     if (value.is_string()) {
@@ -331,12 +578,46 @@ inline bool valid_linear_usdt_contract(const json& item, const std::string& base
            positive("ctVal") && positive("ctMult") && positive("tickSz") &&
            positive("lotSz") && positive("minSz") && timestamp(item.value("listTime", json{})) > 0;
 }
+inline std::vector<Instrument> select_production_nine_assets(
+    const std::vector<Instrument>& all_valid_crypto,
+    const std::set<std::string>& required_symbols) {
+    if (required_symbols.size() != 9U || !required_symbols.contains("BTC"))
+        throw std::invalid_argument("production_universe_must_contain_exactly_nine_assets_including_btc");
+
+    std::map<std::string, Instrument> by_base;
+    for (const auto& item : all_valid_crypto) {
+        if (!by_base.emplace(item.base, item).second)
+            throw std::runtime_error("duplicate_provider_instrument_for_canonical_asset:" + item.base);
+    }
+
+    std::vector<Instrument> selected;
+    selected.reserve(9U);
+    const auto append = [&](const std::string& base) {
+        const auto found = by_base.find(base);
+        if (found == by_base.end())
+            throw std::runtime_error("production_asset_instrument_unavailable:" + base);
+        // Universe membership is fixed by the owner-approved manifest.
+        // Liquidity is a downstream eligibility gate; it must not silently shrink C10 coverage.
+        selected.push_back(found->second);
+    };
+
+    append("BTC");
+    for (const auto& base : required_symbols) {
+        if (base != "BTC") append(base);
+    }
+    if (selected.size() != 9U)
+        throw std::runtime_error("production_universe_selection_not_exactly_nine");
+    return selected;
+}
+
 inline std::vector<Instrument> select_instruments(
     int target_count, std::vector<Instrument> eligible,
     const std::vector<Instrument>& all_valid_crypto,
     const std::set<std::string>& required_symbols = {}) {
     if (target_count < 1 || target_count > 100)
         throw std::invalid_argument("target_count_invalid");
+    if (required_symbols.size() == 9U)
+        return select_production_nine_assets(all_valid_crypto, required_symbols);
     std::sort(eligible.begin(), eligible.end(), [](const Instrument& a, const Instrument& b) {
         const bool a_btc = a.base == "BTC";
         const bool b_btc = b.base == "BTC";
@@ -836,8 +1117,7 @@ inline json probe_provider_health() {
         {"binance", "https://fapi.binance.com/fapi/v1/ping", 3, "NOT_IMPLEMENTED"},
         {"kucoin", "https://api-futures.kucoin.com/api/v1/timestamp", 4, "IMPLEMENTED_SECONDARY_PARTIAL"},
         {"mexc", "https://contract.mexc.com/api/v1/contract/detail", 5, "NOT_IMPLEMENTED"},
-        {"bitget", "https://api.bitget.com/api/v2/mix/market/ticker?productType=USDT-FUTURES&symbol=BTCUSDT", 6, "NOT_IMPLEMENTED"},
-        {"coingecko", "https://api.coingecko.com/api/v3/ping", 7, "REFERENCE_ONLY"}
+        {"bitget", "https://api.bitget.com/api/v2/mix/market/ticker?productType=USDT-FUTURES&symbol=BTCUSDT", 6, "NOT_IMPLEMENTED"}
     };
     json providers = json::array();
     for (const auto& probe : probes) {
@@ -1050,6 +1330,11 @@ inline json collect(int symbol_count, int years,
                        const std::optional<json>& cached_crypto_universe = std::nullopt,
                        const std::optional<json>& cached_market_data = std::nullopt,
                        const std::set<std::string>& required_symbols = {},
+                       const std::string& universe_manifest_sha256 = {},
+                       const std::string& canonical_id_namespace = {},
+                       const json& canonical_assets = json::array(),
+                       const json& selection_freeze = json::object(),
+                       const json& market_reference = json::object(),
                        const std::optional<std::filesystem::path>& market_cache_path = std::nullopt) {
     if (symbol_count < 1 || symbol_count > 100 || years < 1 || years > 2)
         throw std::invalid_argument("symbols_must_be_1_to_100_and_years_1_to_2");
@@ -1057,7 +1342,8 @@ inline json collect(int symbol_count, int years,
     const auto end_ms = (acquired_ms / 3'600'000LL) * 3'600'000LL;
     const auto start_ms = end_ms - static_cast<std::int64_t>(years * 365.25 * 24.0 * 3'600'000.0);
     const auto acquired_text = utc_iso(acquired_ms);
-    const auto crypto_universe = load_crypto_universe(cached_crypto_universe);
+    (void)cached_crypto_universe; // Legacy CoinPaprika cache is deliberately not used by V21.1 production.
+    const auto crypto_universe = load_crypto_universe(required_symbols, universe_manifest_sha256, canonical_id_namespace, canonical_assets, selection_freeze);
     std::size_t eligible_count = 0U, declared_count = 0U, excluded_non_crypto_count = 0U;
     const auto selected = discover(symbol_count, crypto_universe.symbols, required_symbols,
                                     &eligible_count, &declared_count, &excluded_non_crypto_count);
@@ -1370,19 +1656,22 @@ inline json collect(int symbol_count, int years,
                       {"fallback_used", fallback_used_any},
                       {"fallback_provider_ids", json(std::vector<std::string>(fallback_provider_ids.begin(), fallback_provider_ids.end()))}}},
         {"provider_health", provider_health}, {"fear_greed", fear_greed},
+        {"market_reference", market_reference},
         {"crypto_universe", crypto_universe.artifact},
         {"universe", {{"declared_usdt_swap_count", declared_count},
-                      {"crypto_universe_status", "VERIFIED"},
-                      {"crypto_universe_source", "coinpaprika"},
+                      {"crypto_universe_status", "OWNER_MANIFEST_VERIFIED"},
+                      {"crypto_universe_source", "owner_manifest"},
                       {"crypto_universe_symbol_count", crypto_universe.symbols.size()},
                       {"crypto_universe_symbols_sha256", crypto_universe.artifact.at("symbols_sha256")},
+                      {"crypto_universe_manifest_sha256", crypto_universe.artifact.at("manifest_sha256")},
+                      {"crypto_universe_selection_freeze_status", "NOT_VERIFIED"},
                       {"excluded_non_crypto_count", excluded_non_crypto_count},
                       {"eligible_count", eligible_count},
                       {"selected_count", selected.size()}, {"target_count", symbol_count},
                       {"liquidity_threshold_usd", 10000000.0},
                       {"selection_method", discovery_fallback_used
-                          ? "kucoin_fallback_top_turnover_usd_desc_with_btc_first"
-                          : "top_turnover_usd_desc_with_btc_first"},
+                          ? "owner_manifest_exact_nine_assets_with_kucoin_fallback"
+                          : "owner_manifest_exact_nine_assets_with_okx_primary"},
                       {"selection_timestamp_utc", acquired_text},
                       {"selected_instrument_ids", selected_ids}}},
         {"instruments", instruments}

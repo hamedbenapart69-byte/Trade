@@ -15,6 +15,7 @@
     "universe",
     "provider_health",
     "fear_greed",
+    "market_reference",
     "scan_id"
   ],
   "properties": {
@@ -575,7 +576,13 @@
         "liquidity_threshold_usd",
         "selection_method",
         "selection_timestamp_utc",
-        "selected_instrument_ids"
+        "selected_instrument_ids",
+        "crypto_universe_status",
+        "crypto_universe_source",
+        "crypto_universe_symbol_count",
+        "crypto_universe_manifest_sha256",
+        "crypto_universe_selection_freeze_status",
+        "crypto_universe_symbols_sha256"
       ],
       "properties": {
         "declared_usdt_swap_count": {
@@ -587,14 +594,20 @@
           "minimum": 0
         },
         "crypto_universe_status": {
-          "const": "VERIFIED"
+          "const": "OWNER_MANIFEST_VERIFIED"
         },
         "crypto_universe_source": {
-          "const": "coinpaprika"
+          "const": "owner_manifest"
         },
         "crypto_universe_symbol_count": {
-          "type": "integer",
-          "minimum": 500
+          "const": 9
+        },
+        "crypto_universe_selection_freeze_status": {
+          "const": "NOT_VERIFIED"
+        },
+        "crypto_universe_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         },
         "crypto_universe_symbols_sha256": {
           "type": "string",
@@ -647,8 +660,13 @@
         "source_endpoint",
         "attribution",
         "freshness_status",
-        "fetched_at_ms",
-        "retrieved_at_ms",
+        "manifest_loaded_at_ms",
+        "manifest_path",
+        "manifest_sha256",
+        "selection_freeze_status",
+        "canonical_id_namespace",
+        "assets",
+        "selection_freeze",
         "symbol_count",
         "symbols_sha256",
         "symbols"
@@ -661,34 +679,116 @@
           "const": "cfss_crypto_universe_v1"
         },
         "status": {
-          "const": "VERIFIED"
+          "const": "OWNER_MANIFEST_VERIFIED"
         },
         "provider_id": {
-          "const": "coinpaprika"
+          "const": "owner_manifest"
         },
         "source_endpoint": {
-          "const": "https://api.coinpaprika.com/v1/coins"
+          "const": "config/universe.json"
         },
         "attribution": {
-          "const": "CoinPaprika"
+          "const": "Owner-configured V21.1 production universe"
         },
         "freshness_status": {
-          "enum": [
-            "LIVE",
-            "CACHED"
-          ]
+          "const": "OWNER_CONFIG"
         },
-        "fetched_at_ms": {
+        "manifest_loaded_at_ms": {
           "type": "integer",
           "minimum": 1
         },
-        "retrieved_at_ms": {
-          "type": "integer",
-          "minimum": 1
+        "manifest_path": {
+          "const": "config/universe.json"
+        },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "selection_freeze_status": {
+          "const": "NOT_VERIFIED"
+        },
+        "canonical_id_namespace": {
+          "const": "cfss:asset"
+        },
+        "assets": {
+          "type": "array",
+          "minItems": 9,
+          "maxItems": 9,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "canonical_id",
+              "canonical_name",
+              "base_symbol",
+              "symbol",
+              "quote_symbol"
+            ],
+            "properties": {
+              "canonical_id": {
+                "type": "string",
+                "pattern": "^cfss:asset:[A-Z0-9]+$"
+              },
+              "canonical_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "base_symbol": {
+                "type": "string",
+                "pattern": "^[A-Z0-9]{1,20}$"
+              },
+              "symbol": {
+                "type": "string",
+                "pattern": "^[A-Z0-9]{1,20}USDT$"
+              },
+              "quote_symbol": {
+                "const": "USDT"
+              }
+            }
+          }
+        },
+        "selection_freeze": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "selection_timestamp_utc",
+            "selection_rules_version",
+            "source_snapshot_hashes",
+            "exclusions",
+            "owner_approval_reference"
+          ],
+          "properties": {
+            "status": {
+              "const": "NOT_VERIFIED"
+            },
+            "selection_timestamp_utc": {
+              "type": "null"
+            },
+            "selection_rules_version": {
+              "type": "null"
+            },
+            "source_snapshot_hashes": {
+              "type": "array",
+              "maxItems": 0,
+              "items": {
+                "type": "string"
+              }
+            },
+            "exclusions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "owner_approval_reference": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
         },
         "symbol_count": {
-          "type": "integer",
-          "minimum": 500
+          "const": 9
         },
         "symbols_sha256": {
           "type": "string",
@@ -696,7 +796,8 @@
         },
         "symbols": {
           "type": "array",
-          "minItems": 500,
+          "minItems": 9,
+          "maxItems": 9,
           "uniqueItems": true,
           "items": {
             "type": "string",
@@ -936,6 +1037,406 @@
     "scan_id": {
       "type": "string",
       "pattern": "^scan-[0-9a-f]{64}$"
+    },
+    "market_reference": {
+      "$ref": "#/$defs/marketReference"
+    }
+  },
+  "$defs": {
+    "marketReference": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "CFSS V21.1 Market Reference Federation",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "artifact_type",
+        "generated_at_ms",
+        "overlapping_fields",
+        "technical_status",
+        "provider_federation_status",
+        "eligibility_status",
+        "underlying_constituent_overlap_status",
+        "price_deviation_calibration_status",
+        "providers",
+        "coinpaprika",
+        "okx_index",
+        "cross_source_comparisons"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0.0"
+        },
+        "artifact_type": {
+          "const": "cfss_market_reference_v1"
+        },
+        "generated_at_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "overlapping_fields": {
+          "type": "array",
+          "contains": {
+            "const": "price_usd"
+          }
+        },
+        "technical_status": {
+          "enum": [
+            "PASS",
+            "INCOMPLETE"
+          ]
+        },
+        "provider_federation_status": {
+          "enum": [
+            "INCOMPLETE",
+            "PASS",
+            "DEGRADED",
+            "UNAVAILABLE"
+          ]
+        },
+        "eligibility_status": {
+          "enum": [
+            "NOT_VERIFIED",
+            "VERIFIED",
+            "FAILED"
+          ]
+        },
+        "underlying_constituent_overlap_status": {
+          "enum": [
+            "NOT_VERIFIED",
+            "VERIFIED",
+            "UNKNOWN"
+          ]
+        },
+        "price_deviation_calibration_status": {
+          "enum": [
+            "NOT_CALIBRATED",
+            "VERIFIED"
+          ]
+        },
+        "providers": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "provider_id",
+              "source_class",
+              "endpoint",
+              "authentication_required",
+              "retrieved_at_ms",
+              "http_status",
+              "transport_status",
+              "status"
+            ],
+            "properties": {
+              "provider_id": {
+                "enum": [
+                  "coinpaprika",
+                  "okx_index"
+                ]
+              },
+              "source_class": {
+                "type": "string",
+                "minLength": 1
+              },
+              "endpoint": {
+                "type": "string",
+                "minLength": 1
+              },
+              "authentication_required": {
+                "type": "boolean"
+              },
+              "retrieved_at_ms": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "http_status": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "transport_status": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "LIVE",
+                  "DEGRADED",
+                  "UNAVAILABLE"
+                ]
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "coinpaprika": {
+          "type": "object",
+          "required": [
+            "assets"
+          ],
+          "properties": {
+            "assets": {
+              "type": "array",
+              "minItems": 9,
+              "maxItems": 9,
+              "items": {
+                "$ref": "#/$defs/marketReference/$defs/coinpaprikaAsset"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "okx_index": {
+          "type": "object",
+          "required": [
+            "assets"
+          ],
+          "properties": {
+            "assets": {
+              "type": "array",
+              "minItems": 9,
+              "maxItems": 9,
+              "items": {
+                "$ref": "#/$defs/marketReference/$defs/indexAsset"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "cross_source_comparisons": {
+          "type": "array",
+          "minItems": 9,
+          "maxItems": 9,
+          "items": {
+            "$ref": "#/$defs/marketReference/$defs/comparison"
+          }
+        }
+      },
+      "$defs": {
+        "coinpaprikaAsset": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "canonical_id",
+            "symbol",
+            "provider_id",
+            "provider_asset_id",
+            "source_timestamp",
+            "source_timestamp_ms",
+            "retrieved_at_ms",
+            "source_age_ms",
+            "price_usd",
+            "spot_volume_24h_usd",
+            "market_cap_usd",
+            "freshness_status",
+            "data_quality",
+            "mapping_status"
+          ],
+          "properties": {
+            "canonical_id": {
+              "type": "string",
+              "pattern": "^cfss:asset:[A-Z0-9]+$"
+            },
+            "symbol": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]+USDT$"
+            },
+            "provider_id": {
+              "const": "coinpaprika"
+            },
+            "provider_asset_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source_timestamp": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source_timestamp_ms": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "retrieved_at_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source_age_ms": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "price_usd": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "spot_volume_24h_usd": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "market_cap_usd": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "freshness_status": {
+              "enum": [
+                "LIVE",
+                "STALE",
+                "INVALID_TIMESTAMP",
+                "UNAVAILABLE"
+              ]
+            },
+            "data_quality": {
+              "enum": [
+                "REAL",
+                "UNAVAILABLE"
+              ]
+            },
+            "mapping_status": {
+              "enum": [
+                "NOT_TESTED",
+                "MATCHED",
+                "NOT_FOUND",
+                "AMBIGUOUS"
+              ]
+            }
+          }
+        },
+        "indexAsset": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "canonical_id",
+            "symbol",
+            "provider_id",
+            "provider_asset_id",
+            "source_timestamp_ms",
+            "retrieved_at_ms",
+            "source_age_ms",
+            "price_usd",
+            "freshness_status",
+            "data_quality"
+          ],
+          "properties": {
+            "canonical_id": {
+              "type": "string",
+              "pattern": "^cfss:asset:[A-Z0-9]+$"
+            },
+            "symbol": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]+USDT$"
+            },
+            "provider_id": {
+              "const": "okx_index"
+            },
+            "provider_asset_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source_timestamp_ms": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "retrieved_at_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source_age_ms": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "price_usd": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "freshness_status": {
+              "enum": [
+                "LIVE",
+                "STALE",
+                "INVALID_TIMESTAMP",
+                "UNAVAILABLE"
+              ]
+            },
+            "data_quality": {
+              "enum": [
+                "REAL",
+                "UNAVAILABLE"
+              ]
+            }
+          }
+        },
+        "comparison": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "canonical_id",
+            "symbol",
+            "coinpaprika_price_usd",
+            "okx_index_price_usd",
+            "price_deviation_pct",
+            "deviation_status"
+          ],
+          "properties": {
+            "canonical_id": {
+              "type": "string",
+              "pattern": "^cfss:asset:[A-Z0-9]+$"
+            },
+            "symbol": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]+USDT$"
+            },
+            "coinpaprika_price_usd": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "okx_index_price_usd": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "price_deviation_pct": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "deviation_status": {
+              "const": "NOT_CALIBRATED"
+            }
+          }
+        }
+      }
     }
   }
 }

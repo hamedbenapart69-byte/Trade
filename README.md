@@ -1,6 +1,6 @@
 # Crypto Futures Signal System (CFSS)
 
-**SOLE CONTROLLING AUTHORITY:** owner-accepted MASTER SOURCE V21.0 + V21.0 EXECUTION PROTOCOL ADDENDUM. V19.0, V18.2 and all earlier sources are superseded historical archives.  
+**SOLE CONTROLLING AUTHORITY:** MASTER SOURCE V21.0 + V21 EXECUTION PROTOCOL ADDENDUM + V21.1 (Nine-Asset Data Federation Addendum). V19.0, V18.2 and earlier sources are historical archives only.  
 **Production implementation:** C++ (current verified build: C++20)  
 **User delivery:** Telegram only  
 **Trading boundary:** manual trading only; the system never connects to a user's exchange account or places orders.
@@ -33,8 +33,12 @@ The production path is designed for free-tier infrastructure and public APIs. It
 | Stage | Scope | Current evidence status |
 |---|---|---|
 | 0 | V21 architecture and source acceptance | **PASS** — owner accepted V21.0 and Architecture Design V1 on 2026-11-23; source register updated on the V21 branch |
-| 1 | V21 C++ L1/L2/L3 foundation and Telegram | **TECHNICAL ACCEPTANCE PASS — OWNER SIGN-OFF PENDING** — two qualifying main-branch runs passed the V21 Stage 1 gate on 2026-11-28; no strategy is approved or actionable |
-| 2+ | Independent research hypotheses, calibration, risk and OOS validation | **NOT STARTED / GATED** — no strategy engine is approved or calibrated |
+| 1 | C++ L1/L2/L3 vertical slice for the exact nine assets, fail-closed C10 reporting and Telegram outbound | **IN PROGRESS** — PR #188 has live exact-nine L1/L2 evidence and a branch L3 receipt; two qualifying main-branch runs remain pending |
+| 2 | V21.1 provider federation, field-level routing, freshness, fallback and recovery | **NOT STARTED / GATED** — mandatory before Stage 3; no provider equivalence is claimed |
+| 3 | Market-regime classification and independent short-squeeze safety | **NOT STARTED / GATED** — requires Stage 2 PASS |
+| 4+ | Independent research hypotheses, falsification, OOS validation, calibration and risk | **NOT STARTED / GATED** — no strategy engine is approved or calibrated |
+
+Stage 1 proves only the exact-nine C++ reporting and Telegram delivery path. Provider federation and objective universe-selection validation remain explicitly incomplete/not verified and are Stage 2 requirements; their status must never be presented as PASS before that stage succeeds.
 
 The previous V18.2 stage evidence remains historical evidence only. It does not establish acceptance under V21. LRT, NMT and VTM are rejected by V21 and must not be executed, renamed, or reused as production strategy engines.
 
@@ -50,7 +54,8 @@ PROXY, UNAVAILABLE, NOT_CALIBRATED and no-signal outputs must remain explicit. N
 ## Evidence and operational entry points
 
 - [V21 Stage 1 SLRP plan](docs/evidence/v21-stage1-slrp-plan.md)
-- [V21 Stage 1 live acceptance evidence — 2026-11-28](docs/evidence/v21-stage1-acceptance-20261128.md)
+- [V21 Stage 1 live acceptance evidence — 2026-11-28 (historical V21.0 slice only)](docs/evidence/v21-stage1-acceptance-20261128.md)
+- [V21.1 nine-asset Stage 1 audit — 2026-11-28](docs/evidence/v21.1-nine-asset-stage1-audit-20261128.md)
 - [Historical V18.2 Stage 1 SLRP evidence](docs/evidence/stage1-slrp-report.md)
 - [Stage 2 LFS SLRP evidence](docs/evidence/stage2-lfs-slrp-report.md)
 - [Stage 3 NSS SLRP evidence](docs/evidence/stage3-nss-slrp-report.md)
@@ -63,7 +68,7 @@ PROXY, UNAVAILABLE, NOT_CALIBRATED and no-signal outputs must remain explicit. N
 - [Stage roadmap and gates](docs/ROADMAP.md)
 - [GitHub Actions](https://github.com/hamedbenapart69-byte/Trade/actions)
 
-V21 production workflow (Stage 1 technical gate passed; owner sign-off pending):
+V21 production workflow (Stage 1 exact-nine vertical slice; two consecutive main-branch acceptance runs pending):
 - [C++ V21 Stage 1 live pipeline](.github/workflows/cpp-stage1-live.yml)
 
 Rejected strategy workflows and their legacy LFS/NSS/liquidity precursor and Telegram-report paths are retained for audit but permanently non-runnable under V21. The exact denylist is enforced by `.github/scripts/rejected_workflow_guard.py`.

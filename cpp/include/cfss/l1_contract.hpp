@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <stdexcept>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -57,23 +58,138 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
     if (!contract.contains("provider") || !contract.at("provider").is_object())
         throw std::invalid_argument("contract_provider_missing");
     std::unordered_set<std::string> verified_crypto_symbols;
-    if (contract.contains("crypto_universe")) {
+    if (!contract.contains("crypto_universe") || !contract.at("crypto_universe").is_object())
+        throw std::invalid_argument("crypto_universe_contract_missing");
+    {
         const auto& crypto_universe = contract.at("crypto_universe");
         if (!crypto_universe.is_object() ||
             crypto_universe.value("artifact_type", std::string{}) != "cfss_crypto_universe_v1" ||
-            crypto_universe.value("status", std::string{}) != "VERIFIED" ||
-            crypto_universe.value("provider_id", std::string{}) != "coinpaprika" ||
+            crypto_universe.value("status", std::string{}) != "OWNER_MANIFEST_VERIFIED" ||
+            crypto_universe.value("provider_id", std::string{}) != "owner_manifest" ||
+            crypto_universe.value("source_endpoint", std::string{}) != "config/universe.json" ||
+            crypto_universe.value("freshness_status", std::string{}) != "OWNER_CONFIG" ||
+            crypto_universe.value("manifest_path", std::string{}) != "config/universe.json" ||
+            crypto_universe.value("manifest_sha256", std::string{}).size() != 64U ||
+            crypto_universe.value("selection_freeze_status", std::string{}) != "NOT_VERIFIED" ||
+            !crypto_universe.contains("manifest_loaded_at_ms") ||
+            !crypto_universe.at("manifest_loaded_at_ms").is_number_integer() ||
             !crypto_universe.contains("symbols") || !crypto_universe.at("symbols").is_array() ||
-            crypto_universe.at("symbols").size() < 500U)
-            throw std::invalid_argument("crypto_universe_reference_invalid");
+            crypto_universe.at("symbols").size() != 9U ||
+            crypto_universe.value("canonical_id_namespace", std::string{}) != "cfss:asset" ||
+            !crypto_universe.contains("assets") || !crypto_universe.at("assets").is_array() ||
+            crypto_universe.at("assets").size() != 9U ||
+            !crypto_universe.contains("selection_freeze") || !crypto_universe.at("selection_freeze").is_object() ||
+            crypto_universe.at("selection_freeze").value("status", std::string{}) != "NOT_VERIFIED")
+            throw std::invalid_argument("owner_production_universe_manifest_invalid");
         for (const auto& symbol : crypto_universe.at("symbols")) {
             if (!symbol.is_string() || symbol.get<std::string>().empty() ||
                 !verified_crypto_symbols.insert(symbol.get<std::string>()).second)
                 throw std::invalid_argument("crypto_universe_symbol_invalid_or_duplicate");
         }
-        if (!verified_crypto_symbols.contains("BTC"))
-            throw std::invalid_argument("crypto_universe_btc_missing");
+        if (verified_crypto_symbols.size() != 9U || !verified_crypto_symbols.contains("BTC"))
+            throw std::invalid_argument("owner_production_universe_not_exact_nine_assets");
+        std::set<std::string> canonical_ids;
+        std::set<std::string> canonical_bases;
+        for (const auto& asset : crypto_universe.at("assets")) {
+            if (!asset.is_object()) throw std::invalid_argument("owner_manifest_asset_not_object");
+            const auto canonical_id = asset.value("canonical_id", std::string{});
+            const auto base = asset.value("base_symbol", std::string{});
+            const auto symbol = asset.value("symbol", std::string{});
+            const auto quote = asset.value("quote_symbol", std::string{});
+            if (canonical_id.rfind("cfss:asset:", 0U) != 0U ||
+                !canonical_ids.insert(canonical_id).second ||
+                !verified_crypto_symbols.contains(base) ||
+                !canonical_bases.insert(base).second ||
+                symbol != base + "USDT" || quote != "USDT" ||
+                asset.value("canonical_name", std::string{}).empty())
+                throw std::invalid_argument("owner_manifest_canonical_asset_mapping_invalid");
+        }
+        if (canonical_bases.size() != verified_crypto_symbols.size() ||
+            !std::all_of(verified_crypto_symbols.begin(), verified_crypto_symbols.end(),
+                         [&canonical_bases](const auto& base) { return canonical_bases.contains(base); }))
+            throw std::invalid_argument("owner_manifest_canonical_assets_do_not_match_symbol_set");
     }
+    if (!contract.contains("market_reference") || !contract.at("market_reference").is_object())
+        throw std::invalid_argument("market_reference_contract_missing");
+    const auto& market_reference = contract.at("market_reference");
+    if (market_reference.value("artifact_type", std::string{}) != "cfss_market_reference_v1" ||
+        market_reference.value("provider_federation_status", std::string{}) != "INCOMPLETE" ||
+        market_reference.value("eligibility_status", std::string{}) != "NOT_VERIFIED" ||
+        !market_reference.contains("providers") || !market_reference.at("providers").is_array() ||
+        market_reference.at("providers").size() != 2U ||
+        !market_reference.contains("coinpaprika") || !market_reference.at("coinpaprika").is_object() ||
+        !market_reference.contains("okx_index") || !market_reference.at("okx_index").is_object() ||
+        !market_reference.contains("cross_source_comparisons") ||
+        !market_reference.at("cross_source_comparisons").is_array() ||
+        market_reference.at("cross_source_comparisons").size() != 9U)
+        throw std::invalid_argument("market_reference_contract_invalid");
+
+    std::set<std::string> canonical_asset_ids;
+    for (const auto& asset : contract.at("crypto_universe").at("assets"))
+        canonical_asset_ids.insert(asset.value("canonical_id", std::string{}));
+    std::set<std::string> reference_provider_ids;
+    for (const auto& provider : market_reference.at("providers")) {
+        require_string(provider, "provider_id");
+        require_string(provider, "source_class");
+        require_string(provider, "endpoint");
+        require_string(provider, "transport_status");
+        require_string(provider, "status");
+        if (!provider.contains("authentication_required") ||
+            !provider.at("authentication_required").is_boolean() ||
+            !provider.contains("retrieved_at_ms") ||
+            !provider.at("retrieved_at_ms").is_number_integer())
+            throw std::invalid_argument("market_reference_provider_metadata_invalid");
+        reference_provider_ids.insert(provider.at("provider_id").get<std::string>());
+    }
+    if (reference_provider_ids != std::set<std::string>{"coinpaprika", "okx_index"})
+        throw std::invalid_argument("market_reference_provider_set_invalid");
+
+    const auto validate_reference_rows = [&canonical_asset_ids](const nlohmann::json& rows,
+                                                                  const std::string& provider_id,
+                                                                  bool include_volume) {
+        if (!rows.is_array() || rows.size() != 9U)
+            throw std::invalid_argument("market_reference_rows_not_exact_nine:" + provider_id);
+        std::set<std::string> seen;
+        for (const auto& row : rows) {
+            require_string(row, "canonical_id");
+            require_string(row, "symbol");
+            require_string(row, "provider_id");
+            require_string(row, "freshness_status");
+            require_string(row, "data_quality");
+            if (row.at("provider_id") != provider_id ||
+                !canonical_asset_ids.contains(row.at("canonical_id").get<std::string>()) ||
+                !seen.insert(row.at("canonical_id").get<std::string>()).second)
+                throw std::invalid_argument("market_reference_asset_mapping_invalid:" + provider_id);
+            if (!row.contains("retrieved_at_ms") || !row.at("retrieved_at_ms").is_number_integer())
+                throw std::invalid_argument("market_reference_retrieval_timestamp_missing:" + provider_id);
+            if (row.at("data_quality") == "REAL") {
+                (void)require_finite_number(row.at("price_usd"), "market_reference_price", true);
+                if (!row.contains("source_timestamp_ms") || !row.at("source_timestamp_ms").is_number_integer() ||
+                    !row.contains("source_age_ms") || !row.at("source_age_ms").is_number_integer())
+                    throw std::invalid_argument("market_reference_source_timestamp_missing:" + provider_id);
+                if (include_volume) {
+                    (void)require_finite_number(row.at("spot_volume_24h_usd"), "market_reference_spot_volume", false, true);
+                    (void)require_finite_number(row.at("market_cap_usd"), "market_reference_market_cap", false, true);
+                }
+            } else if (row.at("data_quality") != "UNAVAILABLE") {
+                throw std::invalid_argument("market_reference_data_quality_invalid:" + provider_id);
+            }
+        }
+    };
+    validate_reference_rows(market_reference.at("coinpaprika").value("assets", nlohmann::json::array()),
+                            "coinpaprika", true);
+    validate_reference_rows(market_reference.at("okx_index").value("assets", nlohmann::json::array()),
+                            "okx_index", false);
+    for (const auto& comparison : market_reference.at("cross_source_comparisons")) {
+        require_string(comparison, "canonical_id");
+        require_string(comparison, "symbol");
+        if (!canonical_asset_ids.contains(comparison.at("canonical_id").get<std::string>()) ||
+            comparison.value("deviation_status", std::string{}) != "NOT_CALIBRATED")
+            throw std::invalid_argument("market_reference_comparison_invalid");
+        validate_nullable_number(comparison.value("price_deviation_pct", nlohmann::json{}),
+                                 "market_reference_price_deviation");
+    }
+
     require_string(contract.at("provider"), "primary_provider_id");
     if (!contract.contains("instruments") || !contract.at("instruments").is_array() || contract.at("instruments").empty())
         throw std::invalid_argument("contract_instruments_missing");
@@ -209,13 +325,18 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             3LL * 60LL * 60LL * 1000LL);
         const bool full_data = funding_status == "AVAILABLE" && oi_status == "AVAILABLE" &&
                                funding_fresh && oi_fresh;
-        const bool admitted = candles_valid && latest_fresh && ohlcv_available && full_data;
+        const bool market_reference_federation_pass =
+            contract.at("market_reference").value("provider_federation_status", std::string{"INCOMPLETE"}) == "PASS";
+        const bool admitted = candles_valid && latest_fresh && ohlcv_available && full_data &&
+                              market_reference_federation_pass;
         const std::string reason_code = !candles_valid ? "OHLCV_EMPTY" :
             (!latest_fresh || !ohlcv_available ? "OHLCV_STALE_OR_UNAVAILABLE" :
              (funding_status != "AVAILABLE" ? "FUNDING_DATA_DEGRADED" :
               (!funding_fresh ? "FUNDING_STALE" :
                (oi_status != "AVAILABLE" ? "OPEN_INTEREST_DATA_DEGRADED" :
-                (!oi_fresh ? "OPEN_INTEREST_STALE" : "NO_STRATEGY_ADMITTED")))));
+                (!oi_fresh ? "OPEN_INTEREST_STALE" :
+                 (!market_reference_federation_pass ? "MARKET_REFERENCE_FEDERATION_INCOMPLETE" :
+                  "NO_STRATEGY_ADMITTED"))))));
         artifact["instruments"].push_back({
             {"instrument_id", instrument.at("instrument_id")}, {"symbol", instrument.at("unified_symbol")},
             {"provider_id", instrument.at("provider_id")},

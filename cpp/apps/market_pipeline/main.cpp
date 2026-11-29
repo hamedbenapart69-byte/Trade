@@ -88,7 +88,7 @@ json build_run_manifest(const json& contract, const json& artifact,
         {"run_timestamp_utc", contract.at("acquired_at_utc")},
         {"repository_commit", commit ? std::string{commit} : std::string{"UNKNOWN"}},
         {"branch", branch ? std::string{branch} : std::string{"UNKNOWN"}},
-        {"document_version", "V21.0"},
+        {"document_version", "V21.0+V21.1"},
         {"compiler_id", "GCC"}, {"compiler_version", __VERSION__},
         {"build_id", build_id ? std::string{build_id} : std::string{"UNAVAILABLE"}},
         {"configuration_version", "1.0.0"},
@@ -118,16 +118,12 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
                 const std::filesystem::path& l2_path,
                 const std::optional<std::filesystem::path>& crypto_universe_cache_path,
                 const std::optional<std::filesystem::path>& market_data_cache_path,
-                const std::optional<std::filesystem::path>& pending_symbols_path) {
+                const std::optional<std::filesystem::path>& universe_manifest_input_path) {
+    (void)crypto_universe_cache_path; // Legacy CoinPaprika cache is not a V21.1 production dependency.
     if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
         throw std::runtime_error("curl_global_init_failed");
     try {
-        std::optional<json> cached_crypto_universe;
-        if (crypto_universe_cache_path && std::filesystem::exists(*crypto_universe_cache_path)) {
-            std::ifstream cache_input(*crypto_universe_cache_path, std::ios::binary);
-            if (!cache_input) throw std::runtime_error("crypto_universe_cache_open_failed");
-            cached_crypto_universe = json::parse(cache_input);
-        }
+        // V21.1 production universe is loaded from the owner manifest, never from a third-party symbol cache.
         std::optional<json> cached_market_data;
         if (market_data_cache_path && std::filesystem::exists(*market_data_cache_path)) {
             try {
@@ -160,24 +156,78 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
                 cached_market_data.reset();
             }
         }
+        if (!universe_manifest_input_path || !std::filesystem::exists(*universe_manifest_input_path))
+            throw std::runtime_error("owner_universe_manifest_missing");
+        std::ifstream universe_input(*universe_manifest_input_path, std::ios::binary);
+        if (!universe_input) throw std::runtime_error("owner_universe_manifest_open_failed");
+        const std::string universe_manifest_input_raw{
+            std::istreambuf_iterator<char>(universe_input), std::istreambuf_iterator<char>()};
+        const auto universe_json = json::parse(universe_manifest_input_raw);
+        if (!universe_json.is_object() ||
+            !universe_json.contains("version") ||
+            universe_json.value("version", std::string{}) != "V21.1-PRODUCTION-9-V1" ||
+            !universe_json.contains("canonical_id_namespace") ||
+            universe_json.value("canonical_id_namespace", std::string{}) != "cfss:asset" ||
+            !universe_json.contains("symbols") || !universe_json.at("symbols").is_array() ||
+            universe_json.at("symbols").size() != 9U ||
+            universe_json.at("symbols").front() != "BTCUSDT" ||
+            !universe_json.contains("assets") || !universe_json.at("assets").is_array() ||
+            universe_json.at("assets").size() != 9U ||
+            !universe_json.contains("selection_freeze") || !universe_json.at("selection_freeze").is_object())
+            throw std::runtime_error("owner_universe_manifest_schema_invalid");
+
         std::set<std::string> required_symbols;
-        if (pending_symbols_path && std::filesystem::exists(*pending_symbols_path)) {
-            std::ifstream pending_input(*pending_symbols_path, std::ios::binary);
-            if (!pending_input) throw std::runtime_error("pending_symbols_open_failed");
-            const auto pending_json = json::parse(pending_input);
-            if (!pending_json.is_array()) throw std::runtime_error("pending_symbols_must_be_array");
-            for (const auto& value : pending_json) {
-                if (!value.is_string()) continue;
-                const auto unified = value.get<std::string>();
-                const auto slash = unified.find('/');
-                const auto base = cfss::okx::uppercase_symbol(
-                    slash == std::string::npos ? unified : unified.substr(0U, slash));
-                if (!base.empty()) required_symbols.insert(base);
-            }
+        std::set<std::string> manifest_symbols;
+        std::set<std::string> canonical_ids;
+        for (std::size_t index = 0; index < universe_json.at("symbols").size(); ++index) {
+            const auto& value = universe_json.at("symbols").at(index);
+            const auto& asset = universe_json.at("assets").at(index);
+            if (!value.is_string() || !asset.is_object())
+                throw std::runtime_error("owner_universe_manifest_asset_type_invalid");
+            const auto symbol = cfss::okx::uppercase_symbol(value.get<std::string>());
+            const auto canonical_symbol = cfss::okx::uppercase_symbol(asset.value("symbol", std::string{}));
+            const auto base = cfss::okx::uppercase_symbol(asset.value("base_symbol", std::string{}));
+            const auto canonical_id = asset.value("canonical_id", std::string{});
+            if (!manifest_symbols.insert(symbol).second)
+                throw std::runtime_error("owner_universe_manifest_duplicate_symbol:" + symbol);
+            if (symbol.size() <= 4U || !symbol.ends_with("USDT") || canonical_symbol != symbol)
+                throw std::runtime_error("owner_universe_manifest_symbol_invalid:" + symbol);
+            const auto derived_base = symbol.substr(0U, symbol.size() - 4U);
+            if (base != derived_base || asset.value("quote_symbol", std::string{}) != "USDT")
+                throw std::runtime_error("owner_universe_manifest_base_quote_mismatch:" + symbol);
+            if (!cfss::okx::valid_crypto_symbol(base) ||
+                cfss::okx::is_known_non_crypto_underlying(base))
+                throw std::runtime_error("owner_universe_manifest_base_invalid:" + base);
+            if (canonical_id.rfind("cfss:asset:", 0U) != 0U ||
+                !canonical_ids.insert(canonical_id).second)
+                throw std::runtime_error("owner_universe_manifest_canonical_id_invalid:" + canonical_id);
+            if (asset.value("canonical_name", std::string{}).empty())
+                throw std::runtime_error("owner_universe_manifest_canonical_name_missing:" + base);
+            if (!required_symbols.insert(base).second)
+                throw std::runtime_error("owner_universe_manifest_duplicate_base:" + base);
         }
-        const auto contract = cfss::okx::collect(symbols, years, cached_crypto_universe,
-                                                  cached_market_data, required_symbols,
-                                                  market_data_cache_path);
+        const auto& freeze = universe_json.at("selection_freeze");
+        if (freeze.value("status", std::string{}) != "NOT_VERIFIED" ||
+            !freeze.contains("selection_timestamp_utc") || !freeze.at("selection_timestamp_utc").is_null() ||
+            !freeze.contains("selection_rules_version") || !freeze.at("selection_rules_version").is_null() ||
+            !freeze.contains("source_snapshot_hashes") || !freeze.at("source_snapshot_hashes").is_array() ||
+            !freeze.at("source_snapshot_hashes").empty() ||
+            !freeze.contains("exclusions") || !freeze.at("exclusions").is_array() ||
+            freeze.value("owner_approval_reference", std::string{}).empty())
+            throw std::runtime_error("owner_universe_selection_freeze_metadata_invalid");
+        if (required_symbols.size() != 9U || !required_symbols.contains("BTC"))
+            throw std::runtime_error("owner_universe_manifest_not_exactly_nine_assets");
+        const std::string universe_manifest_sha256 = cfss::sha256_hex(universe_manifest_input_raw);
+
+        const auto market_reference = cfss::okx::fetch_market_reference(universe_json.at("assets"));
+        auto contract = cfss::okx::collect(symbols, years, std::nullopt,
+                                            cached_market_data, required_symbols,
+                                            universe_manifest_sha256,
+                                            universe_json.at("canonical_id_namespace").get<std::string>(),
+                                            universe_json.at("assets"),
+                                            universe_json.at("selection_freeze"),
+                                            market_reference,
+                                            market_data_cache_path);
         const std::string l1_raw = contract.dump(2) + "\n";
         cfss::write_file_atomic(l1_path, l1_raw, true);
 
@@ -189,7 +239,10 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
 
         const auto provider_path = evidence_dir / "provider-health.v1.json";
         const auto fear_path = evidence_dir / "fear-greed.v1.json";
-        const auto crypto_universe_path = evidence_dir / "crypto-universe.v1.json";
+        const auto universe_manifest_path = evidence_dir / "universe_manifest.json";
+        const auto release_manifest_path = evidence_dir / "release_manifest.json";
+        const auto market_reference_path = evidence_dir / "market_reference.v1.json";
+        const auto release_gate_config_path = std::filesystem::path{"config/signal_release_gate.json"};
         const auto signals_path = evidence_dir / "signals.json";
         const auto history_path = evidence_dir / "history.csv";
         const auto performance_path = evidence_dir / "performance.json";
@@ -199,10 +252,25 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
 
         const std::string provider_raw = contract.at("provider_health").dump(2) + "\n";
         const std::string fear_raw = contract.at("fear_greed").dump(2) + "\n";
-        const std::string crypto_universe_raw = contract.at("crypto_universe").dump(2) + "\n";
+        const std::string universe_manifest_artifact_raw = contract.at("crypto_universe").dump(2) + "\n";
+        const std::string market_reference_raw = contract.at("market_reference").dump(2) + "\n";
+        if (!std::filesystem::exists(release_gate_config_path))
+            throw std::runtime_error("release_gate_config_missing");
+        std::ifstream release_gate_input(release_gate_config_path, std::ios::binary);
+        if (!release_gate_input) throw std::runtime_error("release_gate_config_open_failed");
+        const std::string release_gate_raw{
+            std::istreambuf_iterator<char>(release_gate_input), std::istreambuf_iterator<char>()};
+        const auto release_gate_config = json::parse(release_gate_raw);
+        if (!release_gate_config.is_object() ||
+            !release_gate_config.contains("status") || !release_gate_config.at("status").is_string() ||
+            !release_gate_config.contains("signals_enabled") || !release_gate_config.at("signals_enabled").is_boolean())
+            throw std::runtime_error("release_gate_config_schema_invalid");
+        if (release_gate_config.at("signals_enabled").get<bool>())
+            throw std::runtime_error("signals_cannot_be_enabled_without_validated_strategy_and_owner_release");
         write_json(provider_path, contract.at("provider_health"));
         write_json(fear_path, contract.at("fear_greed"));
-        write_json(crypto_universe_path, contract.at("crypto_universe"));
+        write_json(universe_manifest_path, contract.at("crypto_universe"));
+        write_json(market_reference_path, contract.at("market_reference"));
 
         bool any_degraded = false;
         json signals = json::array();
@@ -223,6 +291,41 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         };
         const std::string signals_raw = signals_json.dump(2) + "\n";
         write_json(signals_path, signals_json);
+
+        const json release_manifest = {
+            {"schema_version", "1.0.0"},
+            {"artifact_type", "cfss_release_manifest_v1"},
+            {"run_id", contract.at("run_id")},
+            {"scan_id", contract.at("scan_id")},
+            {"generated_at_utc", generated_at},
+            {"release_gate_status", release_gate_config.at("status")},
+            {"signals_enabled", release_gate_config.at("signals_enabled")},
+            {"release_decision", release_gate_config.at("signals_enabled").get<bool>() ? "ENABLED" : "BLOCKED"},
+            {"actionable_signal_count", signals.size()},
+            {"strategy_validation_status", release_gate_config.at("status")},
+            {"primary_candidate", release_gate_config.value("primary_candidate", std::string{"UNAVAILABLE"})},
+            {"research_reference", release_gate_config.value("research_reference", json::object())},
+            {"research_metrics_full_period", release_gate_config.value("full_period", json::object())},
+            {"research_metrics_oos", release_gate_config.value("oos", json::object())},
+            {"gate_checks", {
+                {"max_drawdown_below_30_percent", release_gate_config.value("max_drawdown_below_30_percent", false)},
+                {"profit_factor_above_1_50", release_gate_config.value("profit_factor_above_1_50", false)},
+                {"pbo_below_0_40", release_gate_config.value("pbo_below_0_40", false)}
+            }},
+            {"oos_win_rate", nullptr},
+            {"oos_dsr_z", nullptr},
+            {"unavailable_metrics", json::array({"OOS_WR", "DSR_Z"})},
+            {"release_gate_config_sha256", cfss::sha256_hex(release_gate_raw)},
+            {"universe_manifest_sha256", contract.at("crypto_universe").at("manifest_sha256")},
+            {"universe_selection_freeze_status", "NOT_VERIFIED"},
+            {"provider_federation_status", contract.at("market_reference").value("provider_federation_status", std::string{"INCOMPLETE"})},
+            {"stage1_acceptance_status", "INCOMPLETE"},
+            {"manual_execution_only", true},
+            {"order_execution_enabled", false},
+            {"release_gate_reason", release_gate_config.value("reason", std::string{"release_gate_reason_unavailable"})}
+        };
+        const std::string release_manifest_raw = release_manifest.dump(2) + "\n";
+        write_json(release_manifest_path, release_manifest);
 
         json coverage_rows = json::array();
         std::size_t full_count = 0U, partial_count = 0U, unavailable_count = 0U;
@@ -283,6 +386,11 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             {"schema_version", "1.0.0"}, {"run_id", contract.at("run_id")},
             {"scan_id", contract.at("scan_id")}, {"generated_at_utc", generated_at},
             {"run_status", run_status}, {"provider_status", contract.at("provider_health")},
+            {"provider_federation_status", contract.at("market_reference").value("provider_federation_status", std::string{"INCOMPLETE"})},
+            {"universe_selection_freeze_status", contract.at("crypto_universe").value("selection_freeze_status", std::string{"NOT_VERIFIED"})},
+            {"stage1_acceptance_status", "INCOMPLETE"},
+            {"release_gate_status", release_gate_config.at("status")},
+            {"signals_enabled", release_gate_config.at("signals_enabled")},
             {"path_statuses", path_statuses}, {"generator_statuses", generator_statuses},
             {"telegram_send_status", "NOT_ATTEMPTED"},
             {"telegram_receive_test_status", "NOT_REQUESTED"},
@@ -318,7 +426,10 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             {"l2_status", artifact_entry(l2_path, l2_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"provider_health", artifact_entry(provider_path, provider_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"fear_greed", artifact_entry(fear_path, fear_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
-            {"crypto_universe", artifact_entry(crypto_universe_path, crypto_universe_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
+            {"crypto_universe", artifact_entry(universe_manifest_path, universe_manifest_artifact_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
+            {"market_reference", artifact_entry(market_reference_path, market_reference_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
+            {"universe_manifest", artifact_entry(universe_manifest_path, universe_manifest_artifact_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
+            {"release_manifest", artifact_entry(release_manifest_path, release_manifest_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"signals", artifact_entry(signals_path, signals_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"history", artifact_entry(history_path, history_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"performance", artifact_entry(performance_path, performance_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
@@ -329,10 +440,10 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         write_json(manifest_path, manifest);
 
         std::cout << "CPP_L1_COLLECTED provider=okx symbols=" << contract.at("instruments").size()
-                  << " crypto_universe=VERIFIED source=coinpaprika"
+                  << " crypto_universe=OWNER_MANIFEST_VERIFIED source=owner_manifest"
                   << " run_id=" << contract.at("run_id") << '\n';
         std::cout << "L2_ARTIFACT_CREATED instruments=" << artifact.at("instruments").size() << '\n';
-        std::cout << "REQUIRED_ARTIFACTS_CREATED signals.json history.csv performance.json coverage.json system_status.json run-manifest.v2.json\n";
+        std::cout << "REQUIRED_ARTIFACTS_CREATED universe_manifest.json release_manifest.json market_reference.v1.json signals.json history.csv performance.json coverage.json system_status.json run-manifest.v2.json\n";
         curl_global_cleanup();
         return EXIT_SUCCESS;
     } catch (...) {
@@ -349,14 +460,14 @@ int main(int argc, char** argv) {
                 argc >= 7 ? std::optional<std::filesystem::path>{argv[6]} : std::nullopt;
             const std::optional<std::filesystem::path> market_cache_path =
                 argc >= 8 ? std::optional<std::filesystem::path>{argv[7]} : std::nullopt;
-            const std::optional<std::filesystem::path> pending_symbols_path =
+            const std::optional<std::filesystem::path> universe_manifest_path =
                 argc == 9 ? std::optional<std::filesystem::path>{argv[8]} : std::nullopt;
             return run_collect(std::stoi(argv[2]), std::stoi(argv[3]), argv[4], argv[5],
-                                universe_cache_path, market_cache_path, pending_symbols_path);
+                                universe_cache_path, market_cache_path, universe_manifest_path);
         }
         if (argc != 3) {
             std::cerr << "Usage: market_pipeline <l1-contract.json> <l2-artifact.json>\n"
-                      << "   or: market_pipeline --collect-okx <non-BTC symbols:1..100 plus BTC> <years:1..2> <l1.json> <l2.json> [crypto-universe-cache.json] [market-data-cache.json] [pending-symbols.json]\n";
+                      << "   or: market_pipeline --collect-okx <non-BTC symbols:1..100 plus BTC> <years:1..2> <l1.json> <l2.json> [crypto-universe-cache.json] [market-data-cache.json] [config/universe.json]\n";
             return EXIT_FAILURE;
         }
         const std::filesystem::path input_path{argv[1]};

@@ -61,7 +61,7 @@
       "minLength": 1
     },
     "document_version": {
-      "const": "V21.0"
+      "const": "V21.0+V21.1"
     },
     "compiler_id": {
       "type": "string",
@@ -262,7 +262,10 @@
         "l2_status",
         "provider_health",
         "fear_greed",
+        "market_reference",
         "crypto_universe",
+        "universe_manifest",
+        "release_manifest",
         "signals",
         "history",
         "performance",
@@ -282,7 +285,16 @@
         "fear_greed": {
           "$ref": "#/$defs/artifact"
         },
+        "market_reference": {
+          "$ref": "#/$defs/artifact"
+        },
         "crypto_universe": {
+          "$ref": "#/$defs/artifact"
+        },
+        "universe_manifest": {
+          "$ref": "#/$defs/artifact"
+        },
+        "release_manifest": {
           "$ref": "#/$defs/artifact"
         },
         "signals": {

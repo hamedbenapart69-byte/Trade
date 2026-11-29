@@ -1,7 +1,7 @@
-# CFSS Roadmap — V21.0
+# CFSS Roadmap — V21.0+V21.1
 
-**SOLE CONTROLLING AUTHORITY:** owner-accepted MASTER SOURCE V21.0 + V21.0 Execution Protocol Addendum. V19.0 and V18.2 are superseded historical archives.  
-**Status snapshot:** 2026-11-28  
+**SOLE CONTROLLING AUTHORITY:** MASTER SOURCE V21.0 + V21 EXECUTION PROTOCOL ADDENDUM + V21.1 (Nine-Asset Data Federation Addendum). V19.0 and V18.2 are historical archives only.  
+**Status snapshot:** 2026-11-29  
 **Production language:** C++  
 **Delivery:** Telegram only  
 **Execution:** manual only; private exchange accounts, trading keys and automated orders are forbidden.
@@ -13,10 +13,10 @@ This roadmap records the V21 reset. V18.2 implementation records remain historic
 | Stage | Scope | Current disposition | Evidence |
 |---|---|---|---|
 | 0 | Architecture and source authority | **PASS — OWNER ACCEPTED** | Architecture Design V1; Source Register update on V21 branch |
-| 1 | C++ L1/L2/L3 foundation, contracts, safe no-signal reporting and Telegram | **TECHNICAL ACCEPTANCE PASS — OWNER SIGN-OFF PENDING** | [V21 Stage 1 SLRP](evidence/v21-stage1-slrp-plan.md) and [2026-11-28 live acceptance evidence](evidence/v21-stage1-acceptance-20261128.md) |
-| 2 | Provider independence, data freshness and fallback equivalence | NOT STARTED | Gated by owner acceptance of Stage 1 |
-| 3 | Market-regime classification and independent short-squeeze safety | NOT STARTED | Gated by Stage 2 |
-| 4 | Independent research hypotheses and falsification | NOT STARTED | Gated by Stage 3 |
+| 1 | Exact-nine C++ L1/L2/L3 vertical slice, safe C10 reporting and Telegram outbound | **IN PROGRESS — MAIN ACCEPTANCE PENDING** | PR #188: exact-nine branch L1/L2 verified; branch Telegram message_id 116; two consecutive main runs on one production source tree still required |
+| 2 | V21.1 provider independence, field-level federation, freshness, fallback equivalence and recovery | NOT STARTED | Gated by Stage 1 PASS; no full federation is claimed |
+| 3 | Market-regime classification and independent short-squeeze safety | NOT STARTED | Gated by Stage 2 PASS |
+| 4 | Independent research hypotheses, pre-registration and falsification | NOT STARTED | Gated by Stage 3 PASS |
 | 5 | Walk-forward and OOS validation | NOT STARTED | Gated by Stage 4 |
 | 6 | Calibration, costs and net expectancy | NOT STARTED | Gated by Stage 5 |
 | 7 | Risk gate and signal lifecycle | NOT STARTED | Gated by Stage 6 |
@@ -35,18 +35,22 @@ A stage may PASS only when its numerical criteria and L1/L2/L3 requirements are 
 - Every stage completes L1 Data, L2 Compute and L3 Delivery.
 - REAL / PROXY / UNAVAILABLE / DEGRADED provenance must be explicit.
 - V21 statistical gates are fixed: OOS Win Rate >50%, PF >1.40, PBO <0.40, DSR_Z >1.00, with no look-ahead, leakage, survivorship bias or invalid execution assumptions.
-- Commission 0.04% and slippage 0.02% must be interpreted explicitly as one-way or round-trip before any backtest; until then, dependent validation is BLOCKED.
+- Research cost model: commission 0.04% + conservative slippage 0.02% are each applied per side, giving 0.06% per side and 0.12% round-trip, plus actual funding. This owner-approved convention is mandatory for every subsequent backtest.
 - Signal confirmation is executed at the next candle Open in simulation by default, with costs.
 - No strategy is actionable while confidence is NOT_CALIBRATED or net EV is unavailable/non-positive.
 - Scalp remains disabled or shadow-only until measured end-to-end latency, data freshness and operational reliability pass its dedicated gate.
 - No next stage without explicit owner approval.
 
+## Stage boundary and acceptance amendment — 2026-11-29
+
+The owner-authorized boundary amendment is recorded in [V21 stage-boundary amendment](evidence/v21-stage-boundary-amendment-20261129.md). Stage 1 acceptance does not require the full V21.1 provider-federation mesh or objective universe-selection freeze. Those requirements remain mandatory in Stage 2. Stage 1 still requires two consecutive complete main-branch runs on the same production source-tree hash, each with exactly nine C10 rows and a persisted Telegram outbound message_id.
+
 ## Current V21 blockers
 
 1. **Rejected legacy workflows:** this branch applies job-level `if: false` to all identified LRT/NMT/VTM execution paths and adds a CI regression guard. These controls become effective on the default branch only after this PR is reviewed and merged.
-2. **Provider independence:** the current production collector has an implemented OKX futures adapter; Bybit/Binance were previously observed unavailable from the runner, and other adapters are not equivalence-tested. No fallback is assumed.
-4. **V21 Stage 1:** the two-run main-branch technical acceptance gate passed on 2026-11-28. Owner stage sign-off is pending; Stage 2 remains gated.
-5. **Cost semantics:** one-way versus round-trip interpretation is open and blocks strategy backtesting.
+2. **Provider independence (Stage 2):** OKX is the current primary; KuCoin is only partial for OI history (approximately 6.75 days in the latest measured probe); Bybit/Binance were unavailable from the runner and MEXC/Bitget equivalence is unproven. No fallback is assumed until field-level equivalence passes.
+3. **V21 Stage 1:** the 50-symbol main run is disqualified. The exact-nine branch has live L1/L2 evidence and a Telegram receipt, but Stage 1 remains pending two consecutive qualifying main-branch runs on one production source-tree hash.
+4. **Strategy release:** remains BLOCKED_RESEARCH_NOT_VALIDATED. The recorded candidate has PF 1.136, PBO 0.457 and MaxDD approximately 59.7%; no statistical gate is relaxed.
 
 ## Historical V18.2 records
 

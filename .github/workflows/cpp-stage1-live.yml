@@ -2,32 +2,33 @@ name: C++ V21 Stage 1 Live Vertical Slice
 
 on:
   push:
-    branches: [main, feat/cpp-stage1-clean, v21/stage0-accepted-stage1-foundation]
+    branches: [main]
     paths:
-      - "docs/evidence/run-cpp-stage1-live*.txt"
-      - "docs/evidence/run-telegram-inbound-test*.txt"
+      - "cpp/**"
+      - "contracts/**"
+      - "config/**"
+      - "cmake/**"
+      - "scripts/**"
+      - ".github/scripts/**"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
+      - ".github/workflows/cpp-stage1-live.yml"
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "0 */4 * * *"
   pull_request:
     branches: [main]
     paths:
       - "cpp/**"
       - "contracts/**"
+      - "config/**"
+      - "cmake/**"
+      - "scripts/**"
+      - ".github/scripts/**"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
       - ".github/workflows/cpp-stage1-live.yml"
   workflow_dispatch:
     inputs:
-      symbols:
-        description: "Number of non-BTC USDT perpetuals; BTC is added separately"
-        required: true
-        default: "100"
-        type: choice
-        options: ["1", "5", "10", "25", "50", "100"]
-      years:
-        description: "Completed 1h OHLCV history"
-        required: true
-        default: "2"
-        type: choice
-        options: ["1", "2"]
       run_inbound_test:
         description: "Run the controlled Telegram inbound test after sending /status to the bot"
         required: false
@@ -36,6 +37,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   # همهٔ اجراها یک signals branch مشترک را می‌نویسند؛ اجرای هم‌زمان ممنوع است.
@@ -75,7 +77,7 @@ jobs:
 
       - name: Checkout persistent signals branch
         id: checkout_signals
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/checkout@v4
         with:
           ref: signals
@@ -103,33 +105,61 @@ jobs:
         with:
           path: |
             shared-cache/market_data_cache.v1.json
-            shared-cache/crypto-universe.v1.json
           key: cfss-market-cache-${{ github.run_id }}
           restore-keys: |
             cfss-market-cache-
 
       - name: Collect real OKX L1 data and compute C10 states in C++
         env:
-          SYMBOLS: ${{ inputs.symbols || (github.event_name == 'schedule' && '100' || '2') }}
-          YEARS: ${{ inputs.years || '2' }}
+          SYMBOLS: "9"
+          YEARS: "2"
         run: |
           mkdir -p artifacts shared-cache
-          # Stage 1 must not inherit symbol candidates from rejected legacy strategy state.
-          printf '%s\n' '[]' > artifacts/pending-symbols.v1.json
+          # Production universe is sourced only from the V21.1 nine-asset manifest.
+          jq -e '
+            (.version == "V21.1-PRODUCTION-9-V1") and
+            (.symbols | type == "array" and length == 9) and
+            (.symbols | unique | length == 9) and
+            .symbols[0] == "BTCUSDT" and
+            all(.symbols[]; test("^[A-Z0-9]+USDT$")) and
+            (.canonical_id_namespace == "cfss:asset") and
+            (.assets | type == "array" and length == 9) and
+            ((.assets | map(.canonical_id) | unique | length) == 9) and
+            ((.assets | map(.symbol)) == .symbols) and
+            (.selection_freeze.status == "NOT_VERIFIED") and
+            (.selection_freeze.selection_timestamp_utc == null) and
+            (.selection_freeze.source_snapshot_hashes == [])
+          ' config/universe.json >/dev/null
           ./build/market_pipeline --collect-okx "$SYMBOLS" "$YEARS" \
             artifacts/l1-market-data.v1.json artifacts/l2-status.v1.json \
-            shared-cache/crypto-universe.v1.json \
+            - \
             shared-cache/market_data_cache.v1.json \
-            artifacts/pending-symbols.v1.json
-          cp artifacts/crypto-universe.v1.json shared-cache/crypto-universe.v1.json
+            config/universe.json
           sha256sum artifacts/l1-market-data.v1.json artifacts/l2-status.v1.json
+
+      - name: Enforce exact V21.1 nine-asset L1 and C10 coverage
+        run: |
+          set -euo pipefail
+          EXPECTED=$(jq -c '.symbols | map(sub("USDT$"; "")) | sort' config/universe.json)
+          ACTUAL=$(jq -c '[.instruments[].base] | sort' artifacts/l1-market-data.v1.json)
+          test "$EXPECTED" = "$ACTUAL"
+          jq -e --argjson expected "$EXPECTED" '
+            (.instruments | length == 9) and
+            ([.instruments[].symbol | split("/")[0]] | sort) == $expected and
+            ([.instruments[].symbol | split("/")[0]] | unique | length == 9)
+          ' artifacts/l2-status.v1.json >/dev/null
+          echo "V21_1_NINE_ASSET_L1_L2_PASS assets=9"
 
       - name: Validate L1 against the versioned JSON Schema
         run: |
           npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
-      - name: Validate verified crypto universe
+      - name: Validate V21.1 universe manifest
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/crypto-universe.v1.schema.json -d artifacts/crypto-universe.v1.json --all-errors
+          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/crypto-universe.v1.schema.json -d artifacts/universe_manifest.json --all-errors
+
+      - name: Validate V21.1 release manifest
+        run: |
+          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/release-manifest.v1.schema.json -d artifacts/release_manifest.json --all-errors
 
       - name: Validate run manifest
         run: |
@@ -149,7 +179,7 @@ jobs:
 
 
       - name: Real Telegram outbound through C++ L3
-        if: ${{ github.event_name != 'pull_request' }}
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -342,7 +372,7 @@ jobs:
           npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
 
       - name: Persist run manifest and Telegram receipts
-        if: always() && github.event_name != 'pull_request' && steps.checkout_signals.outcome == 'success'
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success'
         run: |
           set -euo pipefail
           if [ ! -s artifacts/run-manifest.v2.json ]; then
@@ -353,7 +383,8 @@ jobs:
           mkdir -p signals-state/cpp_runtime
           cp artifacts/run-manifest.v2.json "signals-state/cpp_runtime/run-manifest-${RUN_ID}.json"
           for pair in \
-            "crypto-universe.v1.json:crypto_universe.v1.json" \
+            "universe_manifest.json:universe-manifest-${RUN_ID}.json" \
+            "release_manifest.json:release-manifest-${RUN_ID}.json" \
             "l2-status.v1.json:l2-status-${RUN_ID}.json" \
             "provider-health.v1.json:provider-health-${RUN_ID}.json" \
             "fear-greed.v1.json:fear-greed-${RUN_ID}.json" \
@@ -369,7 +400,7 @@ jobs:
 
       - name: Persist Telegram delivery and inbound receipts
         id: persist_telegram_state
-        if: always() && github.event_name != 'pull_request' && steps.checkout_signals.outcome == 'success'
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success'
         working-directory: signals-state
         shell: bash
         run: |
@@ -395,7 +426,7 @@ jobs:
 
       - name: Verify signals branch persistence
         id: verify_signals_persist
-        if: always() && github.event_name != 'pull_request' && steps.checkout_signals.outcome == 'success' && steps.persist_telegram_state.outcome == 'success'
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success' && steps.persist_telegram_state.outcome == 'success'
         shell: bash
         run: |
           set -euo pipefail
@@ -416,13 +447,15 @@ jobs:
                 (.value.telegram_message_id | type) == "number" and
                 .value.telegram_message_id > 0)
           ' artifacts/signals-branch-telegram-outbox.v1.json >/dev/null
-          for path in             "l2-status-${RUN_ID}.json"             "provider-health-${RUN_ID}.json"             "fear-greed-${RUN_ID}.json"             "crypto_universe.v1.json"             "signals-${RUN_ID}.json"             "history-${RUN_ID}.csv"             "performance-${RUN_ID}.json"             "coverage-${RUN_ID}.json"             "system-status-${RUN_ID}.json"; do
+          for path in             "l2-status-${RUN_ID}.json"             "provider-health-${RUN_ID}.json"             "fear-greed-${RUN_ID}.json"             "universe-manifest-${RUN_ID}.json"             "release-manifest-${RUN_ID}.json"             "signals-${RUN_ID}.json"             "history-${RUN_ID}.csv"             "performance-${RUN_ID}.json"             "coverage-${RUN_ID}.json"             "system-status-${RUN_ID}.json"; do
             git -C signals-state cat-file -e "origin/signals:cpp_runtime/$path"
           done
           echo "SIGNALS_BRANCH_REMOTE_PERSISTENCE_PASS run_id=$RUN_ID"
 
       - name: Enforce V21 Stage 1 acceptance gate
-        if: always() && github.event_name != 'pull_request' && steps.checkout_signals.outcome == 'success' && steps.verify_signals_persist.outcome == 'success'
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success' && steps.verify_signals_persist.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -432,89 +465,139 @@ jobs:
             echo "STAGE1_ACCEPTANCE_BLOCKED: current run manifest missing"
             exit 1
           fi
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "STAGE1_ACCEPTANCE_BLOCKED: only main-branch runs can establish production acceptance"
-            exit 1
-          fi
-          jq -e '
-            (.run_status == "L1_L2_L3_PASS" or .run_status == "STAGE1_CONTROLLED_ACCEPTANCE_PASS") and
+
+          EXPECTED=$(jq -c '.symbols | map(sub("USDT$"; "")) | sort' config/universe.json)
+          test "$(jq 'length' <<<"$EXPECTED")" -eq 9
+
+          jq -e --argjson expected "$EXPECTED" '
+            .branch == "main" and
+            .profile.symbol_target == 9 and
+            .profile.selected_symbols == 9 and
+            .document_version == "V21.0+V21.1" and
+            (.run_status == "L1_L2_L3_PASS" or
+             .run_status == "STAGE1_CONTROLLED_ACCEPTANCE_PASS" or
+             .run_status == "DATA_DEGRADED") and
             .telegram_send_status == "DELIVERED" and
-            (.telegram_message_ids | length > 0) and
-            (.active_strategy_engines | length == 0) and
-            (.rejected_strategy_families == ["LRT", "NMT", "VTM"])
+            (.telegram_message_ids | type == "array" and length > 0) and
+            all(.telegram_message_ids[]; type == "number" and . > 0) and
+            .active_strategy_engines == [] and
+            .rejected_strategy_families == ["LRT", "NMT", "VTM"]
           ' "$CURRENT" >/dev/null
+
+          RELEASE_CURRENT="signals-state/cpp_runtime/release-manifest-${RUN_ID}.json"
+          test -s "$RELEASE_CURRENT"
           jq -e '
-            any(.provider_health.providers[];
-              .provider_id == "kucoin" and
-              .connectivity_status == "HTTP_REACHABLE" and
-              .adapter_status == "IMPLEMENTED_SECONDARY_PARTIAL" and
-              .fallback_status == "AVAILABLE_PARTIAL" and
-              .fallback_equivalence == "PARTIAL" and
-              .circuit_breaker_state == "CLOSED" and
-              .fallback_probe.status == "PASS" and
-              .fallback_probe.ohlcv_rows > 0 and
-              .fallback_probe.funding_rows > 0 and
-              .fallback_probe.open_interest_rows > 0 and
-              .fallback_probe.open_interest_coverage_days >= 6
-            )
-          ' artifacts/l1-market-data.v1.json >/dev/null || {
-            echo "STAGE1_FALLBACK_GATE_FAIL: KuCoin public fallback live probe did not pass with real OHLCV, funding and hourly OI sample."
-            exit 1
-          }
-          RUN_NUMBER="$GITHUB_RUN_NUMBER"
-          [[ "$RUN_NUMBER" =~ ^[0-9]+$ ]] && [ "$RUN_NUMBER" -gt 1 ]
+            .signals_enabled == false and
+            .release_decision == "BLOCKED" and
+            .actionable_signal_count == 0 and
+            .manual_execution_only == true and
+            .order_execution_enabled == false
+          ' "$RELEASE_CURRENT" >/dev/null
+
+          # The most recent two main-branch executions—not merely the two most recent
+          # manifests—must both have completed their own L1/L2/L3 path.
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/cpp-stage1-live.yml/runs?branch=main&per_page=100" \
+            > artifacts/main-stage1-workflow-runs.json
+          jq '[.workflow_runs[]
+                | select(.head_branch == "main" and .event != "pull_request")
+                | {id, run_number, head_sha, event}]
+              | sort_by(.run_number) | .[-2:]' \
+            artifacts/main-stage1-workflow-runs.json > artifacts/stage1-latest-main-runs.json
+          test "$(jq 'length' artifacts/stage1-latest-main-runs.json)" -eq 2
+          jq -e --argjson run_id "$GITHUB_RUN_ID" --argjson run_number "$GITHUB_RUN_NUMBER" '
+            .[1].id == $run_id and .[1].run_number == $run_number
+          ' artifacts/stage1-latest-main-runs.json >/dev/null
+
+          RUN_NUMBERS=$(jq -c '[.[].run_number]' artifacts/stage1-latest-main-runs.json)
           mapfile -t manifests < <(find signals-state/cpp_runtime -maxdepth 1 -type f -name 'run-manifest-*.json' | sort)
           test "${#manifests[@]}" -gt 0
-          jq -s '
-            [.[] |
-              select(.branch == "main") |
-              select((.workflow_run_number | type) == "number") |
-              select((.production_source_hash | type) == "string" and (.production_source_hash | length) == 64)
-            ] | sort_by(.workflow_run_number) | .[-2:]
+          jq -s --argjson numbers "$RUN_NUMBERS" '
+            [.[] | select(.branch == "main") as $m
+              | select($numbers | index($m.workflow_run_number) != null)]
+            | sort_by(.workflow_run_number)
           ' "${manifests[@]}" > artifacts/stage1-acceptance-last-two.json
+
           VALID_COUNT=$(jq 'length' artifacts/stage1-acceptance-last-two.json)
-          if [ "$VALID_COUNT" -lt 2 ]; then
-            echo "STAGE1_ACCEPTANCE_PENDING: ${VALID_COUNT}/2 consecutive Stage 1 workflow runs have manifests"
+          if [ "$VALID_COUNT" -ne 2 ]; then
+            echo "STAGE1_ACCEPTANCE_PENDING: latest two main runs have ${VALID_COUNT}/2 persisted manifests"
             exit 1
           fi
+
           SOURCE_TREE_HASH=$(git ls-tree -r HEAD -- cpp contracts config cmake scripts CMakeLists.txt CMakePresets.json .github/workflows/cpp-stage1-live.yml | sha256sum | awk '{print $1}')
-          if ! jq -e --arg sha "$GITHUB_SHA" --arg source_hash "$SOURCE_TREE_HASH" --argjson current "$RUN_NUMBER" '
+          jq -e --arg sha "$GITHUB_SHA" --arg source_hash "$SOURCE_TREE_HASH" \
+                --argjson current "$GITHUB_RUN_NUMBER" --slurpfile latest artifacts/stage1-latest-main-runs.json '
             length == 2 and
-            .[0].workflow_run_number < .[1].workflow_run_number and
+            .[0].workflow_run_number == $latest[0][0].run_number and
+            .[1].workflow_run_number == $latest[0][1].run_number and
             .[1].workflow_run_number == $current and
             .[1].repository_commit == $sha and
-            all(.[]; 
+            all(.[];
               .production_source_hash == $source_hash and
               .branch == "main" and
-              (.run_status == "L1_L2_L3_PASS" or .run_status == "STAGE1_CONTROLLED_ACCEPTANCE_PASS") and
+              .profile.symbol_target == 9 and
+              .profile.selected_symbols == 9 and
+              (.run_status == "L1_L2_L3_PASS" or
+               .run_status == "STAGE1_CONTROLLED_ACCEPTANCE_PASS" or
+               .run_status == "DATA_DEGRADED") and
               .telegram_send_status == "DELIVERED" and
-              (.telegram_message_ids | length > 0) and
-              (.active_strategy_engines | length == 0) and
-              (.rejected_strategy_families == ["LRT", "NMT", "VTM"]) and
-              .document_version == "V21.0" and
-              (.dataset_hash | type == "string") and
-              (.dataset_hash | length > 0) and
-              (.artifact_manifest.l1_market_data.sha256 | type == "string") and
-              (.artifact_manifest.l1_market_data.sha256 | length > 0) and
+              (.telegram_message_ids | type == "array" and length > 0) and
+              all(.telegram_message_ids[]; type == "number" and . > 0) and
+              .active_strategy_engines == [] and
+              .rejected_strategy_families == ["LRT", "NMT", "VTM"] and
+              .document_version == "V21.0+V21.1" and
+              (.dataset_hash | type == "string" and length == 64) and
+              (.artifact_manifest.l1_market_data.sha256 | type == "string" and length == 64) and
+              .artifact_manifest.l1_market_data.bytes > 0 and
               .artifact_manifest.l2_status.retained_in_signals_branch == true and
               .artifact_manifest.provider_health.retained_in_signals_branch == true and
               .artifact_manifest.crypto_universe.retained_in_signals_branch == true and
+              .artifact_manifest.universe_manifest.retained_in_signals_branch == true and
+              .artifact_manifest.release_manifest.retained_in_signals_branch == true and
               .artifact_manifest.signals.retained_in_signals_branch == true and
               .artifact_manifest.history.retained_in_signals_branch == true and
               .artifact_manifest.performance.retained_in_signals_branch == true and
               .artifact_manifest.coverage.retained_in_signals_branch == true and
               .artifact_manifest.system_status.retained_in_signals_branch == true
             )
-          ' artifacts/stage1-acceptance-last-two.json >/dev/null; then
-            echo "STAGE1_ACCEPTANCE_PENDING: latest two main-branch runs do not both PASS on the same production source tree"
+          ' artifacts/stage1-acceptance-last-two.json >/dev/null || {
+            echo "STAGE1_ACCEPTANCE_PENDING: the latest two main runs are not both exact-nine L1/L2/L3 passes on the same production source tree"
             exit 1
-          fi
+          }
+
           DISTINCT_RUN_IDS=$(jq '[.[].run_id] | unique | length' artifacts/stage1-acceptance-last-two.json)
           DISTINCT_SCAN_IDS=$(jq '[.[].scan_id] | unique | length' artifacts/stage1-acceptance-last-two.json)
-          if [ "$DISTINCT_RUN_IDS" -ne 2 ] || [ "$DISTINCT_SCAN_IDS" -ne 2 ]; then
-            echo "STAGE1_ACCEPTANCE_FAIL: run IDs and scan IDs must both be distinct"
-            exit 1
-          fi
+          test "$DISTINCT_RUN_IDS" -eq 2
+          test "$DISTINCT_SCAN_IDS" -eq 2
+
+          while IFS= read -r run_id; do
+            L2="signals-state/cpp_runtime/l2-status-${run_id}.json"
+            RELEASE="signals-state/cpp_runtime/release-manifest-${run_id}.json"
+            test -s "$L2"
+            test -s "$RELEASE"
+            jq -e --argjson expected "$EXPECTED" '
+              (.instruments | length) == 9 and
+              ([.instruments[].symbol | split("/")[0]] | sort) == $expected and
+              ([.instruments[].symbol | split("/")[0]] | unique | length) == 9 and
+              all(.instruments[];
+                . as $row |
+                $row.actionable == false and
+                $row.confidence_status == "NOT_CALIBRATED" and
+                (["BUY_NOW","SELL_NOW","CONDITIONAL_BUY","CONDITIONAL_SELL","WATCHLIST","NO_QUALIFIED_SETUP","MARKET_DATA_DEGRADED"] | index($row.state) != null)
+              )
+            ' "$L2" >/dev/null
+            jq -e '
+              .signals_enabled == false and
+              .release_decision == "BLOCKED" and
+              .actionable_signal_count == 0 and
+              .manual_execution_only == true and
+              .order_execution_enabled == false
+            ' "$RELEASE" >/dev/null
+          done < <(jq -r '.[].run_id' artifacts/stage1-acceptance-last-two.json)
+
+          git -C signals-state show "origin/signals:cpp_runtime/telegram_outbox.v1.json" > artifacts/signals-branch-telegram-outbox.v1.json
           while IFS= read -r scan_id; do
             jq -e --arg scan "$scan_id" '
               [.messages | to_entries[] | select(.key | startswith($scan + ":status:"))] as $messages |
@@ -524,38 +607,50 @@ jobs:
                   .value.telegram_message_id > 0)
             ' artifacts/signals-branch-telegram-outbox.v1.json >/dev/null
           done < <(jq -r '.[].scan_id' artifacts/stage1-acceptance-last-two.json)
-          INBOUND_COUNT=$(jq '[.[] | select(
-            (.telegram_receive_test_status == "RECEIVED_PROCESSED" or
-             .telegram_receive_test_status == "HISTORICAL_RECEIPT_REPLAYED") and
-            .telegram_replay_test_status == "PASS" and
-            .run_status == "STAGE1_CONTROLLED_ACCEPTANCE_PASS" and
-            (.telegram_replay_test_update_id | type) == "number" and
-            .telegram_replay_test_update_id > 0 and
-            (.telegram_receive_test_status != "HISTORICAL_RECEIPT_REPLAYED" or
-              ((.telegram_receive_test_source_run_id | type) == "string" and
-               (.telegram_receive_test_source_commit | type) == "string" and
-               (.telegram_receive_test_source_branch | type) == "string" and
-               (.telegram_receive_test_source_document_version | type) == "string" and
-               .telegram_receive_test_source_update_id == .telegram_replay_test_update_id and
-               (.telegram_receive_test_source_reply_message_id | type) == "number" and
-               .telegram_receive_test_source_reply_message_id > 0))
-          )] | length' artifacts/stage1-acceptance-last-two.json)
-          if [ "$INBOUND_COUNT" -lt 1 ]; then
-            echo "STAGE1_ACCEPTANCE_PENDING: one of the last two runs must prove /status receive and exact-update replay"
-            exit 1
-          fi
-          git -C signals-state show "origin/signals:cpp_runtime/telegram_inbound.v1.json" > artifacts/signals-branch-telegram-inbound.v1.json
-          while IFS= read -r update_id; do
-            jq -e --arg key "$update_id" '
-              .processed_updates[$key].status == "PROCESSED" and
-              .processed_updates[$key].reply_status == "DELIVERED" and
-              (.processed_updates[$key].reply_message_id | type) == "number" and
-              .processed_updates[$key].reply_message_id > 0
-            ' artifacts/signals-branch-telegram-inbound.v1.json >/dev/null
-          done < <(jq -r '.[] | select(
-            (.telegram_receive_test_status == "RECEIVED_PROCESSED" or
-             .telegram_receive_test_status == "HISTORICAL_RECEIPT_REPLAYED") and
-            .telegram_replay_test_status == "PASS" and
-            .run_status == "STAGE1_CONTROLLED_ACCEPTANCE_PASS"
-          ) | .telegram_replay_test_update_id' artifacts/stage1-acceptance-last-two.json)
-          echo "STAGE1_ACCEPTANCE_GATE_PASS revision=$GITHUB_SHA consecutive_runs=$VALID_COUNT inbound_replay_runs=$INBOUND_COUNT"
+
+          jq -n --slurpfile manifests artifacts/stage1-acceptance-last-two.json \
+            --arg accepted_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg accepted_commit "$GITHUB_SHA" \
+            --arg source_hash "$SOURCE_TREE_HASH" \
+            --argjson run_number "$GITHUB_RUN_NUMBER" '
+            {
+              schema_version: "1.0.0",
+              artifact_type: "cfss_stage1_acceptance_v1",
+              acceptance_status: "PASS",
+              accepted_at_utc: $accepted_at,
+              accepted_repository_commit: $accepted_commit,
+              production_source_hash: $source_hash,
+              acceptance_run_number: $run_number,
+              required_consecutive_main_runs: 2,
+              verified_main_runs: ($manifests[0] | map({
+                workflow_run_number, repository_commit, production_source_hash,
+                run_id, scan_id, run_status, telegram_send_status, telegram_message_ids,
+                selected_symbols: .profile.selected_symbols,
+                symbol_target: .profile.symbol_target,
+                l1_sha256: .artifact_manifest.l1_market_data.sha256,
+                l2_sha256: .artifact_manifest.l2_status.sha256,
+                universe_sha256: .artifact_manifest.universe_manifest.sha256,
+                release_sha256: .artifact_manifest.release_manifest.sha256
+              })),
+              production_universe_size: 9,
+              active_strategy_engines: [],
+              signals_enabled: false,
+              manual_execution_only: true,
+              order_execution_enabled: false,
+              provider_federation_status: "DEFERRED_TO_STAGE_2",
+              universe_selection_freeze_status: "NOT_VERIFIED"
+            }
+          ' > artifacts/stage1-acceptance.v1.json
+
+          ACCEPTANCE_FILE="stage1-acceptance-${GITHUB_RUN_NUMBER}-attempt-${GITHUB_RUN_ATTEMPT}.json"
+          cp artifacts/stage1-acceptance.v1.json "signals-state/cpp_runtime/$ACCEPTANCE_FILE"
+          git -C signals-state config user.name "github-actions[bot]"
+          git -C signals-state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C signals-state add "cpp_runtime/$ACCEPTANCE_FILE"
+          git -C signals-state commit -m "state: record V21 Stage 1 acceptance PASS [skip ci]"
+          git -C signals-state fetch origin refs/heads/signals:refs/remotes/origin/signals
+          git -C signals-state rebase refs/remotes/origin/signals
+          git -C signals-state push origin HEAD:refs/heads/signals
+          git -C signals-state fetch origin refs/heads/signals:refs/remotes/origin/signals
+          git -C signals-state cat-file -e "origin/signals:cpp_runtime/$ACCEPTANCE_FILE"
+          echo "STAGE1_ACCEPTANCE_GATE_PASS revision=$GITHUB_SHA consecutive_main_runs=$VALID_COUNT universe=9 telegram=DELIVERED"

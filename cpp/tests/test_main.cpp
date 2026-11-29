@@ -5,6 +5,7 @@
 #include "cfss/okx_provider.hpp"
 #include "cfss/signal.hpp"
 #include "cfss/telegram_l3.hpp"
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -13,12 +14,49 @@
 #include <iterator>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <string>
 
 namespace {
+void add_market_reference_fixture(nlohmann::json& contract) {
+    const std::array<std::string, 9> bases{"BTC","ETH","SOL","BNB","XRP","DOGE","ADA","LINK","AVAX"};
+    nlohmann::json cp = nlohmann::json::array(), okx = nlohmann::json::array(), cmp = nlohmann::json::array();
+    for (const auto& base : bases) {
+        const auto id = "cfss:asset:" + base;
+        cp.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","coinpaprika"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
+        okx.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","okx_index"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
+        cmp.push_back({{"canonical_id",id},{"symbol",base},{"deviation_status","NOT_CALIBRATED"},{"price_deviation_pct",nullptr}});
+    }
+    nlohmann::json symbols = nlohmann::json::array();
+    nlohmann::json assets = nlohmann::json::array();
+    const std::map<std::string, std::string> names{
+        {"BTC","Bitcoin"},{"ETH","Ethereum"},{"SOL","Solana"},{"BNB","BNB"},
+        {"XRP","XRP"},{"DOGE","Dogecoin"},{"ADA","Cardano"},{"LINK","Chainlink"},{"AVAX","Avalanche"}};
+    for (const auto& base : bases) {
+        symbols.push_back(base);
+        assets.push_back({{"canonical_id","cfss:asset:" + base},{"canonical_name",names.at(base)},
+            {"base_symbol",base},{"symbol",base + "USDT"},{"quote_symbol","USDT"}});
+    }
+    contract["crypto_universe"] = {
+        {"artifact_type","cfss_crypto_universe_v1"},{"status","OWNER_MANIFEST_VERIFIED"},
+        {"provider_id","owner_manifest"},{"source_endpoint","config/universe.json"},
+        {"freshness_status","OWNER_CONFIG"},{"manifest_path","config/universe.json"},
+        {"manifest_sha256",std::string(64U,'a')},{"selection_freeze_status","NOT_VERIFIED"},
+        {"manifest_loaded_at_ms",1LL},{"canonical_id_namespace","cfss:asset"},
+        {"assets",assets},{"selection_freeze",{{"status","NOT_VERIFIED"}}},
+        {"symbol_count",9},{"symbols_sha256",std::string(64U,'b')},{"symbols",symbols}};
+    contract["market_reference"] = {
+        {"artifact_type","cfss_market_reference_v1"},{"provider_federation_status","INCOMPLETE"},{"eligibility_status","NOT_VERIFIED"},
+        {"providers",nlohmann::json::array({
+            {{"provider_id","coinpaprika"},{"source_class","market_reference"},{"endpoint","fixture://coinpaprika"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}},
+            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}}
+        })},
+        {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},{"cross_source_comparisons",cmp}};
+}
+
 nlohmann::json sample_contract(std::int64_t now_ms) {
     const auto candle_ms = now_ms - 3'600'000;
-    return {
+    nlohmann::json contract = {
         {"schema_version", "1.2.0"}, {"run_id", "test-run-001"},
         {"scan_id", "scan-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
         {"acquired_at_utc", "2026-11-17T12:00:00Z"},
@@ -63,6 +101,8 @@ nlohmann::json sample_contract(std::int64_t now_ms) {
             }
         })}
     };
+    add_market_reference_fixture(contract);
+    return contract;
 }
 }
 int main() {
@@ -435,10 +475,10 @@ int main() {
     complete_contract["instruments"][0]["availability"]["open_interest"] = "AVAILABLE";
     const auto complete_artifact = cfss::build_l2_artifact(complete_contract, now_ms);
     const auto& complete_item = complete_artifact.at("instruments").at(0);
-    if (complete_item.at("state") != "NO_QUALIFIED_SETUP" || complete_item.at("actionable") != false ||
-        complete_item.at("data_quality") != "REAL" ||
-        complete_item.at("reason_code") != "NO_STRATEGY_ADMITTED") {
-        std::cerr << "C10 full-data no-setup state test failed\n"; return EXIT_FAILURE;
+    if (complete_item.at("state") != "MARKET_DATA_DEGRADED" || complete_item.at("actionable") != false ||
+        complete_item.at("data_quality") != "PARTIAL" ||
+        complete_item.at("reason_code") != "MARKET_REFERENCE_FEDERATION_INCOMPLETE") {
+        std::cerr << "C10 incomplete market-reference federation did not fail closed\n"; return EXIT_FAILURE;
     }
     auto stale_funding_contract = complete_contract;
     stale_funding_contract["instruments"][0]["coverage"]["funding_latest_age_ms"] =

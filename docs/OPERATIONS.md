@@ -1,11 +1,11 @@
-# CFSS Operations Runbook — V21.0
+# CFSS Operations Runbook — V21.0+V21.1
 
 **Active user channel:** Telegram only  
 **Active production compute:** C++ on GitHub Actions  
 **User-side provider access:** not required  
 **Trading execution:** forbidden; manual trading only.
 
-This runbook describes the V21 operational boundary. The V21 Stage 1 two-run technical acceptance gate passed on 2026-11-28; owner stage sign-off is pending. No strategy engine is approved, calibrated or actionable. Historical V18.2 workflows and strategy engines are not part of the V21 execution path.
+This runbook describes the V21 operational boundary. The 2026-11-28 main-branch runs are historical V21.0 infrastructure-slice evidence only and do not satisfy combined V21.0+V21.1 Stage 1 acceptance. Exact-nine canonical manifest freeze, two independent market-wide reference providers and current L3 evidence remain incomplete. No strategy engine is approved, calibrated or actionable. Historical V18.2 workflows and strategy engines are not part of the V21 execution path.
 
 ## 1. Normal operation
 

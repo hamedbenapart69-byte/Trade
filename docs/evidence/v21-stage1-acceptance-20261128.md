@@ -1,8 +1,8 @@
-# V21 Stage 1 — Production Acceptance Evidence (2026-11-28)
+# V21.0 C++ Infrastructure Slice — Historical Evidence (2026-11-28)
 
-**Disposition: TECHNICAL ACCEPTANCE GATE PASS — OWNER SIGN-OFF PENDING.**
+**Disposition: VERIFIED historical V21.0 infrastructure-slice PASS; NOT_ACCEPTED as combined V21.0+V21.1 Stage 1.**
 
-This record captures the main-branch production workflow evidence for V21 Stage 1. It does not approve any strategy, establish profitability, calibrate confidence, or authorize Stage 2.
+This record captures real main-branch workflow evidence for the earlier V21.0 C++ infrastructure vertical slice. The run passed its then-current two-run gate, but it used a 50-symbol scan and did not meet the later V21.1 exact-nine, canonical freeze, two-reference-provider or current Stage 1 acceptance requirements. It does not approve any strategy, establish profitability, calibrate confidence, or authorize Stage 2.
 
 ## Production workflow run
 
@@ -26,9 +26,9 @@ The runner completed C++20 configure/build, the registered CTest suite, live L1 
 - Final workflow assertion:
   `STAGE1_ACCEPTANCE_GATE_PASS revision=3ea17e71264aad4e8e0ecf7d550914dcd338ae26 consecutive_runs=2 inbound_replay_runs=1`.
 
-## Two qualifying manifests
+## Two historical manifests (not qualifying for V21.1)
 
-The workflow gate selected the latest two qualifying main-branch manifests and verified the same production source-tree hash. Run #398's overall Actions conclusion was `failure` only because its final aggregate step correctly reported that a second qualifying manifest did not yet exist; the preceding C++ build, CTest, live L1/L2, outbound delivery, inbound exact-update replay and persistence steps succeeded. Its persisted manifest therefore records the completed first qualifying vertical slice as `STAGE1_CONTROLLED_ACCEPTANCE_PASS`. Run #525 was the next main-branch Stage 1 workflow run and completed the two-run aggregate gate. The intervening workflow run numbers were on other branches; the branch-filtered main run history identifies #398 as the preceding main-branch Stage 1 run.
+The earlier V21.0 workflow selected the latest two manifests for its own infrastructure gate and verified the same production source-tree hash. These are not qualifying V21.1 manifests. Run #398's overall Actions conclusion was `failure` only because its final aggregate step correctly reported that a second qualifying manifest did not yet exist; the preceding C++ build, CTest, live L1/L2, outbound delivery, inbound exact-update replay and persistence steps succeeded. Its persisted manifest therefore records the completed first qualifying vertical slice as `STAGE1_CONTROLLED_ACCEPTANCE_PASS`. Run #525 was the next main-branch Stage 1 workflow run and completed the two-run aggregate gate. The intervening workflow run numbers were on other branches; the branch-filtered main run history identifies #398 as the preceding main-branch Stage 1 run.
 
 | Field | First qualifying run | Second qualifying run |
 |---|---|---|
@@ -71,6 +71,6 @@ The repository commit SHAs differ, but the workflow's scoped production-source h
 
 ## Handoff
 
-**Stage 1 technical acceptance gate: PASS. Owner sign-off: PENDING.**
+**V21.1 Stage 1: IN PROGRESS — NOT ACCEPTED.** The earlier V21.0 gate result is historical only.
 
-Do not begin Stage 2, promote any strategy, or enable actionable signals until the owner explicitly accepts the Stage 1 handoff and all subsequent stage gates are satisfied.
+Do not begin Stage 2, promote any strategy, or enable actionable signals until V21.1 exact-nine manifest freeze, two independent market-wide reference providers, data-health gates and current L3 evidence all pass, followed by explicit owner acceptance.

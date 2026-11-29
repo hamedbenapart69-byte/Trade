@@ -10,6 +10,11 @@
     "generated_at_utc",
     "run_status",
     "provider_status",
+    "provider_federation_status",
+    "universe_selection_freeze_status",
+    "stage1_acceptance_status",
+    "release_gate_status",
+    "signals_enabled",
     "path_statuses",
     "generator_statuses",
     "telegram_send_status",
@@ -49,6 +54,22 @@
     },
     "provider_status": {
       "type": "object"
+    },
+    "provider_federation_status": {
+      "enum": ["INCOMPLETE", "PASS", "DEGRADED", "UNAVAILABLE"]
+    },
+    "universe_selection_freeze_status": {
+      "enum": ["NOT_VERIFIED", "VERIFIED", "FAILED"]
+    },
+    "stage1_acceptance_status": {
+      "enum": ["INCOMPLETE", "PASS", "FAILED"]
+    },
+    "release_gate_status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "signals_enabled": {
+      "type": "boolean"
     },
     "path_statuses": {
       "type": "object"

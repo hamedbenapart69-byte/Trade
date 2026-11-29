@@ -1,0 +1,4 @@
+CFSS V21.1 controlled Telegram inbound test
+The C++ workflow will poll the configured owner chat for a new /status command.
+The test will process one real Telegram update, record its update_id and reply message_id, replay that exact update, and verify no duplicate reply is sent.
+Safety: read-only status response only; no exchange account connection and no order execution.
