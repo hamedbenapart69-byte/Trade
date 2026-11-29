@@ -303,7 +303,7 @@ int main() {
     registry.add({"coinmarketcap", "price", "SPOT_REFERENCE", "USD/asset", "USD",
                    {"BTC", "ETH"}, 900000, 365, "COMPATIBLE", "REACHABLE", true, "CONFIRMED", "PRIVATE_PERSONAL_USE"});
     registry.add({"coingecko", "price", "SPOT_REFERENCE", "USD/asset", "USD",
-                   {"BTC", "ETH"}, 900000, 365, "COMPATIBLE", "REACHABLE"});
+                   {"BTC", "ETH"}, 900000, 365, "COMPATIBLE", "REACHABLE", true, "CONFIRMED", "PRIVATE_PERSONAL_USE"});
     registry.add({"venue-x", "open_interest", "PERPETUAL", "contracts", "USDT",
                    {"BTC"}, 10800000, 30, "COMPATIBLE", "REACHABLE", true, "CONFIRMED", "PRIVATE_PERSONAL_USE"});
     const auto spot_sources = registry.eligible("price", "SPOT_REFERENCE", "BTC");
