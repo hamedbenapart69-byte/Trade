@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CFSS Public L2 Status v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "artifact_type",
+    "public_redaction_status",
+    "redaction_policy_version",
+    "delivery_channel",
+    "instruments",
+    "public_artifact_sha256"
+  ],
+  "properties": {
+    "artifact_type": {
+      "const": "cfss_l2_status_public_v1"
+    },
+    "created_at_epoch_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "source_run_id": {
+      "type": "string"
+    },
+    "source_scan_id": {
+      "type": "string"
+    },
+    "source_schema_version": {
+      "type": "string"
+    },
+    "public_redaction_status": {
+      "const": "APPLIED"
+    },
+    "redaction_policy_version": {
+      "const": "1.0.0"
+    },
+    "delivery_channel": {
+      "const": "PRIVATE_TELEGRAM_ONLY"
+    },
+    "instruments": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "instrument_id",
+          "symbol",
+          "provider_id",
+          "state",
+          "reason_code",
+          "data_quality",
+          "confidence_status",
+          "actionable",
+          "latest_candle_timestamp_ms"
+        ],
+        "properties": {
+          "instrument_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "symbol": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provider_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "BUY_NOW",
+              "SELL_NOW",
+              "CONDITIONAL_BUY",
+              "CONDITIONAL_SELL",
+              "WATCHLIST",
+              "NO_QUALIFIED_SETUP",
+              "MARKET_DATA_DEGRADED",
+              "PRIVATE_TELEGRAM_ONLY"
+            ]
+          },
+          "reason_code": {
+            "type": "string"
+          },
+          "data_quality": {
+            "enum": [
+              "REAL",
+              "PARTIAL",
+              "PROXY",
+              "UNAVAILABLE"
+            ]
+          },
+          "confidence_status": {
+            "enum": [
+              "NOT_CALIBRATED",
+              "CALIBRATED"
+            ]
+          },
+          "actionable": {
+            "const": false
+          },
+          "latest_candle_timestamp_ms": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "public_artifact_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
