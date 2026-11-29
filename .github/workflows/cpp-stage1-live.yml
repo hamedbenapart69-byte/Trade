@@ -13,6 +13,8 @@ on:
       - "CMakeLists.txt"
       - "CMakePresets.json"
       - ".github/workflows/cpp-stage1-live.yml"
+      # فایل عملیاتی برای اجرای مجدد کنترل‌شده بدون تغییر سورس تولید
+      - "docs/evidence/stage1-replay-trigger.md"
   schedule:
     - cron: "0 */4 * * *"
   pull_request:
