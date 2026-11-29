@@ -1,3 +1,4 @@
 Stage 2 provider federation live gate trigger.
 Run: after CMC_PRO_API_KEY and COINRANKING_API_KEY were stored by the owner (2026-11-29T22:31:31Z).
 Evidence-only; no signals, no orders.
+Re-run requested by owner execution directive (2026-11-30); read-only provider eligibility and nine-asset identity probe only. No signal generation, no Telegram, no order execution.
