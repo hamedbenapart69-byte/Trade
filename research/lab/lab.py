@@ -172,7 +172,7 @@ def pbo_cscv(M, S=16):
         # Average ranks handle tied OOS Sharpe values deterministically.
         rk=float(rankdata(sr(te),method="average")[best])/(N+1)
         lam.append(math.log(rk/(1-rk)))
-    return float((np.array(lam)<=0).mean())
+    return float((np.array(lam)<0).mean())
 def main(d,out):
     D=load(d,"4h"); print("bars/asset",{s:len(D[s]) for s in SYMS}); split=pd.Timestamp("2025-11-10")
     R={}; 
