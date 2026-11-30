@@ -1,37 +1,197 @@
-"""CLI for immutable preregistration, OKX data acquisition, quality and research run."""
+"""CLI for immutable preregistration, OKX data acquisition, quality and research runs."""
 from __future__ import annotations
-import argparse,json
-from datetime import datetime,timezone
+
+import argparse
+import json
+from datetime import datetime, timezone
 from pathlib import Path
+
 import pandas as pd
-from .preregistration import create_registration,load_registration,UNIVERSE
-from .data import fetch_universe,quality_report,save_dataset,load_dataset
+
+from .preregistration import create_registration, load_registration, UNIVERSE
+from .data import fetch_universe, quality_report, save_dataset, load_dataset
 from .signals import add_context
-from .backtest import evaluate
+from .backtest import evaluate, evaluate_stateful
+
+
+def _summary(report: dict) -> dict:
+    return {
+        "classification": report.get("classification"),
+        "registration_id": report.get("registration_id"),
+        "registration_sha256": report.get("registration_sha256"),
+        "dataset_quality": report.get("dataset_quality", {}).get("status"),
+        "promotion_status": report.get("promotion_status"),
+        "strategies": {
+            name: {
+                key: metrics.get(key)
+                for key in [
+                    "status",
+                    "trade_count",
+                    "win_rate",
+                    "profit_factor",
+                    "mean_net_return",
+                    "max_drawdown",
+                    "sharpe",
+                    "sharpe_status",
+                    "dsr_status",
+                    "pbo_status",
+                ]
+            }
+            for name, metrics in report.get("strategies", {}).items()
+        },
+    }
+
 
 def main() -> int:
- p=argparse.ArgumentParser(description="CFSS RESEARCH_ONLY lab; no production signal promotion")
- sub=p.add_subparsers(dest="command",required=True)
- pre=sub.add_parser("preregister"); pre.add_argument("--output",default="research/evidence/preregistration-ichimoku-v1.json")
- fetch=sub.add_parser("fetch"); fetch.add_argument("--days",type=int,default=730); fetch.add_argument("--output",default="research/data/okx-nine-asset-1h.json")
- run=sub.add_parser("run"); run.add_argument("--data",default="research/data/okx-nine-asset-1h.json"); run.add_argument("--registration",default="research/evidence/preregistration-ichimoku-v1.json"); run.add_argument("--output",default="research/evidence/ichimoku-v1-report.json")
- args=p.parse_args()
- if args.command=="preregister":
-  doc=create_registration(args.output); print(json.dumps({"status":"REGISTERED","classification":"RESEARCH_ONLY","spec_sha256":doc["spec_sha256"]})); return 0
- if args.command=="fetch":
-  now_ms=int(datetime.now(timezone.utc).timestamp()*1000)
-  end=(now_ms//3_600_000)*3_600_000
-  start=end-args.days*24*60*60*1000
-  dataset=fetch_universe(start,end,UNIVERSE); quality=quality_report(dataset); save_dataset(dataset,args.output)
-  print(json.dumps({"data_path":args.output,"quality":quality},indent=2)); return 0 if quality["status"]=="PASS" else 2
- registration=load_registration(args.registration); dataset=load_dataset(args.data); quality=quality_report(dataset)
- if quality["status"]!="PASS": raise SystemExit("research_data_quality_gate_failed")
- frames={k:pd.DataFrame(v) for k,v in dataset["instruments"].items()}
- parameters=registration["tunable_parameters"]; constants=registration["fixed_indicator_constants"]
- risk_config={"stop_atr_multiple":constants["stop_atr_multiple"],"target_atr_multiple":constants["target_atr_multiple"]}
- features=add_context(frames,parameters,constants)
- strategies={"ICHIMOKU_MTF":evaluate(features,"signal",risk_config),"ICHIMOKU_MTF_VOLUME_FILTER":evaluate(features,"ichimoku_mtf_volume_signal",risk_config),"CROSS_SECTIONAL_RS":evaluate(features,"rs_rank_signal",risk_config),"EMA_50_200_BASELINE":evaluate(features,"ema_cross_signal",risk_config),"DONCHIAN_20_BASELINE":evaluate(features,"donchian_signal",risk_config),"BUY_AND_HOLD_BASELINE":evaluate(features,"buy_hold_signal",risk_config)}
- report={"classification":"RESEARCH_ONLY","registration_sha256":registration["spec_sha256"],"dataset_quality":quality,"strategies":strategies,"generated_at_utc":datetime.now(timezone.utc).isoformat(),"promotion_status":"NOT_ELIGIBLE_STAGE2_UNCHANGED"}
- out=Path(args.output); out.parent.mkdir(parents=True,exist_ok=True); out.write_text(json.dumps(report,indent=2,allow_nan=False)+"\n",encoding="utf-8")
- print(json.dumps(report,indent=2,allow_nan=False)); return 0
-if __name__=="__main__": raise SystemExit(main())
+    parser = argparse.ArgumentParser(
+        description="CFSS RESEARCH_ONLY lab; no production signal promotion"
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    prereg = sub.add_parser("preregister")
+    prereg.add_argument("--version", choices=["v1", "v2"], default="v1")
+    prereg.add_argument("--output", default=None)
+
+    fetch = sub.add_parser("fetch")
+    fetch.add_argument("--days", type=int, default=730)
+    fetch.add_argument("--output", default="research/data/okx-nine-asset-1h.json")
+
+    run = sub.add_parser("run")
+    run.add_argument("--data", default="research/data/okx-nine-asset-1h.json")
+    run.add_argument(
+        "--registration",
+        default="research/evidence/preregistration-ichimoku-v1.json",
+    )
+    run.add_argument("--output", default=None)
+
+    args = parser.parse_args()
+
+    if args.command == "preregister":
+        output = args.output or (
+            f"research/evidence/preregistration-ichimoku-{args.version}.json"
+        )
+        registration = create_registration(output, args.version)
+        print(
+            json.dumps(
+                {
+                    "status": "REGISTERED",
+                    "classification": "RESEARCH_ONLY",
+                    "registration_id": registration["registration_id"],
+                    "spec_sha256": registration["spec_sha256"],
+                    "output": output,
+                }
+            )
+        )
+        return 0
+
+    if args.command == "fetch":
+        now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+        end = (now_ms // 3_600_000) * 3_600_000
+        start = end - args.days * 24 * 60 * 60 * 1000
+        dataset = fetch_universe(start, end, UNIVERSE)
+        quality = quality_report(dataset)
+        save_dataset(dataset, args.output)
+        print(
+            json.dumps(
+                {"data_path": args.output, "quality": quality},
+                indent=2,
+            )
+        )
+        return 0 if quality["status"] == "PASS" else 2
+
+    registration = load_registration(args.registration)
+    dataset = load_dataset(args.data)
+    quality = quality_report(dataset)
+    if quality["status"] != "PASS":
+        raise SystemExit("research_data_quality_gate_failed")
+
+    dataset_lock = registration.get("dataset_lock")
+    if dataset_lock:
+        expected_hash = dataset_lock["raw_payload_sha256"]
+        if quality["raw_payload_sha256"] != expected_hash:
+            raise SystemExit("research_dataset_lock_hash_mismatch")
+
+    frames = {
+        symbol: pd.DataFrame(rows)
+        for symbol, rows in dataset["instruments"].items()
+    }
+    parameters = registration["tunable_parameters"]
+    constants = registration["fixed_indicator_constants"]
+    risk_config = {
+        "stop_atr_multiple": constants["stop_atr_multiple"],
+        "target_atr_multiple": constants["target_atr_multiple"],
+    }
+    features = add_context(frames, parameters, constants)
+
+    if registration["registration_id"] == "ichimoku-mtf-v2-stateful":
+        strategies = {
+            "ICHIMOKU_MTF_STATEFUL": evaluate_stateful(
+                features, "ichimoku_mtf_state", risk_config=risk_config
+            ),
+            "ICHIMOKU_MTF_VOLUME_ENTRY_GATE": evaluate_stateful(
+                features,
+                "ichimoku_mtf_state",
+                entry_gate_col="volume_entry_gate",
+                risk_config=risk_config,
+            ),
+            "CROSS_SECTIONAL_RS_STATEFUL": evaluate_stateful(
+                features, "rs_rank_signal", risk_config=risk_config
+            ),
+            "EMA_50_200_STATEFUL": evaluate_stateful(
+                features, "ema_cross_signal", risk_config=risk_config
+            ),
+            "DONCHIAN_20_STATEFUL": evaluate_stateful(
+                features, "donchian_state", risk_config=risk_config
+            ),
+            "BUY_AND_HOLD_TRUE": evaluate_stateful(
+                features, "buy_hold_signal", risk_config=risk_config
+            ),
+        }
+    else:
+        strategies = {
+            "ICHIMOKU_MTF_BREAKOUT_V1": evaluate(
+                features, "signal", risk_config
+            ),
+            "ICHIMOKU_MTF_VOLUME_FILTER_V1": evaluate(
+                features, "ichimoku_mtf_volume_signal", risk_config
+            ),
+            "CROSS_SECTIONAL_RS_ONE_BAR_V1": evaluate(
+                features, "rs_rank_signal", risk_config
+            ),
+            "EMA_50_200_ONE_BAR_V1": evaluate(
+                features, "ema_cross_signal", risk_config
+            ),
+            "DONCHIAN_20_ONE_BAR_V1": evaluate(
+                features, "donchian_signal", risk_config
+            ),
+            "HOURLY_LONG_ONLY_ONE_BAR_V1": evaluate(
+                features, "buy_hold_signal", risk_config
+            ),
+        }
+
+    output = args.output or (
+        "research/evidence/ichimoku-v2-report.json"
+        if registration["registration_id"] == "ichimoku-mtf-v2-stateful"
+        else "research/evidence/ichimoku-v1-report.json"
+    )
+    report = {
+        "classification": "RESEARCH_ONLY",
+        "registration_id": registration["registration_id"],
+        "registration_sha256": registration["spec_sha256"],
+        "dataset_quality": quality,
+        "strategies": strategies,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "promotion_status": "NOT_ELIGIBLE_STAGE2_UNCHANGED",
+    }
+    out = Path(output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(
+        json.dumps(report, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+    print(json.dumps(_summary(report), indent=2, allow_nan=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
