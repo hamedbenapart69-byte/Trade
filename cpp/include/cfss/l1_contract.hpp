@@ -119,6 +119,10 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
         market_reference.at("providers").size() != 2U ||
         !market_reference.contains("coinpaprika") || !market_reference.at("coinpaprika").is_object() ||
         !market_reference.contains("okx_index") || !market_reference.at("okx_index").is_object() ||
+        !market_reference.contains("defillama") || !market_reference.at("defillama").is_object() ||
+        !market_reference.contains("market_wide_cross_source_comparisons") ||
+        !market_reference.at("market_wide_cross_source_comparisons").is_array() ||
+        market_reference.at("market_wide_cross_source_comparisons").size() != 9U ||
         !market_reference.contains("cross_source_comparisons") ||
         !market_reference.at("cross_source_comparisons").is_array() ||
         market_reference.at("cross_source_comparisons").size() != 9U)
@@ -141,7 +145,7 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             throw std::invalid_argument("market_reference_provider_metadata_invalid");
         reference_provider_ids.insert(provider.at("provider_id").get<std::string>());
     }
-    if (reference_provider_ids != std::set<std::string>{"coinpaprika", "okx_index"})
+    if (reference_provider_ids != std::set<std::string>{"coinpaprika", "okx_index", "defillama_price_oracle"})
         throw std::invalid_argument("market_reference_provider_set_invalid");
 
     const auto validate_reference_rows = [&canonical_asset_ids](const nlohmann::json& rows,
@@ -180,6 +184,64 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
                             "coinpaprika", true);
     validate_reference_rows(market_reference.at("okx_index").value("assets", nlohmann::json::array()),
                             "okx_index", false);
+
+    const auto& defillama_rows = market_reference.at("defillama").value("assets", nlohmann::json::array());
+    if (!defillama_rows.is_array() || defillama_rows.size() != 9U)
+        throw std::invalid_argument("market_reference_rows_not_exact_nine:defillama_price_oracle");
+    std::set<std::string> defillama_seen;
+    for (const auto& row : defillama_rows) {
+        require_string(row, "canonical_id");
+        require_string(row, "symbol");
+        require_string(row, "provider_id");
+        require_string(row, "freshness_status");
+        require_string(row, "data_quality");
+        require_string(row, "mapping_status");
+        if (row.at("provider_id") != "defillama_price_oracle" ||
+            !canonical_asset_ids.contains(row.at("canonical_id").get<std::string>()) ||
+            !defillama_seen.insert(row.at("canonical_id").get<std::string>()).second)
+            throw std::invalid_argument("market_reference_asset_mapping_invalid:defillama_price_oracle");
+        if (!row.contains("retrieved_at_ms") || !row.at("retrieved_at_ms").is_number_integer())
+            throw std::invalid_argument("market_reference_retrieval_timestamp_missing:defillama_price_oracle");
+        if (!row.contains("price_usd") || !row.contains("confidence") ||
+            !row.contains("source_timestamp_ms") || !row.contains("source_age_ms"))
+            throw std::invalid_argument("market_reference_defillama_fields_missing");
+        if (!row.at("confidence").is_null()) {
+            const auto confidence = require_finite_number(row.at("confidence"), "market_reference_defillama_confidence");
+            if (confidence < 0.0 || confidence > 1.0)
+                throw std::invalid_argument("market_reference_defillama_confidence_out_of_range");
+        }
+        if (row.at("data_quality") == "REAL") {
+            (void)require_finite_number(row.at("price_usd"), "market_reference_defillama_price", true);
+            if (row.at("freshness_status") != "LIVE" || row.at("confidence").is_null() ||
+                require_finite_number(row.at("confidence"), "market_reference_defillama_confidence") < 0.90 ||
+                !row.at("source_timestamp_ms").is_number_integer() ||
+                !row.at("source_age_ms").is_number_integer())
+                throw std::invalid_argument("market_reference_defillama_real_data_invalid");
+        } else if (row.at("data_quality") == "PROXY") {
+            (void)require_finite_number(row.at("price_usd"), "market_reference_defillama_proxy_price", true);
+        } else if (row.at("data_quality") == "UNAVAILABLE") {
+            if (!row.at("price_usd").is_null())
+                throw std::invalid_argument("market_reference_defillama_unavailable_price_present");
+        } else {
+            throw std::invalid_argument("market_reference_data_quality_invalid:defillama_price_oracle");
+        }
+    }
+
+    for (const auto& comparison : market_reference.at("market_wide_cross_source_comparisons")) {
+        require_string(comparison, "canonical_id");
+        require_string(comparison, "symbol");
+        require_string(comparison, "comparison_status");
+        if (!canonical_asset_ids.contains(comparison.at("canonical_id").get<std::string>()) ||
+            comparison.value("deviation_status", std::string{}) != "NOT_CALIBRATED")
+            throw std::invalid_argument("market_reference_market_wide_comparison_invalid");
+        validate_nullable_number(comparison.value("coinpaprika_price_usd", nlohmann::json{}),
+                                 "market_reference_coinpaprika_price");
+        validate_nullable_number(comparison.value("defillama_price_usd", nlohmann::json{}),
+                                 "market_reference_defillama_price");
+        validate_nullable_number(comparison.value("price_deviation_pct", nlohmann::json{}),
+                                 "market_reference_market_wide_deviation");
+    }
+
     for (const auto& comparison : market_reference.at("cross_source_comparisons")) {
         require_string(comparison, "canonical_id");
         require_string(comparison, "symbol");
