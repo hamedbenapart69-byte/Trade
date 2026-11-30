@@ -1473,7 +1473,6 @@ inline json collect(int symbol_count, int years,
     };
     const bool allow_okx = provider_is_production_eligible("okx");
     const bool allow_kucoin = provider_is_production_eligible("kucoin");
-    const bool allow_marketlight = provider_is_production_eligible("marketlight");
     const auto effective_cached_market_data = allow_okx ? cached_market_data : std::optional<json>{};
     std::size_t eligible_count = 0U, declared_count = 0U, excluded_non_crypto_count = 0U;
     auto selected = discover(symbol_count, crypto_universe.symbols, required_symbols,
@@ -1484,12 +1483,12 @@ inline json collect(int symbol_count, int years,
         eligible_count = 0U;
         for (const auto& base : crypto_universe.symbols) {
             Instrument unavailable{};
-            unavailable.id = (allow_marketlight ? "MARKETLIGHT:" : "UNAVAILABLE:") + base + "USDT";
+            unavailable.id = "UNAVAILABLE:" + base + "USDT";
             unavailable.base = base;
             unavailable.quote = "USDT";
             unavailable.settle = "USDT";
-            unavailable.provider_id = allow_marketlight ? "marketlight" : "unavailable";
-            unavailable.provider_symbol = allow_marketlight ? base : "UNAVAILABLE";
+            unavailable.provider_id = "unavailable";
+            unavailable.provider_symbol = "UNAVAILABLE";
             unavailable.contract_size = 0.0;
             unavailable.contract_multiplier = 0.0;
             unavailable.contract_value_currency.clear();
@@ -1504,7 +1503,6 @@ inline json collect(int symbol_count, int years,
     const bool discovery_fallback_used = !selected.empty() &&
         selected.front().provider_id != "okx" &&
         selected.front().provider_id != "kucoin" &&
-        selected.front().provider_id != "marketlight" &&
         selected.front().provider_id != "unavailable";
     bool fallback_used_any = discovery_fallback_used;
     std::set<std::string> fallback_provider_ids;
@@ -1828,7 +1826,7 @@ inline json collect(int symbol_count, int years,
                       {"display_name", allow_okx ? "OKX primary" :
                           (allow_kucoin ? "KuCoin policy-approved fallback" : "No production-eligible futures provider; policy blocked")},
                       {"provider_policy_status", (allow_okx || allow_kucoin) ? "ELIGIBLE_PROVIDER_AVAILABLE" : "NO_PRODUCTION_ELIGIBLE_FUTURES_PROVIDER"},
-                      {"derivatives_aggregator_id", allow_marketlight ? "marketlight" : "none"},
+                      {"derivatives_aggregator_id", "none"},
                       {"fallback_used", fallback_used_any},
                       {"fallback_provider_ids", json(std::vector<std::string>(fallback_provider_ids.begin(), fallback_provider_ids.end()))}}},
         {"provider_health", provider_health}, {"fear_greed", fear_greed},
