@@ -556,6 +556,10 @@ inline json fetch_market_reference(
     const auto provider_federation =
         cfss::federation::collect_market_wide_provider_federation(
             production_universe_frozen, provider_policy);
+    const std::string provider_federation_status =
+        provider_federation.value("status", std::string{"PROVIDER_DISCOVERY_PARTIAL"});
+    const bool provider_federation_pass =
+        provider_federation_status == "TWO_FRESH_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_MATCH";
     json futures_venue_eligibility = json::array();
     const auto futures_policy = provider_policy.value("futures_venues", json::object());
     for (auto it = futures_policy.begin(); it != futures_policy.end(); ++it) {
