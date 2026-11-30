@@ -63,8 +63,7 @@
     },
     "providers": {
       "type": "array",
-      "minItems": 5,
-      "maxItems": 5,
+      "minItems": 4,
       "items": {
         "type": "object",
         "additionalProperties": false,
