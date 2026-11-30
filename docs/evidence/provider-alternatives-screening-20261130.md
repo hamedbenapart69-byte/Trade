@@ -62,3 +62,19 @@ The provider architecture is no longer hard-coded to CoinMarketCap/Coinranking. 
 - **CoinMetrics Community:** remains disabled. Official documentation confirms ReferenceRateUSD coverage for more than 500 assets and frequencies including 1h, but current master terms define Iran as a sanctioned jurisdiction. The Community API-specific scope relative to those master terms is not resolved; do not count it until that scope is established. Sources: https://docs.coinmetrics.io/tutorials-and-examples/tutorials/comparing-stablecoin-prices-using-different-pricing-methods ; https://coinmetrics.io/wp-content/uploads/2025/01/Master-Terms-Jan-6-2025.pdf
 
 The above rejects Bybit and Kraken rather than attempting to route around explicit exclusions. It also preserves the distinction between public HTTP reachability, data availability, contractual licence scope, and regional eligibility.
+
+
+## Latest live-gate evidence after schema repair
+
+- Workflow run: 46403599366
+- JSON Schema validation: PASS (the LiveCoinWatch daily-credit quota object now validates).
+- Discovery status: PROVIDER_DISCOVERY_PARTIAL.
+- Live parsed providers: 1.
+- Fresh, license-eligible production providers: 1.
+- Matched assets: 0/9; real multi-source price routes: 0/9.
+- CoinPaprika: HTTP 200, 2,000 tickers returned, one live source; this is not a two-source confirmation.
+- CoinMarketCap and Coinranking: disabled; no account eligibility was asserted.
+- Bybit/Kraken: rejected by official jurisdiction restrictions.
+- Remaining enabled alternatives: none with the required combination of legitimate access, verified licence scope, regional eligibility, freshness, and nine-asset independent coverage.
+
+Diagnosis: D1/D2 provider coverage and eligibility evidence is incomplete, not a schema defect. The schema failure from earlier run 46387446946 has been repaired and the latest artifact passes schema validation. Stage 2 correctly remains FAIL until a second eligible independent source covers all nine assets.
