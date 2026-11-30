@@ -86,7 +86,8 @@ def quality_report(dataset: dict, now_ms: int|None=None) -> dict:
  expected_symbols=set(UNIVERSE)
  missing_symbols=sorted(expected_symbols-actual_symbols)
  unexpected_symbols=sorted(actual_symbols-expected_symbols)
- all_valid=not missing_symbols and not unexpected_symbols
+ fetch_errors=dataset.get("fetch_errors",{})
+ all_valid=not missing_symbols and not unexpected_symbols and not fetch_errors
  for inst_id,rows in instruments.items():
   ts=[int(r["timestamp_ms"]) for r in rows]; unique=len(set(ts)); ordered=ts==sorted(ts)
   invalid=sum(1 for r in rows if not (0<r["low"]<=min(r["open"],r["close"])<=max(r["open"],r["close"])<=r["high"] and r["volume_quote_usdt"]>=0 and r["confirmed"]))
@@ -100,7 +101,7 @@ def quality_report(dataset: dict, now_ms: int|None=None) -> dict:
   results[inst_id]={"rows":len(rows),"unique_timestamps":unique,"ordered":ordered,"hourly_grid_aligned":aligned,"invalid_ohlc_or_volume_rows":invalid,"hourly_gaps":gaps,"expected_rows":expected,"coverage_pct":round(coverage,4),"latest_timestamp_ms":latest,"latest_age_hours":round(age_hours,3) if age_hours is not None else None,"status":"PASS" if ok else "DEGRADED"}
  market_data_payload={k:dataset[k] for k in ("provider","bar","start_ms","end_ms","instruments")}
  market_data_sha256=hashlib.sha256(json.dumps(market_data_payload,sort_keys=True,separators=(",",":")).encode()).hexdigest()
- return {"classification":"RESEARCH_ONLY","status":"PASS" if all_valid and len(results)==9 else "DEGRADED","provider":"OKX_PUBLIC_MARKET_DATA","expected_instruments":list(UNIVERSE),"missing_instruments":missing_symbols,"unexpected_instruments":unexpected_symbols,"instruments":results,"raw_payload_sha256":hashlib.sha256(json.dumps(dataset,sort_keys=True,separators=(",",":")).encode()).hexdigest(),"market_data_sha256":market_data_sha256,"limitations":["OHLCV only; funding and OI are not included in this artifact.","Single venue; not a provider-federation or production-eligibility assertion."]}
+ return {"classification":"RESEARCH_ONLY","status":"PASS" if all_valid and len(results)==9 else "DEGRADED","provider":"OKX_PUBLIC_MARKET_DATA","expected_instruments":list(UNIVERSE),"missing_instruments":missing_symbols,"unexpected_instruments":unexpected_symbols,"fetch_errors":fetch_errors,"instruments":results,"raw_payload_sha256":hashlib.sha256(json.dumps(dataset,sort_keys=True,separators=(",",":")).encode()).hexdigest(),"market_data_sha256":market_data_sha256,"limitations":["OHLCV only; funding and OI are not included in this artifact.","Single venue; not a provider-federation or production-eligibility assertion."]}
 
 def save_dataset(dataset: dict,path: str|Path) -> None:
  p=Path(path); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(json.dumps(dataset,allow_nan=False,separators=(",",":"))+"\n",encoding="utf-8")
