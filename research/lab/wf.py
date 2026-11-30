@@ -46,12 +46,16 @@ def daily_compound(bar_returns):
     return (1.0+bar_returns).resample("1D").prod()-1.0
 
 def trade_metrics(trades):
-    r=np.asarray([float(t[3]) for t in trades],dtype=float)
+    raw=np.asarray([float(t[3]) for t in trades],dtype=float)
+    r=raw[np.isfinite(raw)]
+    invalid=int(len(raw)-len(r))
     if not len(r):
-        return dict(n=0,wr=None,pf=None,exp=None,avg_win=None,avg_loss=None)
+        return dict(n=0,raw_trade_count=int(len(raw)),invalid_trades=invalid,
+            wr=None,pf=None,exp=None,avg_win=None,avg_loss=None)
     wins=r[r>0]; losses=r[r<=0]
     gp=float(wins.sum()); gl=float(-losses.sum())
-    return dict(n=int(len(r)),wr=float(len(wins)/len(r)),
+    return dict(n=int(len(r)),raw_trade_count=int(len(raw)),invalid_trades=invalid,
+        wr=float(len(wins)/len(r)),
         pf=float(gp/gl) if gl>0 else (float("inf") if gp>0 else None),
         exp=float(r.mean()),avg_win=float(wins.mean()) if len(wins) else None,
         avg_loss=float(-losses.mean()) if len(losses) else None)
@@ -73,7 +77,7 @@ def window_metrics(daily,trades,family):
     tm=trade_metrics(trades); et=exposure_turnover(trades,len(daily),family)
     return dict(days=int(len(daily)),ret=float((1+daily).prod()-1),
         sharpe=sharpe(daily),sortino=sortino(daily),mdd=mdd(daily),
-        trades=tm["n"],WR=tm["wr"],PF=tm["pf"],expectancy=tm["exp"],
+        trades=tm["n"],raw_trade_count=tm["raw_trade_count"],invalid_trades=tm["invalid_trades"],WR=tm["wr"],PF=tm["pf"],expectancy=tm["exp"],
         avg_win=tm["avg_win"],avg_loss=tm["avg_loss"],**et)
 
 def evaluate(D4,D1,runners,fams,wins,btc,N):
