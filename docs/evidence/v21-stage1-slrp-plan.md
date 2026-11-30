@@ -1,6 +1,6 @@
 # V21 Stage 1 — SLRP and Live Acceptance Ledger
 
-**Historical status snapshot (2026-11-25):** v1 FAIL (D3) / v2 FAIL (D3) / v3 engineering CI PASS; PR #179 corrections were subsequently merged. This snapshot is superseded by the 2026-11-28 production acceptance evidence in Section 9. **Current disposition: IN PROGRESS — V21.1 NONCONFORMANCE FOUND.** The V21.0 vertical-slice evidence below is historical and does not establish full V21.1 acceptance.
+**Historical status snapshot (2026-11-25):** v1 FAIL (D3) / v2 FAIL (D3) / v3 engineering CI PASS; PR #179 corrections were subsequently merged. Historical V21.0 evidence is not V21.1 acceptance. **Current disposition (2026-11-30): Stage 1 operational vertical slice PASS; Stage 2 provider federation IN PROGRESS — NOT ACCEPTED.** See Section 11 for the immutable main-run evidence.
 
 - **Controlling source:** T1.md — MASTER SOURCE V21.0 + V21 EXECUTION PROTOCOL ADDENDUM + V21.1
 - **Architecture:** CFSS V21 Architecture Design V1
@@ -219,4 +219,35 @@ The owner-approved research cost convention is 0.06% per side (0.12% round-trip)
 - PR #188 head `ef63cbd80b4f8a6f4160124ab43d365810ead828`: C++ Foundation, root CI and Policy Guard succeeded; the PR-event Stage 1 job completed exact-nine L1/L2 and schema checks but skipped Telegram and signals-branch persistence by design.
 - Main run #624 (`46256381654`, 2026-11-29): C++ build, CTest, L1/L2, Telegram outbound and signals-branch persistence succeeded, with message IDs 117–119; it is disqualified because its manifest reports 46 selected symbols, not nine. The final gate correctly failed because the latest two main manifests did not share the same production source-tree hash.
 - Branch run #622 (`okx-cpp-1795891734066`): exact-nine L1/L2 and outbound Telegram were exercised on the correction branch; message_id 116 was persisted. Its nine L2 rows were explicitly `MARKET_DATA_DEGRADED` because market-reference federation remained incomplete. This is branch integration evidence, not main-branch Stage 1 acceptance.
-- Stage 1 overall remains **IN PROGRESS / NOT ACCEPTED** until two qualifying main runs and the immutable aggregate acceptance record exist.
+- At the time of this evidence snapshot, Stage 1 remained **IN PROGRESS / NOT ACCEPTED**. This status is superseded by the 2026-11-30 acceptance record in Section 11.
+
+
+## 11. Current Stage 1 operational acceptance — 2026-11-30
+
+**Disposition: STAGE 1 PASS (operational vertical slice only). Stage 2 remains IN PROGRESS — NOT ACCEPTED.**
+
+The actual latest two main-branch workflow runs were independently fetched from GitHub Actions and their job steps inspected:
+
+| Workflow run | GitHub run ID | Event / conclusion | Commit | Production source hash | Persisted run ID | Telegram message |
+|---|---:|---|---|---|---|---:|
+| #654 | 46317455942 | schedule / success | `2fb7b1cb0b1acad6f1590104c040f1304ce5faca` | `2469fe21f1415d9085bd8eb13abf84fe08554b3a6680ee4e6aeab2006e70773a` | `okx-cpp-1795991157066` | 124 |
+| #677 | 46358256967 | schedule / success | `2fb7b1cb0b1acad6f1590104c040f1304ce5faca` | `2469fe21f1415d9085bd8eb13abf84fe08554b3a6680ee4e6aeab2006e70773a` | `okx-cpp-1796015823003` | 125 |
+
+Immutable acceptance artifacts on the `signals` branch:
+- `cpp_runtime/stage1-acceptance-654-attempt-1.json`
+- `cpp_runtime/stage1-acceptance-677-attempt-1.json`
+
+Both records state `acceptance_status=PASS`, `required_consecutive_main_runs=2`, exact `production_universe_size=9`, no active strategy engines, `signals_enabled=false`, `manual_execution_only=true`, and `order_execution_enabled=false`. They identify the same production source hash and two distinct run IDs and scan IDs.
+
+The inspected workflow jobs show successful C++20 build, complete registered CTest suite, live OKX L1 collection, exact-nine L1/C10 checks, L1/L2 schema validation, Telegram outbound HTTP success, persistent outbox and manifest writes, and signals-branch persistence. The Stage 1 gate validates exactly nine unique C10 rows, no actionable rows, uncalibrated confidence, valid state enums, and blocked release manifests.
+
+**Important limitation:** both qualifying runs are `DATA_DEGRADED`. The Stage 1 amendment explicitly permits this for the operational reporting objective only when all nine rows, provenance, quality labels, fail-closed state and Telegram delivery are present. This PASS does not certify provider health, provider independence, market-wide reference redundancy, objective universe-selection provenance, or strategy readiness.
+
+The earlier run #648 (GitHub run ID 46283034140) had all build, CTest, exact-nine L1/L2, schema, Telegram outbound and persistence steps pass, but its aggregate acceptance step failed because it did not yet have two qualifying runs. It was therefore the first qualifying run used by the #649 acceptance artifact; the subsequent #654 and #677 gates independently passed on the latest two main runs.
+
+### Handoff
+
+- Stage 1: **PASS — operational vertical slice**.
+- Stage 2: **IN PROGRESS — NOT ACCEPTED**.
+- Stage 2 must prove two independent live-tested market-wide reference sources, field-level routing/provenance, provider eligibility and zero-cost terms, fallback equivalence, outage isolation, and complete L1/L2/L3 evidence. DefiLlama remains disabled pending terms/territorial/redistribution review; CoinPaprika remains personal-use-only with eligibility checks recorded.
+- No strategy engine is enabled, no confidence is calibrated, no actionable signal is permitted, and no exchange order path exists.
