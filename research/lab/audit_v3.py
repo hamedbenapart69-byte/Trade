@@ -73,7 +73,8 @@ def compare_results(old_path: Path, new_path: Path) -> dict[str,Any]:
     new=json.loads(new_path.read_text(encoding="utf-8"))
     out={}
     for family,entry in new["primary_with_funding"].items():
-        before=old.get("primary_with_funding",{}).get(family,{})
+        old_family="ALL36" if family=="ALL38" else family
+        before=old.get("primary_with_funding",{}).get(old_family,{})
         before=before.get("stitched",{})
         after=entry["stitched"]
         out[family]={}
