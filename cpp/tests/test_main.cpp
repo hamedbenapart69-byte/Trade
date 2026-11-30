@@ -298,6 +298,16 @@ int main() {
         std::cerr << "Coinranking low-volume flag was not downgraded\n"; return EXIT_FAILURE;
     }
 
+    auto coinranking_missing_low_volume_details = coinranking_details;
+    coinranking_missing_low_volume_details["cfss:asset:BTC"]["data"]["coin"].erase("lowVolume");
+    const auto coinranking_missing_low_volume = cfss::coinranking::parse_response_payloads(
+        coinranking_list, coinranking_missing_low_volume_details, reference_assets, reference_now,
+        200L, coinranking_http_statuses);
+    if (coinranking_missing_low_volume.at("assets").at(0).value("data_quality", std::string{}) != "UNAVAILABLE" ||
+        !coinranking_missing_low_volume.at("assets").at(0).at("low_volume").is_null()) {
+        std::cerr << "Coinranking missing low-volume status did not fail closed\n"; return EXIT_FAILURE;
+    }
+
     auto coinranking_bad_mapping = coinranking_list;
     coinranking_bad_mapping["data"]["coins"][0]["symbol"] = "WRONG";
     const auto coinranking_mapping_mismatch = cfss::coinranking::parse_response_payloads(
