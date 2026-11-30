@@ -183,6 +183,44 @@ int main() {
     // DefiLlama oracle parser: canonical mapping, per-asset timestamps, confidence and fail-closed states.
     const auto reference_assets = sample_contract(cfss::okx::now_ms()).at("crypto_universe").at("assets");
     const auto reference_now = cfss::okx::now_ms();
+    // نگاشت فایل نسخه‌دار باید دقیقاً با نگاشت کامپایل‌شدهٔ آداپتور یکسان باشد.
+    std::ifstream coinranking_mapping_file(std::string(CFSS_REPO_ROOT) +
+        "/config/provider-mappings/coinranking.v1.json");
+    if (!coinranking_mapping_file) {
+        std::cerr << "Coinranking provider mapping file missing\n"; return EXIT_FAILURE;
+    }
+    nlohmann::json coinranking_mapping_manifest;
+    try { coinranking_mapping_file >> coinranking_mapping_manifest; }
+    catch (...) {
+        std::cerr << "Coinranking provider mapping file invalid JSON\n"; return EXIT_FAILURE;
+    }
+    if (coinranking_mapping_manifest.value("schema_version", std::string{}) != "1.0.0" ||
+        coinranking_mapping_manifest.value("provider_id", std::string{}) != "coinranking_market_aggregator" ||
+        coinranking_mapping_manifest.value("mapping_method", std::string{}) != "coinmarketcap_id" ||
+        !coinranking_mapping_manifest.contains("assets") ||
+        !coinranking_mapping_manifest.at("assets").is_array() ||
+        coinranking_mapping_manifest.at("assets").size() != 9U) {
+        std::cerr << "Coinranking mapping manifest contract invalid\n"; return EXIT_FAILURE;
+    }
+    std::set<std::string> coinranking_mapping_ids;
+    std::set<std::int64_t> coinranking_cmc_ids;
+    for (const auto& item : coinranking_mapping_manifest.at("assets")) {
+        const auto id = item.value("canonical_id", std::string{});
+        const auto symbol = item.value("base_symbol", std::string{});
+        const auto name = item.value("canonical_name", std::string{});
+        const auto cmc_id = item.value("coinmarketcap_id", std::int64_t{0});
+        const auto found = std::find_if(cfss::coinranking::canonical_mappings().begin(),
+            cfss::coinranking::canonical_mappings().end(),
+            [&](const auto& mapping) { return mapping.canonical_id == id; });
+        if (found == cfss::coinranking::canonical_mappings().end() ||
+            found->symbol != symbol || found->name != name || found->coinmarketcap_id != cmc_id ||
+            !coinranking_mapping_ids.insert(id).second || !coinranking_cmc_ids.insert(cmc_id).second) {
+            std::cerr << "Coinranking mapping file/code mismatch or duplicate ID\n"; return EXIT_FAILURE;
+        }
+    }
+    if (coinranking_mapping_ids.size() != 9U || coinranking_cmc_ids.size() != 9U) {
+        std::cerr << "Coinranking mapping uniqueness failed\n"; return EXIT_FAILURE;
+    }
     nlohmann::json defillama_payload{{"coins", nlohmann::json::object()}};
     const std::map<std::string, std::string> oracle_ids{
         {"BTC","bitcoin"},{"ETH","ethereum"},{"SOL","solana"},{"BNB","binancecoin"},
