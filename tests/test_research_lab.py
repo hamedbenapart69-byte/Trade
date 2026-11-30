@@ -19,7 +19,7 @@ class ResearchLabTests(unittest.TestCase):
   for i in range(24*100):
    px=100+i*.01; rows.append({"timestamp_ms":i*3600000,"open":px,"high":px+1,"low":px-1,"close":px+.1,"volume_quote_usdt":1000,"confirmed":True})
   symbols=["BTC-USDT-SWAP","ETH-USDT-SWAP","SOL-USDT-SWAP","BNB-USDT-SWAP","XRP-USDT-SWAP","DOGE-USDT-SWAP","ADA-USDT-SWAP","LINK-USDT-SWAP","AVAX-USDT-SWAP"]
-  doc={"start_ms":0,"end_ms":24*100*3600000,"instruments":{f"{s}-USDT-SWAP":[dict(x) for x in rows] for s in symbols}}
+  doc={"start_ms":0,"end_ms":24*100*3600000,"instruments":{s:[dict(x) for x in rows] for s in symbols}}
   self.assertEqual(quality_report(doc,now_ms=doc["end_ms"])["status"],"PASS")
   doc["instruments"]["BTC-USDT-SWAP"].append(dict(rows[-1]))
   self.assertEqual(quality_report(doc,now_ms=doc["end_ms"])["status"],"DEGRADED")
