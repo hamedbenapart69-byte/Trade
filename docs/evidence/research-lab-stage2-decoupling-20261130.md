@@ -92,3 +92,13 @@ Official sources:
 - **Stage 2 remains blocked honestly:** CoinPaprika is the only currently qualified market-wide provider. This is a local production-federation gate, not a dependency of the independent RESEARCH_ONLY OKX candle lab.
 
 Official evidence: https://cryptorank.io/public-api/pricing ; https://cryptorank.io/terms-and-conditions ; https://github.com/coinmetrics/product-docs/blob/master/docs/packages/coin-metrics-community-data.md
+
+
+## Additional provider terms screening
+
+- **CoinPaprika:** The official API licence restricts keyless access to personal use, side projects, learning and prototypes; commercial use requires a paid plan and redistribution requires Enterprise. The project uses the feed only for private signal computation, does not publish raw ticker payloads, and retains the required attribution. Reviewed API terms do not explicitly list Iran; this is not a legal certification.
+- **CoinCap:** Rejected for this project because its current terms exclude users residing or present in OFAC-sanctioned jurisdictions; the free tier does not override this restriction.
+- **CCData/CryptoCompare:** Rejected because its API licence is internal-use oriented, restricts display/customer-product distribution without permission, contains embargoed-country restrictions, and requires a selected payment plan.
+- **CoinAPI:** Rejected for the zero-cost requirement; its advertised initial credit is tied to a verified payment method and is not a recurring free tier.
+
+Official sources: https://coinpaprika.com/terms-api ; https://coinpaprika.com/api/licensing ; https://coincap.io/terms-of-service ; https://www.cryptocompare.com/api-licence-agreement ; https://www.coinapi.io/products/market-data-api/faq
