@@ -77,14 +77,14 @@ def main(out,a="2020-01",b="2026-10"):
         if len(fdf)>1 and "interval_h" in fdf:
             delta_h=np.diff(fdf.calc_time.values)/3600000.0
             expected_h=pd.to_numeric(fdf.interval_h.iloc[:-1],errors="coerce").values
-            bad_idx=np.where(np.isfinite(expected_h)&(np.abs(delta_h-expected_h)>1e-6))[0]
+            bad_idx=np.where(np.isfinite(expected_h)&(np.abs(delta_h-expected_h)>(1.0/60.0)))[0]
             funding_interval_anomalies=[dict(previous_calc_time=str(pd.to_datetime(fdf.calc_time.iloc[i],unit="ms")),
                 next_calc_time=str(pd.to_datetime(fdf.calc_time.iloc[i+1],unit="ms")),
                 observed_hours=float(delta_h[i]),reported_interval_hours=float(expected_h[i])) for i in bad_idx[:100]]
         k["bar"]=k.open_time; f4=(fdf.assign(bar=(fdf.calc_time//(4*3600000))*(4*3600000)).groupby("bar").rate.sum()) if len(fdf) else pd.Series(dtype=float)
         k["fund"]=k.bar.map(f4).fillna(0.0)   # 0 = no settlement inside bar OR funding file missing (see funding_months_missing)
         q["funding_events"]=int(len(fdf)); q["funding_duplicate_events"]=funding_duplicates
-        q["funding_interval_anomaly_count"]=len(funding_interval_anomalies)
+        q["funding_interval_anomaly_count"]=int(len(bad_idx)) if len(fdf)>1 and "interval_h" in fdf else 0
         q["funding_interval_anomalies_sample"]=funding_interval_anomalies[:10]
         q["funding_months_missing"]=sorted({r["month"] for r in recs if r["kind"]=="fundingRate" and r["symbol"]==s and r["status"]!="OK" and r["status"]!="CACHED"})
         q["kline_months_missing"]=sorted({r["month"] for r in recs if r["kind"]=="klines" and r["symbol"]==s and r["status"] not in("OK","CACHED","OK_UNVERIFIED")})
