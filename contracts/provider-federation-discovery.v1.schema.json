@@ -224,6 +224,42 @@
                     "type": "boolean"
                   }
                 }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "daily_free_credits",
+                  "expected_calls_per_day",
+                  "max_attempts_per_request",
+                  "remaining_daily_headroom",
+                  "within_daily_free_quota",
+                  "worst_case_daily_credits"
+                ],
+                "properties": {
+                  "daily_free_credits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "expected_calls_per_day": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "max_attempts_per_request": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "remaining_daily_headroom": {
+                    "type": "integer"
+                  },
+                  "within_daily_free_quota": {
+                    "type": "boolean"
+                  },
+                  "worst_case_daily_credits": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
               }
             ]
           },
