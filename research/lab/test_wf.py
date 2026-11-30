@@ -9,11 +9,19 @@ class T(unittest.TestCase):
             self.assertLessEqual(x["test_end"],wf.WF_END)
         for a,b in zip(w,w[1:]): self.assertEqual(a["test_end"],b["test_start"])   # contiguous, non-overlapping test windows
     def test_holdout_after_all_tests(self): self.assertTrue(all(x["test_end"]<=wf.HOLDOUT_START for x in wf.windows()))
+    def test_funding_not_charged_on_entry_bar(self):
+        o=np.full(5,100.); h=o+1; l=o-1; c=o.copy(); pos=np.array([0,1,1,1,0])
+        fund=np.array([0.0,0.001,0.0,0.0,0.0])
+        br,_=lab.run_pos(o,h,l,c,pos,np.ones(5),None,None,fund)
+        b0,_=lab.run_pos(o,h,l,c,pos,np.ones(5),None)
+        self.assertAlmostEqual(br.sum()-b0.sum(),0.0,places=9)
+    def test_drawdown_includes_initial_capital(self):
+        self.assertAlmostEqual(lab.mdd(pd.Series([-0.10,0.0])), -0.10, places=9)
     def test_funding_charged_long(self):
         o=np.full(6,100.); h=o+1; l=o-1; c=o.copy(); pos=np.array([0,1,1,1,0,0]); f=np.full(6,0.001)
         br,tr=lab.run_pos(o,h,l,c,pos,np.ones(6),None,None,f); b0,t0=lab.run_pos(o,h,l,c,pos,np.ones(6),None)
-        self.assertAlmostEqual(br.sum()-b0.sum(),-3*0.001,places=9); self.assertAlmostEqual(tr[0][3]-t0[0][3],-3*0.001,places=9)
+        self.assertAlmostEqual(br.sum()-b0.sum(),-2*0.001,places=9); self.assertAlmostEqual(tr[0][3]-t0[0][3],-2*0.001,places=9)
     def test_funding_received_short(self):
         o=np.full(5,100.); h=o+1; l=o-1; c=o.copy(); pos=np.array([0,-1,-1,0,0]); f=np.full(5,0.001)
-        br,_=lab.run_pos(o,h,l,c,pos,np.ones(5),None,None,f); b0,_=lab.run_pos(o,h,l,c,pos,np.ones(5),None); self.assertAlmostEqual(br.sum()-b0.sum(),2*0.001,places=9)
+        br,_=lab.run_pos(o,h,l,c,pos,np.ones(5),None,None,f); b0,_=lab.run_pos(o,h,l,c,pos,np.ones(5),None); self.assertAlmostEqual(br.sum()-b0.sum(),1*0.001,places=9)
 if __name__=="__main__": unittest.main()
