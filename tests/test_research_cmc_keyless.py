@@ -18,6 +18,12 @@ class CmcKeylessEvaluationTests(unittest.TestCase):
                     "last_updated": updated,
                 }},
             })
+        for index in range(91):
+            data.append({
+                "id": 10000 + index,
+                "symbol": f"OTHER{index}",
+                "quote": {"USD": {"price": 1.0, "market_cap": 1.0, "volume_24h": 1.0, "last_updated": updated}},
+            })
         return {"status": {"error_code": 0}, "data": data}
 
     def test_exact_nine_fresh_assets_pass_research_only(self):
@@ -31,7 +37,7 @@ class CmcKeylessEvaluationTests(unittest.TestCase):
 
     def test_missing_asset_degrades(self):
         payload = self._payload()
-        payload["data"].pop()
+        payload["data"] = [row for row in payload["data"] if row.get("symbol") != "AVAX"]
         result = evaluate_payload(payload, retrieved_at_ms=1796040000000)
         self.assertEqual(result["status"], "DEGRADED")
         self.assertEqual(result["matched_asset_count"], 8)
