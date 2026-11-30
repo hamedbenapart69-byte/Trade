@@ -92,7 +92,7 @@ Official sources:
 - **CryptoRank Sandbox:** Implemented as an optional C++ adapter. It is disabled by default and does not count toward Stage 2 until a real API key is available, live nine-asset identity/coverage and 15-minute freshness pass, and account/jurisdiction/license checks pass. The Sandbox license is CC BY-NC-SA, so non-commercial scope, attribution and share-alike obligations must be preserved.
 - **Coin Metrics Community:** Retained as research-only. Its official Community Data documentation says granular Reference Rates are limited to the latest seven data points and Atlas Community has limited asset/30-day history. That does not establish the nine-asset market-wide price/market-cap/volume coverage and freshness required by Stage 2.
 - **CoinCap / CoinLore:** Remain disabled under their current provider-policy restrictions; no HTTP reachability workaround is used.
-- **Stage 2 remains blocked honestly:** the 2026-11-30 live evidence run 46378080964 had one fresh provider (CoinPaprika), one-source identity matches for all nine candidate assets, zero two-source matches, and the production universe was not frozen. DefiLlama was evaluated and rejected as an independent production source: its official methodology says almost all tokens are priced using CoinGecko's API. The adapter is disabled; no production request is issued. The production universe freeze remains NOT_VERIFIED. This is a local production-federation gate, not a dependency of the independent RESEARCH_ONLY OKX candle lab.
+- **Stage 2 remains blocked honestly:** the 2026-11-30 live evidence run 46378080964 had one fresh provider (CoinPaprika), one-source identity matches for all nine candidate assets, zero two-source matches, and the production universe was not frozen. DefiLlama was evaluated and rejected as an independent production source: its official methodology says almost all tokens are priced using CoinGecko's API. The adapter is disabled; no production request is issued. The production universe was subsequently frozen and cryptographically verified as OWNER_APPROVED_FIXED_NINE_V1; the remaining production blocker is the second eligible independent provider. This is a local production-federation gate, not a dependency of the independent RESEARCH_ONLY OKX candle lab.
 
 Official evidence: https://cryptorank.io/public-api/pricing ; https://cryptorank.io/terms-and-conditions ; https://github.com/coinmetrics/product-docs/blob/master/docs/packages/coin-metrics-community-data.md
 
@@ -142,3 +142,14 @@ Official sources:
 - Community data package: https://github.com/coinmetrics/product-docs/blob/master/docs/packages/coin-metrics-community-data.md
 - CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
 - Master Terms: https://coinmetrics.io/terms-and-conditions/
+
+
+## Owner-approved production universe freeze — 2026-11-30
+
+- The exact nine assets in \`config/universe.json\` were frozen as a fixed owner-selected list, not a top-nine market-cap or liquidity ranking.
+- Owner approval reference: \`OWNER_INSTRUCTION_2026-11-28\`.
+- Rule version: \`OWNER_APPROVED_FIXED_NINE_V1\`.
+- Evidence file: \`docs/evidence/owner-approved-nine-asset-universe-v1.json\`.
+- Evidence SHA256: \`7b07ad3b4f5ad11bcde1c5d75a2cfce7209164cc7a88c1cd104fda98c72cbd5f\`.
+- Both the C++ production market pipeline and provider-federation probe now verify the evidence file hash, exact asset list, owner approval reference, rule version, timestamp and exclusions before accepting \`FROZEN\`.
+- The selection record explicitly states that no dynamic ranking is asserted and future additions/removals require a new owner-approved version.
