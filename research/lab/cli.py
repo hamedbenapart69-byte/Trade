@@ -111,6 +111,8 @@ def _summary(report: dict) -> dict:
         "registration_sha256": report.get("registration_sha256"),
         "dataset_quality": report.get("dataset_quality", {}).get("status"),
         "promotion_status": report.get("promotion_status"),
+        "dataset_comparison_status": report.get("dataset_comparison_status"),
+        "performance_gates": report.get("performance_gates"),
         "strategies": {
             name: {
                 key: metrics.get(key)
