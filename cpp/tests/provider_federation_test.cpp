@@ -353,9 +353,9 @@ int main() {
     const auto cmc_gecko = cfss::federation::compare_cmc_coingecko_references(
         cmc_snapshot, gecko_snapshot,
         {
-            {"bitcoin", "BTC", "1", "bitcoin", "btc-bitcoin"},
-            {"ethereum", "ETH", "1027", "ethereum", "eth-ethereum"},
-            {"solana", "SOL", "5426", "solana", "sol-solana"}
+            {"bitcoin", "BTC", "", "bitcoin", "btc-bitcoin", "Bitcoin"},
+            {"ethereum", "ETH", "", "ethereum", "eth-ethereum", "Ethereum"},
+            {"solana", "SOL", "", "solana", "sol-solana", "Solana"}
         }
     );
     if (cmc_gecko.size() != 3U ||
@@ -368,7 +368,7 @@ int main() {
 
     const json coinranking_detail_fixture = {
         {"data", {{"coin", {
-            {"uuid", "Qwsogvtv82FCd"}, {"coinMarketCapId", "1"},
+            {"uuid", "Qwsogvtv82FCd"},
             {"symbol", "BTC"}, {"name", "Bitcoin"}, {"rank", 1},
             {"price", "100020.0"}, {"marketCap", "2000600000000.0"},
             {"24hVolume", "30060000000.0"}, {"priceAt", 1795737601}
@@ -377,9 +377,9 @@ int main() {
     const auto coinranking_ticker =
         cfss::federation::parse_coinranking_coin_detail(coinranking_detail_fixture);
     if (!coinranking_ticker || coinranking_ticker->provider_asset_id != "Qwsogvtv82FCd" ||
-        coinranking_ticker->external_asset_id != "1" ||
+        !coinranking_ticker->external_asset_id.empty() ||
         coinranking_ticker->provider_timestamp_utc != "2026-11-27T00:00:01Z") {
-        std::cerr << "Coinranking detail parsing or CMC-ID crosswalk failed\n";
+        std::cerr << "Coinranking detail parsing without a CMC-ID dependency failed\n";
         return EXIT_FAILURE;
     }
     cfss::federation::ProviderSnapshot ranking_snapshot{
@@ -405,7 +405,7 @@ int main() {
     }
     auto ranking_freshness = ranking_snapshot;
     cfss::federation::evaluate_snapshot_freshness(
-        ranking_freshness, {{"bitcoin", "BTC", "1", "bitcoin", "btc-bitcoin"}},
+        ranking_freshness, {{"bitcoin", "BTC", "", "bitcoin", "btc-bitcoin", "Bitcoin"}},
         1795737603000LL, 900000LL);
     if (ranking_freshness.freshness_status != "FRESH") {
         std::cerr << "Coinranking priceAt freshness validation failed\n";
