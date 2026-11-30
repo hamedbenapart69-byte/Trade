@@ -31,8 +31,8 @@ The code now treats provider enablement as independent opt-in configuration. A p
 Files:
 - research/lab/preregistration.py — immutable pre-registration and SHA-256 integrity check.
 - research/lab/data.py — public OKX 1H candles/history-candles collector; exact nine-asset check; duplicate, order, OHLC, volume, completeness, coverage and freshness validation.
-- research/lab/signals.py — Ichimoku, 4H/1D confirmation, 7-day cross-sectional relative-strength rank, volume ratio, ATR, BTC EMA50/EMA200 regime and realized volatility.
-- research/lab/backtest.py — fixed-rule 6m context / 2m test / 1m step walk-forward; next-bar open entry; ATR 1.5 stop / 2.25 target; stop-first resolution if both stop and target occur in one candle; 0.12% round-trip costs.
+- research/lab/signals.py — Ichimoku, 4H/1D confirmation, 7-day cross-sectional relative-strength rank, volume ratio, ATR, BTC EMA50/EMA200 regime and realized volatility. OKX candle OPEN timestamps are converted to CLOSE timestamps before higher-timeframe resampling; completed 4H/1D bars cannot leak into earlier 1H decisions.
+- research/lab/backtest.py — fixed-rule 6m context / 2m test / 1m step walk-forward; next-bar open entry; preregistered ATR 1.5 stop / 2.25 target; stop-first resolution if both stop and target occur in one candle; 0.12% round-trip costs.
 - research/lab/cli.py — preregister, fetch and run commands.
 - tests/test_research_lab.py — deterministic unit tests.
 - .github/workflows/research-lab-ci.yml — isolated deterministic CI.
