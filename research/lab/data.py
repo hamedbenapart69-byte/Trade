@@ -35,26 +35,30 @@ def _get(path: str, params: dict[str,str], timeout: int=20) -> dict:
  if payload.get("code")!="0": raise RuntimeError("okx_api_error:"+str(payload.get("code"))+":"+str(payload.get("msg")))
  return payload
 
-def _parse(rows: list[list[str]], inst_id: str) -> list[dict]:
+def _parse(rows: list[list[str]], inst_id: str, market_type: str = "SWAP") -> list[dict]:
  out=[]
  for r in rows:
   if len(r)<9: continue
   try:
-   row={"timestamp_ms":int(r[0]),"open":float(r[1]),"high":float(r[2]),"low":float(r[3]),"close":float(r[4]),"volume_contracts":float(r[5]),"volume_base":float(r[6]),"volume_quote_usdt":float(r[7]),"confirmed":str(r[8])=="1","instrument_id":inst_id}
+   if market_type == "SPOT":
+    row={"timestamp_ms":int(r[0]),"open":float(r[1]),"high":float(r[2]),"low":float(r[3]),"close":float(r[4]),"volume_contracts":None,"volume_base":float(r[5]),"volume_quote_currency":float(r[6]),"volume_quote_usdt":float(r[7]),"confirmed":str(r[8])=="1","instrument_id":inst_id,"market_type":"SPOT"}
+   else:
+    row={"timestamp_ms":int(r[0]),"open":float(r[1]),"high":float(r[2]),"low":float(r[3]),"close":float(r[4]),"volume_contracts":float(r[5]),"volume_base":float(r[6]),"volume_quote_usdt":float(r[7]),"confirmed":str(r[8])=="1","instrument_id":inst_id}
   except (TypeError,ValueError): continue
   out.append(row)
  return out
 
-def fetch_instrument(inst_id: str, start_ms: int, end_ms: int, sleep_seconds: float=0.12) -> list[dict]:
+def fetch_instrument(inst_id: str, start_ms: int, end_ms: int, sleep_seconds: float=0.12, market_type: str="SWAP") -> list[dict]:
  if start_ms>=end_ms: raise ValueError("invalid_time_range")
+ if market_type not in {"SWAP","SPOT"}: raise ValueError("unsupported_okx_market_type")
  rows_by_ts: dict[int,dict]={}
  recent=_get("/api/v5/market/candles",{"instId":inst_id,"bar":"1H","limit":"300"})
- for row in _parse(recent.get("data",[]),inst_id):
+ for row in _parse(recent.get("data",[]),inst_id,market_type):
   if start_ms<=row["timestamp_ms"]<end_ms and row["confirmed"]: rows_by_ts[row["timestamp_ms"]]=row
  cursor=end_ms; pages=0
  while cursor>start_ms:
   payload=_get("/api/v5/market/history-candles",{"instId":inst_id,"bar":"1H","limit":str(HISTORY_PAGE_LIMIT),"after":str(cursor)})
-  page=_parse(payload.get("data",[]),inst_id)
+  page=_parse(payload.get("data",[]),inst_id,market_type)
   if not page: break
   for row in page:
    if start_ms<=row["timestamp_ms"]<end_ms and row["confirmed"]: rows_by_ts[row["timestamp_ms"]]=row
