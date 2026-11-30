@@ -9,7 +9,7 @@ from research.lab.timeframes import resample_complete_bars, add_timeframe_contex
 
 class TimeframeShiftTests(unittest.TestCase):
     def test_resampling_drops_incomplete_trailing_bars(self):
-        start = 1_700_000_000_000
+        start = (1_700_000_000_000 // (24 * 3_600_000)) * (24 * 3_600_000)
         rows = []
         for i in range(26):
             price = 100.0 + i
