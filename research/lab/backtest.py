@@ -99,7 +99,10 @@ def evaluate(
     oos_parts = []
     folds = []
 
-    while test_start < end:
+    # Only score complete two-month OOS windows. Timestamps are candle opens,
+    # so the exclusive data boundary is one bar after the final available candle.
+    data_end_exclusive = end + pd.Timedelta(milliseconds=BAR_MS)
+    while test_start + pd.DateOffset(months=2) <= data_end_exclusive:
         test_end = test_start + pd.DateOffset(months=2)
         times = pd.to_datetime(all_data.timestamp_ms, unit="ms", utc=True)
         test = all_data[(times >= test_start) & (times < test_end)].copy()
@@ -522,6 +525,12 @@ def evaluate_stateful(
             )
             fold_row_count += len(symbol_rows)
 
+        fold_trades = [
+            trade for trade in trade_records if trade["fold_index"] == fold_index
+        ]
+        fold_net = np.asarray([trade["net_return"] for trade in fold_trades], dtype=float)
+        fold_wins = fold_net[fold_net > 0.0]
+        fold_losses = -fold_net[fold_net < 0.0]
         fold_rows.append(
             {
                 "fold": fold_index,
@@ -529,8 +538,14 @@ def evaluate_stateful(
                 "train_context_end": test_start.isoformat(),
                 "test_start": test_start.isoformat(),
                 "test_end": test_end.isoformat(),
+                "test_window_complete": True,
                 "test_rows": int(fold_row_count),
                 "closed_trades": int(fold_trade_count),
+                "trade_win_rate": float(np.mean(fold_net > 0.0)) if len(fold_net) else None,
+                "trade_profit_factor": (
+                    float(fold_wins.sum() / fold_losses.sum()) if fold_losses.sum() > 0.0 else None
+                ),
+                "trade_mean_net_return": float(np.mean(fold_net)) if len(fold_net) else None,
                 "parameter_fitting": "NONE_FIXED_PREREGISTERED_RULE",
             }
         )
