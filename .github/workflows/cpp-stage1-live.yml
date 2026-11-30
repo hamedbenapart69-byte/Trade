@@ -155,6 +155,10 @@ jobs:
       - name: Validate L1 against the versioned JSON Schema
         run: |
           npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
+      - name: Validate public market-reference summary
+        run: |
+          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/market-reference.v1.schema.json -d artifacts/market_reference.v1.json --all-errors
+
       - name: Validate V21.1 universe manifest
         run: |
           npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/crypto-universe.v1.schema.json -d artifacts/universe_manifest.json --all-errors
