@@ -1,12 +1,75 @@
 #include "cfss/provider_federation.hpp"
+#include "cfss/universe_selection.hpp"
 
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <filesystem>
+#include <fstream>
 
 using cfss::federation::json;
 
 int main() {
+    const json owner_assets = json::array({
+        {{"canonical_id","cfss:asset:BTC"},{"canonical_name","Bitcoin"},{"base_symbol","BTC"},{"symbol","BTCUSDT"},{"quote_symbol","USDT"}},
+        {{"canonical_id","cfss:asset:ETH"},{"canonical_name","Ethereum"},{"base_symbol","ETH"},{"symbol","ETHUSDT"},{"quote_symbol","USDT"}},
+        {{"canonical_id","cfss:asset:SOL"},{"canonical_name","Solana"},{"base_symbol","SOL"},{"symbol","SOLUSDT"},{"quote_symbol","USDT"}},
+        {{"canonical_id","cfss:asset:BNB"},{"canonical_name","BNB"},{"base_symbol","BNB"},{"symbol","BNBUSDT"},{"quote_symbol","USDT"}},
+        {{"canonical_id","cfss:asset:XRP"},{"canonical_name","XRP"},{"base_symbol","XRP"},{"symbol","XRPUSDT"},{"quote_symbol","USDT"}},
+        {{"canonical_id","cfss:asset:DOGE"},{"canonical_name","Dogecoin"},{"base_symbol","DOGE"},{"symbol","DOGEUSDT"},{"quote_symbol","USDT"}},
+        {{"canonical_id","cfss:asset:ADA"},{"canonical_name","Cardano"},{"base_symbol","ADA"},{"symbol","ADAUSDT"},{"quote_symbol","USDT"}},
+        {{"canonical_id","cfss:asset:LINK"},{"canonical_name","Chainlink"},{"base_symbol","LINK"},{"symbol","LINKUSDT"},{"quote_symbol","USDT"}},
+        {{"canonical_id","cfss:asset:AVAX"},{"canonical_name","Avalanche"},{"base_symbol","AVAX"},{"symbol","AVAXUSDT"},{"quote_symbol","USDT"}}
+    });
+    const json owner_exclusions = json::array({
+        "No symbols outside the nine owner-approved assets are included.",
+        "No market-cap ranking, liquidity ranking, or claim of top-nine market position is asserted.",
+        "This is a fixed owner-approved universe; future additions or removals require a new owner-approved version."
+    });
+    const json owner_evidence = {
+        {"schema_version","1.0.0"},
+        {"artifact_type","cfss_owner_universe_selection_evidence_v1"},
+        {"selection_rules_version","OWNER_APPROVED_FIXED_NINE_V1"},
+        {"selection_basis","OWNER_SELECTED_FIXED_LIST"},
+        {"ranking_claim","NONE"},
+        {"owner_approval_reference","OWNER_INSTRUCTION_2026-11-28"},
+        {"frozen_at_utc","2026-11-30T08:14:52Z"},
+        {"assets",owner_assets},
+        {"exclusions",owner_exclusions},
+        {"rationale","Owner-approved fixed list; no dynamic ranking is claimed."}
+    };
+    const std::string owner_evidence_raw = owner_evidence.dump(2) + "\n";
+    const auto owner_evidence_hash = cfss::sha256_hex(owner_evidence_raw);
+    const auto owner_evidence_path =
+        std::filesystem::temp_directory_path() / "cfss-owner-universe-freeze-test.json";
+    {
+        std::ofstream output(owner_evidence_path, std::ios::binary | std::ios::trunc);
+        output << owner_evidence_raw;
+    }
+    const json owner_manifest = {
+        {"assets",owner_assets},
+        {"selection_freeze",{
+            {"status","FROZEN"},
+            {"selection_timestamp_utc","2026-11-30T08:14:52Z"},
+            {"selection_rules_version","OWNER_APPROVED_FIXED_NINE_V1"},
+            {"source_snapshot_hashes",json::array({owner_evidence_hash})},
+            {"exclusions",owner_exclusions},
+            {"owner_approval_reference","OWNER_INSTRUCTION_2026-11-28"}
+        }}
+    };
+    const auto freeze_check =
+        cfss::universe::verify_owner_approved_fixed_nine(owner_manifest, owner_evidence_path);
+    auto tampered_manifest = owner_manifest;
+    tampered_manifest["selection_freeze"]["source_snapshot_hashes"][0] = std::string(64U, '0');
+    const auto tampered_check =
+        cfss::universe::verify_owner_approved_fixed_nine(tampered_manifest, owner_evidence_path);
+    std::filesystem::remove(owner_evidence_path);
+    if (!freeze_check.verified || freeze_check.reason != "OWNER_APPROVED_FIXED_NINE_VERIFIED" ||
+        freeze_check.evidence_sha256 != owner_evidence_hash || tampered_check.verified) {
+        std::cerr << "Owner universe selection evidence hash verification failed\n";
+        return EXIT_FAILURE;
+    }
+
     const json optional_policy = {{"providers", {
         {"coinmarketcap", {{"enabled", false}}},
         {"coinranking", {{"enabled", false}}},
