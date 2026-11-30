@@ -579,7 +579,7 @@ inline json fetch_market_reference(const json& canonical_assets) {
         coinpaprika_provider.value("status", std::string{}) == "LIVE" &&
         defillama_provider.value("status", std::string{}) == "LIVE";
     return {
-        {"schema_version", "1.0.0"},
+        {"schema_version", "1.1.0"},
         {"artifact_type", "cfss_market_reference_v1"},
         {"generated_at_ms", retrieved_at},
         {"overlapping_fields", json::array({"price_usd"})},
