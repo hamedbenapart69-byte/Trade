@@ -103,3 +103,14 @@ V2 diagnosis: D2_ASSUMPTION (trend alignment alone was not a sufficient edge hyp
 V3 is preregistered as ichimoku-mtf-v3-btc-regime. It changes the assumption by allowing long MTF Ichimoku state only when closed BTC 1H EMA50 > EMA200, and short only when EMA50 < EMA200; TRANSITION means no position. No new tunable parameters are added. It must use the same exact V1/V2 data range and compare directly to the unfiltered V2 stateful strategy. Workflow: .github/workflows/research-lab-v3.yml. Results remain RESEARCH_ONLY and cannot promote Stage 2.
 
 Full V2 SLRP evidence: docs/evidence/research-lab-v2-slpr-20261130.md.
+
+
+## Verified V3 outcome and Innovation Protocol (2026-11-30)
+
+V3 workflow 46383887184 completed successfully; artifact 15360267096. Exact market-data content hash matched V1/V2: c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5. All nine instruments had 17,520 bars, 100% coverage, zero gaps and zero invalid rows.
+
+BTC-regime-restricted Ichimoku MTF: 1,721 OOS trades, 38.99% win rate, PF 0.9522, mean net return -0.0406%/trade, MaxDD -18.47%, Sharpe -0.2461. The unfiltered V2 baseline on the same exact data: 1,859 trades, 39.11% win rate, PF 0.9360, mean net return -0.0545%/trade, MaxDD -21.32%, Sharpe -0.3980. V3 improved relative metrics but remains negative expectancy and below PF 1.2. DSR/PBO/Brier remain unavailable; funding is not included. V3 therefore FAILS its preregistered performance gate.
+
+V3 hypothesis H3 passed the targeted future-data mutation test for BTC regime leakage. H1 failed because net mean return remained negative despite relative improvement; H2 received partial support only (drawdown improved but does not prove edge). Diagnosis: D2_ASSUMPTION persists; D5_REGIME explains only partial improvement. No V4 is allowed.
+
+Mandatory Innovation Protocol is now active: Data Expansion, Timeframe Shift, Simplicity Audit, Regime Restriction (V3 already tested and failed), Alternative Market, Honest Stop. Each bounded to 14 days. These are innovation experiments, not new SLRP versions. Full report: docs/evidence/research-lab-v3-slpr-20261130.md.
