@@ -87,6 +87,13 @@ class TimeframeShiftTests(unittest.TestCase):
             self.assertTrue(report["complete_bar_grid"])
             self.assertFalse(report["complete_hourly_grid"])
             self.assertEqual(report["sharpe_status"], "COMPUTED_COMPLETE_BAR_GRID")
+            self.assertTrue(report["trades"])
+            for trade in report["trades"]:
+                expected_hours = (
+                    trade["exit_timestamp_ms"] - trade["entry_timestamp_ms"]
+                ) / 3_600_000
+                self.assertAlmostEqual(trade["holding_hours"], expected_hours)
+            self.assertGreaterEqual(report["mean_holding_hours"], interval_hours)
 
 
 if __name__ == "__main__":
