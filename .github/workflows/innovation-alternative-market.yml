@@ -32,7 +32,7 @@ jobs:
           name: research-only-okx-nine-asset-v2
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: 46381825323
+          run-id: 46405721184
           path: research
       - name: Fetch exact-window nine-asset OKX spot OHLCV
         run: |
