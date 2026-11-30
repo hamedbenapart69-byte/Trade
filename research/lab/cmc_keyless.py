@@ -163,10 +163,22 @@ def fetch_live(timeout_seconds: int = 15) -> tuple[dict, int, int]:
             payload = json.loads(body.decode("utf-8"))
             return payload, http_status, attempts
         except urllib.error.HTTPError as error:
-            if error.code == 429 and attempts < 2:
+            error_body = error.read(2048).decode("utf-8", errors="replace")
+            if error.code in (429, 500, 502, 503, 504) and attempts < 2:
                 time.sleep(2)
                 continue
-            return {"_transport_error": f"http_{error.code}"}, int(error.code), attempts
+            provider_error = ""
+            try:
+                error_json = json.loads(error_body)
+                status = error_json.get("status", {})
+                if isinstance(status, dict):
+                    provider_error = (
+                        f":cmc_code={status.get('error_code')}"
+                        f":cmc_message={str(status.get('error_message', ''))[:180]}"
+                    )
+            except json.JSONDecodeError:
+                provider_error = f":body={error_body[:180]}"
+            return {"_transport_error": f"http_{error.code}{provider_error}"}, int(error.code), attempts
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as error:
             return {"_transport_error": f"{type(error).__name__}:{str(error)[:200]}"}, 0, attempts
     return {"_transport_error": "retry_exhausted"}, 0, attempts
