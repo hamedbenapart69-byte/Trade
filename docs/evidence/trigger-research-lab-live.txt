@@ -1,0 +1,1 @@
+Research lab live execution trigger. 2026-11-30. RESEARCH_ONLY; OKX public OHLCV only; no Stage 2 promotion.
