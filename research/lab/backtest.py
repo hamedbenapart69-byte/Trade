@@ -684,7 +684,11 @@ def evaluate_stateful(
         else (
             "UNDEFINED_ZERO_VARIANCE"
             if complete_bar_grid and hourly_std == 0
-            else "UNAVAILABLE_INCOMPLETE_BAR_GRID"
+            else (
+                "UNAVAILABLE_INCOMPLETE_HOURLY_GRID"
+                if bar_interval_ms == BAR_MS
+                else "UNAVAILABLE_INCOMPLETE_BAR_GRID"
+            )
         )
     )
 
