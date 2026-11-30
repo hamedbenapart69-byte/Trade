@@ -46,9 +46,7 @@ void add_market_reference_fixture(nlohmann::json& contract) {
             {"source_age_ms",nullptr},{"price_usd",nullptr},{"confidence",nullptr},
             {"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"},{"mapping_status","NOT_TESTED"}});
         const auto* cr_mapping = cfss::coinranking::mapping_for({
-            {"canonical_id",id},{"base_symbol",base},{"canonical_name",base == "BTC" ? "Bitcoin" :
-                (base == "ETH" ? "Ethereum" : (base == "SOL" ? "Solana" : (base == "DOGE" ? "Dogecoin" :
-                (base == "ADA" ? "Cardano" : (base == "LINK" ? "Chainlink" : (base == "AVAX" ? "Avalanche" : base)))))}});
+            {"canonical_id",id},{"base_symbol",base}});
         cr.push_back({
             {"canonical_id",id},{"symbol",symbol},{"provider_id","coinranking_market_aggregator"},
             {"coinmarketcap_id",cr_mapping ? nlohmann::json(cr_mapping->coinmarketcap_id) : nlohmann::json(nullptr)},
