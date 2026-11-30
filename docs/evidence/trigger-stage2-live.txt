@@ -7,3 +7,5 @@ Run a read-only provider credential-presence diagnostic (booleans only) and re-e
 Enable one-off Coinranking diagnostic probing (diagnostic_enabled=true, production_eligible=false) using the already-present API secret. Verify 9-asset identity, freshness, schema and quota; do not count it toward Stage 2 until separately promoted after successful validation. 2026-11-30T13:10:44.185Z.
 
 Re-run after fixing provider policy field typing and adding schema enforcement. Execute Coinranking diagnostic-only probe; verify live response and preserve production_eligible=false until the probe is reviewed. 2026-11-30T13:16:56.794Z.
+
+Promote Coinranking to production-eligible private internal use after its live 9/9 fresh response and quota validation; run the two-source Stage 2 gate with CoinPaprika and Coinranking. Attribution is implemented in the web app and federation evidence. 2026-11-30T13:20:55.339Z.
