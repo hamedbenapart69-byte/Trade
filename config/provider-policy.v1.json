@@ -340,31 +340,5 @@
       "iran_eligibility": "NOT_VERIFIED"
     }
   },
-  "global_eligibility_rule": "A provider is production-eligible only when network reachability, terms/license permission, target-user jurisdiction eligibility, field coverage, freshness, and operational tests all pass. HTTP 200 alone is never eligibility. Providers marked production_eligible=false may be used only for the expressly stated research/engineering purpose.",
-  "alternative_provider_screening": {
-    "cryptocompare": {
-      "status": "REJECTED_FOR_THIS_PROJECT",
-      "reason": "The official CCData API licence is internal-use only, prohibits display and customer product distribution absent written permission, and prohibits use in embargoed countries; it also requires a selected payment plan. Not suitable as a zero-cost Iran-facing Telegram delivery source.",
-      "sources": [
-        "https://www.cryptocompare.com/api-licence-agreement",
-        "https://www.cryptocompare.com/coins/guides/how-to-use-our-api/"
-      ]
-    },
-    "coinapi": {
-      "status": "REJECTED_FOR_ZERO_COST_REQUIREMENT",
-      "reason": "The official market-data plan is metered Pay-As-You-Go; the advertised $25 initial credit requires a verified payment method. It is not a recurring zero-cost free tier.",
-      "sources": [
-        "https://www.coinapi.io/products/market-data-api/faq",
-        "https://www.coinapi.io/market-data-api/pricing"
-      ]
-    },
-    "coincap": {
-      "status": "DISABLED_BY_PROVIDER_TERMS",
-      "reason": "CoinCap's current terms exclude users residing or present in OFAC-sanctioned jurisdictions; Iran is subject to OFAC sanctions. The free tier does not override the jurisdiction restriction.",
-      "sources": [
-        "https://coincap.io/terms-of-service",
-        "https://pro.coincap.io/pricing"
-      ]
-    }
-  }
+  "global_eligibility_rule": "A provider is production-eligible only when network reachability, terms/license permission, target-user jurisdiction eligibility, field coverage, freshness, and operational tests all pass. HTTP 200 alone is never eligibility. Providers marked production_eligible=false may be used only for the expressly stated research/engineering purpose."
 }
