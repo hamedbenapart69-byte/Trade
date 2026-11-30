@@ -590,7 +590,11 @@ def evaluate_stateful(
                 "test_start": test_start.isoformat(),
                 "test_end": test_end.isoformat(),
                 "test_window_complete": True,
+                "scored_oos_start": test_start.isoformat(),
+                "scored_oos_end": ownership_end.isoformat(),
+                "oos_ownership_policy": "LATEST_FOLD_WINS_UNIQUE_INTERVAL",
                 "test_rows": int(fold_row_count),
+                "scored_unique_oos_rows": int(fold_row_count),
                 "closed_trades": int(fold_trade_count),
                 "trade_win_rate": float(np.mean(fold_net > 0.0)) if len(fold_net) else None,
                 "trade_profit_factor": (
