@@ -132,3 +132,21 @@ STAGE 2 — PROVIDER FEDERATION & NINE-ASSET EVIDENCE
 5. Weakest assumption? The second provider account/key can be issued and used lawfully from the actual GitHub Actions runtime; this remains unverified.
 
 **Budget:** v1 consumed; v2 is the only active redesign; v3 remains unavailable unless v2 produces a measured FAIL. No acceptance criteria were changed.
+
+
+## Latest v2 live revalidation — 2026-11-30
+
+Workflow run: 46405899060; artifact: 15370459992.
+
+- C++ provider probe build: PASS.
+- Provider policy schema: PASS.
+- Discovery artifact schema: PASS.
+- CoinPaprika: HTTP 200, 2,000 tickers, FRESH; one source only.
+- Fresh production-eligible provider count under the current private-use policy: 1.
+- Matched two-source assets: 0/9.
+- Real multi-source price routes: 0/9.
+- CoinMarketCap/Coinranking remain disabled and were not queried. No personal account eligibility was declared.
+- CoinGecko remains disabled by provider terms.
+- Other candidates remain disabled pending valid licence, account, jurisdiction, freshness and exact nine-asset evidence.
+
+**v2 result remains FAIL.** This run proves the C++ implementation and both JSON contracts work, but the required second independent provider is absent. Stage 2 remains fail-closed; no L1/L2/L3 production promotion and no production strategy engine is enabled. Research-only work continues independently.
