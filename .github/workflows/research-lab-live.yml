@@ -29,7 +29,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: research-only-okx-nine-asset-\${{ github.run_id }}
+          name: research-only-okx-nine-asset
           path: |
             research/evidence/
             research/data/okx-nine-asset-1h.json
