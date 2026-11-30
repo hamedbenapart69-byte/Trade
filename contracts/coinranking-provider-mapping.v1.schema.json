@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/cfss/coinranking-provider-mapping.v1.schema.json",
+  "title": "CFSS Coinranking Provider Mapping v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "provider_id",
+    "mapping_method",
+    "mapping_source",
+    "uuid_resolution",
+    "assets"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "provider_id": {
+      "const": "coinranking_market_aggregator"
+    },
+    "mapping_method": {
+      "const": "coinmarketcap_id"
+    },
+    "mapping_source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "uuid_resolution": {
+      "type": "string",
+      "minLength": 1
+    },
+    "assets": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "canonical_id",
+          "canonical_name",
+          "base_symbol",
+          "coinmarketcap_id"
+        ],
+        "properties": {
+          "canonical_id": {
+            "type": "string",
+            "pattern": "^cfss:asset:[A-Z0-9]+$"
+          },
+          "canonical_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "base_symbol": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]+$"
+          },
+          "coinmarketcap_id": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  }
+}
