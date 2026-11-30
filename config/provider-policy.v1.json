@@ -121,22 +121,27 @@
       "regional_eligibility_status": "BLOCKED_BY_PROVIDER_TERMS"
     },
     "coinmetrics_community": {
-      "enabled": false,
+      "enabled": true,
       "role": "limited_community_reference_rate_research_only",
       "access": "public_keyless_community_api",
       "plan_cost_usd": 0,
       "license_status": "CC_BY_NC_4_0_NONCOMMERCIAL",
-      "data_redistribution": "ATTRIBUTION_REQUIRED_NONCOMMERCIAL_ONLY",
-      "operational_status": "OFFICIAL_COMMUNITY_LIMITS_REVIEWED_NOT_PROBED",
+      "data_redistribution": "NO_RAW_DATA_REPUBLICATION; ATTRIBUTION_REQUIRED",
+      "operational_status": "RESEARCH_PROBE_ENABLED_NOT_YET_LIVE_VERIFIED",
       "production_eligibility": "NOT_VERIFIED_ASSET_COVERAGE_FRESHNESS_AND_ACCOUNT_JURISDICTION",
       "production_eligible": false,
       "regional_eligibility_status": "NOT_VERIFIED",
-      "eligibility_scope": "COMMUNITY_NONCOMMERCIAL_ONLY",
+      "eligibility_scope": "PRIVATE_NONCOMMERCIAL_RESEARCH_ONLY_ATTRIBUTION_REQUIRED",
       "official_api_source": "https://community-api.coinmetrics.io/v4",
       "official_documentation": "https://docs.coinmetrics.io/",
       "official_community_terms": "https://creativecommons.org/licenses/by-nc/4.0/",
-      "reason": "Coin Metrics official Community Data documentation confirms keyless access, but the free Community offering is a limited subset: granular Reference Rates are restricted to the last 7 data points, and Atlas Community has limited assets/30-day history. Exact nine-asset market-wide price/market-cap/volume coverage and <=15-minute freshness have not been established. Do not count it as a production market-wide reference provider; retain only as a limited research candidate.",
-      "official_community_data_source": "https://github.com/coinmetrics/product-docs/blob/master/docs/packages/coin-metrics-community-data.md"
+      "reason": "The Community API is keyless and free for non-commercial use under CC BY-NC 4.0 with attribution. Official Reference Rates documentation describes 1m granularity; Community access is limited to a small recent history window, which may still suffice for a latest-value freshness check. Technical nine-asset coverage and <=15-minute freshness are not yet live-verified. The 2025 Master Terms list Iran among sanctioned jurisdictions for Order Form services; applicability to the no-key Community API is not established, so regional eligibility remains NOT_VERIFIED and production_eligible=false. Use only for a bounded research probe; do not redistribute raw data.",
+      "official_community_data_source": "https://github.com/coinmetrics/product-docs/blob/master/docs/packages/coin-metrics-community-data.md",
+      "expected_calls_per_4h_run": 1,
+      "attribution_required": "Coin Metrics Community Data, CC BY-NC 4.0",
+      "official_reference_rates_source": "https://docs.coinmetrics.io/market-data/market-data-overview",
+      "official_api_terms": "https://coinmetrics.io/api/terms",
+      "official_master_terms": "https://coinmetrics.io/terms-and-conditions/"
     },
     "cryptorank": {
       "enabled": false,
