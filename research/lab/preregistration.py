@@ -61,11 +61,12 @@ SPEC_V2.update({
   "source_workflow_run_id":46374974086,
   "source_artifact_id":15355634732,
   "raw_payload_sha256":"9aa10dcd0a77d356bfb8a3ac9ff6fc8180a1e48198db6e07399837b938598fbd",
+  "market_data_sha256":"c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5",
   "bars_per_asset":17520,
   "assets":9,
   "timeframe":"1H"
  },
- "dataset_lock_policy":"Freeze the raw payload SHA256 in the report immediately after fetching and quality validation, before any strategy evaluation. Use the same exact 730-day start_ms/end_ms as the V1 reference; report whether the new payload hash matches the V1 reference. Do not silently substitute data.",
+ "dataset_lock_policy":"Freeze both the raw artifact SHA256 and a market-data content SHA256 immediately after fetching and quality validation, before any strategy evaluation. The market-data content hash excludes retrieval timestamp metadata and covers provider, bar, start/end and all nine instrument candles. Use the exact V1 start_ms/end_ms and report whether the content hash matches V1. Do not silently substitute data.",
  "validation":{
   "walk_forward":"6m_train_2m_test_1m_step",
   "minimum_coverage_pct":95.0,
