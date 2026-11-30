@@ -1,1 +1,1 @@
-Revalidate Stage 2 provider-federation diagnostics against current optional-provider policy, including CoinPaprika personal-use scope and disabled CMC/Coinranking/CryptoRank defaults. 2026-11-30T08:00:26.187Z. Expected result may remain PROVIDER_DISCOVERY_PARTIAL; this workflow is diagnostic only and must never promote Stage 2.
+Re-run the live provider federation probe after correcting the quota_budget schema to support LiveCoinWatch daily-credit budgets. No CMC or Coinranking account eligibility is asserted. 2026-11-30T10:49:34.531Z.
