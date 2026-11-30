@@ -1437,6 +1437,24 @@ inline std::vector<CrossProviderReference> compare_coinranking_coinpaprika_refer
     return output;
 }
 
+
+inline json livecoinwatch_quota_budget() {
+    constexpr std::int64_t daily_free_credits = 10000;
+    constexpr std::int64_t assets_per_scan = 9;
+    constexpr std::int64_t scans_per_day = 6;
+    constexpr std::int64_t max_attempts_per_request = 2;
+    const auto calls_per_day = assets_per_scan * scans_per_day;
+    const auto worst_case = calls_per_day * max_attempts_per_request;
+    return {
+        {"daily_free_credits", daily_free_credits},
+        {"expected_calls_per_day", calls_per_day},
+        {"max_attempts_per_request", max_attempts_per_request},
+        {"worst_case_daily_credits", worst_case},
+        {"remaining_daily_headroom", daily_free_credits - worst_case},
+        {"within_daily_free_quota", worst_case <= daily_free_credits}
+    };
+}
+
 inline json snapshot_health_to_json(const ProviderSnapshot& snapshot) {
     return {
         {"provider_id", snapshot.provider_id},
@@ -1452,7 +1470,8 @@ inline json snapshot_health_to_json(const ProviderSnapshot& snapshot) {
         {"freshness_status", snapshot.freshness_status},
         {"request_attempts", snapshot.request_attempts},
         {"quota_budget", snapshot.provider_id == "coinranking" ? coinranking_quota_budget() :
-            (snapshot.provider_id == "cryptorank" ? cryptorank_quota_budget() : json(nullptr))},
+            (snapshot.provider_id == "cryptorank" ? cryptorank_quota_budget() :
+            (snapshot.provider_id == "livecoinwatch" ? livecoinwatch_quota_budget() : json(nullptr)))},
         {"ticker_count", snapshot.tickers.size()}
     };
 }
@@ -1594,12 +1613,17 @@ inline json collect_market_wide_provider_federation(
         ? fetch_cryptorank() : disabled_provider_snapshot("cryptorank", provider_policy);
     auto coinmetrics = provider_is_enabled(provider_policy, "coinmetrics_community")
         ? fetch_coinmetrics_community() : disabled_provider_snapshot("coinmetrics_community", provider_policy);
+    const char* livecoinwatch_key_value = std::getenv("LIVECOINWATCH_API_KEY");
+    const std::string livecoinwatch_key = livecoinwatch_key_value ? livecoinwatch_key_value : "";
+    auto livecoinwatch = provider_is_enabled(provider_policy, "livecoinwatch")
+        ? fetch_livecoinwatch(livecoinwatch_key) : disabled_provider_snapshot("livecoinwatch", provider_policy);
     apply_provider_policy(cmc, provider_policy);
     apply_provider_policy(gecko, provider_policy);
     apply_provider_policy(ranking, provider_policy);
     apply_provider_policy(paprika, provider_policy);
     apply_provider_policy(cryptorank, provider_policy);
     apply_provider_policy(coinmetrics, provider_policy);
+    apply_provider_policy(livecoinwatch, provider_policy);
 
     const auto& identities = candidate_identity_seed();
     const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -1610,6 +1634,7 @@ inline json collect_market_wide_provider_federation(
     evaluate_snapshot_freshness(paprika, identities, now_ms, max_age_ms);
     evaluate_snapshot_freshness(cryptorank, identities, now_ms, max_age_ms);
     evaluate_snapshot_freshness(coinmetrics, identities, now_ms, max_age_ms);
+    evaluate_snapshot_freshness(livecoinwatch, identities, now_ms, max_age_ms);
 
     const bool cmc_eligible = cmc.production_eligible && cmc.freshness_status == "FRESH" &&
         cmc.license_status == "PERSONAL_FREE_BASIC_API_KEY";
@@ -1623,10 +1648,13 @@ inline json collect_market_wide_provider_federation(
     const bool coinmetrics_eligible = coinmetrics.production_eligible &&
         coinmetrics.freshness_status == "FRESH" &&
         coinmetrics.license_status == "CC_BY_NC_4_0_NONCOMMERCIAL";
+    const bool livecoinwatch_eligible = livecoinwatch.production_eligible &&
+        livecoinwatch.freshness_status == "FRESH" &&
+        livecoinwatch.license_status == "API_ATTRIBUTION_REQUIRED";
     const std::vector<std::pair<const ProviderSnapshot*, bool>> providers{
         {&cmc, cmc_eligible}, {&gecko, false}, {&ranking, ranking_eligible},
         {&paprika, paprika_eligible}, {&cryptorank, cryptorank_eligible},
-        {&coinmetrics, coinmetrics_eligible}
+        {&coinmetrics, coinmetrics_eligible}, {&livecoinwatch, livecoinwatch_eligible}
     };
     const auto spot_price_routing = build_spot_price_capability_routes(identities, providers);
 
@@ -1724,7 +1752,7 @@ inline json collect_market_wide_provider_federation(
         {"candidate_seed", candidate_rows},
         {"capability_registry", spot_price_routing.at("capabilities")},
         {"field_routes", spot_price_routing.at("routes")},
-        {"attribution", "Powered by CoinPaprika. Coin Metrics Community is currently a research-only CC BY-NC 4.0 source; attribution is required and it is not counted in production routes. CoinGecko remains disabled under its published excluded-country terms."},
+        {"attribution", "Powered by CoinPaprika. LiveCoinWatch attribution is required if its data is displayed. Coin Metrics Community is currently a research-only CC BY-NC 4.0 source; attribution is required and it is not counted in production routes. CoinGecko remains disabled under its published excluded-country terms."},
         {"limitations", json::array({
             "CoinGecko is disabled under its published excluded-country terms; HTTP reachability does not override contractual eligibility.",
             "CoinMarketCap and Coinranking remain optional and disabled by default; neither is required for the independent research lane.",
