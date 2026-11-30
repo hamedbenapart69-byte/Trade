@@ -7,20 +7,13 @@ on:
       - "cpp/**"
       - "contracts/market-reference.v1.schema.json"
       - ".github/workflows/cpp-stage2-provider-federation.yml"
-  push:
-    branches:
-      - "feat/stage2-defillama-reference-v1-20261130"
-    paths:
-      - "cpp/**"
-      - "contracts/market-reference.v1.schema.json"
-      - ".github/workflows/cpp-stage2-provider-federation.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: stage2-provider-federation-${{ github.ref }}
+  group: stage2-provider-federation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
