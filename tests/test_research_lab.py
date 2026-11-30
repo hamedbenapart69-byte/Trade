@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 from research.lab.preregistration import create_registration, load_registration
 from research.lab.data import quality_report
-from research.lab.signals import ichimoku
+from research.lab.signals import ichimoku, add_context
 from research.lab.backtest import evaluate
 
 class ResearchLabTests(unittest.TestCase):
@@ -28,6 +28,16 @@ class ResearchLabTests(unittest.TestCase):
   frame=pd.DataFrame({"timestamp_ms":[i*3600000 for i in range(n)],"open":close,"high":close+1,"low":close-1,"close":close,"volume_quote_usdt":1000})
   out=ichimoku(frame)
   self.assertAlmostEqual(out.senkou_a_visible.iloc[80],(out.tenkan.iloc[54]+out.kijun.iloc[54])/2)
+ def test_mtf_context_is_only_available_after_completed_higher_timeframe_bar(self):
+  n=24*110
+  close=pd.Series([100.0+i*0.01 for i in range(n)])
+  frame=pd.DataFrame({"timestamp_ms":[i*3600000 for i in range(n)],"open":close,"high":close+1,"low":close-1,"close":close,"volume_quote_usdt":1000.0})
+  result=add_context({"BTC-USDT-SWAP":frame})["BTC-USDT-SWAP"]
+  # At the 03:00 candle close, the 4H bar ending 04:00 is not yet available.
+  # The 04:00 close is the first point where that completed 4H candle may be used.
+  self.assertEqual(result.loc[2,"timestamp_ms"],2*3600000)
+  self.assertEqual(result.loc[3,"timestamp_ms"],3*3600000)
+  self.assertEqual(result.loc[2,"mtf_4h_bull"],False)
  def test_backtest_uses_walk_forward_oos_and_explicit_costs(self):
   n=24*30*8
   start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
