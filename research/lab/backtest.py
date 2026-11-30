@@ -256,13 +256,17 @@ def evaluate(
         "brier_status": "UNAVAILABLE_NOT_CALIBRATED",
         "dsr_status": "UNAVAILABLE_NOT_COMPUTED",
         "pbo_status": "UNAVAILABLE_NOT_COMPUTED",
-        "risk_model": {
-            "atr_period": 14,
-            "stop_distance_atr": stop_atr,
-            "target_distance_atr": target_atr,
-            "nominal_reward_risk": target_atr / stop_atr,
-            "same_bar_stop_and_target": "STOP_FIRST_CONSERVATIVE",
-        },
+        "risk_model": (
+            {"mode": "UNBRACKETED_BUY_AND_HOLD_TEST_WINDOW"}
+            if hold_to_test_end
+            else {
+                "atr_period": 14,
+                "stop_distance_atr": stop_atr,
+                "target_distance_atr": target_atr,
+                "nominal_reward_risk": target_atr / stop_atr,
+                "same_bar_stop_and_target": "STOP_FIRST_CONSERVATIVE",
+            }
+        ),
         "portfolio_model": (
             "1x total notional split equally across simultaneous active positions; "
             "zero return when no signal; no leverage"
@@ -302,8 +306,9 @@ def evaluate_stateful(
     state_col: str,
     entry_gate_col: str | None = None,
     risk_config: dict | None = None,
+    hold_to_test_end: bool = False,
 ) -> dict:
-    """Walk-forward stateful position simulation; 1/N asset slots, cash when flat."""
+    """Walk-forward stateful simulation; optional unbracketed test-window Buy & Hold baseline."""
     risk_config = risk_config or {
         "stop_atr_multiple": STOP_ATR,
         "target_atr_multiple": TARGET_ATR,
@@ -406,54 +411,58 @@ def evaluate_stateful(
 
                 if position is not None:
                     side = int(position["side"])
-                    stop_price = float(position["stop_price"])
-                    target_price = float(position["target_price"])
-
-                    if desired_state != side:
-                        exit_price = open_price
-                        bar_return = side * (exit_price / previous_close - 1.0) - ROUND_TRIP_COST
-                        trade_records.append(
-                            close_trade(position, exit_price, timestamp_ms, "STATE_EXIT_AT_OPEN", fold_index)
-                        )
-                        position = None
-                        closed_this_bar = True
+                    if hold_to_test_end:
+                        # Buy & Hold ignores strategy state and ATR brackets until the test-window close.
+                        bar_return = side * (close_price / previous_close - 1.0)
                     else:
-                        gap_stop = (
-                            open_price <= stop_price if side > 0 else open_price >= stop_price
-                        )
-                        gap_target = (
-                            open_price >= target_price if side > 0 else open_price <= target_price
-                        )
-                        if gap_stop or gap_target:
+                        stop_price = float(position["stop_price"])
+                        target_price = float(position["target_price"])
+
+                        if desired_state != side:
                             exit_price = open_price
-                            reason = "GAP_STOP" if gap_stop else "GAP_TARGET"
                             bar_return = side * (exit_price / previous_close - 1.0) - ROUND_TRIP_COST
                             trade_records.append(
-                                close_trade(position, exit_price, timestamp_ms, reason, fold_index)
+                                close_trade(position, exit_price, timestamp_ms, "STATE_EXIT_AT_OPEN", fold_index)
                             )
-                            blocked_state = side if gap_stop else 0
                             position = None
                             closed_this_bar = True
                         else:
-                            stop_hit = (
-                                low_price <= stop_price if side > 0 else high_price >= stop_price
+                            gap_stop = (
+                                open_price <= stop_price if side > 0 else open_price >= stop_price
                             )
-                            target_hit = (
-                                high_price >= target_price if side > 0 else low_price <= target_price
+                            gap_target = (
+                                open_price >= target_price if side > 0 else open_price <= target_price
                             )
-                            if stop_hit or target_hit:
-                                # Conservative intrabar ambiguity: stop wins.
-                                exit_price = stop_price if stop_hit else target_price
-                                reason = "ATR_STOP" if stop_hit else "ATR_TARGET"
+                            if gap_stop or gap_target:
+                                exit_price = open_price
+                                reason = "GAP_STOP" if gap_stop else "GAP_TARGET"
                                 bar_return = side * (exit_price / previous_close - 1.0) - ROUND_TRIP_COST
                                 trade_records.append(
                                     close_trade(position, exit_price, timestamp_ms, reason, fold_index)
                                 )
-                                blocked_state = side if stop_hit else 0
+                                blocked_state = side if gap_stop else 0
                                 position = None
                                 closed_this_bar = True
                             else:
-                                bar_return = side * (close_price / previous_close - 1.0)
+                                stop_hit = (
+                                    low_price <= stop_price if side > 0 else high_price >= stop_price
+                                )
+                                target_hit = (
+                                    high_price >= target_price if side > 0 else low_price <= target_price
+                                )
+                                if stop_hit or target_hit:
+                                    # Conservative intrabar ambiguity: stop wins.
+                                    exit_price = stop_price if stop_hit else target_price
+                                    reason = "ATR_STOP" if stop_hit else "ATR_TARGET"
+                                    bar_return = side * (exit_price / previous_close - 1.0) - ROUND_TRIP_COST
+                                    trade_records.append(
+                                        close_trade(position, exit_price, timestamp_ms, reason, fold_index)
+                                    )
+                                    blocked_state = side if stop_hit else 0
+                                    position = None
+                                    closed_this_bar = True
+                                else:
+                                    bar_return = side * (close_price / previous_close - 1.0)
 
                 if position is None and not closed_this_bar:
                     if desired_state == 0:
@@ -462,38 +471,50 @@ def evaluate_stateful(
                         blocked_state = 0
 
                     if desired_state != 0 and desired_state != blocked_state and entry_allowed:
-                        atr_value = previous.atr14
-                        if pd.notna(atr_value) and float(atr_value) > 0.0:
-                            side = desired_state
-                            entry_price = open_price
-                            stop_price = entry_price - side * stop_atr * float(atr_value)
-                            target_price = entry_price + side * target_atr * float(atr_value)
+                        side = desired_state
+                        entry_price = open_price
+                        if hold_to_test_end:
                             new_position = {
                                 "symbol": symbol,
                                 "side": side,
                                 "entry_timestamp_ms": timestamp_ms,
                                 "entry_price": entry_price,
-                                "stop_price": stop_price,
-                                "target_price": target_price,
+                                "stop_price": 0.0,
+                                "target_price": 0.0,
                             }
-                            stop_hit = (
-                                low_price <= stop_price if side > 0 else high_price >= stop_price
-                            )
-                            target_hit = (
-                                high_price >= target_price if side > 0 else low_price <= target_price
-                            )
-                            if stop_hit or target_hit:
-                                exit_price = stop_price if stop_hit else target_price
-                                reason = "ATR_STOP_SAME_BAR" if stop_hit else "ATR_TARGET_SAME_BAR"
-                                bar_return = side * (exit_price / entry_price - 1.0) - ROUND_TRIP_COST
-                                trade_records.append(
-                                    close_trade(new_position, exit_price, timestamp_ms, reason, fold_index)
+                            bar_return = side * (close_price / entry_price - 1.0)
+                            position = new_position
+                        else:
+                            atr_value = previous.atr14
+                            if pd.notna(atr_value) and float(atr_value) > 0.0:
+                                stop_price = entry_price - side * stop_atr * float(atr_value)
+                                target_price = entry_price + side * target_atr * float(atr_value)
+                                new_position = {
+                                    "symbol": symbol,
+                                    "side": side,
+                                    "entry_timestamp_ms": timestamp_ms,
+                                    "entry_price": entry_price,
+                                    "stop_price": stop_price,
+                                    "target_price": target_price,
+                                }
+                                stop_hit = (
+                                    low_price <= stop_price if side > 0 else high_price >= stop_price
                                 )
-                                blocked_state = side if stop_hit else 0
-                                closed_this_bar = True
-                            else:
-                                bar_return = side * (close_price / entry_price - 1.0)
-                                position = new_position
+                                target_hit = (
+                                    high_price >= target_price if side > 0 else low_price <= target_price
+                                )
+                                if stop_hit or target_hit:
+                                    exit_price = stop_price if stop_hit else target_price
+                                    reason = "ATR_STOP_SAME_BAR" if stop_hit else "ATR_TARGET_SAME_BAR"
+                                    bar_return = side * (exit_price / entry_price - 1.0) - ROUND_TRIP_COST
+                                    trade_records.append(
+                                        close_trade(new_position, exit_price, timestamp_ms, reason, fold_index)
+                                    )
+                                    blocked_state = side if stop_hit else 0
+                                    closed_this_bar = True
+                                else:
+                                    bar_return = side * (close_price / entry_price - 1.0)
+                                    position = new_position
 
                 symbol_rows.append(
                     {
@@ -691,8 +712,12 @@ def evaluate_stateful(
         "dsr_status": "UNAVAILABLE_NOT_COMPUTED",
         "pbo_status": "UNAVAILABLE_NOT_COMPUTED",
         "execution_model": (
-            "STATEFUL_NEXT_BAR_OPEN; ATR_STOP_TARGET; EXIT_ON_NEUTRAL_OR_OPPOSITE_STATE; "
-            "GAP_AWARE; FORCE_CLOSE_AT_TEST_WINDOW_END"
+            "BUY_AND_HOLD_NEXT_BAR_OPEN_TO_TEST_WINDOW_END_NO_STOPS_NO_STATE_EXIT"
+            if hold_to_test_end
+            else (
+                "STATEFUL_NEXT_BAR_OPEN; ATR_STOP_TARGET; EXIT_ON_NEUTRAL_OR_OPPOSITE_STATE; "
+                "GAP_AWARE; FORCE_CLOSE_AT_TEST_WINDOW_END"
+            )
         ),
         "trades": trades.to_dict(orient="records") if not trades.empty else [],
         "limitations": [
