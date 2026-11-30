@@ -43,6 +43,11 @@ jobs:
         run: |
           mkdir -p artifacts
           ./build/provider_federation_probe artifacts/provider-federation-discovery.v1.json
+      - name: Print provider evidence summary (no secrets)
+        if: always()
+        run: |
+          test -f artifacts/provider-federation-discovery.v1.json && cat artifacts/provider-federation-discovery.v1.json || echo "NO_EVIDENCE_FILE"
+
       - name: Upload provider evidence even when the gate fails
         if: always()
         uses: actions/upload-artifact@v4
