@@ -82,3 +82,13 @@ Official sources:
 - https://cryptorank.io/public-api/pricing
 - https://cryptorank.io/terms-and-conditions
 - https://api.cryptorank.io/v2/documentation/
+
+
+## Alternative-provider screening update
+
+- **CryptoRank Sandbox:** Implemented as an optional C++ adapter. It is disabled by default and does not count toward Stage 2 until a real API key is available, live nine-asset identity/coverage and 15-minute freshness pass, and account/jurisdiction/license checks pass. The Sandbox license is CC BY-NC-SA, so non-commercial scope, attribution and share-alike obligations must be preserved.
+- **Coin Metrics Community:** Retained as research-only. Its official Community Data documentation says granular Reference Rates are limited to the latest seven data points and Atlas Community has limited asset/30-day history. That does not establish the nine-asset market-wide price/market-cap/volume coverage and freshness required by Stage 2.
+- **CoinCap / CoinLore:** Remain disabled under their current provider-policy restrictions; no HTTP reachability workaround is used.
+- **Stage 2 remains blocked honestly:** CoinPaprika is the only currently qualified market-wide provider. This is a local production-federation gate, not a dependency of the independent RESEARCH_ONLY OKX candle lab.
+
+Official evidence: https://cryptorank.io/public-api/pricing ; https://cryptorank.io/terms-and-conditions ; https://github.com/coinmetrics/product-docs/blob/master/docs/packages/coin-metrics-community-data.md
