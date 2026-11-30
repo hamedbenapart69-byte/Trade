@@ -590,7 +590,10 @@
               "freshness_status",
               "request_attempts",
               "quota_budget",
-              "ticker_count"
+              "ticker_count",
+              "production_eligible",
+              "regional_eligibility_status",
+              "eligibility_scope"
             ],
             "properties": {
               "provider_id": {
@@ -689,6 +692,17 @@
                     }
                   }
                 ]
+              },
+              "production_eligible": {
+                "type": "boolean"
+              },
+              "regional_eligibility_status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "eligibility_scope": {
+                "type": "string",
+                "minLength": 1
               }
             }
           }
