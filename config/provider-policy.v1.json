@@ -432,6 +432,25 @@
         "https://docs.mobula.io/rest-api-reference/endpoint/asset-details",
         "https://docs.mobula.io/pricing"
       ]
+    },
+    "coinlore": {
+      "status": "DISABLED_TERMS_SCOPE_UNRESOLVED",
+      "official_api_docs": "https://www.coinlore.com/cryptocurrency-data-api/terms",
+      "official_terms": "https://dev.coinlore.com/terms-of-use",
+      "technical_capability": "KEYLESS_TICKERS_MARKETS_DAILY_OHLCV_AND_EXCHANGE_MARKETS",
+      "terms_findings": [
+        "Official API documentation describes a public keyless API for developers, traders, researchers and businesses.",
+        "Official Terms of Use prohibit automated bots, data mining and scraping.",
+        "Official Terms of Use prohibit copying, redistribution or commercial use of content without express written consent.",
+        "No separate API-specific licence overriding these restrictions was identified in the reviewed official material."
+      ],
+      "regional_eligibility_status": "UNVERIFIED_NO_IRAN_SPECIFIC_DETERMINATION",
+      "activation_requirements": [
+        "Written provider confirmation that scheduled server-side API polling is permitted.",
+        "Written confirmation that private derived-signal use is within licence scope.",
+        "Regional eligibility review for the deployment owner context."
+      ],
+      "decision": "Do not make automated requests or count toward Stage 2 until written scope clarification is obtained."
     }
   }
 }
