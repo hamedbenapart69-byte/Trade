@@ -164,6 +164,10 @@ def main(d,out):
             families_passing_wf=anypass))
     json.dump(clean(result),open(out,"w"),indent=1)
     print("N windows",len(wins),"N trials",N)
-    for f,v in primary.items(): print(f,v["stitched"])
+    for f,v in primary.items():
+        print("FAMILY",f,v["stitched"])
+        print("REGIMES",f,v["by_regime"])
+        for row in v["windows"]:
+            print("WINDOW",f,row)
 
 if __name__=="__main__": main(sys.argv[1],sys.argv[2])
