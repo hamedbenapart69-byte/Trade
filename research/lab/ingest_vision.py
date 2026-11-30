@@ -49,9 +49,13 @@ def parse_funding(df):
     df=df.copy(); df.columns=["calc_time","interval_h","rate"][:df.shape[1]]; df["calc_time"]=norm_ts(df.calc_time); return df
 def validate_klines(k,step_ms=4*3600*1000):
     k=k.sort_values("open_time"); dup=int(k.open_time.duplicated().sum()); k=k.drop_duplicates("open_time")
-    d=np.diff(k.open_time.values); gaps=int((d!=step_ms).sum()); missing=int(((d-step_ms)//step_ms)[d!=step_ms].sum()) if gaps else 0
+    d=np.diff(k.open_time.values); gap_idx=np.where(d!=step_ms)[0]
+    gaps=int(len(gap_idx)); missing=int(((d-step_ms)//step_ms)[gap_idx].sum()) if gaps else 0
+    gap_intervals=[dict(previous_open_time=str(pd.to_datetime(k.open_time.iloc[i],unit="ms")),
+        next_open_time=str(pd.to_datetime(k.open_time.iloc[i+1],unit="ms")),
+        missing_bars=int((d[i]//step_ms)-1)) for i in gap_idx if d[i]>step_ms]
     bad=int(((k.high<k[["open","close"]].max(axis=1))|(k.low>k[["open","close"]].min(axis=1))|(k.low<=0)|k[["open","high","low","close","volume"]].isna().any(axis=1)).sum())
-    return k,dict(rows=len(k),first=str(pd.to_datetime(k.open_time.iloc[0],unit="ms")),last=str(pd.to_datetime(k.open_time.iloc[-1],unit="ms")),duplicates=dup,gap_events=gaps,missing_bars=missing,ohlc_violations=bad)
+    return k,dict(rows=len(k),first=str(pd.to_datetime(k.open_time.iloc[0],unit="ms")),last=str(pd.to_datetime(k.open_time.iloc[-1],unit="ms")),duplicates=dup,gap_events=gaps,missing_bars=missing,gap_intervals=gap_intervals,ohlc_violations=bad)
 def main(out,a="2020-01",b="2026-10"):
     raw=f"{out}/raw"; proc=f"{out}/proc"; os.makedirs(proc,exist_ok=True)
     tasks=[(k,s,m) for s in SYMS for k in ("klines","fundingRate") for m in months(a,b)]
@@ -66,12 +70,30 @@ def main(out,a="2020-01",b="2026-10"):
         fs=[parse_funding(read_zip_csv(f"{raw}/fundingRate/{s}/{r['url'].rsplit('/',1)[1]}")) for r in recs if r["kind"]=="fundingRate" and r["symbol"]==s and r["status"] in("OK","CACHED","OK_UNVERIFIED")]
         if not ks: quality["symbols"][s]={"status":"UNAVAILABLE"}; continue
         k,q=validate_klines(pd.concat(ks))
-        fdf=pd.concat(fs).drop_duplicates("calc_time") if fs else pd.DataFrame(columns=["calc_time","rate"])
+        fraw=pd.concat(fs).sort_values("calc_time") if fs else pd.DataFrame(columns=["calc_time","rate","interval_h"])
+        funding_duplicates=int(fraw.calc_time.duplicated().sum()) if len(fraw) else 0
+        fdf=fraw.drop_duplicates("calc_time",keep="first")
+        funding_interval_anomalies=[]
+        if len(fdf)>1 and "interval_h" in fdf:
+            delta_h=np.diff(fdf.calc_time.values)/3600000.0
+            expected_h=pd.to_numeric(fdf.interval_h.iloc[:-1],errors="coerce").values
+            bad_idx=np.where(np.isfinite(expected_h)&(np.abs(delta_h-expected_h)>1e-6))[0]
+            funding_interval_anomalies=[dict(previous_calc_time=str(pd.to_datetime(fdf.calc_time.iloc[i],unit="ms")),
+                next_calc_time=str(pd.to_datetime(fdf.calc_time.iloc[i+1],unit="ms")),
+                observed_hours=float(delta_h[i]),reported_interval_hours=float(expected_h[i])) for i in bad_idx[:100]]
         k["bar"]=k.open_time; f4=(fdf.assign(bar=(fdf.calc_time//(4*3600000))*(4*3600000)).groupby("bar").rate.sum()) if len(fdf) else pd.Series(dtype=float)
         k["fund"]=k.bar.map(f4).fillna(0.0)   # 0 = no settlement inside bar OR funding file missing (see funding_months_missing)
-        q["funding_events"]=int(len(fdf)); q["funding_months_missing"]=sorted({r["month"] for r in recs if r["kind"]=="fundingRate" and r["symbol"]==s and r["status"]!="OK" and r["status"]!="CACHED"})
+        q["funding_events"]=int(len(fdf)); q["funding_duplicate_events"]=funding_duplicates
+        q["funding_interval_anomaly_count"]=len(funding_interval_anomalies)
+        q["funding_interval_anomalies_sample"]=funding_interval_anomalies[:10]
+        q["funding_months_missing"]=sorted({r["month"] for r in recs if r["kind"]=="fundingRate" and r["symbol"]==s and r["status"]!="OK" and r["status"]!="CACHED"})
         q["kline_months_missing"]=sorted({r["month"] for r in recs if r["kind"]=="klines" and r["symbol"]==s and r["status"] not in("OK","CACHED","OK_UNVERIFIED")})
-        k.index=pd.to_datetime(k.open_time,unit="ms"); k[["open","high","low","close","volume","taker_buy_base","fund"]].astype(float).to_parquet(f"{proc}/{s}USDT_4h.parquet")
+        k.index=pd.to_datetime(k.open_time,unit="ms")
+        processed_path=f"{proc}/{s}USDT_4h.parquet"
+        k[["open","high","low","close","volume","taker_buy_base","fund"]].astype(float).to_parquet(processed_path)
+        processed_bytes=open(processed_path,"rb").read()
+        q["processed_sha256"]=hashlib.sha256(processed_bytes).hexdigest()
+        q["processed_bytes"]=len(processed_bytes)
         quality["symbols"][s]=q; print(s,q)
     json.dump(quality,open(f"{out}/quality.json","w"),indent=1); return 0 if any(v.get("rows") for v in quality["symbols"].values()) else 2
 if __name__=="__main__": sys.exit(main(*sys.argv[1:]))
