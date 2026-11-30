@@ -5,9 +5,11 @@
 #include "cfss/okx_provider.hpp"
 #include "cfss/signal.hpp"
 #include "cfss/telegram_l3.hpp"
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -15,18 +17,61 @@
 #include <iostream>
 #include <limits>
 #include <map>
+#include <set>
 #include <string>
+
+#ifndef CFSS_REPO_ROOT
+#define CFSS_REPO_ROOT "."
+#endif
 
 namespace {
 void add_market_reference_fixture(nlohmann::json& contract) {
     const std::array<std::string, 9> bases{"BTC","ETH","SOL","BNB","XRP","DOGE","ADA","LINK","AVAX"};
-    nlohmann::json cp = nlohmann::json::array(), okx = nlohmann::json::array(), cmp = nlohmann::json::array();
+    nlohmann::json cp = nlohmann::json::array();
+    nlohmann::json okx = nlohmann::json::array();
+    nlohmann::json dl = nlohmann::json::array();
+    nlohmann::json cr = nlohmann::json::array();
+    nlohmann::json cmp = nlohmann::json::array();
+    nlohmann::json mwc = nlohmann::json::array();
     for (const auto& base : bases) {
         const auto id = "cfss:asset:" + base;
-        cp.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","coinpaprika"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
-        okx.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","okx_index"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
-        cmp.push_back({{"canonical_id",id},{"symbol",base},{"deviation_status","NOT_CALIBRATED"},{"price_deviation_pct",nullptr}});
+        const auto symbol = base + "USDT";
+        cp.push_back({
+            {"canonical_id",id},{"symbol",symbol},{"provider_id","coinpaprika"},
+            {"provider_asset_id",nullptr},{"source_timestamp",nullptr},{"source_timestamp_ms",nullptr},
+            {"retrieved_at_ms",1LL},{"source_age_ms",nullptr},{"price_usd",nullptr},
+            {"spot_volume_24h_usd",nullptr},{"market_cap_usd",nullptr},
+            {"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"},{"mapping_status","NOT_TESTED"}});
+        okx.push_back({
+            {"canonical_id",id},{"symbol",symbol},{"provider_id","okx_index"},
+            {"provider_asset_id",base + "-USDT"},{"source_timestamp_ms",nullptr},
+            {"retrieved_at_ms",1LL},{"source_age_ms",nullptr},{"price_usd",nullptr},
+            {"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
+        dl.push_back({
+            {"canonical_id",id},{"symbol",symbol},{"provider_id","defillama_price_oracle"},
+            {"provider_asset_id",nullptr},{"source_timestamp_ms",nullptr},{"retrieved_at_ms",1LL},
+            {"source_age_ms",nullptr},{"price_usd",nullptr},{"confidence",nullptr},
+            {"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"},{"mapping_status","NOT_TESTED"}});
+        const auto* cr_mapping = cfss::coinranking::mapping_for({
+            {"canonical_id",id},{"base_symbol",base}});
+        cr.push_back({
+            {"canonical_id",id},{"symbol",symbol},{"provider_id","coinranking_market_aggregator"},
+            {"coinmarketcap_id",cr_mapping ? nlohmann::json(cr_mapping->coinmarketcap_id) : nlohmann::json(nullptr)},
+            {"provider_asset_id",nullptr},{"source_timestamp_ms",nullptr},{"retrieved_at_ms",1LL},
+            {"source_age_ms",nullptr},{"price_usd",nullptr},{"market_count",nullptr},{"exchange_count",nullptr},
+            {"low_volume",nullptr},{"confidence_status","NOT_PROVIDED"},{"freshness_status","UNAVAILABLE"},
+            {"data_quality","UNAVAILABLE"},{"mapping_status","NOT_TESTED"},{"http_status",nullptr},
+            {"error_code","MISSING_API_KEY"}});
+        cmp.push_back({
+            {"canonical_id",id},{"symbol",symbol},{"coinpaprika_price_usd",nullptr},
+            {"okx_index_price_usd",nullptr},{"price_deviation_pct",nullptr},{"deviation_status","NOT_CALIBRATED"}});
+        mwc.push_back({
+            {"canonical_id",id},{"symbol",symbol},{"coinpaprika_price_usd",nullptr},
+            {"defillama_price_usd",nullptr},{"coinpaprika_age_ms",nullptr},{"defillama_age_ms",nullptr},
+            {"coinranking_price_usd",nullptr},{"coinranking_age_ms",nullptr},
+            {"price_deviation_pct",nullptr},{"comparison_status","UNAVAILABLE"},{"deviation_status","NOT_CALIBRATED"}});
     }
+
     nlohmann::json symbols = nlohmann::json::array();
     nlohmann::json assets = nlohmann::json::array();
     const std::map<std::string, std::string> names{
@@ -46,12 +91,28 @@ void add_market_reference_fixture(nlohmann::json& contract) {
         {"assets",assets},{"selection_freeze",{{"status","NOT_VERIFIED"}}},
         {"symbol_count",9},{"symbols_sha256",std::string(64U,'b')},{"symbols",symbols}};
     contract["market_reference"] = {
-        {"artifact_type","cfss_market_reference_v1"},{"provider_federation_status","INCOMPLETE"},{"eligibility_status","NOT_VERIFIED"},
+        {"schema_version","1.2.0"},{"artifact_type","cfss_market_reference_v1"},{"generated_at_ms",1LL},
+        {"overlapping_fields",nlohmann::json::array({"price_usd"})},{"technical_status","INCOMPLETE"},
+        {"provider_federation_status","INCOMPLETE"},{"eligibility_status","NOT_VERIFIED"},
+        {"underlying_constituent_overlap_status","NOT_VERIFIED"},
+        {"price_deviation_calibration_status","NOT_CALIBRATED"},
         {"providers",nlohmann::json::array({
-            {{"provider_id","coinpaprika"},{"source_class","market_reference"},{"endpoint","fixture://coinpaprika"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}},
-            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}}
+            {{"provider_id","coinpaprika"},{"source_class","market_reference"},{"endpoint","fixture://coinpaprika"},
+             {"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},
+             {"retrieved_at_ms",1},{"http_status",nullptr}},
+            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},
+             {"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},
+             {"retrieved_at_ms",1},{"http_status",nullptr}},
+            {{"provider_id","defillama_price_oracle"},{"source_class","non_exchange_market_wide_oracle"},
+             {"endpoint","fixture://defillama"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},
+             {"authentication_required",false},{"retrieved_at_ms",1},{"http_status",nullptr}},
+            {{"provider_id","coinranking_market_aggregator"},{"source_class","non_exchange_market_wide_aggregator"},
+             {"endpoint","fixture://coinranking"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},
+             {"authentication_required",true},{"retrieved_at_ms",1},{"http_status",nullptr}}
         })},
-        {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},{"cross_source_comparisons",cmp}};
+        {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},
+        {"defillama",{{"assets",dl}}},{"coinranking",{{"assets",cr}}},{"cross_source_comparisons",cmp},
+        {"market_wide_cross_source_comparisons",mwc}};
 }
 
 nlohmann::json sample_contract(std::int64_t now_ms) {
@@ -124,6 +185,247 @@ int main() {
     breaker_test.record_success();
     if (breaker_test.state() != "CLOSED") {
         std::cerr << "Circuit breaker success did not reset failure state\n"; return EXIT_FAILURE;
+    }
+
+    // DefiLlama oracle parser: canonical mapping, per-asset timestamps, confidence and fail-closed states.
+    const auto reference_assets = sample_contract(cfss::okx::now_ms()).at("crypto_universe").at("assets");
+    const auto reference_now = cfss::okx::now_ms();
+    // نگاشت فایل نسخه‌دار باید دقیقاً با نگاشت کامپایل‌شدهٔ آداپتور یکسان باشد.
+    std::ifstream coinranking_mapping_file(std::string(CFSS_REPO_ROOT) +
+        "/config/provider-mappings/coinranking.v1.json");
+    if (!coinranking_mapping_file) {
+        std::cerr << "Coinranking provider mapping file missing\n"; return EXIT_FAILURE;
+    }
+    nlohmann::json coinranking_mapping_manifest;
+    try { coinranking_mapping_file >> coinranking_mapping_manifest; }
+    catch (...) {
+        std::cerr << "Coinranking provider mapping file invalid JSON\n"; return EXIT_FAILURE;
+    }
+    if (coinranking_mapping_manifest.value("schema_version", std::string{}) != "1.0.0" ||
+        coinranking_mapping_manifest.value("provider_id", std::string{}) != "coinranking_market_aggregator" ||
+        coinranking_mapping_manifest.value("mapping_method", std::string{}) != "coinmarketcap_id" ||
+        !coinranking_mapping_manifest.contains("assets") ||
+        !coinranking_mapping_manifest.at("assets").is_array() ||
+        coinranking_mapping_manifest.at("assets").size() != 9U) {
+        std::cerr << "Coinranking mapping manifest contract invalid\n"; return EXIT_FAILURE;
+    }
+    std::set<std::string> coinranking_mapping_ids;
+    std::set<std::int64_t> coinranking_cmc_ids;
+    for (const auto& item : coinranking_mapping_manifest.at("assets")) {
+        const auto id = item.value("canonical_id", std::string{});
+        const auto symbol = item.value("base_symbol", std::string{});
+        const auto name = item.value("canonical_name", std::string{});
+        const auto cmc_id = item.value("coinmarketcap_id", std::int64_t{0});
+        const auto found = std::find_if(cfss::coinranking::canonical_mappings().begin(),
+            cfss::coinranking::canonical_mappings().end(),
+            [&](const auto& mapping) { return mapping.canonical_id == id; });
+        if (found == cfss::coinranking::canonical_mappings().end() ||
+            found->symbol != symbol || found->name != name || found->coinmarketcap_id != cmc_id ||
+            !coinranking_mapping_ids.insert(id).second || !coinranking_cmc_ids.insert(cmc_id).second) {
+            std::cerr << "Coinranking mapping file/code mismatch or duplicate ID\n"; return EXIT_FAILURE;
+        }
+    }
+    if (coinranking_mapping_ids.size() != 9U || coinranking_cmc_ids.size() != 9U) {
+        std::cerr << "Coinranking mapping uniqueness failed\n"; return EXIT_FAILURE;
+    }
+    nlohmann::json defillama_payload{{"coins", nlohmann::json::object()}};
+    const std::map<std::string, std::string> oracle_ids{
+        {"BTC","bitcoin"},{"ETH","ethereum"},{"SOL","solana"},{"BNB","binancecoin"},
+        {"XRP","ripple"},{"DOGE","dogecoin"},{"ADA","cardano"},{"LINK","chainlink"},{"AVAX","avalanche-2"}};
+    for (const auto& asset : reference_assets) {
+        const auto base = asset.at("base_symbol").get<std::string>();
+        defillama_payload["coins"]["coingecko:" + oracle_ids.at(base)] = {
+            {"symbol",base},{"price",100.0},{"timestamp",reference_now / 1000LL},{"confidence",0.99}
+        };
+    }
+    const auto defillama_live = cfss::defillama::parse_prices_response(
+        defillama_payload, reference_assets, reference_now);
+    if (defillama_live.at("provider").value("status", std::string{}) != "LIVE" ||
+        defillama_live.at("assets").size() != 9U ||
+        defillama_live.at("assets").at(0).value("data_quality", std::string{}) != "REAL") {
+        std::cerr << "DefiLlama live reference parse failed\\n"; return EXIT_FAILURE;
+    }
+    auto low_confidence_payload = defillama_payload;
+    low_confidence_payload["coins"]["coingecko:bitcoin"]["confidence"] = 0.89;
+    const auto low_confidence = cfss::defillama::parse_prices_response(
+        low_confidence_payload, reference_assets, reference_now);
+    if (low_confidence.at("assets").at(0).value("data_quality", std::string{}) != "PROXY" ||
+        low_confidence.at("provider").value("status", std::string{}) != "DEGRADED") {
+        std::cerr << "DefiLlama low-confidence data was not downgraded\\n"; return EXIT_FAILURE;
+    }
+    auto stale_payload = defillama_payload;
+    stale_payload["coins"]["coingecko:bitcoin"]["timestamp"] = reference_now / 1000LL - 3600LL;
+    const auto stale_reference = cfss::defillama::parse_prices_response(
+        stale_payload, reference_assets, reference_now);
+    if (stale_reference.at("assets").at(0).value("freshness_status", std::string{}) != "STALE" ||
+        stale_reference.at("assets").at(0).value("data_quality", std::string{}) != "PROXY") {
+        std::cerr << "DefiLlama stale data was not downgraded\\n"; return EXIT_FAILURE;
+    }
+    auto missing_payload = defillama_payload;
+    missing_payload["coins"].erase("coingecko:bitcoin");
+    const auto missing_reference = cfss::defillama::parse_prices_response(
+        missing_payload, reference_assets, reference_now);
+    if (missing_reference.at("assets").at(0).value("mapping_status", std::string{}) != "NOT_FOUND" ||
+        missing_reference.at("assets").at(0).value("data_quality", std::string{}) != "UNAVAILABLE") {
+        std::cerr << "DefiLlama missing asset did not fail closed\\n"; return EXIT_FAILURE;
+    }
+    auto mismatched_payload = defillama_payload;
+    mismatched_payload["coins"]["coingecko:bitcoin"]["symbol"] = "WRONG";
+    const auto mismatched_reference = cfss::defillama::parse_prices_response(
+        mismatched_payload, reference_assets, reference_now);
+    if (mismatched_reference.at("assets").at(0).value("mapping_status", std::string{}) != "SYMBOL_MISMATCH") {
+        std::cerr << "DefiLlama canonical symbol mismatch was accepted\\n"; return EXIT_FAILURE;
+    }
+
+    const auto disabled_defillama = cfss::defillama::unavailable_bundle(
+        reference_assets, reference_now, "DISABLED_PENDING_TERMS_AND_TERRITORIAL_REVIEW");
+    if (disabled_defillama.at("provider").value("status", std::string{}) != "UNAVAILABLE" ||
+        disabled_defillama.at("provider").value("error_code", std::string{}) !=
+            "DISABLED_PENDING_TERMS_AND_TERRITORIAL_REVIEW") {
+        std::cerr << "DefiLlama unverified-provider default-off guard failed\\n"; return EXIT_FAILURE;
+    }
+
+    // Coinranking spot-reference adapter: exact CMC-ID mapping, priceAt freshness and fail-closed behavior.
+    nlohmann::json coinranking_list{{"status","success"},{"data",{{"coins",nlohmann::json::array()}}}};
+    std::map<std::string, nlohmann::json> coinranking_details;
+    std::map<std::string, long> coinranking_http_statuses;
+    for (const auto& asset : reference_assets) {
+        const auto* mapping = cfss::coinranking::mapping_for(asset);
+        if (mapping == nullptr) {
+            std::cerr << "Coinranking canonical mapping fixture invalid\n"; return EXIT_FAILURE;
+        }
+        const auto id = asset.at("canonical_id").get<std::string>();
+        const auto uuid = "fixture-uuid-" + mapping->symbol;
+        coinranking_list["data"]["coins"].push_back({
+            {"uuid",uuid},{"symbol",mapping->symbol},{"name",mapping->name},
+            {"coinMarketCapId",mapping->coinmarketcap_id}
+        });
+        coinranking_details[id] = {
+            {"status","success"},
+            {"data",{{"coin",{
+                {"uuid",uuid},{"symbol",mapping->symbol},{"name",mapping->name},
+                {"coinMarketCapId",mapping->coinmarketcap_id},{"price","100.25"},
+                {"priceAt",reference_now / 1000LL},{"numberOfMarkets",250},
+                {"numberOfExchanges",18},{"lowVolume",false}
+            }}}}
+        };
+        coinranking_http_statuses[id] = 200L;
+    }
+    const auto coinranking_live = cfss::coinranking::parse_response_payloads(
+        coinranking_list, coinranking_details, reference_assets, reference_now,
+        200L, coinranking_http_statuses);
+    if (coinranking_live.at("provider").value("status", std::string{}) != "LIVE" ||
+        coinranking_live.at("assets").size() != 9U ||
+        coinranking_live.at("assets").at(0).value("data_quality", std::string{}) != "REAL" ||
+        coinranking_live.at("assets").at(0).value("confidence_status", std::string{}) != "NOT_PROVIDED") {
+        std::cerr << "Coinranking live parser or confidence honesty failed\n"; return EXIT_FAILURE;
+    }
+
+    auto coinranking_stale_details = coinranking_details;
+    coinranking_stale_details["cfss:asset:BTC"]["data"]["coin"]["priceAt"] =
+        reference_now / 1000LL - 3600LL;
+    const auto coinranking_stale = cfss::coinranking::parse_response_payloads(
+        coinranking_list, coinranking_stale_details, reference_assets, reference_now,
+        200L, coinranking_http_statuses);
+    if (coinranking_stale.at("assets").at(0).value("freshness_status", std::string{}) != "STALE" ||
+        coinranking_stale.at("assets").at(0).value("data_quality", std::string{}) != "PROXY" ||
+        coinranking_stale.at("provider").value("status", std::string{}) != "DEGRADED") {
+        std::cerr << "Coinranking stale price was not downgraded\n"; return EXIT_FAILURE;
+    }
+
+    auto coinranking_low_volume_details = coinranking_details;
+    coinranking_low_volume_details["cfss:asset:BTC"]["data"]["coin"]["lowVolume"] = true;
+    const auto coinranking_low_volume = cfss::coinranking::parse_response_payloads(
+        coinranking_list, coinranking_low_volume_details, reference_assets, reference_now,
+        200L, coinranking_http_statuses);
+    if (coinranking_low_volume.at("assets").at(0).value("data_quality", std::string{}) != "PROXY" ||
+        !coinranking_low_volume.at("assets").at(0).value("low_volume", false)) {
+        std::cerr << "Coinranking low-volume flag was not downgraded\n"; return EXIT_FAILURE;
+    }
+
+    auto coinranking_missing_low_volume_details = coinranking_details;
+    coinranking_missing_low_volume_details["cfss:asset:BTC"]["data"]["coin"].erase("lowVolume");
+    const auto coinranking_missing_low_volume = cfss::coinranking::parse_response_payloads(
+        coinranking_list, coinranking_missing_low_volume_details, reference_assets, reference_now,
+        200L, coinranking_http_statuses);
+    if (coinranking_missing_low_volume.at("assets").at(0).value("data_quality", std::string{}) != "UNAVAILABLE" ||
+        !coinranking_missing_low_volume.at("assets").at(0).at("low_volume").is_null()) {
+        std::cerr << "Coinranking missing low-volume status did not fail closed\n"; return EXIT_FAILURE;
+    }
+
+    auto coinranking_bad_mapping = coinranking_list;
+    coinranking_bad_mapping["data"]["coins"][0]["symbol"] = "WRONG";
+    const auto coinranking_mapping_mismatch = cfss::coinranking::parse_response_payloads(
+        coinranking_bad_mapping, coinranking_details, reference_assets, reference_now,
+        200L, coinranking_http_statuses);
+    if (coinranking_mapping_mismatch.at("assets").at(0).value("mapping_status", std::string{}) !=
+            "CMC_ID_SYMBOL_MISMATCH" ||
+        coinranking_mapping_mismatch.at("assets").at(0).value("data_quality", std::string{}) != "UNAVAILABLE") {
+        std::cerr << "Coinranking CMC-ID/symbol mismatch was accepted\n"; return EXIT_FAILURE;
+    }
+
+    auto coinranking_bad_detail = coinranking_details;
+    coinranking_bad_detail["cfss:asset:BTC"]["data"]["coin"]["coinMarketCapId"] = 999;
+    const auto coinranking_detail_mismatch = cfss::coinranking::parse_response_payloads(
+        coinranking_list, coinranking_bad_detail, reference_assets, reference_now,
+        200L, coinranking_http_statuses);
+    if (coinranking_detail_mismatch.at("assets").at(0).value("data_quality", std::string{}) != "UNAVAILABLE" ||
+        coinranking_detail_mismatch.at("assets").at(0).value("error_code", std::string{}) !=
+            "COINRANKING_DETAIL_IDENTITY_MISMATCH") {
+        std::cerr << "Coinranking detail identity mismatch was accepted\n"; return EXIT_FAILURE;
+    }
+
+    const auto coinranking_no_key = cfss::coinranking::unavailable_bundle(
+        reference_assets, reference_now, "MISSING_API_KEY");
+    if (coinranking_no_key.at("provider").value("status", std::string{}) != "UNAVAILABLE" ||
+        coinranking_no_key.at("provider").value("error_code", std::string{}) != "MISSING_API_KEY" ||
+        coinranking_no_key.at("assets").at(0).value("mapping_status", std::string{}) != "NOT_TESTED") {
+        std::cerr << "Coinranking missing-key default-off guard failed\n"; return EXIT_FAILURE;
+    }
+
+    // Disabled providers must not be credited as if their data had been used.
+    const auto disabled_public_reference = cfss::okx::sanitize_market_reference_for_publication(
+        sample_contract(reference_now).at("market_reference"));
+    if (disabled_public_reference["attribution"].size() != 1U) {
+        std::cerr << "Disabled Coinranking provider was incorrectly attributed\n"; return EXIT_FAILURE;
+    }
+
+    // Public signals artifacts must not republish provider market data.
+    auto private_reference = sample_contract(reference_now).at("market_reference");
+    private_reference["providers"][3]["status"] = "LIVE";
+    private_reference["coinpaprika"]["assets"][0]["price_usd"] = 123.45;
+    private_reference["coinpaprika"]["assets"][0]["spot_volume_24h_usd"] = 987654.0;
+    private_reference["coinpaprika"]["assets"][0]["market_cap_usd"] = 456789.0;
+    private_reference["okx_index"]["assets"][0]["price_usd"] = 123.40;
+    private_reference["defillama"]["assets"][0]["price_usd"] = 123.42;
+    private_reference["defillama"]["assets"][0]["confidence"] = 0.99;
+    private_reference["coinranking"]["assets"][0]["price_usd"] = 123.43;
+    private_reference["cross_source_comparisons"][0]["coinpaprika_price_usd"] = 123.45;
+    private_reference["cross_source_comparisons"][0]["okx_index_price_usd"] = 123.40;
+    private_reference["cross_source_comparisons"][0]["price_deviation_pct"] = 0.04;
+    private_reference["market_wide_cross_source_comparisons"][0]["coinpaprika_price_usd"] = 123.45;
+    private_reference["market_wide_cross_source_comparisons"][0]["defillama_price_usd"] = 123.42;
+    private_reference["market_wide_cross_source_comparisons"][0]["coinranking_price_usd"] = 123.43;
+    private_reference["market_wide_cross_source_comparisons"][0]["price_deviation_pct"] = 0.02;
+    private_reference["market_wide_cross_source_comparisons"][0]["comparison_status"] = "LIVE_OVERLAP_UNCALIBRATED";
+    const auto public_reference = cfss::okx::sanitize_market_reference_for_publication(private_reference);
+    if (public_reference.value("publication_status", std::string{}) != "SANITIZED_PUBLIC_SUMMARY" ||
+        public_reference["attribution"].at(0).value("credit", std::string{}) != "Powered by CoinPaprika" ||
+        !public_reference["coinpaprika"]["assets"][0]["price_usd"].is_null() ||
+        !public_reference["coinpaprika"]["assets"][0]["spot_volume_24h_usd"].is_null() ||
+        !public_reference["coinpaprika"]["assets"][0]["market_cap_usd"].is_null() ||
+        !public_reference["okx_index"]["assets"][0]["price_usd"].is_null() ||
+        !public_reference["defillama"]["assets"][0]["price_usd"].is_null() ||
+        !public_reference["defillama"]["assets"][0]["confidence"].is_null() ||
+        !public_reference["coinranking"]["assets"][0]["price_usd"].is_null() ||
+        !public_reference["market_wide_cross_source_comparisons"][0]["coinranking_price_usd"].is_null() ||
+        public_reference["attribution"].size() != 2U ||
+        public_reference["attribution"].at(1).value("credit", std::string{}) != "Data by Coinranking" ||
+        !public_reference["cross_source_comparisons"][0]["price_deviation_pct"].is_null() ||
+        public_reference["market_wide_cross_source_comparisons"][0].value("comparison_status", std::string{}) != "REDACTED_FOR_PUBLICATION" ||
+        !public_reference["market_wide_cross_source_comparisons"][0]["price_deviation_pct"].is_null() ||
+        private_reference["coinpaprika"]["assets"][0].value("price_usd", 0.0) != 123.45) {
+        std::cerr << "Public market-reference redaction or source immutability guard failed\\n"; return EXIT_FAILURE;
     }
 
     // KuCoin public fallback parsing and unit normalization tests.

@@ -242,6 +242,9 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         const auto universe_manifest_path = evidence_dir / "universe_manifest.json";
         const auto release_manifest_path = evidence_dir / "release_manifest.json";
         const auto market_reference_path = evidence_dir / "market_reference.v1.json";
+        const auto market_reference_branch_path =
+            std::filesystem::path{"cpp_runtime"} /
+            ("market-reference-" + contract.at("run_id").get<std::string>() + ".json");
         const auto release_gate_config_path = std::filesystem::path{"config/signal_release_gate.json"};
         const auto signals_path = evidence_dir / "signals.json";
         const auto history_path = evidence_dir / "history.csv";
@@ -253,7 +256,9 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         const std::string provider_raw = contract.at("provider_health").dump(2) + "\n";
         const std::string fear_raw = contract.at("fear_greed").dump(2) + "\n";
         const std::string universe_manifest_artifact_raw = contract.at("crypto_universe").dump(2) + "\n";
-        const std::string market_reference_raw = contract.at("market_reference").dump(2) + "\n";
+        const auto public_market_reference =
+            cfss::okx::sanitize_market_reference_for_publication(contract.at("market_reference"));
+        const std::string market_reference_raw = public_market_reference.dump(2) + "\n";
         if (!std::filesystem::exists(release_gate_config_path))
             throw std::runtime_error("release_gate_config_missing");
         std::ifstream release_gate_input(release_gate_config_path, std::ios::binary);
@@ -270,7 +275,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         write_json(provider_path, contract.at("provider_health"));
         write_json(fear_path, contract.at("fear_greed"));
         write_json(universe_manifest_path, contract.at("crypto_universe"));
-        write_json(market_reference_path, contract.at("market_reference"));
+        write_json(market_reference_path, public_market_reference);
 
         bool any_degraded = false;
         json signals = json::array();
@@ -417,7 +422,10 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         cfss::write_file_atomic(history_path, history_raw, true);
 
         const char* event_name = std::getenv("GITHUB_EVENT_NAME");
-        const bool persist_signals = event_name && std::string{event_name} != "pull_request";
+        const char* github_ref = std::getenv("GITHUB_REF");
+        const bool persist_signals =
+            event_name && std::string{event_name} != "pull_request" &&
+            github_ref && std::string{github_ref} == "refs/heads/main";
         const bool retain_full_evidence = false;
         const bool retain_non_l1_workflow = false;
         const int full_retention_days = 0;
@@ -427,7 +435,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             {"provider_health", artifact_entry(provider_path, provider_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"fear_greed", artifact_entry(fear_path, fear_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"crypto_universe", artifact_entry(universe_manifest_path, universe_manifest_artifact_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
-            {"market_reference", artifact_entry(market_reference_path, market_reference_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
+            {"market_reference", artifact_entry(market_reference_branch_path, market_reference_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"universe_manifest", artifact_entry(universe_manifest_path, universe_manifest_artifact_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"release_manifest", artifact_entry(release_manifest_path, release_manifest_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},
             {"signals", artifact_entry(signals_path, signals_raw, retain_non_l1_workflow, full_retention_days, persist_signals)},

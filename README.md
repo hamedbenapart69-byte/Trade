@@ -33,12 +33,12 @@ The production path is designed for free-tier infrastructure and public APIs. It
 | Stage | Scope | Current evidence status |
 |---|---|---|
 | 0 | V21 architecture and source acceptance | **PASS** — owner accepted V21.0 and Architecture Design V1 on 2026-11-23; source register updated on the V21 branch |
-| 1 | C++ L1/L2/L3 vertical slice for the exact nine assets, fail-closed C10 reporting and Telegram outbound | **IN PROGRESS** — PR #188 has live exact-nine L1/L2 evidence and a branch L3 receipt; two qualifying main-branch runs remain pending |
-| 2 | V21.1 provider federation, field-level routing, freshness, fallback and recovery | **NOT STARTED / GATED** — mandatory before Stage 3; no provider equivalence is claimed |
+| 1 | C++ L1/L2/L3 vertical slice for the exact nine assets, fail-closed C10 reporting and Telegram outbound | **PASS** — immutable acceptance records #654 and #677 verify the latest two main runs (2026-11-29/30): exact 9/9 C10, same production source hash `2469fe21f1415d9085bd8eb13abf84fe08554b3a6680ee4e6aeab2006e70773a`, Telegram outbound delivered, no strategy/actionable signal or order execution |
+| 2 | V21.1 provider federation, field-level routing, freshness, fallback and recovery | **IN PROGRESS — NOT ACCEPTED** — PR #196: Stage 2 contract CI PASS (15/15 CTest + standalone/embedded schema compile); PR live L1/L2 PASS (exact 9/9 and all schemas). Two independent eligible market-wide providers, provider-level routing/fallback, and main-branch L1/L2/L3 evidence remain unproven |
 | 3 | Market-regime classification and independent short-squeeze safety | **NOT STARTED / GATED** — requires Stage 2 PASS |
 | 4+ | Independent research hypotheses, falsification, OOS validation, calibration and risk | **NOT STARTED / GATED** — no strategy engine is approved or calibrated |
 
-Stage 1 proves only the exact-nine C++ reporting and Telegram delivery path. Provider federation and objective universe-selection validation remain explicitly incomplete/not verified and are Stage 2 requirements; their status must never be presented as PASS before that stage succeeds.
+Stage 1 PASS proves only the exact-nine C++ reporting and Telegram outbound delivery path. The accepted runs were truthfully `DATA_DEGRADED`; this is permitted for the operational vertical-slice gate and does not establish healthy provider federation. Provider federation and objective universe-selection validation remain explicitly incomplete/not verified and are Stage 2 requirements; their status must never be presented as PASS before that stage succeeds.
 
 The previous V18.2 stage evidence remains historical evidence only. It does not establish acceptance under V21. LRT, NMT and VTM are rejected by V21 and must not be executed, renamed, or reused as production strategy engines.
 

@@ -1,0 +1,75 @@
+name: C++ Stage 2 Provider Federation Contract
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "cpp/**"
+      - "contracts/market-reference.v1.schema.json"
+      - "contracts/l1-market-data.v1.schema.json"
+      - "contracts/coinranking-provider-mapping.v1.schema.json"
+      - "config/provider-mappings/coinranking.v1.json"
+      - ".github/workflows/cpp-stage2-provider-federation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage2-provider-federation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cpp-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install C++20 dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev
+      - name: Configure C++20
+        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build all C++ targets
+        run: cmake --build build --parallel 2
+      - name: Run complete CTest suite
+        run: ctest --test-dir build --output-on-failure
+      - name: Install pinned JSON Schema validator and URI formats
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts ajv-cli@5.0.0 ajv-formats@3.0.1
+      - name: Compile standalone and embedded V21.1 schemas
+        run: |
+          ./node_modules/.bin/ajv compile --spec=draft2020 -c ajv-formats -s contracts/market-reference.v1.schema.json
+          ./node_modules/.bin/ajv compile --spec=draft2020 -c ajv-formats -s contracts/l1-market-data.v1.schema.json
+          ./node_modules/.bin/ajv compile --spec=draft2020 -c ajv-formats -s contracts/coinranking-provider-mapping.v1.schema.json
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/coinranking-provider-mapping.v1.schema.json -d config/provider-mappings/coinranking.v1.json --all-errors
+      - name: Validate market-reference JSON Schema contract
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          schema = json.loads(Path("contracts/market-reference.v1.schema.json").read_text())
+          l1_schema = json.loads(Path("contracts/l1-market-data.v1.schema.json").read_text())
+          embedded = l1_schema["$defs"]["marketReference"]
+          assert schema["properties"]["schema_version"]["const"] == "1.2.0"
+          assert embedded["properties"]["schema_version"]["const"] == "1.2.0"
+          assert "defillama" in schema["required"] and "defillama" in embedded["required"]
+          assert "coinranking" in schema["required"] and "coinranking" in embedded["required"]
+          assert "market_wide_cross_source_comparisons" in schema["required"]
+          assert "market_wide_cross_source_comparisons" in embedded["required"]
+          assert schema["properties"]["providers"]["maxItems"] == 4
+          assert embedded["properties"]["providers"]["maxItems"] == 4
+          assert "coinranking_market_aggregator" in schema["properties"]["providers"]["items"]["properties"]["provider_id"]["enum"]
+          assert "coinranking_market_aggregator" in embedded["properties"]["providers"]["items"]["properties"]["provider_id"]["enum"]
+          mapping = json.loads(Path("config/provider-mappings/coinranking.v1.json").read_text())
+          universe = json.loads(Path("config/universe.json").read_text())
+          assets = mapping["assets"]
+          assert mapping["provider_id"] == "coinranking_market_aggregator"
+          assert len(assets) == 9
+          assert len({x["canonical_id"] for x in assets}) == 9
+          assert len({x["base_symbol"] for x in assets}) == 9
+          assert len({x["coinmarketcap_id"] for x in assets}) == 9
+          assert {(x["canonical_id"], x["base_symbol"], x["canonical_name"]) for x in assets} == {(x["canonical_id"], x["base_symbol"], x["canonical_name"]) for x in universe["assets"]}
+          print("market-reference v1.2.0 and Coinranking exact-nine mapping: structural checks PASS")
+          PY

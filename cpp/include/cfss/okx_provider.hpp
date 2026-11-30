@@ -2,6 +2,8 @@
 #include "cfss/hash.hpp"
 #include "cfss/atomic_file.hpp"
 #include "cfss/kucoin_provider.hpp"
+#include "cfss/defillama_provider.hpp"
+#include "cfss/coinranking_provider.hpp"
 #include "cfss/provider_resilience.hpp"
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
@@ -16,6 +18,7 @@
 #include <limits>
 #include <iostream>
 #include <iomanip>
+#include <initializer_list>
 #include <sstream>
 #include <filesystem>
 #include <functional>
@@ -292,6 +295,66 @@ inline std::optional<std::int64_t> parse_iso_utc_ms(const std::string& value) {
     return static_cast<std::int64_t>(seconds) * 1000LL;
 }
 
+inline json sanitize_market_reference_for_publication(const json& source) {
+    if (!source.is_object()) throw std::invalid_argument("market_reference_publication_input_invalid");
+    json published = source;
+    published["publication_status"] = "SANITIZED_PUBLIC_SUMMARY";
+    published["publication_note"] =
+        "Raw prices, volumes, market capitalization, confidence values, and derived price deviations are withheld from the public signals branch pending provider redistribution review.";
+    published["attribution"] = json::array({
+        {{"provider_id", "coinpaprika"}, {"credit", "Powered by CoinPaprika"},
+         {"source_url", "https://coinpaprika.com/api"}}
+    });
+    // انتساب Coinranking فقط وقتی ثبت می‌شود که واقعاً دادهٔ آن وارد محاسبه شده باشد.
+    if (source.contains("providers") && source.at("providers").is_array()) {
+        const auto used = std::find_if(source.at("providers").begin(), source.at("providers").end(),
+            [](const json& provider) {
+                return provider.value("provider_id", std::string{}) == "coinranking_market_aggregator" &&
+                    (provider.value("status", std::string{}) == "LIVE" ||
+                     provider.value("status", std::string{}) == "DEGRADED");
+            });
+        if (used != source.at("providers").end()) {
+            published["attribution"].push_back({
+                {"provider_id", "coinranking_market_aggregator"},
+                {"credit", "Data by Coinranking"},
+                {"source_url", "https://coinranking.com/api/documentation"}
+            });
+        }
+    }
+
+    const auto redact_asset_fields = [&](const char* section, std::initializer_list<const char*> fields) {
+        if (!published.contains(section) || !published[section].is_object() ||
+            !published[section].contains("assets") || !published[section]["assets"].is_array()) return;
+        for (auto& row : published[section]["assets"]) {
+            if (!row.is_object()) continue;
+            for (const auto* field : fields)
+                if (row.contains(field)) row[field] = nullptr;
+        }
+    };
+    redact_asset_fields("coinpaprika", {"price_usd", "spot_volume_24h_usd", "market_cap_usd"});
+    redact_asset_fields("okx_index", {"price_usd"});
+    redact_asset_fields("defillama", {"price_usd", "confidence"});
+    redact_asset_fields("coinranking", {"price_usd"});
+
+    if (published.contains("cross_source_comparisons") && published["cross_source_comparisons"].is_array()) {
+        for (auto& row : published["cross_source_comparisons"]) {
+            if (!row.is_object()) continue;
+            for (const auto* field : {"coinpaprika_price_usd", "okx_index_price_usd", "price_deviation_pct"})
+                if (row.contains(field)) row[field] = nullptr;
+        }
+    }
+    if (published.contains("market_wide_cross_source_comparisons") &&
+        published["market_wide_cross_source_comparisons"].is_array()) {
+        for (auto& row : published["market_wide_cross_source_comparisons"]) {
+            if (!row.is_object()) continue;
+            for (const auto* field : {"coinpaprika_price_usd", "defillama_price_usd", "coinranking_price_usd", "price_deviation_pct"})
+                if (row.contains(field)) row[field] = nullptr;
+            if (row.contains("comparison_status")) row["comparison_status"] = "REDACTED_FOR_PUBLICATION";
+        }
+    }
+    return published;
+}
+
 inline json fetch_market_reference(const json& canonical_assets) {
     const auto retrieved_at = now_ms();
     json coinpaprika_rows = json::array();
@@ -307,8 +370,8 @@ inline json fetch_market_reference(const json& canonical_assets) {
         {"max_update_interval_seconds", 600},
         {"terms_eligibility", "NOT_VERIFIED"},
         {"iran_eligibility", "NOT_VERIFIED"},
-        {"attribution_status", "NOT_VERIFIED"},
-        {"raw_data_redistribution", "NOT_ALLOWED"},
+        {"attribution_status", "REQUIRED"},
+        {"raw_data_redistribution", "RESTRICTED"},
         {"retrieved_at_ms", retrieved_at},
         {"http_status", nullptr},
         {"transport_status", "NOT_TESTED"},
@@ -501,6 +564,19 @@ inline json fetch_market_reference(const json& canonical_assets) {
     std::map<std::string, json> okx_by_id;
     for (const auto& row : coinpaprika_rows) coinpaprika_by_id[row.value("canonical_id", std::string{})] = row;
     for (const auto& row : okx_rows) okx_by_id[row.value("canonical_id", std::string{})] = row;
+    // DefiLlama تا زمان احراز شرایط استفاده و محدودهٔ جغرافیایی همواره غیرفعال می‌ماند.
+    const auto defillama_bundle = cfss::defillama::unavailable_bundle(
+        canonical_assets, retrieved_at, "DISABLED_PENDING_TERMS_AND_TERRITORIAL_REVIEW");
+    const auto defillama_provider = defillama_bundle.value("provider", json::object());
+    const auto defillama_rows = defillama_bundle.value("assets", json::array());
+
+    // Coinranking تا دریافت تأیید رسمی ارائه‌دهنده و احراز محدودهٔ جغرافیایی در مسیر تولید غیرفعال است.
+    // آداپتور و تست‌های محلی آماده‌اند، اما وجود کلید به‌تنهایی مجوز استفاده محسوب نمی‌شود.
+    const auto coinranking_bundle = cfss::coinranking::unavailable_bundle(
+        canonical_assets, retrieved_at, "DISABLED_PENDING_PROVIDER_APPROVAL_AND_TERRITORIAL_REVIEW");
+    const auto coinranking_provider = coinranking_bundle.value("provider", json::object());
+    const auto coinranking_rows = coinranking_bundle.value("assets", json::array());
+
     json comparisons = json::array();
     for (const auto& asset : canonical_assets) {
         const auto id = asset.value("canonical_id", std::string{});
@@ -526,11 +602,71 @@ inline json fetch_market_reference(const json& canonical_assets) {
         comparisons.push_back(std::move(comparison));
     }
 
+    std::map<std::string, json> defillama_by_id;
+    for (const auto& row : defillama_rows)
+        defillama_by_id[row.value("canonical_id", std::string{})] = row;
+    std::map<std::string, json> coinranking_by_id;
+    for (const auto& row : coinranking_rows)
+        coinranking_by_id[row.value("canonical_id", std::string{})] = row;
+    json market_wide_comparisons = json::array();
+    for (const auto& asset : canonical_assets) {
+        const auto id = asset.value("canonical_id", std::string{});
+        const auto cp = coinpaprika_by_id.find(id);
+        const auto dl = defillama_by_id.find(id);
+        const auto cr = coinranking_by_id.find(id);
+        json comparison{
+            {"canonical_id", id},
+            {"symbol", asset.value("symbol", std::string{})},
+            {"coinpaprika_price_usd", nullptr},
+            {"defillama_price_usd", nullptr},
+            {"coinpaprika_age_ms", nullptr},
+            {"defillama_age_ms", nullptr},
+            {"coinranking_price_usd", nullptr},
+            {"coinranking_age_ms", nullptr},
+            {"price_deviation_pct", nullptr},
+            {"comparison_status", "UNAVAILABLE"},
+            {"deviation_status", "NOT_CALIBRATED"}
+        };
+        if (cp != coinpaprika_by_id.end() && dl != defillama_by_id.end()) {
+            const auto cp_price = number(cp->second.value("price_usd", json{}));
+            const auto dl_price = number(dl->second.value("price_usd", json{}));
+            const auto cp_age = number(cp->second.value("source_age_ms", json{}));
+            const auto dl_age = number(dl->second.value("source_age_ms", json{}));
+            if (cp_price && dl_price && *cp_price > 0.0 && *dl_price > 0.0 &&
+                cp->second.value("freshness_status", std::string{}) == "LIVE" &&
+                dl->second.value("freshness_status", std::string{}) == "LIVE") {
+                comparison["coinpaprika_price_usd"] = *cp_price;
+                comparison["defillama_price_usd"] = *dl_price;
+                comparison["price_deviation_pct"] = std::abs(*cp_price - *dl_price) / *cp_price * 100.0;
+                if (cp_age) comparison["coinpaprika_age_ms"] = *cp_age;
+                if (dl_age) comparison["defillama_age_ms"] = *dl_age;
+                comparison["comparison_status"] = "LIVE_OVERLAP_UNCALIBRATED";
+            }
+        }
+        if (cp != coinpaprika_by_id.end() && cr != coinranking_by_id.end()) {
+            const auto cp_price = number(cp->second.value("price_usd", json{}));
+            const auto cr_price = number(cr->second.value("price_usd", json{}));
+            const auto cp_age = number(cp->second.value("source_age_ms", json{}));
+            const auto cr_age = number(cr->second.value("source_age_ms", json{}));
+            if (cp_price && cr_price && *cp_price > 0.0 && *cr_price > 0.0 &&
+                cp->second.value("freshness_status", std::string{}) == "LIVE" &&
+                cr->second.value("freshness_status", std::string{}) == "LIVE") {
+                comparison["coinpaprika_price_usd"] = *cp_price;
+                comparison["coinranking_price_usd"] = *cr_price;
+                comparison["price_deviation_pct"] = std::abs(*cp_price - *cr_price) / *cp_price * 100.0;
+                if (cp_age) comparison["coinpaprika_age_ms"] = *cp_age;
+                if (cr_age) comparison["coinranking_age_ms"] = *cr_age;
+                comparison["comparison_status"] = "LIVE_OVERLAP_UNCALIBRATED";
+            }
+        }
+        market_wide_comparisons.push_back(std::move(comparison));
+    }
+
     const bool technical_pass =
         coinpaprika_provider.value("status", std::string{}) == "LIVE" &&
-        okx_provider.value("status", std::string{}) == "LIVE";
+        coinranking_provider.value("status", std::string{}) == "LIVE";
     return {
-        {"schema_version", "1.0.0"},
+        {"schema_version", "1.2.0"},
         {"artifact_type", "cfss_market_reference_v1"},
         {"generated_at_ms", retrieved_at},
         {"overlapping_fields", json::array({"price_usd"})},
@@ -539,10 +675,13 @@ inline json fetch_market_reference(const json& canonical_assets) {
         {"eligibility_status", "NOT_VERIFIED"},
         {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
         {"price_deviation_calibration_status", "NOT_CALIBRATED"},
-        {"providers", json::array({coinpaprika_provider, okx_provider})},
+        {"providers", json::array({coinpaprika_provider, okx_provider, defillama_provider, coinranking_provider})},
         {"coinpaprika", {{"assets", coinpaprika_rows}}},
         {"okx_index", {{"assets", okx_rows}}},
-        {"cross_source_comparisons", comparisons}
+        {"defillama", {{"assets", defillama_rows}}},
+        {"coinranking", {{"assets", coinranking_rows}}},
+        {"cross_source_comparisons", comparisons},
+        {"market_wide_cross_source_comparisons", market_wide_comparisons}
     };
 }
 

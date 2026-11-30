@@ -1,7 +1,7 @@
 # CFSS Roadmap — V21.0+V21.1
 
 **SOLE CONTROLLING AUTHORITY:** MASTER SOURCE V21.0 + V21 EXECUTION PROTOCOL ADDENDUM + V21.1 (Nine-Asset Data Federation Addendum). V19.0 and V18.2 are historical archives only.  
-**Status snapshot:** 2026-11-29  
+**Status snapshot:** 2026-11-30  
 **Production language:** C++  
 **Delivery:** Telegram only  
 **Execution:** manual only; private exchange accounts, trading keys and automated orders are forbidden.
@@ -13,8 +13,8 @@ This roadmap records the V21 reset. V18.2 implementation records remain historic
 | Stage | Scope | Current disposition | Evidence |
 |---|---|---|---|
 | 0 | Architecture and source authority | **PASS — OWNER ACCEPTED** | Architecture Design V1; Source Register update on V21 branch |
-| 1 | Exact-nine C++ L1/L2/L3 vertical slice, safe C10 reporting and Telegram outbound | **IN PROGRESS — MAIN ACCEPTANCE PENDING** | PR #188: exact-nine branch L1/L2 verified; branch Telegram message_id 116; two consecutive main runs on one production source tree still required |
-| 2 | V21.1 provider independence, field-level federation, freshness, fallback equivalence and recovery | NOT STARTED | Gated by Stage 1 PASS; no full federation is claimed |
+| 1 | Exact-nine C++ L1/L2/L3 vertical slice, safe C10 reporting and Telegram outbound | **PASS — MAIN ACCEPTANCE VERIFIED** | Signals-branch acceptance record: `cpp_runtime/stage1-acceptance-654-attempt-1.json`; main runs 649 and 654, same production source hash, exact 9 assets, Telegram message_ids 123 and 124 |
+| 2 | V21.1 provider independence, field-level federation, freshness, fallback equivalence and recovery | **IN PROGRESS — v1 CANDIDATE / NOT ACCEPTED** | Draft PR #196 adds a guarded DefiLlama candidate adapter, schema v1.1.0, parser tests, public-artifact redaction and terms evidence; provider terms, Iran eligibility and constituent independence remain NOT_VERIFIED. See `evidence/stage2-provider-federation-slrp-20261130.md` |
 | 3 | Market-regime classification and independent short-squeeze safety | NOT STARTED | Gated by Stage 2 PASS |
 | 4 | Independent research hypotheses, pre-registration and falsification | NOT STARTED | Gated by Stage 3 PASS |
 | 5 | Walk-forward and OOS validation | NOT STARTED | Gated by Stage 4 |
@@ -39,7 +39,7 @@ A stage may PASS only when its numerical criteria and L1/L2/L3 requirements are 
 - Signal confirmation is executed at the next candle Open in simulation by default, with costs.
 - No strategy is actionable while confidence is NOT_CALIBRATED or net EV is unavailable/non-positive.
 - Scalp remains disabled or shadow-only until measured end-to-end latency, data freshness and operational reliability pass its dedicated gate.
-- No next stage without explicit owner approval.
+- Owner-wide autonomous execution authorization is now recorded in `evidence/owner-supreme-execution-authority-20261130.md`; routine per-stage permission is not required. Acceptance gates and safety constraints remain mandatory.
 
 ## Stage boundary and acceptance amendment — 2026-11-29
 
@@ -49,7 +49,7 @@ The owner-authorized boundary amendment is recorded in [V21 stage-boundary amend
 
 1. **Rejected legacy workflows:** this branch applies job-level `if: false` to all identified LRT/NMT/VTM execution paths and adds a CI regression guard. These controls become effective on the default branch only after this PR is reviewed and merged.
 2. **Provider independence (Stage 2):** OKX is the current primary; KuCoin is only partial for OI history (approximately 6.75 days in the latest measured probe); Bybit/Binance were unavailable from the runner and MEXC/Bitget equivalence is unproven. No fallback is assumed until field-level equivalence passes.
-3. **V21 Stage 1:** the 50-symbol main run is disqualified. The exact-nine branch has live L1/L2 evidence and a Telegram receipt, but Stage 1 remains pending two consecutive qualifying main-branch runs on one production source-tree hash.
+3. **V21 Stage 1:** PASS is now evidenced by the accepted two-run record (runs 649 and 654) on one production source-tree hash. The earlier 50-symbol run remains disqualified.
 4. **Strategy release:** remains BLOCKED_RESEARCH_NOT_VALIDATED. The recorded candidate has PF 1.136, PBO 0.457 and MaxDD approximately 59.7%; no statistical gate is relaxed.
 
 ## Historical V18.2 records
