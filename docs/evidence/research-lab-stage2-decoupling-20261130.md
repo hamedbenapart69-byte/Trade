@@ -15,7 +15,8 @@ The provider-federation gate and the quantitative research lane are separate acc
 | Two independent eligible market-wide references across nine assets | Essential Stage 2 production criterion | Retained; no relaxation |
 | CoinMarketCap API key/account eligibility | Optional provider-specific prerequisite | Disabled by default; does not block research |
 | Coinranking API key/account eligibility | Optional provider-specific prerequisite | Disabled by default; does not block research |
-| CoinPaprika personal-use scope | Provider-specific license constraint | One currently configured candidate only; private output and attribution conditions apply |
+| CoinPaprika personal-use scope | Provider-specific license constraint | Enabled; private internal use only, no raw data redistribution, attribution required |
+| DefiLlama public-price API | Provider-specific license constraint | New optional keyless adapter; private non-commercial use only, no raw or derived price-deviation output; live nine-asset validation pending |
 | CoinGecko excluded-country terms | Provider-specific eligibility | Hard-disabled; no request |
 | CoinCap jurisdiction restriction | Provider-specific eligibility | Disabled |
 | CoinLore automated-use terms ambiguity | Provider-specific eligibility | Disabled pending written permission |
@@ -53,18 +54,20 @@ Files:
 
 - Research code has been committed to PR #195.
 - A first CI run exposed two test-fixture defects (the tests did not supply all nine assets and used a three-row dataset that could not contain a 6m/2m walk-forward fold). The tests were corrected to enforce the actual nine-asset and OOS requirements.
-- Latest deterministic CI and C++ contract checks are pending at the latest observed PR head. No PASS is claimed until the corresponding check runs complete.
-- The live historical workflow has been triggered; its queued/in-progress result is not yet a verified dataset or performance result.
+- RESEARCH_ONLY deterministic CI passed at commit eb16a528ece17391520d25b1b19e0681ca59bb37. A later CI pass at commit 966fe5a94ca81855d34a5619371b9b2a5a65b298 also completed successfully.
+- The V2 stateful workflow 46377737817 remained in its OKX historical fetch step for an extended period; it used the earlier implementation and is not accepted as final evidence. The fetcher has since been changed to bounded parallel acquisition with a shared global rate limiter. A new V2 run is required on the latest commit.
+- The live provider run 46378080964 completed with PROVIDER_DISCOVERY_PARTIAL: CoinPaprika was fresh and parsed; CMC, Coinranking and CryptoRank were disabled; no second eligible provider existed; production universe selection_freeze remained NOT_VERIFIED.
+- DefiLlama has been implemented as an optional public-price adapter and is undergoing C++ contract and live validation. No Stage 2 PASS is claimed.
 
 ## SLRP — Research lane (not Stage 2 acceptance)
 
 STAGE RESEARCH — OKX NINE-ASSET QUANT LAB
 ├── Acceptance: immutable pre-registration; exact 9/9 real OKX OHLCV; data-quality PASS; deterministic tests; fixed-rule OOS report; explicit costs and funding limitation
-├── v1 → IN PROGRESS → initial CI exposed test-fixture defects; code/test correction committed
-├── v2 → NOT_BUILT → R11; no measured v1 implementation FAIL yet
-├── v3 → NOT_BUILT → R11
-├── Active: v1 candidate; awaiting CI and live data evidence
-└── Handoff: continue research validation; no Stage 2 promotion
+├── v1 → FAIL → D2/D3/D4; one OOS Ichimoku trade, zero volume-gated trades, repeated one-bar entries, and incorrect Buy & Hold lifecycle
+├── v2 → IMPLEMENTED → stateful position lifecycle, persistent MTF/EMA/RS/Donchian states, test-window Buy & Hold baseline, fixed 1/9 asset slots, stop/target and state exits
+├── v3 → NOT_BUILT → R11; V2 must produce real evidence first
+├── Active: V2; deterministic tests pass, exact-window live run must be restarted after fetcher optimization
+└── Handoff: rerun V2 on exact V1 window; no Stage 2 promotion
 
 
 
@@ -89,7 +92,7 @@ Official sources:
 - **CryptoRank Sandbox:** Implemented as an optional C++ adapter. It is disabled by default and does not count toward Stage 2 until a real API key is available, live nine-asset identity/coverage and 15-minute freshness pass, and account/jurisdiction/license checks pass. The Sandbox license is CC BY-NC-SA, so non-commercial scope, attribution and share-alike obligations must be preserved.
 - **Coin Metrics Community:** Retained as research-only. Its official Community Data documentation says granular Reference Rates are limited to the latest seven data points and Atlas Community has limited asset/30-day history. That does not establish the nine-asset market-wide price/market-cap/volume coverage and freshness required by Stage 2.
 - **CoinCap / CoinLore:** Remain disabled under their current provider-policy restrictions; no HTTP reachability workaround is used.
-- **Stage 2 remains blocked honestly:** CoinPaprika is the only currently qualified market-wide provider. This is a local production-federation gate, not a dependency of the independent RESEARCH_ONLY OKX candle lab.
+- **Stage 2 remains blocked honestly:** the 2026-11-30 live evidence run 46378080964 had one fresh provider (CoinPaprika), one-source identity matches for all nine candidate assets, zero two-source matches, and the production universe was not frozen. DefiLlama has since been implemented as a second optional keyless spot-price candidate; it is not counted until the new live run validates all nine timestamps and identity matches. The production universe freeze remains NOT_VERIFIED. This is a local production-federation gate, not a dependency of the independent RESEARCH_ONLY OKX candle lab.
 
 Official evidence: https://cryptorank.io/public-api/pricing ; https://cryptorank.io/terms-and-conditions ; https://github.com/coinmetrics/product-docs/blob/master/docs/packages/coin-metrics-community-data.md
 
@@ -112,3 +115,18 @@ Official sources: https://coinpaprika.com/terms-api ; https://coinpaprika.com/ap
 - **RedStone:** provides on-chain oracle feeds, but no verified free off-chain reference API suitable for this project was found. Its site terms prohibit automated site access and systematic data retrieval; no scraping or site automation is used.
 
 Official sources: https://www.diadata.org/free-crypto-api/ ; https://www.diadata.org/terms-conditions/ ; https://openapi.coinstats.app/terms ; https://docs.pyth.network/api-reference ; https://www.redstone.finance/terms-of-use
+
+
+## DefiLlama optional adapter — 2026-11-30
+
+- Added \`defillama\` as an independently configurable provider in \`config/provider-policy.v1.json\`.
+- Adapter uses the official keyless endpoint \`https://coins.llama.fi/prices/current/{coins}\` for the nine registered canonical asset IDs. This is a DefiLlama provider endpoint; CoinGecko itself remains hard-disabled and receives no request.
+- Parsed fields are price, source timestamp and symbol identity. Each asset must match its expected symbol and be no older than 15 minutes.
+- The provider is scoped to private, personal, non-commercial internal analysis. No raw DefiLlama prices or derived price-difference values are emitted in provider artifacts. Live evidence records only provider status, asset identity coverage, pair identity and route status.
+- The reviewed DefiLlama terms grant a revocable, non-transferable license for personal non-commercial use and prohibit republishing data without permission. No explicit country exclusion was found in the reviewed terms; local compliance is not certified.
+- DefiLlama is a candidate, not yet a Stage 2 PASS. It must pass live 9/9 identity and freshness validation alongside CoinPaprika. The production-universe selection freeze is still NOT_VERIFIED.
+
+Official sources:
+- https://api-docs.defillama.com/
+- https://defillama.com/terms
+- https://github.com/DefiLlama/api-docs/blob/main/llms-free.txt
