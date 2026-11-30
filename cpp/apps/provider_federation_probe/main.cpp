@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
             production_universe_frozen = freeze_verification.verified;
             if (!production_universe_frozen) {
                 std::cerr << "PRODUCTION_UNIVERSE_FREEZE_REJECTED reason="
-                          << freeze_verification.reason << '\\n';
+                          << freeze_verification.reason << '\n';
             }
         }
         const std::filesystem::path provider_policy_path{"config/provider-policy.v1.json"};
