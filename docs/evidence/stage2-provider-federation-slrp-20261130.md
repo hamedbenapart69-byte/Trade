@@ -135,3 +135,18 @@ The correction is committed in:
 - `bb56cb3a79a231bfac21a9c8a515a00c29471bfe` — Stage 2 standalone/embedded schema compilation.
 
 Fresh workflow validation is pending. No schema PASS or Stage 2 acceptance is claimed until the new jobs complete.
+
+
+## Fifth validation result — pinned format-aware AJV contract workflow
+
+GitHub Actions workflow run **46459091544** (C++ Stage 2 Provider Federation Contract, run number 48), job **141990313223**, completed successfully on the Stage 2 branch head at the time of execution.
+
+Evidence from the job log:
+- All C++ targets built successfully.
+- CTest: **15/15 PASS**, 100% tests passed, zero failures.
+- Pinned AJV dependencies installed: `ajv-cli@5.0.0` and `ajv-formats@3.0.1`.
+- Standalone `contracts/market-reference.v1.schema.json`: AJV compile PASS.
+- Embedded `contracts/l1-market-data.v1.schema.json`: AJV compile PASS.
+- Standalone/embedded v1.1.0 structural contract checks: PASS.
+
+This resolves the previously observed D3 validation defects: stale provider-count guards, nested JSON Schema resource identity, and the missing URI format plugin. The current Stage 2 contract workflow is therefore CI-PASS. It does **not** establish live DefiLlama eligibility, two-source independence, field-level provider routing, or full Stage 2 L1/L2/L3 acceptance. The separate Stage 1 live workflow on the PR branch remains in progress and is required for fresh live-data and artifact-retention evidence.
