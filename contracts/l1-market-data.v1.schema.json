@@ -1807,6 +1807,7 @@
             },
             "mapping_status": {
               "enum": [
+                "NOT_TESTED",
                 "NOT_FOUND",
                 "CANONICAL_MAPPING_INVALID",
                 "MATCHED",
