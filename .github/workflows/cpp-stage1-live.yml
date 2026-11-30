@@ -157,7 +157,15 @@ jobs:
           npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
       - name: Validate public market-reference summary
         run: |
+          set -euo pipefail
           npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/market-reference.v1.schema.json -d artifacts/market_reference.v1.json --all-errors
+          EXPECTED_HASH=$(jq -r '.artifact_manifest.market_reference.sha256' artifacts/run-manifest.v2.json)
+          ACTUAL_HASH=$(sha256sum artifacts/market_reference.v1.json | awk '{print $1}')
+          EXPECTED_BYTES=$(jq -r '.artifact_manifest.market_reference.bytes' artifacts/run-manifest.v2.json)
+          ACTUAL_BYTES=$(wc -c < artifacts/market_reference.v1.json | tr -d ' ')
+          test "$EXPECTED_HASH" = "$ACTUAL_HASH"
+          test "$EXPECTED_BYTES" = "$ACTUAL_BYTES"
+          echo "MARKET_REFERENCE_PUBLIC_ARTIFACT_HASH_AND_SIZE_PASS"
 
       - name: Validate V21.1 universe manifest
         run: |
@@ -445,6 +453,7 @@ jobs:
           git -C signals-state show "origin/signals:$MANIFEST_PATH" > artifacts/signals-branch-current-manifest.json
           cmp artifacts/run-manifest.v2.json artifacts/signals-branch-current-manifest.json
           MARKET_REFERENCE_PATH="cpp_runtime/market-reference-${RUN_ID}.json"
+          jq -e --arg path "$MARKET_REFERENCE_PATH" '.artifact_manifest.market_reference.path == $path' artifacts/run-manifest.v2.json >/dev/null
           git -C signals-state cat-file -e "origin/signals:${MARKET_REFERENCE_PATH}"
           git -C signals-state show "origin/signals:${MARKET_REFERENCE_PATH}" > artifacts/signals-branch-market-reference.json
           cmp "artifacts/market_reference.v1.json" artifacts/signals-branch-market-reference.json
