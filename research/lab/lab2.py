@@ -7,15 +7,28 @@ Not a reconstruction of LRT (mean reversion), NMT (narrative) or VTM (volume tri
 import sys, itertools, json, math, numpy as np, pandas as pd
 sys.path.insert(0, __file__.rsplit("/",1)[0]); import lab
 from lab import *
-def h4(D1,e,lb,fund=False):
-    btc=D1["BTC"].close; reg=(btc>ema(btc.values,200)).values; BR={}; T=[]
-    for s in SYMS:
-        df=D1[s]; c=df.close.values; o,h,l=df.open.values,df.high.values,df.low.values
-        reg_s=pd.Series(reg,btc.index).reindex(df.index).fillna(False).values
-        mom=pd.Series(c).pct_change(lb).values
-        pos=np.where((c>ema(c,e))&(mom>0)&reg_s,1,0)
-        br,tr=lab.run_pos(o,h,l,c,pos,atr(h,l,c),None,None,df['fund'].values if fund else None); BR[s]=pd.Series(br,df.index); T+=[(df.index[a],df.index[b],sg,r) for a,b,sg,r in tr]
-    return pd.DataFrame(BR).fillna(0).sum(axis=1)/len(SYMS),T
+def h4(D4,D1,e,lb,fund=False):
+    """Daily signal logic executed on 4h bars so funding is charged at settlement times."""
+    btc=D1["BTC"].close
+    reg=(btc>ema(btc.values,200)).values
+    BR={}; T=[]
+    for sym in SYMS:
+        daily=D1[sym]; bars=D4[sym]
+        c1=daily.close.values
+        reg_s=pd.Series(reg,index=btc.index).reindex(daily.index).fillna(False).values
+        mom=pd.Series(c1,index=daily.index).pct_change(lb).values
+        pos1=np.where((c1>ema(c1,e))&(mom>0)&reg_s,1,0)
+        # Daily close is known at 00:00 UTC next day; publish the new signal
+        # at the final 4h bar's close (bar timestamp 20:00), then fill next open.
+        updates=pd.Series(pos1,index=daily.index+pd.Timedelta(hours=20))
+        pos4=updates.reindex(bars.index).ffill().fillna(0).values
+        o,h,l,c=[bars[x].values for x in ("open","high","low","close")]
+        br,tr=lab.run_pos(o,h,l,c,pos4,atr(h,l,c),None,None,
+            bars["fund"].values if fund else None)
+        BR[sym]=pd.Series(br,bars.index)
+        T += [(bars.index[a],bars.index[b],sg,r_) for a,b,sg,r_ in tr]
+    idx=D4["BTC"].index
+    return pd.DataFrame(BR).reindex(idx).fillna(0).sum(axis=1)/len(SYMS),T
 def h5(D4,N,stp,comp,fund=False):
     BR={}; T=[]
     for s in SYMS:
@@ -27,9 +40,9 @@ def h5(D4,N,stp,comp,fund=False):
     return pd.DataFrame(BR).fillna(0).sum(axis=1)/len(SYMS),T
 def main(d,out):
     D4=lab.load(d,"4h"); D1=lab.load(d,"1d"); split=pd.Timestamp("2025-11-10"); R={}; names=[]
-    for i,cfg in enumerate(lab.CFG): dr,T=lab.run_cfg(D4,cfg); R[len(R)]=(dr.resample("1D").sum(),T); names.append(str(cfg[:2]))
-    for e,lb in itertools.product([50,100,200],[20,60]): dr,T=h4(D1,e,lb); R[len(R)]=(dr,T); names.append(f"H4 ema{e} lb{lb}")
-    for N,stp,cp in itertools.product([20,55],[2.0,3.0],[0,1]): dr,T=h5(D4,N,stp,cp); R[len(R)]=(dr.resample("1D").sum(),T); names.append(f"H5 N{N} stop{stp} comp{cp}")
+    for i,cfg in enumerate(lab.CFG): dr,T=lab.run_cfg(D4,cfg); R[len(R)]=((1+dr).resample("1D").prod()-1,T); names.append(str(cfg[:2]))
+    for e,lb in itertools.product([50,100,200],[20,60]): dr,T=h4(D4,D1,e,lb); R[len(R)]=((1+dr).resample("1D").prod()-1,T); names.append(f"H4 ema{e} lb{lb}")
+    for N,stp,cp in itertools.product([20,55],[2.0,3.0],[0,1]): dr,T=h5(D4,N,stp,cp); R[len(R)]=((1+dr).resample("1D").prod()-1,T); names.append(f"H5 N{N} stop{stp} comp{cp}")
     M=pd.DataFrame({i:R[i][0] for i in R}).fillna(0); IS=M[M.index<split]; OOS=M[M.index>=split]; N=len(R)
     var_sr=float(np.var([sharpe(OOS[i])/math.sqrt(365) for i in OOS.columns])); res=[]
     for fam,ids in [("H4",range(24,30)),("H5",range(30,36)),("ALL36",range(36))]:
