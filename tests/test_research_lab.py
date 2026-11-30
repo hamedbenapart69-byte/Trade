@@ -2,7 +2,8 @@ import json, tempfile, unittest
 from pathlib import Path
 import pandas as pd
 from research.lab.preregistration import create_registration, load_registration
-from research.lab.data import quality_report
+from research.lab.data import quality_report, fetch_instrument
+from unittest.mock import patch
 from research.lab.signals import ichimoku, add_context
 from research.lab.backtest import evaluate, evaluate_stateful
 from research.lab.cli import _dataset_comparison, _performance_gates
@@ -40,6 +41,13 @@ class ResearchLabTests(unittest.TestCase):
    self.assertEqual(v3["regime_filter"]["reference_asset"],"BTC-USDT-SWAP")
    self.assertEqual(v3["regime_filter"]["parameters_added"],0)
    self.assertEqual(load_registration(p)["spec_sha256"],v3["spec_sha256"])
+
+ def test_okx_history_fetch_uses_documented_maximum_page_size(self):
+  candle=["0","100","101","99","100.5","10","10","1005","1"]
+  with patch("research.lab.data._get",side_effect=[{"data":[]},{"data":[candle]}]) as mock_get:
+   rows=fetch_instrument("BTC-USDT-SWAP",0,3600000)
+  self.assertEqual(len(rows),1)
+  self.assertEqual(mock_get.call_args_list[1].args[1]["limit"],"300")
 
  def test_quality_requires_all_nine_assets_and_rejects_duplicates(self):
   rows=[]
