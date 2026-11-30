@@ -77,7 +77,10 @@ class ResearchLabTests(unittest.TestCase):
   with patch("research.lab.data._get",side_effect=[{"data":[]},{"data":[candle]}]) as mock_get:
    rows=fetch_instrument("BTC-USDT-SWAP",0,3600000)
   self.assertEqual(len(rows),1)
-  self.assertEqual(mock_get.call_args_list[1].args[1]["limit"],"300")
+  self.assertEqual(mock_get.call_args_list[0].args[0],"/api/v5/market/candles")
+  self.assertEqual(mock_get.call_args_list[0].args[1]["limit"],"300")
+  self.assertEqual(mock_get.call_args_list[1].args[0],"/api/v5/market/history-candles")
+  self.assertEqual(mock_get.call_args_list[1].args[1]["limit"],"100")
 
  def test_quality_requires_all_nine_assets_and_rejects_duplicates(self):
   rows=[]
