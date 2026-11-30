@@ -26,20 +26,18 @@ jobs:
         run: python -m pip install -r research/requirements.txt
       - name: Run complete deterministic RESEARCH_ONLY tests
         run: python -m unittest discover -s tests -p 'test_research_*.py' -v
-      - name: Download immutable V2 validated perpetual dataset
+      - name: Download immutable validated spot and perpetual source datasets
         uses: actions/download-artifact@v4
         with:
-          name: research-only-okx-nine-asset-v2
+          name: research-only-okx-spot-alternative-market
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: 46405721184
+          run-id: 46405712868
           path: research
-      - name: Fetch exact-window nine-asset OKX spot OHLCV
+      - name: Verify downloaded source files exist
         run: |
-          python -m research.lab.cli fetch-spot \
-            --start-ms 1732950000000 \
-            --end-ms 1796022000000 \
-            --output research/data/okx-nine-asset-spot-1h.json
+          test -s research/data/okx-nine-asset-1h.json
+          test -s research/data/okx-nine-asset-spot-1h.json
       - name: Run preregistered matched 4H long-only spot/perpetual experiment
         run: |
           python -m research.lab.cli run-alternative-market \
