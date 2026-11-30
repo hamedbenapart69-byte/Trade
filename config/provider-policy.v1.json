@@ -219,9 +219,11 @@
       "terms_eligibility": "RESTRICTED_LOCATION_RISK",
       "iran_eligibility": "IRAN_LISTED_IN_OFFICIAL_RISK_COMPLIANCE_DISCLOSURE",
       "production_eligible": false,
-      "operational_mode": "RESEARCH_AND_ENGINEERING_ONLY_PENDING_LEGAL_REVIEW",
-      "reason": "The official OKX Risk & Compliance Disclosure lists Iran among restricted locations and states access to all or part of the services may be restricted. Public API reachability from GitHub Actions does not resolve end-user eligibility.",
-      "official_source": "https://www.okx.com/help/risk-compliance-disclosure"
+      "operational_mode": "RESEARCH_AND_ENGINEERING_ONLY_PENDING_TERMS_SCOPE_REVIEW",
+      "reason": "Public read-only market-data requests are technically reachable from GitHub Actions without exchange credentials or trading endpoints. The official Risk & Compliance Disclosure lists Iran among restricted locations but does not clearly resolve the scope of public read-only market-data use for a private research/signal system. Keep production eligibility unverified; do not treat user-side network access as a technical dependency and do not make a personal legal declaration.",
+      "official_source": "https://www.okx.com/help/risk-compliance-disclosure",
+      "technical_data_access": "VERIFIED_PUBLIC_READ_ONLY_NO_AUTH_FROM_GITHUB_ACTIONS",
+      "user_service_eligibility": "UNVERIFIED_RESTRICTED_LOCATION_DISCLOSURE_SCOPE"
     },
     "binance": {
       "role": "candidate_perpetual_market_data",
@@ -323,9 +325,9 @@
         "funding_coverage_requirement_days": 30,
         "funding_history_status": "PARTIAL_BELOW_30_DAY_REQUIREMENT"
       },
-      "production_eligible": true,
-      "operational_mode": "PRODUCTION_OI_AND_FUNDING_ONLY_SUBJECT_TO_PER_FIELD_COVERAGE_GATES",
-      "reason": "Public keyless API and CC BY 4.0 license support attributed reuse for derivatives OI/funding fields. Live probe covered all nine assets; daily OI history is 90 days, hourly OI history is about seven days, and funding history is 29.33 days, below the mandatory 30-day requirement. No futures OHLCV, close-price, or volume series is exposed by the documented API; it cannot qualify as the price/volume signal source.",
+      "production_eligible": false,
+      "operational_mode": "RESEARCH_AND_ENGINEERING_ONLY_PENDING_REGIONAL_REVIEW_AND_FIELD_COVERAGE",
+      "reason": "CC BY 4.0 allows attributed reuse of documented derivatives fields, but regional eligibility is unverified and observed funding coverage is 29.33 days (below the 30-day gate); hourly OI is about 7 days and daily OI about 90 days. It is not a tradable venue and cannot supply OHLCV, futures close price or futures volume. It is not currently integrated into the C++ L1 fetch path; do not mark it active.",
       "iran_eligibility": "NOT_VERIFIED"
     },
     "optimistfi": {
