@@ -173,19 +173,19 @@ jobs:
 
       - name: Validate V21.1 universe manifest
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/crypto-universe.v1.schema.json -d artifacts/universe_manifest.json --all-errors
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/crypto-universe.v1.schema.json -d artifacts/universe_manifest.json --all-errors
 
       - name: Validate V21.1 release manifest
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/release-manifest.v1.schema.json -d artifacts/release_manifest.json --all-errors
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/release-manifest.v1.schema.json -d artifacts/release_manifest.json --all-errors
 
       - name: Validate run manifest
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
 
       - name: Validate L2 against the versioned JSON Schema
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/l2-status.v1.schema.json -d artifacts/l2-status.v1.json --all-errors
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/l2-status.v1.schema.json -d artifacts/l2-status.v1.json --all-errors
 
       - name: C++ artifact integrity and state coverage summary
         run: |
@@ -362,10 +362,10 @@ jobs:
 
       - name: Validate required signals performance coverage and system-status artifacts
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/signals.v1.schema.json -d artifacts/signals.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/performance.v1.schema.json -d artifacts/performance.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/coverage.v1.schema.json -d artifacts/coverage.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/system-status.v1.schema.json -d artifacts/system_status.json --all-errors
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/signals.v1.schema.json -d artifacts/signals.json --all-errors
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/performance.v1.schema.json -d artifacts/performance.json --all-errors
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/coverage.v1.schema.json -d artifacts/coverage.json --all-errors
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/system-status.v1.schema.json -d artifacts/system_status.json --all-errors
 
       - name: Validate history CSV header and row count
         run: |
@@ -387,7 +387,7 @@ jobs:
 
       - name: Validate V21.0 run manifest
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
 
       - name: Persist run manifest and Telegram receipts
         if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success'
