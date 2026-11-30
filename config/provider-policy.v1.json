@@ -23,7 +23,7 @@
       "eligibility_scope": "PRIVATE_PERSONAL_USE_ONLY_NO_RAW_DATA_REDISTRIBUTION"
     },
     "coinranking": {
-      "enabled": true,
+      "enabled": false,
       "role": "market_wide_reference",
       "access": "free_api_key_required",
       "plan_cost_usd": 0,
@@ -49,7 +49,7 @@
       "eligibility_scope": "PRIVATE_INTERNAL_USE_ONLY_AFTER_FREE_KEY_ISSUANCE"
     },
     "coinmarketcap": {
-      "enabled": true,
+      "enabled": false,
       "role": "market_wide_reference",
       "access": "free_basic_api_key_or_keyless_diagnostic",
       "plan_cost_usd": 0,
@@ -115,10 +115,10 @@
       "regional_eligibility_status": "BLOCKED_BY_PROVIDER_TERMS"
     }
   },
-  "operational_rule": "Production acceptance requires at least two independent, fresh, license-eligible providers with exact identity matches for all nine candidate assets. Any pair among CoinMarketCap Free Basic, Coinranking Free, and CoinPaprika Personal may qualify. Keyless CMC and CoinGecko do not count.",
+  "operational_rule": "CoinMarketCap and Coinranking are optional, independently enabled candidates. Disabled, unconfigured, ineligible, stale, or unmatched providers are excluded without blocking the separate RESEARCH_ONLY OKX OHLCV laboratory. Production Stage 2 federation acceptance still requires two independent fresh eligible market-wide providers across all nine assets; no personal attestation or keyless diagnostic can satisfy eligibility.",
   "jurisdiction_handling": "Do not store the owner's residence in public repository configuration. Evaluate provider-published eligibility and applicable-law restrictions separately from backend network reachability; an HTTP 200 is not contractual authorization.",
   "market_wide_provider_gate_status": "BLOCKED_ONE_QUALIFIED_PROVIDER_ONLY",
-  "market_wide_provider_gate_evidence": "Latest live probe: CoinPaprika is the only fresh provider; CoinMarketCap and CoinRanking keys are not configured; CoinGecko, CoinCap and CoinLore are disabled or unqualified under their published terms. Coinranking's retry budget is now capped at 3,720 requests per 31-day month against the published 5,000-call free quota.",
+  "market_wide_provider_gate_evidence": "CoinPaprika is the only configured candidate marked production_eligible under the current private-use policy. CoinMarketCap and Coinranking are disabled by default; enabling either requires genuine credentials and independent eligibility evidence. The RESEARCH_ONLY lab does not depend on this gate.",
   "futures_venues": {
     "okx": {
       "role": "primary_perpetual_market_data",
