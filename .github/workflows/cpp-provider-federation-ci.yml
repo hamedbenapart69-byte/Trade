@@ -16,6 +16,8 @@ on:
       - "cpp/**"
       - "contracts/**"
       - "config/universe.json"
+      - "config/provider-policy.v1.json"
+      - ".github/workflows/cpp-stage1-live.yml"
       - ".github/workflows/cpp-provider-federation-ci.yml"
 
 permissions:
