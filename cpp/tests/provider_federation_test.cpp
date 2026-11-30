@@ -10,10 +10,12 @@ int main() {
     const json optional_policy = {{"providers", {
         {"coinmarketcap", {{"enabled", false}}},
         {"coinranking", {{"enabled", false}}},
-        {"coinpaprika", {{"enabled", true}}}
+        {"coinpaprika", {{"enabled", true}}},
+        {"cryptorank", {{"enabled", false}}}
     }}};
     if (cfss::federation::provider_is_enabled(optional_policy, "coinmarketcap") ||
         cfss::federation::provider_is_enabled(optional_policy, "coinranking") ||
+        cfss::federation::provider_is_enabled(optional_policy, "cryptorank") ||
         !cfss::federation::provider_is_enabled(optional_policy, "coinpaprika")) {
         std::cerr << "Optional provider enablement policy is not independent/fail-closed\\n";
         return EXIT_FAILURE;
@@ -425,7 +427,11 @@ int main() {
         std::cerr << "optional CryptoRank provider capability routing failed\n";
         return EXIT_FAILURE;
     }
-    auto cryptorank_freshness = cryptorank_live;
+    cfss::federation::ProviderSnapshot cryptorank_historical_snapshot;
+    cryptorank_historical_snapshot.provider_id = "cryptorank";
+    cryptorank_historical_snapshot.status = "LIVE_RESPONSE_PARSED";
+    cryptorank_historical_snapshot.tickers = cryptorank;
+    auto cryptorank_freshness = cryptorank_historical_snapshot;
     cfss::federation::evaluate_snapshot_freshness(
         cryptorank_freshness, one_asset, 1795737603000LL, 900000LL);
     if (cryptorank_freshness.freshness_status != "FRESH") {
