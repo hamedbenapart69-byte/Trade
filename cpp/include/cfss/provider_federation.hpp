@@ -167,7 +167,10 @@ struct ProviderSnapshot {
 inline bool provider_is_enabled(const json& provider_policy, const std::string& provider_id) {
     const auto providers = provider_policy.value("providers", json::object());
     const auto policy = providers.value(provider_id, json::object());
-    return policy.value("enabled", false);
+    // Production federation is fail-closed: opt-in alone never overrides
+    // an unresolved license or target-jurisdiction eligibility decision.
+    return policy.value("enabled", false) &&
+           policy.value("production_eligible", false);
 }
 
 inline ProviderSnapshot disabled_provider_snapshot(
