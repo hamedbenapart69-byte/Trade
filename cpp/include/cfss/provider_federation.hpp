@@ -1497,15 +1497,19 @@ inline json collect_market_wide_provider_federation(
         }
         if (identity.canonical_symbol == "BTC" &&
             classification == "TWO_SOURCE_IDENTITY_MATCHED") btc_two_source_match = true;
+        const bool two_source_match = classification == "TWO_SOURCE_IDENTITY_MATCHED";
+        const bool deviation_reportable = two_source_match &&
+            pair.find("defillama") == std::string::npos;
+        const std::string deviation_status = !two_source_match ? "UNAVAILABLE" :
+            (deviation_reportable ? "OBSERVED_NOT_CALIBRATED" : "NOT_REPORTED_SOURCE_TERMS");
         candidate_rows.push_back({
             {"canonical_asset_id", identity.canonical_asset_id},
             {"canonical_symbol", identity.canonical_symbol},
             {"classification", classification},
             {"matched_provider_pair", pair},
-            {"price_difference_bps", classification == "TWO_SOURCE_IDENTITY_MATCHED"
+            {"price_difference_bps", deviation_reportable
                 ? json(price_difference_bps) : json(nullptr)},
-            {"price_deviation_status", classification == "TWO_SOURCE_IDENTITY_MATCHED"
-                ? "OBSERVED_NOT_CALIBRATED" : "UNAVAILABLE"}
+            {"price_deviation_status", deviation_status}
         });
     }
 
