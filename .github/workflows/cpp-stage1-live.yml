@@ -171,6 +171,26 @@ jobs:
           test "$EXPECTED_BYTES" = "$ACTUAL_BYTES"
           echo "MARKET_REFERENCE_PUBLIC_ARTIFACT_HASH_AND_SIZE_PASS"
 
+      - name: Validate Coinranking provider mapping manifest
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/coinranking-provider-mapping.v1.schema.json -d config/provider-mappings/coinranking.v1.json --all-errors
+          python3 - <<'PY'
+          import json
+          mapping = json.load(open("config/provider-mappings/coinranking.v1.json", encoding="utf-8"))
+          universe = json.load(open("config/universe.json", encoding="utf-8"))
+          assets = mapping["assets"]
+          assert mapping["provider_id"] == "coinranking_market_aggregator"
+          assert len(assets) == 9
+          assert len({x["canonical_id"] for x in assets}) == 9
+          assert len({x["base_symbol"] for x in assets}) == 9
+          assert len({x["coinmarketcap_id"] for x in assets}) == 9
+          expected = {(x["canonical_id"], x["base_symbol"], x["canonical_name"]) for x in universe["assets"]}
+          actual = {(x["canonical_id"], x["base_symbol"], x["canonical_name"]) for x in assets}
+          assert actual == expected
+          print("COINRANKING_PROVIDER_MAPPING_EXACT_NINE_PASS")
+          PY
+
       - name: Validate V21.1 universe manifest
         run: |
           ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/crypto-universe.v1.schema.json -d artifacts/universe_manifest.json --all-errors
