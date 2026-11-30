@@ -18,7 +18,7 @@ class ResearchLabTests(unittest.TestCase):
    p=Path(td)/"pre-v2.json"; v2=create_registration(p,"v2")
    self.assertEqual(v2["registration_id"],"ichimoku-mtf-v2-stateful")
    self.assertEqual(v2["comparison_reference_dataset"]["raw_payload_sha256"],"9aa10dcd0a77d356bfb8a3ac9ff6fc8180a1e48198db6e07399837b938598fbd")
-   self.assertIn("Freeze the raw payload SHA256",v2["dataset_lock_policy"])
+   self.assertIn("Freeze both the raw artifact SHA256",v2["dataset_lock_policy"])
    self.assertEqual(load_registration(p)["spec_sha256"],v2["spec_sha256"])
  def test_quality_requires_all_nine_assets_and_rejects_duplicates(self):
   rows=[]
