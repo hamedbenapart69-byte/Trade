@@ -14,6 +14,7 @@ SPEC = {
   {"id":"H3","statement":"A volume expansion filter reduces low-quality breakouts without eliminating all opportunities.","falsification":"Filtered OOS expectancy is not greater than unfiltered expectancy."}],
  "fixed_indicator_constants":{"tenkan":9,"kijun":26,"senkou_b":52,"atr_period":14,"stop_atr_multiple":1.5,"target_atr_multiple":2.25},
  "tunable_parameters":{"rs_lookback_bars":168,"volume_lookback":20,"volume_ratio_min":1.2},
+ "timestamp_semantics":{"source_candle_timestamp":"OPEN","feature_decision_timestamp":"CLOSE","higher_timeframe_context":"AVAILABLE_ONLY_AFTER_COMPLETE_4H_OR_1D_BAR_CLOSE"},
  "execution":{"entry":"next_bar_open","exit":"ATR stop 1.5x / target 2.25x; otherwise same_bar_close; maximum one-bar hold","position_sizing":"1x_notional_no_leverage","fee_pct_per_side":0.04,"slippage_pct_per_side":0.02,"round_trip_cost_pct":0.12,"funding":"UNAVAILABLE_NOT_INCLUDED","data_scope":"OKX_PUBLIC_USDT_PERPETUAL_OHLCV"},
  "validation":{"walk_forward":"6m_train_2m_test_1m_step","minimum_coverage_pct":95.0,"no_parameter_tuning_on_test":True},
  "metrics":["trade_count","win_rate","profit_factor","mean_net_return","max_drawdown","sharpe","brier_status"],
