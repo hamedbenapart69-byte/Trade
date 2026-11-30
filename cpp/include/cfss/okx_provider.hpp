@@ -300,6 +300,10 @@ inline json sanitize_market_reference_for_publication(const json& source) {
     published["publication_status"] = "SANITIZED_PUBLIC_SUMMARY";
     published["publication_note"] =
         "Raw prices, volumes, market capitalization, confidence values, and derived price deviations are withheld from the public signals branch pending provider redistribution review.";
+    published["attribution"] = json::array({
+        {{"provider_id", "coinpaprika"}, {"credit", "Powered by CoinPaprika"},
+         {"source_url", "https://coinpaprika.com/api"}}
+    });
 
     const auto redact_asset_fields = [&](const char* section, std::initializer_list<const char*> fields) {
         if (!published.contains(section) || !published[section].is_object() ||
@@ -348,8 +352,8 @@ inline json fetch_market_reference(const json& canonical_assets) {
         {"max_update_interval_seconds", 600},
         {"terms_eligibility", "NOT_VERIFIED"},
         {"iran_eligibility", "NOT_VERIFIED"},
-        {"attribution_status", "NOT_VERIFIED"},
-        {"raw_data_redistribution", "NOT_ALLOWED"},
+        {"attribution_status", "REQUIRED"},
+        {"raw_data_redistribution", "RESTRICTED"},
         {"retrieved_at_ms", retrieved_at},
         {"http_status", nullptr},
         {"transport_status", "NOT_TESTED"},
