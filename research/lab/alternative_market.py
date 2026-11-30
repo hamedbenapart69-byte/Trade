@@ -138,13 +138,17 @@ def evaluate_spot_alternative(
     perpetual_dataset: dict,
     spot_dataset: dict,
     registration: dict,
+    pbo_registration: dict,
 ) -> dict:
-    """Evaluate the fixed 4H Ichimoku rule long-only on spot and perpetual."""
+    """Evaluate the fixed 4H long-only rule and its registered CSCV selection family."""
     from .backtest import evaluate_stateful
+    from .pbo import compute_pbo_cscv
     from .timeframes import add_timeframe_context, resample_complete_bars
 
     if registration.get("registration_id") != "innovation-alternative-market-v1":
         raise ValueError("invalid_alternative_market_registration")
+    if pbo_registration.get("registration_id") != "pbo-cscv-v1":
+        raise ValueError("invalid_pbo_registration")
     if spot_dataset.get("market_type") != "SPOT":
         raise ValueError("alternative_market_requires_spot_dataset")
     if (
@@ -153,6 +157,7 @@ def evaluate_spot_alternative(
     ):
         raise ValueError("spot_perpetual_window_mismatch")
     reference = registration.get("source_dataset", {})
+    pbo_source = pbo_registration.get("source_window", {})
     if (
         perpetual_dataset.get("provider") != "OKX_PUBLIC_MARKET_DATA"
         or perpetual_dataset.get("bar") != "1H"
@@ -163,12 +168,37 @@ def evaluate_spot_alternative(
         or spot_dataset.get("instrument_mapping") != SPOT_INSTRUMENTS
         or perpetual_dataset.get("start_ms") != reference.get("start_ms")
         or perpetual_dataset.get("end_ms") != reference.get("end_ms")
+        or perpetual_dataset.get("start_ms") != pbo_source.get("start_ms")
+        or perpetual_dataset.get("end_ms") != pbo_source.get("end_ms")
+        or set(perpetual_dataset.get("instruments", {})) != set(UNIVERSE)
+        or set(spot_dataset.get("instruments", {})) != set(UNIVERSE)
     ):
         raise ValueError("alternative_market_source_contract_mismatch")
-    if set(perpetual_dataset.get("instruments", {})) != set(UNIVERSE):
-        raise ValueError("perpetual_universe_mismatch")
-    if set(spot_dataset.get("instruments", {})) != set(UNIVERSE):
-        raise ValueError("spot_universe_mismatch")
+
+    from .data import quality_report
+    perp_quality = quality_report(perpetual_dataset, now_ms=perpetual_dataset["end_ms"])
+    spot_quality = spot_quality_report(spot_dataset, now_ms=spot_dataset["end_ms"])
+    if perp_quality.get("status") != "PASS" or spot_quality.get("status") != "PASS":
+        raise ValueError("alternative_market_data_quality_not_pass")
+    if (
+        perp_quality.get("market_data_sha256") != pbo_source.get("perpetual_market_data_sha256")
+        or spot_quality.get("market_data_sha256") != pbo_source.get("spot_market_data_sha256")
+    ):
+        raise ValueError("pbo_registration_dataset_hash_mismatch")
+
+    expected_candidates = [
+        "ICHIMOKU_MTF_LONG_ONLY",
+        "EMA50_200_LONG_ONLY",
+        "DONCHIAN20_LONG_ONLY",
+        "CROSS_SECTIONAL_RS_TOP_THIRD",
+        "RSI14_MEAN_REVERSION_LONG_ONLY",
+        "BUY_AND_HOLD_LONG_ONLY",
+    ]
+    if pbo_registration.get("candidate_universe", {}).get("candidates") != expected_candidates:
+        raise ValueError("pbo_candidate_universe_mismatch")
+    method = pbo_registration.get("method", {})
+    if method.get("name") != "CSCV_HALF_SPLITS_LOGIT_RELATIVE_OOS_RANK":
+        raise ValueError("unsupported_pbo_method")
 
     constants = registration["fixed_indicator_constants"]
     acceptance = registration["validation"]["acceptance"]
@@ -178,36 +208,139 @@ def evaluate_spot_alternative(
     }
 
     def evaluate_market(dataset: dict, market_label: str) -> dict:
-        frames = {
+        raw_frames = {
             symbol: pd.DataFrame(rows)
             for symbol, rows in dataset["instruments"].items()
         }
-        four_hour = resample_complete_bars(frames, 1, 4)
+        four_hour = resample_complete_bars(raw_frames, 1, 4)
         features = add_timeframe_context(four_hour, 4, 24, constants)
-        # Spot shorting/borrow is excluded. Perpetual is restricted to
-        # long-only too, so direction exposure is comparable.
+
+        # Candidate 1: fixed Ichimoku MTF state, long-only.
         for frame in features.values():
-            frame["long_only_state"] = np.where(
+            frame["ICHIMOKU_MTF_LONG_ONLY"] = np.where(
                 frame["ichimoku_mtf_state"].astype(float) > 0.0, 1, 0
             )
-        metrics = evaluate_stateful(
-            features, "long_only_state", risk_config=risk_config
+            # Candidate 2: 4H EMA 50/200 trend state, long-only.
+            frame["EMA50_200_LONG_ONLY"] = np.where(
+                frame["ema50"] > frame["ema200"], 1, 0
+            )
+            # Candidate 3: 20-bar Donchian breakout state, long-only.
+            prior_high = frame["high"].shift(1).rolling(20, min_periods=20).max()
+            prior_low = frame["low"].shift(1).rolling(20, min_periods=20).min()
+            donchian_state = np.zeros(len(frame), dtype=int)
+            active = 0
+            for index in range(len(frame)):
+                close_value = float(frame.iloc[index]["close"])
+                high_value = prior_high.iloc[index]
+                low_value = prior_low.iloc[index]
+                if pd.notna(high_value) and close_value > float(high_value):
+                    active = 1
+                elif pd.notna(low_value) and close_value < float(low_value):
+                    active = 0
+                donchian_state[index] = active
+            frame["DONCHIAN20_LONG_ONLY"] = donchian_state
+
+            # Candidate 5: RSI(14) mean-reversion baseline, enter cross-up 30,
+            # exit cross-up 70. State is known only at the completed 4H close.
+            delta = frame["close"].diff()
+            gains = delta.clip(lower=0.0).ewm(alpha=1.0 / 14.0, adjust=False, min_periods=14).mean()
+            losses = (-delta.clip(upper=0.0)).ewm(alpha=1.0 / 14.0, adjust=False, min_periods=14).mean()
+            relative_strength = gains / losses.replace(0.0, np.nan)
+            rsi = 100.0 - (100.0 / (1.0 + relative_strength))
+            rsi = rsi.mask((losses == 0.0) & (gains > 0.0), 100.0)
+            rsi = rsi.mask((gains == 0.0) & (losses > 0.0), 0.0)
+            rsi = rsi.mask((gains == 0.0) & (losses == 0.0), 50.0)
+            rsi_state = np.zeros(len(frame), dtype=int)
+            active = 0
+            for index in range(1, len(frame)):
+                previous_rsi = rsi.iloc[index - 1]
+                current_rsi = rsi.iloc[index]
+                if pd.notna(previous_rsi) and pd.notna(current_rsi):
+                    if active == 0 and float(previous_rsi) < 30.0 <= float(current_rsi):
+                        active = 1
+                    elif active == 1 and float(previous_rsi) < 70.0 <= float(current_rsi):
+                        active = 0
+                rsi_state[index] = active
+            frame["RSI14_MEAN_REVERSION_LONG_ONLY"] = rsi_state
+            # Candidate 6: unbracketed Buy & Hold baseline.
+            frame["BUY_AND_HOLD_LONG_ONLY"] = 1
+
+        # Candidate 4: cross-sectional top-third 7-day relative strength.
+        rs_panel = {}
+        for symbol, frame in features.items():
+            rs_panel[symbol] = pd.Series(
+                frame["close"].astype(float).to_numpy()
+                / frame["close"].astype(float).shift(42).to_numpy()
+                - 1.0,
+                index=frame["timestamp_ms"].astype("int64").to_numpy(),
+            )
+        rs_ranks = pd.DataFrame(rs_panel).rank(axis=1, pct=True)
+        for symbol, frame in features.items():
+            ranks = rs_ranks[symbol].reindex(
+                frame["timestamp_ms"].astype("int64")
+            ).to_numpy()
+            frame["CROSS_SECTIONAL_RS_TOP_THIRD"] = np.where(
+                np.isfinite(ranks) & (ranks >= 0.67), 1, 0
+            )
+
+        candidate_results = {}
+        return_series = {}
+        for candidate in expected_candidates:
+            metrics = evaluate_stateful(
+                features,
+                candidate,
+                risk_config=risk_config,
+                hold_to_test_end=(candidate == "BUY_AND_HOLD_LONG_ONLY"),
+                include_return_series=True,
+            )
+            if (
+                not metrics.get("complete_bar_grid")
+                or not isinstance(metrics.get("portfolio_return_series"), list)
+                or not metrics["portfolio_return_series"]
+            ):
+                raise ValueError(f"pbo_candidate_oos_grid_unavailable:{market_label}:{candidate}")
+            return_series[candidate] = metrics.pop("portfolio_return_series")
+            candidate_results[candidate] = metrics
+
+        pbo = compute_pbo_cscv(
+            return_series,
+            block_count=int(method["block_count"]),
+            periods_per_year=float(method["annualization_periods_per_year"]),
+            minimum_observations_per_block=int(method["minimum_observations_per_block"]),
         )
+        target_metrics = candidate_results["ICHIMOKU_MTF_LONG_ONLY"]
+        target_metrics["pbo_status"] = pbo.get("status", "UNAVAILABLE")
+        target_metrics["pbo_value"] = pbo.get("pbo")
+        target_metrics["pbo_gate_status"] = pbo.get("gate_status", "UNAVAILABLE")
+        candidate_summary = {
+            candidate: {
+                key: candidate_results[candidate].get(key)
+                for key in (
+                    "trade_count", "win_rate", "profit_factor", "mean_net_return",
+                    "max_drawdown", "sharpe", "sharpe_status", "complete_bar_grid",
+                    "oos_timestamp_count",
+                )
+            }
+            for candidate in expected_candidates
+        }
         return {
             "market_type": market_label,
             "provider": dataset["provider"],
-            "metrics": metrics,
+            "metrics": target_metrics,
+            "pbo_diagnostics": pbo,
+            "candidate_summary": candidate_summary,
         }
 
     perpetual = evaluate_market(perpetual_dataset, "PERPETUAL")
     spot = evaluate_market(spot_dataset, "SPOT")
 
-    def gate(metrics: dict) -> dict:
+    def gate(market_result: dict) -> dict:
+        metrics = market_result["metrics"]
         trade_count = int(metrics.get("trade_count") or 0)
         pf = metrics.get("profit_factor")
         mean_return = metrics.get("mean_net_return")
         max_dd = metrics.get("max_drawdown")
-        pbo_status = metrics.get("pbo_status", "UNAVAILABLE_NOT_COMPUTED")
+        pbo = market_result["pbo_diagnostics"]
         checks = {
             "minimum_oos_trades": trade_count >= int(acceptance["minimum_oos_trades"]),
             "profit_factor": pf is not None and float(pf) >= float(acceptance["profit_factor_min"]),
@@ -219,28 +352,38 @@ def evaluate_spot_alternative(
                 max_dd is not None
                 and abs(float(max_dd)) <= float(acceptance["max_drawdown_abs_max"])
             ),
+            "pbo": (
+                pbo.get("status") == "COMPUTED"
+                and pbo.get("pbo") is not None
+                and float(pbo["pbo"]) < float(acceptance["pbo_max"])
+            ),
         }
-        core_pass = all(checks.values())
+        core_checks = {key: value for key, value in checks.items() if key != "pbo"}
+        core_pass = all(core_checks.values())
+        full_pass = all(checks.values())
         return {
             "status": (
-                "PASS" if core_pass and pbo_status == "PASS"
+                "PASS_RESEARCH_ONLY" if full_pass
                 else "FAIL_CORE" if not core_pass
+                else "FAIL_PBO" if pbo.get("status") == "COMPUTED"
                 else "UNAVAILABLE_PBO"
             ),
-            "core_checks": checks,
+            "checks": checks,
             "core_metrics_pass": core_pass,
-            "pbo_status": pbo_status,
-            "pbo_required": True,
+            "pbo_status": pbo.get("status", "UNAVAILABLE"),
+            "pbo_value": pbo.get("pbo"),
+            "pbo_threshold": float(acceptance["pbo_max"]),
+            "research_only": True,
         }
 
-    perp_gate = gate(perpetual["metrics"])
-    spot_gate = gate(spot["metrics"])
     perp_pf, spot_pf = perpetual["metrics"].get("profit_factor"), spot["metrics"].get("profit_factor")
     perp_mean = perpetual["metrics"].get("mean_net_return")
     spot_mean = spot["metrics"].get("mean_net_return")
     return {
         "classification": "RESEARCH_ONLY",
         "registration_id": registration["registration_id"],
+        "pbo_registration_id": pbo_registration["registration_id"],
+        "pbo_candidate_universe": pbo_registration["candidate_universe"],
         "source_window": {
             "start_ms": perpetual_dataset["start_ms"],
             "end_ms": perpetual_dataset["end_ms"],
@@ -249,8 +392,8 @@ def evaluate_spot_alternative(
         "perpetual_long_only": perpetual,
         "spot_long_only": spot,
         "performance_gates": {
-            "perpetual_long_only": perp_gate,
-            "spot_long_only": spot_gate,
+            "perpetual_long_only": gate(perpetual),
+            "spot_long_only": gate(spot),
         },
         "relative_comparison": {
             "spot_minus_perpetual_profit_factor": (
@@ -270,7 +413,8 @@ def evaluate_spot_alternative(
             "Spot short positions are excluded; both markets use long-only signals.",
             "The preregistered 0.12% round-trip cost is a fixed proxy, not verified spot fee/slippage.",
             "Perpetual funding is unavailable and not included.",
-            "DSR, PBO and Brier are unavailable; the full acceptance gate cannot pass by omission.",
+            "PBO is a retrospective diagnostic over the registered six-strategy 4H long-only family only; it does not cover all prior 1H/short/regime trials.",
+            "DSR remains unavailable; Brier is unavailable until probabilities are calibrated.",
             "Higher-timeframe state is available only after the actual higher-timeframe close.",
         ],
         "promotion_status": "NOT_ELIGIBLE_STAGE2_UNCHANGED",
