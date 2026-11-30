@@ -169,3 +169,13 @@ Official sources:
 - Coinranking identity matching was decoupled from CoinMarketCap IDs: the adapter now resolves exact canonical symbol + canonical name and fails closed on ambiguous matches. CoinMarketCap remains disabled.
 - Provider probing now separates diagnostic access from production eligibility. A diagnostic-only provider can be queried and quality-validated without being counted as a production-eligible reference.
 - The next live provider gate run `46425774323` is in progress at this checkpoint. Stage 2 remains unpassed until the live probe proves fresh 9/9 coverage, independent agreement with CoinPaprika, quota compliance and production eligibility.
+## Superseding provider-federation result — Stage 2 PASS
+
+- Live gate workflow `46427491210` passed with `TWO_FRESH_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_MATCH`.
+- CoinPaprika and Coinranking both returned HTTP 200 and FRESH status; Coinranking covered 9/9 canonical assets, CoinPaprika returned 2,000 tickers.
+- Two production-eligible fresh providers, 9/9 identity matches and 9/9 `REAL_MULTI_SOURCE` routes were verified.
+- Observed price differences ranged from 9.82 to 20.89 bps and remain `OBSERVED_NOT_CALIBRATED`; this gate does not claim a calibrated price-deviation tolerance.
+- Coinranking's free-tier budget is 3,720 worst-case calls per 31 days against 5,000 available; 1,280 headroom. Attribution is implemented in the web app and provider evidence.
+- Stage 2 provider-federation acceptance is now PASS. CoinMarketCap remains disabled and optional; Coinranking is the second source, so no CMC account/eligibility confirmation is required.
+- The research strategy Honest Stop remains in force: Stage 2 passing does not change the V3 failure or the Innovation 5 family-local DSR below 0.95.
+- Handoff: begin Stage 3 (NSS) validation under its unchanged SLRP and acceptance criteria.
