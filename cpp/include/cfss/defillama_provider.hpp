@@ -6,10 +6,12 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <cmath>
 #include <limits>
 #include <map>
 #include <optional>
 #include <string>
+#include <stdexcept>
 #include <vector>
 
 namespace cfss::defillama {
