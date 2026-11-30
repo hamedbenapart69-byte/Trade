@@ -20,20 +20,39 @@
 namespace {
 void add_market_reference_fixture(nlohmann::json& contract) {
     const std::array<std::string, 9> bases{"BTC","ETH","SOL","BNB","XRP","DOGE","ADA","LINK","AVAX"};
-    nlohmann::json cp = nlohmann::json::array(), okx = nlohmann::json::array(), dl = nlohmann::json::array(), cmp = nlohmann::json::array(), mwc = nlohmann::json::array();
+    nlohmann::json cp = nlohmann::json::array();
+    nlohmann::json okx = nlohmann::json::array();
+    nlohmann::json dl = nlohmann::json::array();
+    nlohmann::json cmp = nlohmann::json::array();
+    nlohmann::json mwc = nlohmann::json::array();
     for (const auto& base : bases) {
         const auto id = "cfss:asset:" + base;
-        cp.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","coinpaprika"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
-        okx.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","okx_index"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
-        dl.push_back({{"canonical_id",id},{"symbol",base + "USDT"},{"provider_id","defillama_price_oracle"},
+        const auto symbol = base + "USDT";
+        cp.push_back({
+            {"canonical_id",id},{"symbol",symbol},{"provider_id","coinpaprika"},
+            {"provider_asset_id",nullptr},{"source_timestamp",nullptr},{"source_timestamp_ms",nullptr},
+            {"retrieved_at_ms",1LL},{"source_age_ms",nullptr},{"price_usd",nullptr},
+            {"spot_volume_24h_usd",nullptr},{"market_cap_usd",nullptr},
+            {"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"},{"mapping_status","NOT_TESTED"}});
+        okx.push_back({
+            {"canonical_id",id},{"symbol",symbol},{"provider_id","okx_index"},
+            {"provider_asset_id",base + "-USDT"},{"source_timestamp_ms",nullptr},
+            {"retrieved_at_ms",1LL},{"source_age_ms",nullptr},{"price_usd",nullptr},
+            {"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
+        dl.push_back({
+            {"canonical_id",id},{"symbol",symbol},{"provider_id","defillama_price_oracle"},
             {"provider_asset_id",nullptr},{"source_timestamp_ms",nullptr},{"retrieved_at_ms",1LL},
             {"source_age_ms",nullptr},{"price_usd",nullptr},{"confidence",nullptr},
             {"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"},{"mapping_status","NOT_TESTED"}});
-        cmp.push_back({{"canonical_id",id},{"symbol",base},{"deviation_status","NOT_CALIBRATED"},{"price_deviation_pct",nullptr}});
-        mwc.push_back({{"canonical_id",id},{"symbol",base + "USDT"},{"coinpaprika_price_usd",nullptr},
+        cmp.push_back({
+            {"canonical_id",id},{"symbol",symbol},{"coinpaprika_price_usd",nullptr},
+            {"okx_index_price_usd",nullptr},{"price_deviation_pct",nullptr},{"deviation_status","NOT_CALIBRATED"}});
+        mwc.push_back({
+            {"canonical_id",id},{"symbol",symbol},{"coinpaprika_price_usd",nullptr},
             {"defillama_price_usd",nullptr},{"coinpaprika_age_ms",nullptr},{"defillama_age_ms",nullptr},
             {"price_deviation_pct",nullptr},{"comparison_status","UNAVAILABLE"},{"deviation_status","NOT_CALIBRATED"}});
     }
+
     nlohmann::json symbols = nlohmann::json::array();
     nlohmann::json assets = nlohmann::json::array();
     const std::map<std::string, std::string> names{
@@ -53,14 +72,25 @@ void add_market_reference_fixture(nlohmann::json& contract) {
         {"assets",assets},{"selection_freeze",{{"status","NOT_VERIFIED"}}},
         {"symbol_count",9},{"symbols_sha256",std::string(64U,'b')},{"symbols",symbols}};
     contract["market_reference"] = {
-        {"artifact_type","cfss_market_reference_v1"},{"provider_federation_status","INCOMPLETE"},{"eligibility_status","NOT_VERIFIED"},
+        {"schema_version","1.1.0"},{"artifact_type","cfss_market_reference_v1"},{"generated_at_ms",1LL},
+        {"overlapping_fields",nlohmann::json::array({"price_usd"})},{"technical_status","INCOMPLETE"},
+        {"provider_federation_status","INCOMPLETE"},{"eligibility_status","NOT_VERIFIED"},
+        {"underlying_constituent_overlap_status","NOT_VERIFIED"},
+        {"price_deviation_calibration_status","NOT_CALIBRATED"},
         {"providers",nlohmann::json::array({
-            {{"provider_id","coinpaprika"},{"source_class","market_reference"},{"endpoint","fixture://coinpaprika"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}},
-            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}},
-            {{"provider_id","defillama_price_oracle"},{"source_class","non_exchange_market_wide_oracle"},{"endpoint","fixture://defillama"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}}
+            {{"provider_id","coinpaprika"},{"source_class","market_reference"},{"endpoint","fixture://coinpaprika"},
+             {"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},
+             {"retrieved_at_ms",1},{"http_status",nullptr}},
+            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},
+             {"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},
+             {"retrieved_at_ms",1},{"http_status",nullptr}},
+            {{"provider_id","defillama_price_oracle"},{"source_class","non_exchange_market_wide_oracle"},
+             {"endpoint","fixture://defillama"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},
+             {"authentication_required",false},{"retrieved_at_ms",1},{"http_status",nullptr}}
         })},
-        {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},{"defillama",{{"assets",dl}}},
-        {"cross_source_comparisons",cmp},{"market_wide_cross_source_comparisons",mwc}};
+        {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},
+        {"defillama",{{"assets",dl}}},{"cross_source_comparisons",cmp},
+        {"market_wide_cross_source_comparisons",mwc}};
 }
 
 nlohmann::json sample_contract(std::int64_t now_ms) {
