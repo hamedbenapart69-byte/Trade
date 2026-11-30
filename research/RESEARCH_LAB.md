@@ -54,7 +54,7 @@ V2 was created only after the V1 failure evidence. Indicator parameters are unch
 - Ichimoku MTF state is persistent across 1H/4H/1D. Entry is at the next 1H open after the prior closed bar confirms the state.
 - The volume ratio is an entry gate; it does not force an existing position to exit when volume contracts.
 - EMA 50/200 and cross-sectional RS are stateful; Donchian state persists until an opposite breakout.
-- Buy & Hold is a true long-only state held through the OOS test window.
+- Buy & Hold is now implemented as an unbracketed long-only position entered at the next 1H open and held until the end of each 2m OOS test window. It ignores ATR stops/targets and state exits. The first V2 run exposed that the previous baseline incorrectly used ATR brackets; that run is retained as diagnostic evidence, not accepted as a valid baseline comparison.
 - Exit on neutral/opposite state, ATR stop (1.5×), ATR target (2.25×), or forced test-window end. Gap-aware fills; if stop and target are both touched within one candle, stop is assumed first.
 - Fixed portfolio sizing: 1/9 notional per asset slot; unused slots remain cash; no leverage.
 - Fees + slippage: 0.12% round trip. Funding remains UNAVAILABLE_NOT_INCLUDED.
@@ -85,3 +85,8 @@ All artifacts are RESEARCH_ONLY. No research result can promote Stage 2 or produ
 - The original V2 live workflow run 46377737817 used the earlier sequential fetcher and is not accepted as final evidence. The fetcher now uses bounded parallel asset requests with a shared rate limiter. A new run must be triggered on the latest branch head.
 - The V2 comparison lock is exact: start_ms=1732950000000, end_ms=1796022000000, 17,520 hourly candles per asset, 9 assets. The market-data content hash excludes retrieved_at_utc; the raw artifact hash still includes metadata and is recorded separately.
 - The current research lane remains RESEARCH_ONLY and cannot change Stage 2, Stage 1 or production strategy admission.
+
+
+## V2 baseline defect and correction — 2026-11-30
+
+The first completed stateful V2 report (workflow 46379032971) showed \`BUY_AND_HOLD_TRUE\` with mean holding time of only 7.8 hours. Inspection of \`evaluate_stateful\` showed the baseline was still subject to ATR stop/target exits, so it was not Buy & Hold. This is a D3 implementation defect. The baseline now uses \`hold_to_test_end=True\`: it enters at the next 1H open, ignores ATR brackets and signal-state exits, and closes only at the 2m OOS test-window end. A deterministic regression test uses wide intrabar highs/lows that would trigger ATR brackets in ordinary strategies and asserts all baseline trades exit only at \`TEST_WINDOW_END\`.
