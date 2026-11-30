@@ -43,7 +43,7 @@ def names_and_runners(D4,D1):
     return out
 
 def daily_compound(bar_returns):
-    return (1.0+bar_returns).resample("1D").prod()-1.0
+    return (1.0+bar_returns).resample("1D").prod(min_count=6)-1.0
 
 def trade_metrics(trades):
     raw=np.asarray([float(t[3]) for t in trades],dtype=float)
