@@ -222,9 +222,11 @@ inline json parse_coin_list_response(const json& payload, const json& canonical_
     if (!canonical_assets.is_array() || canonical_assets.size() != 9U || retrieved_at_ms <= 0) {
         throw std::invalid_argument("coinranking_mapping_input_invalid");
     }
-    const auto coins = payload.is_object() && payload.value("status", std::string{}) == "success" &&
-        payload.contains("data") && payload.at("data").is_object()
-        ? payload.at("data").value("coins", json::array()) : json::array();
+    const bool list_payload_valid = payload.is_object() &&
+        payload.value("status", std::string{}) == "success" &&
+        payload.contains("data") && payload.at("data").is_object() &&
+        payload.at("data").contains("coins") && payload.at("data").at("coins").is_array();
+    const auto coins = list_payload_valid ? payload.at("data").at("coins") : json::array();
     json rows = json::array();
 
     for (const auto& asset : canonical_assets) {
@@ -237,7 +239,7 @@ inline json parse_coin_list_response(const json& payload, const json& canonical_
             {"provider_id", "coinranking_market_aggregator"},
             {"coinmarketcap_id", expected ? json(expected->coinmarketcap_id) : json(nullptr)},
             {"provider_asset_id", nullptr},
-            {"mapping_status", expected ? "NOT_FOUND" : "CANONICAL_MAPPING_INVALID"}
+            {"mapping_status", expected ? (list_payload_valid ? "NOT_FOUND" : "NOT_TESTED") : "CANONICAL_MAPPING_INVALID"}
         };
         if (expected == nullptr || !coins.is_array()) {
             rows.push_back(std::move(row));
@@ -475,6 +477,10 @@ inline json unavailable_bundle(const json& canonical_assets, std::int64_t retrie
     result["provider"]["status"] = "UNAVAILABLE";
     result["provider"]["transport_status"] = "NOT_TESTED";
     result["provider"]["error_code"] = reason;
+    for (auto& row : result["assets"]) {
+        row["mapping_status"] = "NOT_TESTED";
+        row["error_code"] = reason;
+    }
     return result;
 }
 
