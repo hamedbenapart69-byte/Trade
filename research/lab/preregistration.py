@@ -225,7 +225,7 @@ def create_innovation5_registration(path: str|Path) -> dict:
  doc["registered_at_utc"]=datetime.now(timezone.utc).isoformat()
  doc["spec_sha256"]=digest(doc)
  p.parent.mkdir(parents=True,exist_ok=True)
- p.write_text(json.dumps(doc,indent=2,ensure_ascii=False)+"\\n",encoding="utf-8")
+ p.write_text(json.dumps(doc,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
  return doc
 
 def canonical_bytes(value: dict) -> bytes:
