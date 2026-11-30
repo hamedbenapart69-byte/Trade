@@ -36,7 +36,7 @@ def bar_bounds(index,start_idx=1,end_idx=None):
         return int(value)
     return max(1,resolve(start_idx,1)),min(len(index),resolve(end_idx,len(index)))
 
-def run_pos(o,h,l,c,pos,a,stop_mult,maxhold=None,fund=None,start_idx=1,end_idx=None,close_at_end=True):
+def run_pos(o,h,l,c,pos,a,stop_mult,maxhold=None,fund=None,start_idx=1,end_idx=None,close_at_end=True,timestamps=None,bar_interval_ms=4*3600*1000):
     """pos[i] is decided at bar i close; fills occur at next bar open.
 
     Funding settles at bar open and applies only to the position held before
@@ -48,6 +48,14 @@ def run_pos(o,h,l,c,pos,a,stop_mult,maxhold=None,fund=None,start_idx=1,end_idx=N
     f=(lambda i: float(fund[i])) if fund is not None else (lambda i: 0.0)
     for i in range(first,stop_at):
         want=pos[i-1]
+        if timestamps is not None and i>0:
+            gap_ms=(timestamps[i]-timestamps[i-1]).total_seconds()*1000.0
+            if gap_ms>bar_interval_ms+1:
+                # Missing bars make the path/stop/funding unknowable: invalidate the trade and this bar.
+                br[i]=np.nan
+                if cur!=0: trades.append((ei,i,cur,float("nan")))
+                cur=0; fc=0.0; blocked=want if want!=0 else 0
+                continue
         if cur!=0:
             funding_cashflow=cur*f(i)
             fc+=funding_cashflow
@@ -143,9 +151,9 @@ def run_cfg(D, cfg, fund=False,start_idx=1,end_idx=None,close_at_end=True):
         df=D[s]; o,h,l,c=[df[x].values for x in ("open","high","low","close")]; a=atr(h,l,c)
         pos = sig_ichimoku(df,p) if fam=="ichimoku" else sig_pullback(df,p)
         local_start,local_end=bar_bounds(df.index,start_idx,end_idx)
-        br,tr=run_pos(o,h,l,c,pos,a,stp,mh,df['fund'].values if fund else None,local_start,local_end,close_at_end); BR[s]=pd.Series(br,df.index)
+        br,tr=run_pos(o,h,l,c,pos,a,stp,mh,df['fund'].values if fund else None,local_start,local_end,close_at_end,df.index); BR[s]=pd.Series(br,df.index)
         T+= [(df.index[a_],df.index[b_],sg,r_) for a_,b_,sg,r_ in tr]
-    return pd.DataFrame(BR).reindex(idx).fillna(0).sum(axis=1)/len(SYMS), T
+    return pd.DataFrame(BR).reindex(idx).sum(axis=1,min_count=len(SYMS))/len(SYMS), T
 def stats(trades):
     r=np.array([t[3] for t in trades]);
     if len(r)==0: return dict(n=0,wr=np.nan,pf=np.nan,exp=np.nan)
