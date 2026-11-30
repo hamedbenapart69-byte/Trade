@@ -25,8 +25,13 @@ class ResearchLabTests(unittest.TestCase):
   for i in range(24*100):
    px=100+i*.01; rows.append({"timestamp_ms":i*3600000,"open":px,"high":px+1,"low":px-1,"close":px+.1,"volume_quote_usdt":1000,"confirmed":True})
   symbols=["BTC-USDT-SWAP","ETH-USDT-SWAP","SOL-USDT-SWAP","BNB-USDT-SWAP","XRP-USDT-SWAP","DOGE-USDT-SWAP","ADA-USDT-SWAP","LINK-USDT-SWAP","AVAX-USDT-SWAP"]
-  doc={"start_ms":0,"end_ms":24*100*3600000,"instruments":{s:[dict(x) for x in rows] for s in symbols}}
-  self.assertEqual(quality_report(doc,now_ms=doc["end_ms"])["status"],"PASS")
+  doc={"classification":"RESEARCH_ONLY","provider":"OKX_PUBLIC_MARKET_DATA","bar":"1H","start_ms":0,"end_ms":24*100*3600000,"retrieved_at_utc":"2026-11-30T00:00:00Z","instruments":{s:[dict(x) for x in rows] for s in symbols}}
+  first_quality=quality_report(doc,now_ms=doc["end_ms"])
+  self.assertEqual(first_quality["status"],"PASS")
+  changed_retrieval=dict(doc); changed_retrieval["retrieved_at_utc"]="2026-11-30T01:00:00Z"
+  second_quality=quality_report(changed_retrieval,now_ms=doc["end_ms"])
+  self.assertEqual(first_quality["market_data_sha256"],second_quality["market_data_sha256"])
+  self.assertNotEqual(first_quality["raw_payload_sha256"],second_quality["raw_payload_sha256"])
   doc["instruments"]["BTC-USDT-SWAP"].append(dict(rows[-1]))
   self.assertEqual(quality_report(doc,now_ms=doc["end_ms"])["status"],"DEGRADED")
   wrong=dict(doc); wrong["instruments"]=dict(doc["instruments"])
