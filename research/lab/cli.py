@@ -12,6 +12,7 @@ from .preregistration import create_registration, load_registration, UNIVERSE
 from .data import fetch_universe, quality_report, save_dataset, load_dataset
 from .signals import add_context
 from .backtest import evaluate, evaluate_stateful
+from .derivatives import fetch_derivatives_universe, derivatives_quality_report, save_derivatives_dataset
 
 
 def _dataset_comparison(dataset: dict, quality: dict, reference: dict | None) -> dict:
@@ -88,6 +89,10 @@ def main() -> int:
     fetch.add_argument("--end-ms", type=int, default=None)
     fetch.add_argument("--output", default="research/data/okx-nine-asset-1h.json")
 
+    derivatives = sub.add_parser("fetch-derivatives")
+    derivatives.add_argument("--days", type=int, default=30)
+    derivatives.add_argument("--output", default="research/data/okx-nine-asset-derivatives-30d.json")
+
     run = sub.add_parser("run")
     run.add_argument("--data", default="research/data/okx-nine-asset-1h.json")
     run.add_argument(
@@ -136,6 +141,18 @@ def main() -> int:
                 indent=2,
             )
         )
+        return 0 if quality["status"] == "PASS" else 2
+
+    if args.command == "fetch-derivatives":
+        if args.days < 1 or args.days > 31:
+            raise SystemExit("derivatives_days_must_be_1_to_31")
+        now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+        end = (now_ms // 3_600_000) * 3_600_000
+        start = end - args.days * 24 * 60 * 60 * 1000
+        dataset = fetch_derivatives_universe(start, end)
+        quality = derivatives_quality_report(dataset)
+        save_derivatives_dataset(dataset, args.output)
+        print(json.dumps({"data_path": args.output, "quality": quality}, indent=2, allow_nan=False))
         return 0 if quality["status"] == "PASS" else 2
 
     registration = load_registration(args.registration)
