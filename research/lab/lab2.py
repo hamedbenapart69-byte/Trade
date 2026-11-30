@@ -25,11 +25,11 @@ def h4(D4,D1,e,lb,fund=False,start_idx=1,end_idx=None,close_at_end=True):
         o,h,l,c=[bars[x].values for x in ("open","high","low","close")]
         local_start,local_end=lab.bar_bounds(bars.index,start_idx,end_idx)
         br,tr=lab.run_pos(o,h,l,c,pos4,atr(h,l,c),None,None,
-            bars["fund"].values if fund else None,local_start,local_end,close_at_end)
+            bars["fund"].values if fund else None,local_start,local_end,close_at_end,bars.index)
         BR[sym]=pd.Series(br,bars.index)
         T += [(bars.index[a],bars.index[b],sg,r_) for a,b,sg,r_ in tr]
     idx=D4["BTC"].index
-    return pd.DataFrame(BR).reindex(idx).fillna(0).sum(axis=1)/len(SYMS),T
+    return pd.DataFrame(BR).reindex(idx).sum(axis=1,min_count=len(SYMS))/len(SYMS),T
 def h5(D4,N,stp,comp,fund=False,start_idx=1,end_idx=None,close_at_end=True):
     BR={}; T=[]
     for s in SYMS:
@@ -38,11 +38,11 @@ def h5(D4,N,stp,comp,fund=False,start_idx=1,end_idx=None,close_at_end=True):
         v=pd.Series(a/c); cp=(v.rolling(20).min()<0.8*v.rolling(180).median()).shift(1).fillna(False).values if comp else np.ones(len(c),bool)
         sig=np.where((c>hi)&cp,1.0,np.where((c<lo)&cp,-1.0,np.nan)); pos=pd.Series(sig).ffill().fillna(0).values
         local_start,local_end=lab.bar_bounds(df.index,start_idx,end_idx)
-        br,tr=lab.run_pos(o,h,l,c,pos,a,stp,None,df['fund'].values if fund else None,local_start,local_end,close_at_end); BR[s]=pd.Series(br,df.index); T+=[(df.index[a_],df.index[b_],sg,r) for a_,b_,sg,r in tr]
+        br,tr=lab.run_pos(o,h,l,c,pos,a,stp,None,df['fund'].values if fund else None,local_start,local_end,close_at_end,df.index); BR[s]=pd.Series(br,df.index); T+=[(df.index[a_],df.index[b_],sg,r) for a_,b_,sg,r in tr]
     return pd.DataFrame(BR).fillna(0).sum(axis=1)/len(SYMS),T
 def main(d,out):
     D4=lab.load(d,"4h"); D1=lab.load(d,"1d"); split=pd.Timestamp("2025-11-10"); R={}; names=[]
-    for i,cfg in enumerate(lab.CFG): dr,T=lab.run_cfg(D4,cfg); R[len(R)]=((1+dr).resample("1D").prod()-1,T); names.append(str(cfg[:2]))
+    for i,cfg in enumerate(lab.CFG): dr,T=lab.run_cfg(D4,cfg); R[len(R)]=((1+dr).resample("1D").prod(min_count=6)-1,T); names.append(str(cfg[:2]))
     for e,lb in itertools.product([50,100,200],[20,60]): dr,T=h4(D4,D1,e,lb); R[len(R)]=((1+dr).resample("1D").prod()-1,T); names.append(f"H4 ema{e} lb{lb}")
     for N,stp,cp in itertools.product([20,55],[2.0,3.0],[0,1]): dr,T=h5(D4,N,stp,cp); R[len(R)]=((1+dr).resample("1D").prod()-1,T); names.append(f"H5 N{N} stop{stp} comp{cp}")
     M=pd.DataFrame({i:R[i][0] for i in R}).fillna(0); IS=M[M.index<split]; OOS=M[M.index>=split]; N=len(R)
