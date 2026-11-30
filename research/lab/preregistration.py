@@ -147,6 +147,87 @@ SPEC_V3.update({
  ]
 })
 
+SPEC_INNOVATION5 = {
+ "schema_version":"1.0.0",
+ "classification":"RESEARCH_ONLY",
+ "registration_id":"innovation-alternative-market-v1",
+ "protocol":"INNOVATION_PROTOCOL_5_ALTERNATIVE_MARKET",
+ "universe":UNIVERSE,
+ "source_market":{
+  "venue":"OKX",
+  "market_type":"SPOT",
+  "provider":"OKX_PUBLIC_SPOT_MARKET_DATA",
+  "bar":"1H",
+  "instrument_mapping":{
+   "BTC-USDT-SWAP":"BTC-USDT","ETH-USDT-SWAP":"ETH-USDT","SOL-USDT-SWAP":"SOL-USDT",
+   "BNB-USDT-SWAP":"BNB-USDT","XRP-USDT-SWAP":"XRP-USDT","DOGE-USDT-SWAP":"DOGE-USDT",
+   "ADA-USDT-SWAP":"ADA-USDT","LINK-USDT-SWAP":"LINK-USDT","AVAX-USDT-SWAP":"AVAX-USDT"
+  }
+ },
+ "comparison_market":{
+  "venue":"OKX","market_type":"USDT_PERPETUAL","provider":"OKX_PUBLIC_MARKET_DATA",
+  "source_workflow_run_id":46374974086,"source_artifact_id":15355634732,
+  "start_ms":1732950000000,"end_ms":1796022000000,
+  "market_data_sha256":"c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5"
+ },
+ "strategy":{
+  "hypothesis":"The identical fixed 4H Ichimoku MTF strategy with fully closed 1D context retains positive OOS expectancy on the same nine assets in spot markets.",
+  "base_timeframe_hours":4,"higher_context_hours":24,
+  "ichimoku_constants":{"tenkan":9,"kijun":26,"senkou_b":52},
+  "risk_constants":{"atr_period":14,"stop_atr_multiple":1.5,"target_atr_multiple":2.25},
+  "tunable_parameters_added":0,
+  "entry":"next 4H bar open after prior fully closed 4H and 1D states confirm",
+  "exit":"neutral/opposite state, ATR stop/target, or forced test-window close",
+  "same_bar_stop_and_target":"STOP_FIRST_CONSERVATIVE",
+  "portfolio":"fixed 1/9 notional per asset slot; unused slots remain cash; no leverage"
+ },
+ "costs":{"fee_pct_per_side":0.04,"slippage_pct_per_side":0.02,"round_trip_pct":0.12,"classification":"FIXED_COMPARABILITY_PROXY_NOT_VERIFIED_SPOT_FEE_TIER"},
+ "validation":{
+  "walk_forward":"6m_context_2m_test_1m_step",
+  "overlapping_test_timestamps":"LATEST_FOLD_WINS",
+  "minimum_oos_trades":100,"profit_factor_min":1.2,
+  "mean_net_return_min_exclusive":0,"max_drawdown_abs_max":0.25,"pbo_max":0.5,
+  "no_parameter_tuning_on_test":True,
+  "higher_timeframe_context":"ONLY_AFTER_COMPLETE_1D_CLOSE"
+ },
+ "reference_perpetual_metrics":{
+  "source_workflow_run_id":46387238001,"source_artifact_id":15361261486,
+  "trade_count":995,"win_rate":0.4050,"profit_factor":1.1457,
+  "mean_net_return":0.002225,"max_drawdown":-0.2385,"sharpe":0.6802
+ },
+ "hypotheses":[
+  {"id":"H1","statement":"The unchanged 4H MTF plus 1D context strategy produces positive OOS net expectancy and PF >= 1.2 on the exact nine-asset spot universe.","falsification":"Spot PF < 1.2, mean net return <= 0, fewer than 100 OOS trades, MaxDD > 25%, or PBO unavailable."},
+  {"id":"H2","statement":"The strategy's apparent 4H perpetual behavior is not solely an artifact of the perpetual market type.","falsification":"Spot and perpetual results diverge materially or spot has no positive net expectancy; report market-type dependence without changing parameters."},
+  {"id":"H3","statement":"Spot volume units, symbol mapping, and closed 4H/1D feature timestamps are represented without conflating spot and perpetual contracts.","falsification":"Any spot volume is labelled as contracts, any asset mapping is missing/ambiguous, or future higher-timeframe data affects a prior signal."}
+ ],
+ "scope_boundary":{
+  "same_venue_different_market_type":True,
+  "independent_exchange_claim":False,
+  "production_provider_qualification":False,
+  "futures_signal_promotion":False,
+  "stage2_promotion":False
+ },
+ "limitations":[
+  "This is an OKX spot reference, not a second independent exchange venue.",
+  "Spot results cannot qualify a futures strategy for production.",
+  "Funding is not applicable to spot and is not included in either comparison result.",
+  "The 0.12% round-trip cost is a fixed comparability proxy, not a verified spot fee tier.",
+  "DSR, PBO and Brier remain UNAVAILABLE until independently implemented and validated; no gate may pass by omission.",
+  "All outputs remain RESEARCH_ONLY and cannot change Stage 2 or production admission."
+ ]
+}
+
+
+def create_innovation5_registration(path: str|Path) -> dict:
+ p=Path(path)
+ if p.exists(): raise FileExistsError(f"pre_registration_already_exists:{p}")
+ doc=json.loads(json.dumps(SPEC_INNOVATION5))
+ doc["registered_at_utc"]=datetime.now(timezone.utc).isoformat()
+ doc["spec_sha256"]=digest(doc)
+ p.parent.mkdir(parents=True,exist_ok=True)
+ p.write_text(json.dumps(doc,indent=2,ensure_ascii=False)+"\\n",encoding="utf-8")
+ return doc
+
 def canonical_bytes(value: dict) -> bytes:
  return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode()
 def digest(value: dict) -> str: return hashlib.sha256(canonical_bytes(value)).hexdigest()
@@ -162,7 +243,7 @@ def load_registration(path: str|Path) -> dict:
  doc=json.loads(Path(path).read_text(encoding="utf-8")); expected=doc.pop("spec_sha256",None)
  if not expected or digest(doc)!=expected: raise ValueError("pre_registration_hash_mismatch")
  if doc.get("classification")!="RESEARCH_ONLY": raise ValueError("research_classification_missing")
- if doc.get("registration_id") not in {"ichimoku-mtf-v1","ichimoku-mtf-v2-stateful","ichimoku-mtf-v3-btc-regime"}: raise ValueError("unknown_research_registration_id")
+ if doc.get("registration_id") not in {"ichimoku-mtf-v1","ichimoku-mtf-v2-stateful","ichimoku-mtf-v3-btc-regime","innovation-alternative-market-v1"}: raise ValueError("unknown_research_registration_id")
  if doc.get("universe")!=UNIVERSE: raise ValueError("research_universe_mismatch")
  doc["spec_sha256"]=expected
  return doc
