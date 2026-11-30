@@ -1,15 +1,15 @@
 # Innovation Protocol 1 — Data Expansion (RESEARCH_ONLY)
 
-Initial live data run: 46385408061
-Artifact: 15359953460
+Initial live data run: 46385408061 / artifact 15359953460 (fetch and quality output PASS; evidence-file step initially failed because its directory was absent).
+Verified rerun: 46385622723 / artifact 15360826207 (workflow SUCCESS; machine-readable quality report uploaded).
 Artifact file: data/okx-nine-asset-derivatives-30d.json
-Quality status printed by the fetch job: PASS
+Quality status: PASS for all nine instruments
 Classification: RESEARCH_ONLY
 Window: 2026-10-31 08:00 UTC through 2026-11-30 08:00 UTC
 Source: OKX public derivatives endpoints
 Instruments: the exact nine approved USDT perpetual swaps
-Raw artifact SHA256: d31ecd91ea6bd56b0983b8c2df21afddbcf6dd10922ebdedadad0c5ff33c7e01
-Content SHA256: 0f93ae131fdd29bd37ed48caaf8c1d6eaa1042e29ee335ab5f8391293ae73154
+Verified rerun raw artifact SHA256: 237c612c884f3f2ec3d4bc077b767a40f139a6d076c264534e952470b8a6d2a7
+Content SHA256 (unchanged across initial fetch and verified rerun): 0f93ae131fdd29bd37ed48caaf8c1d6eaa1042e29ee335ab5f8391293ae73154
 
 ## Data acceptance
 
@@ -20,7 +20,7 @@ Content SHA256: 0f93ae131fdd29bd37ed48caaf8c1d6eaa1042e29ee335ab5f8391293ae73154
 - OI coverage: 100% per instrument; zero hourly gaps, zero duplicate timestamps, zero invalid rows.
 - Provider-supplied OI USD field: present in all 6,480 observations. No USD OI was synthesized.
 - Latest OI observation age at fetch time: 1.885 hours.
-- Quality gate: PASS for all nine instruments.
+- Quality gate: PASS for all nine instruments. Verified machine-readable report confirms nine per-instrument PASS statuses.
 - No API keys, trading account permissions, order endpoints, or order execution used.
 
 Endpoints:
