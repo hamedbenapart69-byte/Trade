@@ -41,6 +41,7 @@ def add_context(frames: dict[str,pd.DataFrame]) -> dict[str,pd.DataFrame]:
   prior_high=d.high.shift(1).rolling(20,min_periods=20).max()
   prior_low=d.low.shift(1).rolling(20,min_periods=20).min()
   d["donchian_signal"]=np.select([d.close>prior_high,d.close<prior_low],[1,-1],default=0)
+  d["ichimoku_mtf_volume_signal"]=np.where((d.signal!=0)&(d.volume_ratio20>=1.2),d.signal,0)
   d["buy_hold_signal"]=1
   out[symbol]=d.reset_index(drop=True)
   daily_returns[symbol]=d.close.resample("1D").last().pct_change()
