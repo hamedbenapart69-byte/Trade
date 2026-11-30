@@ -27,6 +27,15 @@ def rsi(c,n=14):
     d = pd.Series(c).diff(); up = d.clip(lower=0).ewm(alpha=1/n,adjust=False).mean(); dn = (-d.clip(upper=0)).ewm(alpha=1/n,adjust=False).mean()
     return (100-100/(1+up/dn.replace(0,np.nan))).values
 def ema(c,n): return pd.Series(c).ewm(span=n, adjust=False).mean().values
+def bar_bounds(index,start_idx=1,end_idx=None):
+    """Convert timestamp or integer window bounds to local bar positions."""
+    def resolve(value,default):
+        if value is None: return default
+        if isinstance(value,(pd.Timestamp,str)):
+            return int(index.searchsorted(pd.Timestamp(value)))
+        return int(value)
+    return max(1,resolve(start_idx,1)),min(len(index),resolve(end_idx,len(index)))
+
 def run_pos(o,h,l,c,pos,a,stop_mult,maxhold=None,fund=None,start_idx=1,end_idx=None,close_at_end=True):
     """pos[i] is decided at bar i close; fills occur at next bar open.
 
@@ -91,11 +100,12 @@ for thr,stp in itertools.product([35,40,45],[2.0,3.0]): CFG.append(("pullback",(
 for lb,kk in itertools.product([14,30,60],[2,3]): CFG.append(("relstrength",(lb,kk),None,None))
 def run_cfg(D, cfg, fund=False,start_idx=1,end_idx=None,close_at_end=True):
     fam,p,stp,mh = cfg; idx=D["BTC"].index; BR={}; T=[]
+    common_start,common_end=bar_bounds(idx,start_idx,end_idx)
     if fam=="relstrength":
         lb,k = p; C=pd.DataFrame({s:D[s].close for s in SYMS}).reindex(idx); O=pd.DataFrame({s:D[s].open for s in SYMS}).reindex(idx)
         per=lb*6; reb=42; w=np.zeros((len(idx),len(SYMS))); mom=C.pct_change(per).values
         cur=np.zeros(len(SYMS))
-        stop_at=len(idx) if end_idx is None else min(len(idx),int(end_idx))
+        stop_at=common_end
         for i in range(per+1,stop_at):
             if (i-per)%reb==0:
                 m=mom[i-1]; ok=np.isfinite(m); new=np.zeros(len(SYMS))
@@ -107,7 +117,7 @@ def run_cfg(D, cfg, fund=False,start_idx=1,end_idx=None,close_at_end=True):
         FU=pd.DataFrame({s:D[s].fund for s in SYMS}).reindex(idx).fillna(0).values if fund else None
         Cv=C.values; Ov=O.values; port=np.zeros(len(idx)); prevw=np.zeros(len(SYMS)); tr=[]
         legs={}  # symbol -> (entry idx, entry px, sign)
-        for i in range(max(1,int(start_idx)),stop_at):
+        for i in range(common_start,stop_at):
             wi=w[i]; # weights decided at close i-1, trade at open i
             dw=np.abs(wi-prevw).sum(); r=0.0
             for j in range(len(SYMS)):
@@ -122,7 +132,7 @@ def run_cfg(D, cfg, fund=False,start_idx=1,end_idx=None,close_at_end=True):
             if fund: r-=float(np.nansum(prevw*FU[i]))
             port[i]=r-COST*dw; prevw=wi
         # Liquidate at the isolated window end; never carry state across WF windows.
-        if close_at_end and stop_at>start_idx:
+        if close_at_end and stop_at>common_start:
             last=stop_at-1
             for j in list(legs):
                 s0,px0=legs.pop(j); sg=np.sign(prevw[j])
@@ -132,7 +142,8 @@ def run_cfg(D, cfg, fund=False,start_idx=1,end_idx=None,close_at_end=True):
     for s in SYMS:
         df=D[s]; o,h,l,c=[df[x].values for x in ("open","high","low","close")]; a=atr(h,l,c)
         pos = sig_ichimoku(df,p) if fam=="ichimoku" else sig_pullback(df,p)
-        br,tr=run_pos(o,h,l,c,pos,a,stp,mh,df['fund'].values if fund else None,start_idx,end_idx,close_at_end); BR[s]=pd.Series(br,df.index)
+        local_start,local_end=bar_bounds(df.index,start_idx,end_idx)
+        br,tr=run_pos(o,h,l,c,pos,a,stp,mh,df['fund'].values if fund else None,local_start,local_end,close_at_end); BR[s]=pd.Series(br,df.index)
         T+= [(df.index[a_],df.index[b_],sg,r_) for a_,b_,sg,r_ in tr]
     return pd.DataFrame(BR).reindex(idx).fillna(0).sum(axis=1)/len(SYMS), T
 def stats(trades):
