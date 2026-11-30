@@ -125,3 +125,8 @@ Raw artifact SHA256: d31ecd91ea6bd56b0983b8c2df21afddbcf6dd10922ebdedadad0c5ff33
 Descriptive result only: OKX venue OI USD fell between 17.84% and 48.58% across these nine instruments over the 30-day window; this is not a global OI estimate and is not a strategy edge claim. Funding statistics are descriptive, not predictive. This completes Innovation Protocol 1 data acquisition/quality acceptance, not predictive utility.
 
 Next: Innovation Protocol 2 — Timeframe Shift (4H and 1D) with no parameter tuning, fixed nine-asset universe and closed-bar alignment. V1/V2/V3 remain exhausted; no V4.
+
+
+## Innovation Protocol 3 — Simplicity Audit (2026-11-30)
+
+The V2 locked OOS baselines were reviewed without retuning: EMA50/200 PF 0.7757, Donchian20 PF 0.8643, cross-sectional RS PF 0.7655, and true Buy & Hold PF 0.7776. All had negative mean net return and none reached PF 1.0. RSI was not present in the verified V2 artifact and is therefore UNAVAILABLE, not inferred. The simplicity audit is complete with no viable simpler strategy candidate. Full evidence: docs/evidence/innovation-3-simplicity-audit-20261130.md.
