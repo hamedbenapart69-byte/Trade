@@ -1,3 +1,5 @@
 Execute Innovation Protocol 5 alternative-market experiment after all research regressions pass. Use the immutable V2 perpetual dataset artifact run 46381825323 and fetch the exact same nine-asset OKX SPOT 1H window: start_ms=1732950000000, end_ms=1796022000000. Apply the preregistered 4H Ichimoku MTF + 1D context, long-only, 0.12% round-trip cost proxy, no parameter tuning, no funding, no Stage 2 promotion. 2026-11-30T11:04:04.771Z.
 
 Re-run after CSCV PBO implementation and deterministic unit tests PASS. Use the separately preregistered pbo-cscv-v1.json; keep its candidate family scope explicit and do not promote results to production. 2026-11-30T11:16:00Z.
+
+Replay the registered CSCV PBO on the already quality-validated immutable source artifacts from run 46405712868. No refetch, no parameter changes, no Stage 2 promotion. RSI state-machine regression fix included. 2026-11-30T11:20:00Z.
