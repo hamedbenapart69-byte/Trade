@@ -257,17 +257,13 @@ def evaluate(
         "brier_status": "UNAVAILABLE_NOT_CALIBRATED",
         "dsr_status": "UNAVAILABLE_NOT_COMPUTED",
         "pbo_status": "UNAVAILABLE_NOT_COMPUTED",
-        "risk_model": (
-            {"mode": "UNBRACKETED_BUY_AND_HOLD_TEST_WINDOW"}
-            if hold_to_test_end
-            else {
-                "atr_period": 14,
-                "stop_distance_atr": stop_atr,
-                "target_distance_atr": target_atr,
-                "nominal_reward_risk": target_atr / stop_atr,
-                "same_bar_stop_and_target": "STOP_FIRST_CONSERVATIVE",
-            }
-        ),
+        "risk_model": {
+            "atr_period": 14,
+            "stop_distance_atr": stop_atr,
+            "target_distance_atr": target_atr,
+            "nominal_reward_risk": target_atr / stop_atr,
+            "same_bar_stop_and_target": "STOP_FIRST_CONSERVATIVE",
+        },
         "portfolio_model": (
             "1x total notional split equally across simultaneous active positions; "
             "zero return when no signal; no leverage"
@@ -693,13 +689,17 @@ def evaluate_stateful(
             "overlapping OOS timestamps use latest fold; entries are deduplicated by symbol/time"
         ),
         "parameter_tuning_on_test": False,
-        "risk_model": {
-            "atr_period": 14,
-            "stop_distance_atr": stop_atr,
-            "target_distance_atr": target_atr,
-            "nominal_reward_risk": target_atr / stop_atr,
-            "same_bar_stop_and_target": "STOP_FIRST_CONSERVATIVE",
-        },
+        "risk_model": (
+            {"mode": "UNBRACKETED_BUY_AND_HOLD_TEST_WINDOW"}
+            if hold_to_test_end
+            else {
+                "atr_period": 14,
+                "stop_distance_atr": stop_atr,
+                "target_distance_atr": target_atr,
+                "nominal_reward_risk": target_atr / stop_atr,
+                "same_bar_stop_and_target": "STOP_FIRST_CONSERVATIVE",
+            }
+        ),
         "portfolio_model": (
             "FIXED_1_OVER_N_ASSET_SLOTS; equal weight across the 9 registered symbols; "
             "cash when no position; no leverage"
