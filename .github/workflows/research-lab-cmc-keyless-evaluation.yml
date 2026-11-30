@@ -1,0 +1,33 @@
+name: RESEARCH_ONLY CoinMarketCap Keyless Provider Evaluation
+on:
+  push:
+    branches: ["v21.1/stage2-architecture-and-federation-v2"]
+    paths: ["docs/evidence/trigger-cmc-keyless-evaluation.txt"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: research-only-cmc-keyless-evaluation-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  keyless-evaluation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run deterministic keyless adapter tests
+        run: python -m unittest discover -s tests -p test_research_cmc_keyless.py -v
+      - name: Run one-off public keyless API evaluation (no account or secret)
+        run: python -m research.lab.cmc_keyless --output artifacts/cmc-keyless-evaluation.json
+      - name: Upload sanitized evaluation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-only-cmc-keyless-evaluation
+          path: artifacts/cmc-keyless-evaluation.json
+          if-no-files-found: warn
+          retention-days: 14
