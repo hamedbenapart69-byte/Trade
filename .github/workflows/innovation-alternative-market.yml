@@ -44,7 +44,7 @@ jobs:
             --perp-data research/data/okx-nine-asset-1h.json \
             --spot-data research/data/okx-nine-asset-spot-1h.json \
             --registration research/evidence/innovation-alternative-market-v1.json \
-            --pbo-registration research/evidence/pbo-cscv-v1.json \
+            --pbo-registration research/evidence/pbo-cscv-v1.1.json \
             --output research/evidence/innovation-alternative-market-v1-report.json
       - name: Upload frozen sources, locks and research report
         if: always()
