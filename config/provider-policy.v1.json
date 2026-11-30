@@ -184,6 +184,28 @@
       "official_api_documentation": "https://api.cryptorank.io/v2/documentation/",
       "api_endpoint_documentation": "https://api.cryptorank.io/v2/currencies",
       "reason": "The official Sandbox plan is free, requires no card, provides global market data and includes the v2 currencies endpoint with price, market cap, volume and lastUpdated. The Sandbox license is CC BY-NC-SA; API key, non-commercial scope, attribution/share-alike compliance, account acceptance and jurisdiction eligibility are not yet verified. It remains disabled and is not counted toward Stage 2."
+    },
+    "defillama": {
+      "enabled": true,
+      "role": "optional_market_wide_spot_reference",
+      "access": "official_public_api_no_key",
+      "plan_cost_usd": 0,
+      "endpoint": "https://coins.llama.fi/prices/current/{coins}",
+      "fields": [
+        "price_usd",
+        "provider_timestamp_utc",
+        "confidence_if_available"
+      ],
+      "market_scope": "SPOT_REFERENCE",
+      "license_status": "PERSONAL_NONCOMMERCIAL_OFFICIAL_PUBLIC_API",
+      "data_redistribution": "NO_REPUBLICATION; PRIVATE_INTERNAL_ANALYSIS_ONLY",
+      "production_eligible": true,
+      "regional_eligibility_status": "NO_EXPLICIT_COUNTRY_EXCLUSION_FOUND_LOCAL_COMPLIANCE_UNVERIFIED_NOT_LEGAL_CERTIFICATION",
+      "eligibility_scope": "PRIVATE_PERSONAL_NONCOMMERCIAL_ANALYSIS_ONLY_NO_RAW_DATA_REPUBLICATION",
+      "operational_status": "IMPLEMENTED_PENDING_LIVE_NINE_ASSET_VALIDATION",
+      "reason": "The official DefiLlama public API is keyless. Published terms grant access for personal, non-commercial use and prohibit republishing data. The project uses only private internal price cross-checks; raw DefiLlama prices are not emitted to public artifacts or Telegram. No explicit country exclusion was found in the reviewed terms; local compliance is not certified and remains unverified.",
+      "official_api_docs": "https://api-docs.defillama.com/",
+      "official_api_terms": "https://defillama.com/terms"
     }
   },
   "operational_rule": "CoinMarketCap, Coinranking and CryptoRank are optional, independently enabled candidates. Disabled, unconfigured, ineligible, stale, or unmatched providers are excluded without blocking the separate RESEARCH_ONLY OKX OHLCV laboratory. Production Stage 2 federation acceptance still requires two independent fresh eligible market-wide providers across all nine assets; no personal attestation or keyless diagnostic can satisfy eligibility.",
