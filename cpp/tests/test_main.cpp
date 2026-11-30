@@ -9,6 +9,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -18,6 +19,10 @@
 #include <map>
 #include <set>
 #include <string>
+
+#ifndef CFSS_REPO_ROOT
+#define CFSS_REPO_ROOT "."
+#endif
 
 namespace {
 void add_market_reference_fixture(nlohmann::json& contract) {
