@@ -18,11 +18,12 @@
     "okx_index",
     "cross_source_comparisons",
     "defillama",
-    "market_wide_cross_source_comparisons"
+    "market_wide_cross_source_comparisons",
+    "coinranking"
   ],
   "properties": {
     "schema_version": {
-      "const": "1.1.0"
+      "const": "1.2.0"
     },
     "artifact_type": {
       "const": "cfss_market_reference_v1"
@@ -92,7 +93,8 @@
             "enum": [
               "coinpaprika",
               "okx_index",
-              "defillama_price_oracle"
+              "defillama_price_oracle",
+              "coinranking_market_aggregator"
             ]
           },
           "source_class": {
@@ -228,6 +230,23 @@
           "source_url": {
             "type": "string",
             "format": "uri"
+          }
+        }
+      }
+    },
+    "coinranking": {
+      "type": "object",
+      "required": [
+        "assets"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "assets": {
+          "type": "array",
+          "minItems": 9,
+          "maxItems": 9,
+          "items": {
+            "$ref": "#/$defs/coinrankingAsset"
           }
         }
       }
@@ -559,7 +578,9 @@
         "defillama_age_ms",
         "price_deviation_pct",
         "comparison_status",
-        "deviation_status"
+        "deviation_status",
+        "coinranking_price_usd",
+        "coinranking_age_ms"
       ],
       "properties": {
         "canonical_id": {
@@ -612,6 +633,158 @@
         },
         "deviation_status": {
           "const": "NOT_CALIBRATED"
+        },
+        "coinranking_price_usd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "coinranking_age_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "coinrankingAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical_id",
+        "symbol",
+        "provider_id",
+        "coinmarketcap_id",
+        "provider_asset_id",
+        "source_timestamp_ms",
+        "retrieved_at_ms",
+        "source_age_ms",
+        "price_usd",
+        "market_count",
+        "exchange_count",
+        "low_volume",
+        "confidence_status",
+        "freshness_status",
+        "data_quality",
+        "mapping_status",
+        "http_status",
+        "error_code"
+      ],
+      "properties": {
+        "canonical_id": {
+          "type": "string",
+          "pattern": "^cfss:asset:[A-Z0-9]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]+USDT$"
+        },
+        "provider_id": {
+          "const": "coinranking_market_aggregator"
+        },
+        "coinmarketcap_id": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "provider_asset_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_timestamp_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "retrieved_at_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source_age_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "price_usd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "market_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "exchange_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "low_volume": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "confidence_status": {
+          "const": "NOT_PROVIDED"
+        },
+        "freshness_status": {
+          "enum": [
+            "LIVE",
+            "STALE",
+            "FUTURE_TIMESTAMP",
+            "INVALID_TIMESTAMP",
+            "UNAVAILABLE"
+          ]
+        },
+        "data_quality": {
+          "enum": [
+            "REAL",
+            "PROXY",
+            "UNAVAILABLE"
+          ]
+        },
+        "mapping_status": {
+          "enum": [
+            "NOT_FOUND",
+            "CANONICAL_MAPPING_INVALID",
+            "MATCHED",
+            "AMBIGUOUS",
+            "CMC_ID_SYMBOL_MISMATCH",
+            "CMC_ID_NAME_MISMATCH",
+            "DETAIL_NOT_FOUND",
+            "DETAIL_IDENTITY_MISMATCH"
+          ]
+        },
+        "http_status": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 100,
+          "maximum": 599
+        },
+        "error_code": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     }
