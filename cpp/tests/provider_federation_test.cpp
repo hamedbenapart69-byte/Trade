@@ -452,10 +452,10 @@ int main() {
     defillama_live.eligibility_scope = "PRIVATE_PERSONAL_NONCOMMERCIAL_ANALYSIS_ONLY";
     defillama_live.tickers = defillama;
     const auto defillama_routes = cfss::federation::build_spot_price_capability_routes(
-        one_asset, {{&defillama_live, true}, {&paprika_live, true}});
-    if (defillama_routes.at("routes").at(0).value("route_status", std::string{}) != "REAL_MULTI_SOURCE" ||
-        defillama_routes.at("routes").at(0).value("eligible_provider_count", std::size_t{0}) != 2U) {
-        std::cerr << "DefiLlama/CoinPaprika independent price route failed\n";
+        one_asset, {{&defillama_live, defillama_live.production_eligible}, {&paprika_live, true}});
+    if (defillama_routes.at("routes").at(0).value("route_status", std::string{}) != "REAL_SINGLE_SOURCE" ||
+        defillama_routes.at("routes").at(0).value("eligible_provider_count", std::size_t{0}) != 1U) {
+        std::cerr << "Unverified DefiLlama upstream provenance was incorrectly counted as independent\n";
         return EXIT_FAILURE;
     }
     auto defillama_freshness = defillama_live;
