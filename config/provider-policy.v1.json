@@ -130,12 +130,59 @@
       "official_documentation": "https://docs.coinmetrics.io/",
       "official_community_terms": "https://creativecommons.org/licenses/by-nc/4.0/",
       "reason": "Official documentation describes a no-key Community API with a subset of Network Data Pro and Market Data Pro under a Creative Commons license; the linked license is CC BY-NC 4.0. Exact nine-asset coverage, intraday freshness, metric availability, and target-user jurisdiction eligibility have not been independently verified. It is not counted toward production federation and remains disabled."
+    },
+    "cryptorank": {
+      "enabled": false,
+      "role": "optional_market_wide_reference_candidate",
+      "access": "free_sandbox_api_key_required",
+      "plan_cost_usd": 0,
+      "required_secret": "CRYPTORANK_API_KEY",
+      "api_endpoint": "https://api.cryptorank.io/v2/currencies",
+      "api_version": "v2",
+      "supported_fields": [
+        "price_usd",
+        "market_cap_usd",
+        "volume_24h_usd",
+        "provider_timestamp_utc",
+        "provider_rank"
+      ],
+      "required_assets": [
+        "BTC",
+        "ETH",
+        "SOL",
+        "BNB",
+        "XRP",
+        "DOGE",
+        "ADA",
+        "LINK",
+        "AVAX"
+      ],
+      "license_status": "CC_BY_NC_SA_4_0_NONCOMMERCIAL",
+      "data_redistribution": "NONCOMMERCIAL_ONLY_WITH_ATTRIBUTION_AND_SHARE_ALIKE",
+      "attribution_required": "Data from CryptoRank API; CC BY-NC-SA 4.0; indicate modifications",
+      "free_tier_limits": {
+        "monthly_credits": 10000,
+        "daily_credits": 400,
+        "requests_per_minute": 10
+      },
+      "expected_calls_per_4h_run": 1,
+      "worst_case_calls_per_31d_month_with_two_attempts": 372,
+      "operational_status": "IMPLEMENTED_NOT_LIVE_PROBED_NO_API_KEY",
+      "production_eligible": false,
+      "regional_eligibility_status": "NOT_VERIFIED",
+      "eligibility_scope": "NONCOMMERCIAL_PRIVATE_USE_ONLY_PENDING_ACCOUNT_AND_JURISDICTION_REVIEW",
+      "jurisdiction_status": "Iran is not explicitly named in the restricted-country list located, but the terms include a catch-all for jurisdictions where crypto content may be unlawful or restricted. Do not infer account or regional eligibility from omission; applicable-law and account acceptance remain unverified.",
+      "official_pricing_source": "https://cryptorank.io/public-api/pricing",
+      "official_terms_source": "https://cryptorank.io/terms-and-conditions",
+      "official_api_documentation": "https://api.cryptorank.io/v2/documentation/",
+      "api_endpoint_documentation": "https://api.cryptorank.io/v2/currencies",
+      "reason": "The official Sandbox plan is free, requires no card, provides global market data and includes the v2 currencies endpoint with price, market cap, volume and lastUpdated. The Sandbox license is CC BY-NC-SA; API key, non-commercial scope, attribution/share-alike compliance, account acceptance and jurisdiction eligibility are not yet verified. It remains disabled and is not counted toward Stage 2."
     }
   },
-  "operational_rule": "CoinMarketCap and Coinranking are optional, independently enabled candidates. Disabled, unconfigured, ineligible, stale, or unmatched providers are excluded without blocking the separate RESEARCH_ONLY OKX OHLCV laboratory. Production Stage 2 federation acceptance still requires two independent fresh eligible market-wide providers across all nine assets; no personal attestation or keyless diagnostic can satisfy eligibility.",
+  "operational_rule": "CoinMarketCap, Coinranking and CryptoRank are optional, independently enabled candidates. Disabled, unconfigured, ineligible, stale, or unmatched providers are excluded without blocking the separate RESEARCH_ONLY OKX OHLCV laboratory. Production Stage 2 federation acceptance still requires two independent fresh eligible market-wide providers across all nine assets; no personal attestation or keyless diagnostic can satisfy eligibility.",
   "jurisdiction_handling": "Do not store the owner's residence in public repository configuration. Evaluate provider-published eligibility and applicable-law restrictions separately from backend network reachability; an HTTP 200 is not contractual authorization.",
   "market_wide_provider_gate_status": "BLOCKED_ONE_QUALIFIED_PROVIDER_ONLY",
-  "market_wide_provider_gate_evidence": "CoinPaprika is the only configured candidate marked production_eligible under the current private-use policy. CoinMarketCap and Coinranking are disabled by default; enabling either requires genuine credentials and independent eligibility evidence. The RESEARCH_ONLY lab does not depend on this gate.",
+  "market_wide_provider_gate_evidence": "CoinPaprika is the only currently configured market-wide candidate marked production_eligible. CryptoRank has been implemented as an optional adapter but remains disabled pending a genuine free Sandbox API key, live nine-asset coverage/freshness testing, and account/jurisdiction/license review. CoinMarketCap and Coinranking remain disabled. The RESEARCH_ONLY lab is independent of this gate.",
   "futures_venues": {
     "okx": {
       "role": "primary_perpetual_market_data",
