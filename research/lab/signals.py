@@ -21,7 +21,10 @@ def add_context(frames: dict[str,pd.DataFrame]) -> dict[str,pd.DataFrame]:
  out={}; daily_returns={}
  for symbol,raw in frames.items():
   d=ichimoku(raw)
-  d=d.set_index(pd.to_datetime(d.timestamp_ms,unit="ms",utc=True))
+  # OKX timestamps mark candle OPEN. All features are indexed at candle CLOSE
+  # so a 4H/1D bar is unavailable until every constituent 1H candle has closed.
+  close_index=pd.to_datetime(d.timestamp_ms+3_600_000,unit="ms",utc=True)
+  d=d.set_index(close_index)
   d["ema50"]=d.close.ewm(span=50,adjust=False,min_periods=50).mean()
   d["ema200"]=d.close.ewm(span=200,adjust=False,min_periods=200).mean()
   d["realized_vol_24"]=d.close.pct_change().rolling(24,min_periods=24).std(ddof=0)
@@ -51,13 +54,14 @@ def add_context(frames: dict[str,pd.DataFrame]) -> dict[str,pd.DataFrame]:
  if out:
   rs=pd.DataFrame(daily_returns).rank(axis=1,pct=True)
   for symbol,d in out.items():
-   daily_rank=rs[symbol].reindex(pd.to_datetime(d.timestamp_ms,unit="ms",utc=True).floor("D")).to_numpy()
+   hourly_close=pd.to_datetime(d.timestamp_ms+3_600_000,unit="ms",utc=True)
+   daily_rank=rs[symbol].reindex(hourly_close.floor("D")).to_numpy()
    d["cross_sectional_rs_rank"]=daily_rank
    d["rs_rank_signal"]=np.where(daily_rank>=0.67,1,np.where(daily_rank<=0.33,-1,0))
    d["btc_regime"]="UNAVAILABLE"
    if "BTC-USDT-SWAP" in out:
-    btc=out["BTC-USDT-SWAP"].set_index(pd.to_datetime(out["BTC-USDT-SWAP"].timestamp_ms,unit="ms",utc=True))
-    aligned=btc.ema50.reindex(pd.to_datetime(d.timestamp_ms,unit="ms",utc=True),method="ffill")
-    aligned200=btc.ema200.reindex(pd.to_datetime(d.timestamp_ms,unit="ms",utc=True),method="ffill")
+    btc=out["BTC-USDT-SWAP"].set_index(pd.to_datetime(out["BTC-USDT-SWAP"].timestamp_ms+3_600_000,unit="ms",utc=True))
+    aligned=btc.ema50.reindex(hourly_close,method="ffill")
+    aligned200=btc.ema200.reindex(hourly_close,method="ffill")
     d["btc_regime"]=np.where(aligned>aligned200,"BULL",np.where(aligned<aligned200,"BEAR","TRANSITION"))
  return out
