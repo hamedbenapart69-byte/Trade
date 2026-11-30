@@ -14,6 +14,27 @@ from .signals import add_context
 from .backtest import evaluate, evaluate_stateful
 
 
+def _dataset_comparison(dataset: dict, quality: dict, reference: dict | None) -> dict:
+    if not reference:
+        return {"dataset_comparison_status": "NOT_REQUIRED"}
+    range_matches = (
+        ("start_ms" not in reference or dataset.get("start_ms") == reference["start_ms"])
+        and ("end_ms" not in reference or dataset.get("end_ms") == reference["end_ms"])
+    )
+    hash_matches = (
+        quality.get("market_data_sha256") == reference.get("market_data_sha256")
+    )
+    return {
+        "dataset_comparison_status": (
+            "PASS_EXACT_REFERENCE" if range_matches and hash_matches
+            else "FAIL_REFERENCE_DATA_MISMATCH"
+        ),
+        "matches_v1_reference_range": range_matches,
+        "matches_v1_reference_market_data": hash_matches,
+        "v1_reference_market_data_sha256": reference.get("market_data_sha256"),
+    }
+
+
 def _summary(report: dict) -> dict:
     return {
         "classification": report.get("classification"),
@@ -122,11 +143,33 @@ def main() -> int:
         "locked_after_fetch_before_strategy_evaluation": True,
     }
     comparison_reference = registration.get("comparison_reference_dataset")
-    if comparison_reference:
-        dataset_lock["matches_v1_reference_dataset"] = (
-            quality["market_data_sha256"] == comparison_reference["market_data_sha256"]
+    comparison = _dataset_comparison(dataset, quality, comparison_reference)
+    dataset_lock.update({
+        key: value for key, value in comparison.items()
+        if key != "dataset_comparison_status"
+    })
+    if comparison["dataset_comparison_status"] == "FAIL_REFERENCE_DATA_MISMATCH":
+        output = args.output or (
+            "research/evidence/ichimoku-v2-report.json"
+            if registration["registration_id"] == "ichimoku-mtf-v2-stateful"
+            else "research/evidence/ichimoku-v1-report.json"
         )
-        dataset_lock["v1_reference_market_data_sha256"] = comparison_reference["market_data_sha256"]
+        report = {
+            "classification": "RESEARCH_ONLY",
+            "registration_id": registration["registration_id"],
+            "registration_sha256": registration["spec_sha256"],
+            "dataset_quality": quality,
+            "dataset_lock": dataset_lock,
+            "dataset_comparison_status": comparison["dataset_comparison_status"],
+            "strategies": {},
+            "promotion_status": "NOT_ELIGIBLE_STAGE2_UNCHANGED",
+            "termination_reason": "exact_v1_comparison_dataset_not_reproduced",
+        }
+        out = Path(output)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(report, indent=2, allow_nan=False) + "\\n", encoding="utf-8")
+        print(json.dumps(_summary(report), indent=2, allow_nan=False))
+        return 3
 
     frames = {
         symbol: pd.DataFrame(rows)
@@ -197,6 +240,7 @@ def main() -> int:
         "registration_sha256": registration["spec_sha256"],
         "dataset_quality": quality,
         "dataset_lock": dataset_lock,
+        "dataset_comparison_status": comparison["dataset_comparison_status"],
         "strategies": strategies,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "promotion_status": "NOT_ELIGIBLE_STAGE2_UNCHANGED",
