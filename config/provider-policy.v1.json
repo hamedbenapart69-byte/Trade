@@ -186,7 +186,7 @@
       "reason": "The official Sandbox plan is free, requires no card, provides global market data and includes the v2 currencies endpoint with price, market cap, volume and lastUpdated. The Sandbox license is CC BY-NC-SA; API key, non-commercial scope, attribution/share-alike compliance, account acceptance and jurisdiction eligibility are not yet verified. It remains disabled and is not counted toward Stage 2."
     },
     "defillama": {
-      "enabled": true,
+      "enabled": false,
       "role": "research_only_price_cross_check",
       "access": "official_public_api_no_key",
       "plan_cost_usd": 0,
@@ -202,18 +202,19 @@
       "production_eligible": false,
       "regional_eligibility_status": "NO_EXPLICIT_COUNTRY_EXCLUSION_FOUND_LOCAL_COMPLIANCE_UNVERIFIED_NOT_LEGAL_CERTIFICATION",
       "eligibility_scope": "PRIVATE_PERSONAL_NONCOMMERCIAL_ANALYSIS_ONLY_NO_RAW_DATA_REPUBLICATION",
-      "operational_status": "LIVE_RESEARCH_CROSS_CHECK_ONLY_UPSTREAM_PROVENANCE_UNVERIFIED",
-      "reason": "The official DefiLlama public price API is keyless and its terms permit personal, non-commercial use with no raw-data republication. The general methodology's CoinGecko statement is specifically in the TVL-valuation section and does not prove the source used by the separate /prices/current endpoint. However, that endpoint does not document per-asset upstream provenance, so independence from the separately excluded CoinGecko source remains unverified for this nine-asset universe. Keep this adapter as a private research cross-check only; do not count it toward the production federation gate. No explicit country exclusion was found in reviewed terms; local compliance is not certified.",
+      "operational_status": "DISABLED_UPSTREAM_OVERLAP",
+      "reason": "Rejected as a production-independent reference. DefiLlama's official methodology states that almost all tokens are priced using CoinGecko's API. The nine-asset universe consists of major assets, so this is a material upstream dependency and cannot be used to bypass CoinGecko's excluded-country restriction or counted as an independent second source. The adapter remains isolated for parser tests only; no production HTTP request is issued.",
       "official_api_docs": "https://api-docs.defillama.com/",
       "official_api_terms": "https://defillama.com/terms",
       "upstream_independence_status": "NOT_VERIFIED",
-      "upstream_dependency_note": "The general DefiLlama methodology says almost all tokens are priced using CoinGecko API in the context of TVL valuation; this does not establish the upstream source for the separate /prices/current endpoint. That endpoint does not document per-asset upstream provenance. Do not count this adapter as independent until non-CoinGecko upstream sources are verified for every asset."
+      "upstream_dependency_note": "The general DefiLlama methodology says almost all tokens are priced using CoinGecko API in the context of TVL valuation; this does not establish the upstream source for the separate /prices/current endpoint. That endpoint does not document per-asset upstream provenance. Do not count this adapter as independent until non-CoinGecko upstream sources are verified for every asset.",
+      "source_independence_status": "UPSTREAM_COIN_GECKO_DEPENDENCY_NOT_INDEPENDENT"
     }
   },
   "operational_rule": "CoinMarketCap, Coinranking and CryptoRank are optional, independently enabled candidates. Disabled, unconfigured, ineligible, stale, or unmatched providers are excluded without blocking the separate RESEARCH_ONLY OKX OHLCV laboratory. Production Stage 2 federation acceptance still requires two independent fresh eligible market-wide providers across all nine assets; no personal attestation or keyless diagnostic can satisfy eligibility.",
   "jurisdiction_handling": "Do not store the owner's residence in public repository configuration. Evaluate provider-published eligibility and applicable-law restrictions separately from backend network reachability; an HTTP 200 is not contractual authorization.",
-  "market_wide_provider_gate_status": "BLOCKED_SECOND_SOURCE_LIVE_VALIDATION_AND_PRODUCTION_UNIVERSE_FREEZE",
-  "market_wide_provider_gate_evidence": "CoinPaprika and DefiLlama are enabled as independent optional spot-reference candidates for private personal-use analysis. CoinPaprika previously passed a live HTTP 200/freshness/9-asset identity parse; DefiLlama has been added using its official keyless public price endpoint and remains pending live 9-asset validation. Neither CMC nor Coinranking is required; both remain disabled. CryptoRank remains disabled pending API-key/account/jurisdiction/license review. Production Stage 2 remains blocked until two fresh eligible sources match all nine assets and the owner-approved production universe freeze has complete source evidence. RESEARCH_ONLY OKX OHLCV work is independent.",
+  "market_wide_provider_gate_status": "BLOCKED_ONE_QUALIFIED_SOURCE_AND_PRODUCTION_UNIVERSE_FREEZE",
+  "market_wide_provider_gate_evidence": "The live provider evidence run 46378080964 found CoinPaprika as the only fresh, license-eligible provider. CoinMarketCap and Coinranking remain optional and disabled; CryptoRank remains disabled pending key/account/license eligibility. DefiLlama was evaluated but rejected as an independent production source because its official methodology says almost all tokens are priced using CoinGecko's API, which is excluded for this target jurisdiction; its adapter is disabled and cannot count. The approved nine-asset list exists, but selection_freeze remains NOT_VERIFIED. Research-only OKX OHLCV is independent of this production gate.",
   "futures_venues": {
     "okx": {
       "role": "primary_perpetual_market_data",
