@@ -32,9 +32,15 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Run complete CTest suite
         run: ctest --test-dir build --output-on-failure
-      - name: Validate market-reference JSON Schema
+      - name: Install pinned JSON Schema validator and URI formats
         run: |
-          python3 -m pip install --disable-pip-version-check jsonschema
+          npm install --no-save --no-package-lock --ignore-scripts ajv-cli@5.0.0 ajv-formats@3.0.1
+      - name: Compile standalone and embedded V21.1 schemas
+        run: |
+          ./node_modules/.bin/ajv compile --spec=draft2020 -c ajv-formats -s contracts/market-reference.v1.schema.json
+          ./node_modules/.bin/ajv compile --spec=draft2020 -c ajv-formats -s contracts/l1-market-data.v1.schema.json
+      - name: Validate market-reference JSON Schema contract
+        run: |
           python3 - <<'PY'
           import json
           from pathlib import Path
