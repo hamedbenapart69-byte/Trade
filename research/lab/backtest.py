@@ -5,7 +5,9 @@ ROUND_TRIP_COST=0.0012
 STOP_ATR=1.5
 TARGET_ATR=2.25
 
-def evaluate(frames: dict[str,pd.DataFrame], signal_col: str="signal") -> dict:
+def evaluate(frames: dict[str,pd.DataFrame], signal_col: str="signal", risk_config: dict|None=None) -> dict:
+ risk_config=risk_config or {"stop_atr_multiple":STOP_ATR,"target_atr_multiple":TARGET_ATR}
+ stop_atr=float(risk_config["stop_atr_multiple"]); target_atr=float(risk_config["target_atr_multiple"])
  all_parts=[]
  for symbol,frame in frames.items():
   d=frame.sort_values("timestamp_ms").copy()
@@ -13,8 +15,8 @@ def evaluate(frames: dict[str,pd.DataFrame], signal_col: str="signal") -> dict:
   d["entered_signal"]=d[signal_col].shift(1).fillna(0).astype(int)
   d["atr_at_entry"]=d.atr14.shift(1)
   d["entry_price"]=d.open
-  d["stop_distance"]=STOP_ATR*d.atr_at_entry
-  d["target_distance"]=TARGET_ATR*d.atr_at_entry
+  d["stop_distance"]=stop_atr*d.atr_at_entry
+  d["target_distance"]=target_atr*d.atr_at_entry
   d["stop_hit"]=np.where(d.entered_signal>0,d.low<=d.entry_price-d.stop_distance,
                    np.where(d.entered_signal<0,d.high>=d.entry_price+d.stop_distance,False))
   d["target_hit"]=np.where(d.entered_signal>0,d.high>=d.entry_price+d.target_distance,
@@ -54,4 +56,4 @@ def evaluate(frames: dict[str,pd.DataFrame], signal_col: str="signal") -> dict:
  equity=(1.0+hourly).cumprod(); drawdown=equity/equity.cummax()-1.0
  sd=float(hourly.std(ddof=1)) if len(hourly)>1 else 0.0
  sharpe=float(hourly.mean()/sd*np.sqrt(24*365)) if sd>0 else None
- return {"status":"COMPUTED","classification":"RESEARCH_ONLY","trade_count":int(len(trades)),"win_rate":float(np.mean(r>0)),"profit_factor":pf,"mean_net_return":float(np.mean(r)),"max_drawdown":float(drawdown.min()),"sharpe_hourly_equal_weight_proxy":sharpe,"oos_timestamp_count":int(len(hourly)),"walk_forward_folds":folds,"walk_forward_method":"6m historical context / 2m test / 1m step; fixed preregistered rules; overlapping test predictions deduplicated by symbol/timestamp retaining latest fold","parameter_tuning_on_test":False,"brier_score":"UNAVAILABLE_NOT_CALIBRATED","risk_model":{"atr_period":14,"stop_distance_atr":STOP_ATR,"target_distance_atr":TARGET_ATR,"nominal_reward_risk":TARGET_ATR/STOP_ATR,"same_bar_stop_and_target":"STOP_FIRST_CONSERVATIVE"},"costs":{"fee_pct_per_side":0.04,"slippage_pct_per_side":0.02,"round_trip_pct":0.12},"funding_status":"UNAVAILABLE_NOT_INCLUDED","execution_model":"NEXT_BAR_OPEN_WITH_ATR_STOP_TARGET_ONE_BAR_MAX_HOLD_PROXY","trades":trades[["timestamp_ms","symbol","entered_signal","gross_return","net_return","stop_hit","target_hit","fold_index"]].to_dict(orient="records"),"limitations":["No funding deducted; this is not fully net of perpetual carry.","No bid/ask or market-impact replay; slippage is a fixed conservative proxy.","One-bar maximum holding is a research execution proxy, not a production order-fill model.","Sharpe is an equal-weight hourly portfolio proxy; no margin, liquidation or leverage simulation.","Single-venue OHLCV; RESEARCH_ONLY, not production evidence."]}
+ return {"status":"COMPUTED","classification":"RESEARCH_ONLY","trade_count":int(len(trades)),"win_rate":float(np.mean(r>0)),"profit_factor":pf,"mean_net_return":float(np.mean(r)),"max_drawdown":float(drawdown.min()),"sharpe_hourly_equal_weight_proxy":sharpe,"oos_timestamp_count":int(len(hourly)),"walk_forward_folds":folds,"walk_forward_method":"6m historical context / 2m test / 1m step; fixed preregistered rules; overlapping test predictions deduplicated by symbol/timestamp retaining latest fold","parameter_tuning_on_test":False,"brier_score":"UNAVAILABLE_NOT_CALIBRATED","risk_model":{"atr_period":14,"stop_distance_atr":stop_atr,"target_distance_atr":target_atr,"nominal_reward_risk":target_atr/stop_atr,"same_bar_stop_and_target":"STOP_FIRST_CONSERVATIVE"},"costs":{"fee_pct_per_side":0.04,"slippage_pct_per_side":0.02,"round_trip_pct":0.12},"funding_status":"UNAVAILABLE_NOT_INCLUDED","execution_model":"NEXT_BAR_OPEN_WITH_ATR_STOP_TARGET_ONE_BAR_MAX_HOLD_PROXY","trades":trades[["timestamp_ms","symbol","entered_signal","gross_return","net_return","stop_hit","target_hit","fold_index"]].to_dict(orient="records"),"limitations":["No funding deducted; this is not fully net of perpetual carry.","No bid/ask or market-impact replay; slippage is a fixed conservative proxy.","One-bar maximum holding is a research execution proxy, not a production order-fill model.","Sharpe is an equal-weight hourly portfolio proxy; no margin, liquidation or leverage simulation.","Single-venue OHLCV; RESEARCH_ONLY, not production evidence."]}
