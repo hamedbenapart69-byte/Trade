@@ -422,12 +422,12 @@ def main() -> int:
         perpetual_dataset = load_dataset(args.perp_data)
         spot_dataset = load_spot_dataset(args.spot_data)
         perp_quality = quality_report(perpetual_dataset, now_ms=perpetual_dataset["end_ms"])
-        spot_retrieved = datetime.fromisoformat(
-            spot_dataset["retrieved_at_utc"].replace("Z", "+00:00")
-        )
+        # The spot artifact is a deliberately frozen historical window.
+        # Validate candle freshness as-of its exclusive data boundary, matching
+        # the perpetual comparison, rather than against the later retrieval clock.
         spot_quality = spot_quality_report(
             spot_dataset,
-            now_ms=int(spot_retrieved.astimezone(timezone.utc).timestamp() * 1000),
+            now_ms=spot_dataset["end_ms"],
         )
         if perp_quality["status"] != "PASS" or spot_quality["status"] != "PASS":
             raise SystemExit("alternative_market_source_data_quality_failed")
