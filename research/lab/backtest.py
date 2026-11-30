@@ -378,7 +378,7 @@ def evaluate_stateful(
             "net_return": float(gross - ROUND_TRIP_COST),
             "holding_hours": max(
                 1.0,
-                (int(exit_ts) - int(position["entry_timestamp_ms"])) / BAR_MS,
+                (int(exit_ts) - int(position["entry_timestamp_ms"])) / bar_interval_ms,
             ),
             "exit_reason": reason,
             "fold_index": int(current_fold),
