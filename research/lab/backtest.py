@@ -388,13 +388,21 @@ def evaluate_stateful(
     data_end_exclusive = end + pd.Timedelta(milliseconds=bar_interval_ms)
     while test_start + pd.DateOffset(months=2) <= data_end_exclusive:
         test_end = test_start + pd.DateOffset(months=2)
+        next_test_start = test_start + pd.DateOffset(months=1)
+        # When a later fold exists, it owns the overlapping month under the
+        # preregistered LATEST_FOLD_WINS policy. Score only this fold's unique
+        # OOS interval; the final fold owns its full two-month test window.
+        next_fold_complete = (
+            next_test_start + pd.DateOffset(months=2) <= data_end_exclusive
+        )
+        ownership_end = next_test_start if next_fold_complete else test_end
         fold_trade_count = 0
         fold_row_count = 0
 
         for symbol, raw in frames.items():
             d = raw.sort_values("timestamp_ms").reset_index(drop=True)
             times = pd.to_datetime(d.timestamp_ms, unit="ms", utc=True)
-            indices = np.flatnonzero(((times >= test_start) & (times < test_end)).to_numpy())
+            indices = np.flatnonzero(((times >= test_start) & (times < ownership_end)).to_numpy())
             if len(indices) == 0:
                 continue
 
@@ -551,7 +559,7 @@ def evaluate_stateful(
                         position,
                         exit_price,
                         int(last_row.timestamp_ms),
-                        "TEST_WINDOW_END",
+                        "OOS_OWNERSHIP_WINDOW_END",
                         fold_index,
                     )
                 )
@@ -718,7 +726,8 @@ def evaluate_stateful(
         "walk_forward_folds": fold_rows,
         "walk_forward_method": (
             "6m context / 2m test / 1m step; stateful next-bar-open execution; "
-            "overlapping OOS timestamps use latest fold; entries are deduplicated by symbol/time"
+            "each fold scores only its unique OOS ownership interval under LATEST_FOLD_WINS; "
+            "the final fold scores its full two-month window; no duplicate OOS bars or trade lifecycles"
         ),
         "parameter_tuning_on_test": False,
         "risk_model": (
@@ -751,7 +760,7 @@ def evaluate_stateful(
             if hold_to_test_end
             else (
                 "STATEFUL_NEXT_BAR_OPEN; ATR_STOP_TARGET; EXIT_ON_NEUTRAL_OR_OPPOSITE_STATE; "
-                "GAP_AWARE; FORCE_CLOSE_AT_TEST_WINDOW_END"
+                "GAP_AWARE; FORCE_CLOSE_AT_UNIQUE_OOS_OWNERSHIP_WINDOW_END"
             )
         ),
         "trades": trades.to_dict(orient="records") if not trades.empty else [],
