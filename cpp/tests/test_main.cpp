@@ -225,6 +225,36 @@ int main() {
         std::cerr << "DefiLlama unverified-provider default-off guard failed\\n"; return EXIT_FAILURE;
     }
 
+    // Public signals artifacts must not republish provider market data.
+    auto private_reference = sample_contract(reference_now).at("market_reference");
+    private_reference["coinpaprika"]["assets"][0]["price_usd"] = 123.45;
+    private_reference["coinpaprika"]["assets"][0]["spot_volume_24h_usd"] = 987654.0;
+    private_reference["coinpaprika"]["assets"][0]["market_cap_usd"] = 456789.0;
+    private_reference["okx_index"]["assets"][0]["price_usd"] = 123.40;
+    private_reference["defillama"]["assets"][0]["price_usd"] = 123.42;
+    private_reference["defillama"]["assets"][0]["confidence"] = 0.99;
+    private_reference["cross_source_comparisons"][0]["coinpaprika_price_usd"] = 123.45;
+    private_reference["cross_source_comparisons"][0]["okx_index_price_usd"] = 123.40;
+    private_reference["cross_source_comparisons"][0]["price_deviation_pct"] = 0.04;
+    private_reference["market_wide_cross_source_comparisons"][0]["coinpaprika_price_usd"] = 123.45;
+    private_reference["market_wide_cross_source_comparisons"][0]["defillama_price_usd"] = 123.42;
+    private_reference["market_wide_cross_source_comparisons"][0]["price_deviation_pct"] = 0.02;
+    private_reference["market_wide_cross_source_comparisons"][0]["comparison_status"] = "LIVE_OVERLAP_UNCALIBRATED";
+    const auto public_reference = cfss::okx::sanitize_market_reference_for_publication(private_reference);
+    if (public_reference.value("publication_status", std::string{}) != "SANITIZED_PUBLIC_SUMMARY" ||
+        !public_reference["coinpaprika"]["assets"][0]["price_usd"].is_null() ||
+        !public_reference["coinpaprika"]["assets"][0]["spot_volume_24h_usd"].is_null() ||
+        !public_reference["coinpaprika"]["assets"][0]["market_cap_usd"].is_null() ||
+        !public_reference["okx_index"]["assets"][0]["price_usd"].is_null() ||
+        !public_reference["defillama"]["assets"][0]["price_usd"].is_null() ||
+        !public_reference["defillama"]["assets"][0]["confidence"].is_null() ||
+        !public_reference["cross_source_comparisons"][0]["price_deviation_pct"].is_null() ||
+        public_reference["market_wide_cross_source_comparisons"][0].value("comparison_status", std::string{}) != "REDACTED_FOR_PUBLICATION" ||
+        !public_reference["market_wide_cross_source_comparisons"][0]["price_deviation_pct"].is_null() ||
+        private_reference["coinpaprika"]["assets"][0].value("price_usd", 0.0) != 123.45) {
+        std::cerr << "Public market-reference redaction or source immutability guard failed\\n"; return EXIT_FAILURE;
+    }
+
     // KuCoin public fallback parsing and unit normalization tests.
     const nlohmann::json kucoin_contract_row = {
         {"symbol", "XBTUSDTM"}, {"baseCurrency", "XBT"},
