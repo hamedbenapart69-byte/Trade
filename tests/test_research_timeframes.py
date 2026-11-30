@@ -30,7 +30,7 @@ class TimeframeShiftTests(unittest.TestCase):
         self.assertTrue((four_hour.timestamp_ms.diff().dropna() == 4 * 3_600_000).all())
 
     def test_4h_and_1d_contexts_do_not_use_future_hourly_candles(self):
-        start = (1_700_000_000_000 // 3_600_000) * 3_600_000
+        start = (1_700_000_000_000 // (24 * 3_600_000)) * (24 * 3_600_000)
         n = 17_520
         ts = start + np.arange(n, dtype=np.int64) * 3_600_000
         x = np.arange(n, dtype=float)
