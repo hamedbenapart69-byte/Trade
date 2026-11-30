@@ -99,6 +99,8 @@ int main() {
     const auto disabled_defillama = cfss::federation::disabled_provider_snapshot("defillama", optional_policy);
     const auto disabled_coinmetrics = cfss::federation::disabled_provider_snapshot("coinmetrics_community", optional_policy);
     const auto disabled_livecoinwatch = cfss::federation::disabled_provider_snapshot("livecoinwatch", optional_policy);
+    auto unresolved_region_snapshot = cfss::federation::disabled_provider_snapshot("unverified_region", optional_policy);
+    cfss::federation::apply_provider_policy(unresolved_region_snapshot, optional_policy);
     if (disabled.status != "DISABLED_BY_POLICY" || disabled.endpoint_used != "no_request_issued" ||
         disabled_defillama.status != "DISABLED_BY_POLICY" ||
         disabled_defillama.endpoint_used != "no_request_issued" ||
@@ -108,7 +110,8 @@ int main() {
         disabled_coinmetrics.http_status != 0 || disabled_coinmetrics.request_attempts != 0 ||
         disabled_livecoinwatch.status != "DISABLED_BY_POLICY" ||
         disabled_livecoinwatch.endpoint_used != "no_request_issued" ||
-        disabled_livecoinwatch.http_status != 0 || disabled_livecoinwatch.request_attempts != 0) {
+        disabled_livecoinwatch.http_status != 0 || disabled_livecoinwatch.request_attempts != 0 ||
+        unresolved_region_snapshot.production_eligible) {
         std::cerr << "Disabled providers must not issue requests\\n";
         return EXIT_FAILURE;
     }
