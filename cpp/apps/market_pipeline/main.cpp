@@ -276,8 +276,6 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         write_json(fear_path, contract.at("fear_greed"));
         write_json(universe_manifest_path, contract.at("crypto_universe"));
         write_json(market_reference_path, public_market_reference);
-        std::filesystem::create_directories(market_reference_branch_path.parent_path());
-        write_json(market_reference_branch_path, public_market_reference);
 
         bool any_degraded = false;
         json signals = json::array();
