@@ -296,6 +296,12 @@ def evaluate(
             "Single-venue OHLCV; RESEARCH_ONLY, not production evidence.",
         ],
     }
+    if include_return_series:
+        result["portfolio_return_series"] = [
+            {"timestamp_ms": int(timestamp), "return": float(value)}
+            for timestamp, value in portfolio_returns.items()
+        ]
+    return result
 
 
 def evaluate_stateful(
@@ -304,6 +310,7 @@ def evaluate_stateful(
     entry_gate_col: str | None = None,
     risk_config: dict | None = None,
     hold_to_test_end: bool = False,
+    include_return_series: bool = False,
 ) -> dict:
     """Walk-forward stateful simulation; optional unbracketed test-window Buy & Hold baseline."""
     risk_config = risk_config or {
@@ -709,7 +716,7 @@ def evaluate_stateful(
         )
     )
 
-    return {
+    result = {
         "status": "COMPUTED" if trade_count else "NO_TRADES",
         "classification": "RESEARCH_ONLY",
         "trade_count": trade_count,
