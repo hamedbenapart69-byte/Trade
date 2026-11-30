@@ -116,10 +116,11 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
         market_reference.value("provider_federation_status", std::string{}) != "INCOMPLETE" ||
         market_reference.value("eligibility_status", std::string{}) != "NOT_VERIFIED" ||
         !market_reference.contains("providers") || !market_reference.at("providers").is_array() ||
-        market_reference.at("providers").size() != 3U ||
+        market_reference.at("providers").size() != 4U ||
         !market_reference.contains("coinpaprika") || !market_reference.at("coinpaprika").is_object() ||
         !market_reference.contains("okx_index") || !market_reference.at("okx_index").is_object() ||
         !market_reference.contains("defillama") || !market_reference.at("defillama").is_object() ||
+        !market_reference.contains("coinranking") || !market_reference.at("coinranking").is_object() ||
         !market_reference.contains("market_wide_cross_source_comparisons") ||
         !market_reference.at("market_wide_cross_source_comparisons").is_array() ||
         market_reference.at("market_wide_cross_source_comparisons").size() != 9U ||
@@ -145,7 +146,7 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             throw std::invalid_argument("market_reference_provider_metadata_invalid");
         reference_provider_ids.insert(provider.at("provider_id").get<std::string>());
     }
-    if (reference_provider_ids != std::set<std::string>{"coinpaprika", "okx_index", "defillama_price_oracle"})
+    if (reference_provider_ids != std::set<std::string>{"coinpaprika", "okx_index", "defillama_price_oracle", "coinranking_market_aggregator"})
         throw std::invalid_argument("market_reference_provider_set_invalid");
 
     const auto validate_reference_rows = [&canonical_asset_ids](const nlohmann::json& rows,
@@ -227,6 +228,52 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
         }
     }
 
+    const auto& coinranking_rows = market_reference.at("coinranking").value("assets", nlohmann::json::array());
+    if (!coinranking_rows.is_array() || coinranking_rows.size() != 9U)
+        throw std::invalid_argument("market_reference_rows_not_exact_nine:coinranking_market_aggregator");
+    std::set<std::string> coinranking_seen;
+    for (const auto& row : coinranking_rows) {
+        require_string(row, "canonical_id");
+        require_string(row, "symbol");
+        require_string(row, "provider_id");
+        require_string(row, "freshness_status");
+        require_string(row, "data_quality");
+        require_string(row, "mapping_status");
+        require_string(row, "confidence_status");
+        if (row.at("provider_id") != "coinranking_market_aggregator" ||
+            !canonical_asset_ids.contains(row.at("canonical_id").get<std::string>()) ||
+            !coinranking_seen.insert(row.at("canonical_id").get<std::string>()).second ||
+            row.at("confidence_status") != "NOT_PROVIDED")
+            throw std::invalid_argument("market_reference_asset_mapping_invalid:coinranking_market_aggregator");
+        if (!row.contains("retrieved_at_ms") || !row.at("retrieved_at_ms").is_number_integer() ||
+            !row.contains("coinmarketcap_id") || !row.at("coinmarketcap_id").is_number_integer() ||
+            !row.contains("price_usd") || !row.contains("source_timestamp_ms") ||
+            !row.contains("source_age_ms") || !row.contains("market_count") ||
+            !row.contains("exchange_count") || !row.contains("low_volume"))
+            throw std::invalid_argument("market_reference_coinranking_fields_missing");
+        const auto quality = row.at("data_quality").get<std::string>();
+        if (quality == "REAL") {
+            (void)require_finite_number(row.at("price_usd"), "market_reference_coinranking_price", true);
+            if (row.at("freshness_status") != "LIVE" ||
+                !row.at("source_timestamp_ms").is_number_integer() ||
+                !row.at("source_age_ms").is_number_integer() ||
+                !row.at("market_count").is_number_integer() || row.at("market_count").get<std::int64_t>() <= 0 ||
+                !row.at("exchange_count").is_number_integer() || row.at("exchange_count").get<std::int64_t>() <= 0 ||
+                !row.at("low_volume").is_boolean() || row.at("low_volume").get<bool>())
+                throw std::invalid_argument("market_reference_coinranking_real_data_invalid");
+        } else if (quality == "PROXY") {
+            (void)require_finite_number(row.at("price_usd"), "market_reference_coinranking_proxy_price", true);
+            if (!row.at("source_timestamp_ms").is_number_integer() ||
+                !row.at("source_age_ms").is_number_integer())
+                throw std::invalid_argument("market_reference_coinranking_proxy_timestamp_missing");
+        } else if (quality == "UNAVAILABLE") {
+            if (!row.at("price_usd").is_null())
+                throw std::invalid_argument("market_reference_coinranking_unavailable_price_present");
+        } else {
+            throw std::invalid_argument("market_reference_data_quality_invalid:coinranking_market_aggregator");
+        }
+    }
+
     for (const auto& comparison : market_reference.at("market_wide_cross_source_comparisons")) {
         require_string(comparison, "canonical_id");
         require_string(comparison, "symbol");
@@ -238,6 +285,10 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
                                  "market_reference_coinpaprika_price");
         validate_nullable_number(comparison.value("defillama_price_usd", nlohmann::json{}),
                                  "market_reference_defillama_price");
+        validate_nullable_number(comparison.value("coinranking_price_usd", nlohmann::json{}),
+                                 "market_reference_coinranking_price");
+        validate_nullable_number(comparison.value("coinranking_age_ms", nlohmann::json{}),
+                                 "market_reference_coinranking_age");
         validate_nullable_number(comparison.value("price_deviation_pct", nlohmann::json{}),
                                  "market_reference_market_wide_deviation");
     }
