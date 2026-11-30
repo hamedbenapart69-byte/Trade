@@ -1774,7 +1774,7 @@ inline json collect_market_wide_provider_federation(
             "Raw provider ticker payloads and absolute market metrics are not emitted to public workflow artifacts.",
             "Market-wide spot references are not perpetual contract prices.",
             "This reference federation does not provide futures OHLCV, funding, open interest or order-book depth.",
-            "The nine-asset candidate seed is provisional and is not a frozen production universe.",
+            "The configured nine-asset universe is frozen separately; provider-to-asset identity matches remain provisional until two eligible providers independently confirm every asset.",
             "Provider overlap by itself is not evidence of executable liquidity or a trading edge."
         })}
     };
