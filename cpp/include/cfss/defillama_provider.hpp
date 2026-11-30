@@ -11,6 +11,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 #include <stdexcept>
 #include <vector>
 
@@ -192,6 +193,14 @@ inline json parse_prices_response(
         }},
         {"assets", rows}
     };
+}
+
+inline json unavailable_bundle(const json& canonical_assets, std::int64_t retrieved_at_ms,
+                              const std::string& reason) {
+    auto result = parse_prices_response(json::object(), canonical_assets, retrieved_at_ms);
+    result["provider"]["status"] = "UNAVAILABLE";
+    result["provider"]["error_code"] = reason;
+    return result;
 }
 
 inline json fetch_prices(const json& canonical_assets, std::int64_t retrieved_at_ms,
