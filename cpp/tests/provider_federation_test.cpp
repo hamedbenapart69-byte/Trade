@@ -12,19 +12,23 @@ int main() {
         {"coinranking", {{"enabled", false}}},
         {"coinpaprika", {{"enabled", true}}},
         {"cryptorank", {{"enabled", false}}},
-        {"defillama", {{"enabled", true}}}
+        {"defillama", {{"enabled", false}, {"production_eligible", false}}}
     }}};
     if (cfss::federation::provider_is_enabled(optional_policy, "coinmarketcap") ||
         cfss::federation::provider_is_enabled(optional_policy, "coinranking") ||
         cfss::federation::provider_is_enabled(optional_policy, "cryptorank") ||
         !cfss::federation::provider_is_enabled(optional_policy, "coinpaprika") ||
-        !cfss::federation::provider_is_enabled(optional_policy, "defillama")) {
+        cfss::federation::provider_is_enabled(optional_policy, "defillama")) {
         std::cerr << "Optional provider enablement policy is not independent/fail-closed\\n";
         return EXIT_FAILURE;
     }
     const auto disabled = cfss::federation::disabled_provider_snapshot("coinranking", optional_policy);
-    if (disabled.status != "DISABLED_BY_POLICY" || disabled.endpoint_used != "no_request_issued") {
-        std::cerr << "Disabled provider must not issue a request\\n";
+    const auto disabled_defillama = cfss::federation::disabled_provider_snapshot("defillama", optional_policy);
+    if (disabled.status != "DISABLED_BY_POLICY" || disabled.endpoint_used != "no_request_issued" ||
+        disabled_defillama.status != "DISABLED_BY_POLICY" ||
+        disabled_defillama.endpoint_used != "no_request_issued" ||
+        disabled_defillama.http_status != 0 || disabled_defillama.request_attempts != 0) {
+        std::cerr << "Disabled providers must not issue requests\\n";
         return EXIT_FAILURE;
     }
     const auto quota = cfss::federation::coinranking_quota_budget();
