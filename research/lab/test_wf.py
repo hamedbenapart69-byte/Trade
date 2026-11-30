@@ -17,6 +17,23 @@ class T(unittest.TestCase):
         self.assertAlmostEqual(br.sum()-b0.sum(),0.0,places=9)
     def test_drawdown_includes_initial_capital(self):
         self.assertAlmostEqual(lab.mdd(pd.Series([-0.10,0.0])), -0.10, places=9)
+    def test_window_starts_flat_without_carrying_prior_position(self):
+        o=np.full(7,100.); h=o+1; l=o-1; c=o.copy()
+        pos=np.array([0,1,1,1,0,0,0])
+        br,tr=lab.run_pos(o,h,l,c,pos,np.ones(7),None,start_idx=3,end_idx=6)
+        self.assertEqual(len(tr),1)
+        self.assertEqual(tr[0][0],3)
+        self.assertAlmostEqual(br[3],-lab.COST,places=9)
+    def test_funding_at_exit_open_is_charged_before_exit(self):
+        o=np.full(5,100.); h=o+1; l=o-1; c=o.copy()
+        pos=np.array([0,1,1,0,0])
+        fund=np.array([0.0,0.0,0.0,0.001,0.0])
+        br,_=lab.run_pos(o,h,l,c,pos,np.ones(5),None,None,fund)
+        b0,_=lab.run_pos(o,h,l,c,pos,np.ones(5),None)
+        self.assertAlmostEqual(br.sum()-b0.sum(),-0.001,places=9)
+    def test_pbo_exact_ties_are_not_counted_as_below_median(self):
+        M=np.ones((160,4),dtype=float)
+        self.assertEqual(lab.pbo_cscv(M),0.0)
     def test_funding_charged_long(self):
         o=np.full(6,100.); h=o+1; l=o-1; c=o.copy(); pos=np.array([0,1,1,1,0,0]); f=np.full(6,0.001)
         br,tr=lab.run_pos(o,h,l,c,pos,np.ones(6),None,None,f); b0,t0=lab.run_pos(o,h,l,c,pos,np.ones(6),None)
