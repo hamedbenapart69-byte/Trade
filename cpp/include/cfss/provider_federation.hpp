@@ -1529,7 +1529,7 @@ inline const MarketTicker* ticker_for_identity(
     if (snapshot.provider_id == "coinmarketcap")
         return find_by_provider_id(snapshot, identity.coinmarketcap_id);
     if (snapshot.provider_id == "coinranking")
-        return find_by_external_id(snapshot, identity.coinmarketcap_id);
+        return find_by_canonical_identity(snapshot, identity);
     if (snapshot.provider_id == "coinpaprika")
         return find_by_provider_id(snapshot, identity.coinpaprika_id);
     if (snapshot.provider_id == "coinmetrics_community") {
