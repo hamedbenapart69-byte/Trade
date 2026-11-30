@@ -46,10 +46,10 @@ def add_context(frames: dict[str,pd.DataFrame], parameters: dict|None=None, cons
   h4_available_at=h4.index.to_series().reindex(d.index,method="ffill")
   d["mtf_4h_context_close_time"]=h4_available_at.to_numpy()
   d["mtf_1d_context_close_time"]=d1.index.to_series().reindex(d.index,method="ffill").to_numpy()
-  d["mtf_4h_bull"]=h4.ichi_long.reindex(d.index,method="ffill").fillna(False)
-  d["mtf_4h_bear"]=h4.ichi_short.reindex(d.index,method="ffill").fillna(False)
-  d["mtf_1d_bull"]=d1.ichi_long.reindex(d.index,method="ffill").fillna(False)
-  d["mtf_1d_bear"]=d1.ichi_short.reindex(d.index,method="ffill").fillna(False)
+  d["mtf_4h_bull"]=h4.ichi_long.reindex(d.index,method="ffill").astype("boolean").fillna(False).astype(bool)
+  d["mtf_4h_bear"]=h4.ichi_short.reindex(d.index,method="ffill").astype("boolean").fillna(False).astype(bool)
+  d["mtf_1d_bull"]=d1.ichi_long.reindex(d.index,method="ffill").astype("boolean").fillna(False).astype(bool)
+  d["mtf_1d_bear"]=d1.ichi_short.reindex(d.index,method="ffill").astype("boolean").fillna(False).astype(bool)
   d["signal"]=np.select([d.ichi_long & d.mtf_4h_bull & d.mtf_1d_bull,d.ichi_short & d.mtf_4h_bear & d.mtf_1d_bear],[1,-1],default=0)
   d["ema_cross_signal"]=np.select([d.ema50>d.ema200,d.ema50<d.ema200],[1,-1],default=0)
   prior_high=d.high.shift(1).rolling(20,min_periods=20).max()
@@ -63,7 +63,7 @@ def add_context(frames: dict[str,pd.DataFrame], parameters: dict|None=None, cons
   rs=pd.DataFrame(daily_returns).rank(axis=1,pct=True)
   for symbol,d in out.items():
    hourly_close=pd.to_datetime(d.timestamp_ms+3_600_000,unit="ms",utc=True)
-   daily_rank=rs[symbol].reindex(hourly_close.floor("D")).to_numpy()
+   daily_rank=rs[symbol].reindex(hourly_close.dt.floor("D")).to_numpy()
    d["cross_sectional_rs_rank"]=daily_rank
    d["rs_rank_signal"]=np.where(daily_rank>=0.67,1,np.where(daily_rank<=0.33,-1,0))
    d["btc_regime"]="UNAVAILABLE"
