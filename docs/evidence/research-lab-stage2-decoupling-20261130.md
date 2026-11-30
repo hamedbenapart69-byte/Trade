@@ -1,0 +1,68 @@
+# Stage 2 decoupling and Research Lab checkpoint — 2026-11-30
+
+## Decision
+
+The provider-federation gate and the quantitative research lane are separate acceptance domains.
+
+- The production Stage 2 gate remains fail-closed and unchanged: two independent, fresh, license-eligible market-wide reference providers must overlap on all nine canonical assets, with field-level provenance and the remaining Stage 2 criteria. It is not valid to declare Stage 2 PASS with one provider.
+- CoinMarketCap and Coinranking are optional provider candidates. Both are disabled by default in config/provider-policy.v1.json. Neither can be counted without actual authenticated access, fresh data, account eligibility and terms review. No user attestation is synthesized.
+- The independent research lane uses only public OKX USDT-perpetual OHLCV for the nine pinned symbols. It does not consume CoinMarketCap, Coinranking, CoinPaprika, CoinMetrics or the provider-federation result. It cannot satisfy Stage 2 or promote strategies into production.
+
+## Provider bottleneck diagnosis
+
+| Condition | Classification | Disposition |
+|---|---|---|
+| Two independent eligible market-wide references across nine assets | Essential Stage 2 production criterion | Retained; no relaxation |
+| CoinMarketCap API key/account eligibility | Optional provider-specific prerequisite | Disabled by default; does not block research |
+| Coinranking API key/account eligibility | Optional provider-specific prerequisite | Disabled by default; does not block research |
+| CoinPaprika personal-use scope | Provider-specific license constraint | One currently configured candidate only; private output and attribution conditions apply |
+| CoinGecko excluded-country terms | Provider-specific eligibility | Hard-disabled; no request |
+| CoinCap jurisdiction restriction | Provider-specific eligibility | Disabled |
+| CoinLore automated-use terms ambiguity | Provider-specific eligibility | Disabled pending written permission |
+| Marketlight | Derivatives-only candidate | Existing policy records OI/funding capability but coverage gaps and no futures OHLCV; not a substitute for spot market-wide reference |
+| OptimistFi | Aggregated perpetual snapshot candidate | Terms/license unverified; no historical OHLCV; disabled for production |
+| CoinMetrics Community | Alternative candidate discovered | Keyless community API; official docs describe a limited subset under CC BY-NC 4.0. Exact nine-asset market-data coverage, intraday freshness and regional eligibility are not verified; disabled and not counted |
+| Binance Vision | Historical archive | Research-only under current repository terms review; not production fallback |
+
+The code now treats provider enablement as independent opt-in configuration. A provider with enabled=false is represented as DISABLED_BY_POLICY and no request is issued. Missing credentials and unverified eligibility remain explicit. The two-provider Stage 2 production gate is intentionally not weakened.
+
+## Research Lab implementation
+
+Files:
+- research/lab/preregistration.py — immutable pre-registration and SHA-256 integrity check.
+- research/lab/data.py — public OKX 1H candles/history-candles collector; exact nine-asset check; duplicate, order, OHLC, volume, completeness, coverage and freshness validation.
+- research/lab/signals.py — Ichimoku, 4H/1D confirmation, 7-day cross-sectional relative-strength rank, volume ratio, ATR, BTC EMA50/EMA200 regime and realized volatility.
+- research/lab/backtest.py — fixed-rule 6m context / 2m test / 1m step walk-forward; next-bar open entry; ATR 1.5 stop / 2.25 target; stop-first resolution if both stop and target occur in one candle; 0.12% round-trip costs.
+- research/lab/cli.py — preregister, fetch and run commands.
+- tests/test_research_lab.py — deterministic unit tests.
+- .github/workflows/research-lab-ci.yml — isolated deterministic CI.
+- .github/workflows/research-lab-live.yml — manual/push-triggered historical live research run with 30-day evidence artifact retention.
+
+## Research limits
+
+- Research classification is RESEARCH_ONLY.
+- OHLCV source is OKX public market data only. This is not a statement of account or production eligibility.
+- Funding and open interest are not included in the research dataset and must remain UNAVAILABLE; reported returns are not fully net perpetual returns.
+- Fixed 0.04% fee + 0.02% slippage per side = 0.12% round trip.
+- ATR stop/target is a simplified OHLC intrabar model. If both stop and target are touched in one candle, stop is assumed first. No order-book, latency, liquidation, margin, or market-impact replay is claimed.
+- Strategy parameters are pre-registered. The fixed Ichimoku/ATR constants are not tunable; tunable parameter count is three.
+- Walk-forward test windows are deduplicated by symbol/timestamp; no test-window parameter fitting is performed.
+- Results cannot change production strategy admission, Stage 2 status, or Stage 1 status.
+
+## Current evidence status
+
+- Research code has been committed to PR #195.
+- A first CI run exposed two test-fixture defects (the tests did not supply all nine assets and used a three-row dataset that could not contain a 6m/2m walk-forward fold). The tests were corrected to enforce the actual nine-asset and OOS requirements.
+- Latest deterministic CI and C++ contract checks are pending at the latest observed PR head. No PASS is claimed until the corresponding check runs complete.
+- The live historical workflow has been triggered; its queued/in-progress result is not yet a verified dataset or performance result.
+
+## SLRP — Research lane (not Stage 2 acceptance)
+
+STAGE RESEARCH — OKX NINE-ASSET QUANT LAB
+├── Acceptance: immutable pre-registration; exact 9/9 real OKX OHLCV; data-quality PASS; deterministic tests; fixed-rule OOS report; explicit costs and funding limitation
+├── v1 → IN PROGRESS → initial CI exposed test-fixture defects; code/test correction committed
+├── v2 → NOT_BUILT → R11; no measured v1 implementation FAIL yet
+├── v3 → NOT_BUILT → R11
+├── Active: v1 candidate; awaiting CI and live data evidence
+└── Handoff: continue research validation; no Stage 2 promotion
+
