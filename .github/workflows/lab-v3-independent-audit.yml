@@ -22,7 +22,7 @@ jobs:
       - name: Run deterministic regression tests
         run: |
           set -euo pipefail
-          for t in research/lab/test_lab.py research/lab/test_ingest.py research/lab/test_wf.py; do
+          for t in research/lab/test_lab.py research/lab/test_ingest.py research/lab/test_wf.py research/lab/test_audit_v3.py; do
             python -I "$t"
           done
       - name: Re-ingest immutable historical raw data (stop before holdout)
