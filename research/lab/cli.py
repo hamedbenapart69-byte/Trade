@@ -252,6 +252,11 @@ def main() -> int:
     if args.command == "run-alternative-market":
         registration_path = Path(args.registration)
         registration = load_alternative_market_registration(registration_path)
+        pbo_registration_path = Path(args.pbo_registration)
+        pbo_registration = json.loads(pbo_registration_path.read_text(encoding="utf-8"))
+        pbo_registration_sha256 = hashlib.sha256(pbo_registration_path.read_bytes()).hexdigest()
+        if pbo_registration.get("registration_id") != "pbo-cscv-v1":
+            raise SystemExit("invalid_pbo_registration")
         perpetual_dataset = load_dataset(args.perp_data)
         spot_dataset = load_spot_dataset(args.spot_data)
         perp_quality = quality_report(perpetual_dataset, now_ms=perpetual_dataset["end_ms"])
