@@ -368,8 +368,18 @@ inline CalibrationReport calibrate(std::vector<Outcome> outcomes,
                                    const std::string& profile = "DAILY_SWING",
                                    const std::string& score_model_version = "") {
     CalibrationReport report{};
+    // Never infer NSS for every non-LRT path. Research paths must be isolated
+    // by their own explicit score-model identity; unknown paths stay unmatched.
+    std::string default_score_model_version;
+    if (path == "PLAN_A_LRT") {
+        default_score_model_version = "LFS_V2_PROXY";
+    } else if (path == "PLAN_A_NMT") {
+        default_score_model_version = "NSS_V2_PROXY";
+    } else if (path == "RESEARCH_ICHIMOKU_MTF") {
+        default_score_model_version = "ICHIMOKU_MTF_V1_PROXY";
+    }
     const std::string expected_score_model_version = score_model_version.empty()
-        ? (path == "PLAN_A_LRT" ? "LFS_V2_PROXY" : "NSS_V2_PROXY")
+        ? default_score_model_version
         : score_model_version;
     report.score_model_version = expected_score_model_version;
     std::set<std::string> ids;

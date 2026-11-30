@@ -1,0 +1,87 @@
+name: V21.1 Nine-Asset Universe Evidence Screen
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  universe-screen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libcurl4-openssl-dev nlohmann-json3-dev
+          python -m pip install --upgrade pip
+          pip install -r research/requirements.txt
+      - name: Restore rolling market cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            shared-cache/market_data_cache.v1.json
+          key: cfss-market-cache-screen-\${{ github.run_id }}
+          restore-keys: |
+            cfss-market-cache-
+      - name: Build C++ L1/L2 pipeline
+        run: |
+          cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target market_pipeline --parallel 2
+      - name: Collect current L1 snapshot without Telegram delivery
+        env:
+          SYMBOLS: "8"
+          YEARS: "2"
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts shared-cache
+          ./build/market_pipeline --collect-okx \
+            "$SYMBOLS" "$YEARS" \
+            artifacts/l1-market-data.v1.json \
+            artifacts/l2-status.v1.json \
+            shared-cache/crypto-universe-cache.v1.json \
+            shared-cache/market_data_cache.v1.json \
+            config/universe.json
+          test -s artifacts/l1-market-data.v1.json
+          test -s artifacts/l2-status.v1.json
+          sha256sum artifacts/l1-market-data.v1.json
+      - name: Validate provider eligibility policy
+        run: npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/provider-policy.v1.schema.json -d config/provider-policy.v1.json --all-errors
+      - name: Test public artifact redaction on live L1/L2 outputs
+        run: |
+          set -euo pipefail
+          python research/redact_public_artifacts.py \
+            --l2 artifacts/l2-status.v1.json \
+            --signals artifacts/signals.json \
+            --history artifacts/history.csv \
+            --output-dir artifacts/public
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/public-l2-status.v1.schema.json -d artifacts/public/l2-status-public.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/public-signals.v1.schema.json -d artifacts/public/signals-public.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/public-artifact-index.v1.schema.json -d artifacts/public/public-artifact-index.v1.json --all-errors
+          echo "LIVE_PUBLIC_REDACTION_TEST=PASS"
+      - name: Validate L1 and market reference contracts
+        run: |
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/market-reference.v1.schema.json -d artifacts/market_reference.v1.json --all-errors
+          jq '.provider_federation' artifacts/market_reference.v1.json > artifacts/provider-federation-discovery.v1.json
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/provider-federation-discovery.v1.schema.json -d artifacts/provider-federation-discovery.v1.json --all-errors
+      - name: Run evidence-only nine-asset screen
+        run: |
+          python research/universe_screen.py artifacts/l1-market-data.v1.json artifacts/universe-screen.v1.json --provider-policy config/provider-policy.v1.json
+          test -s artifacts/universe-screen.v1.json
+          jq '{status,criteria_count,blockers,provider_evidence,provider_policy,liquidity_note}' artifacts/universe-screen.v1.json
+      - name: Upload redacted screen evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v21-nine-asset-universe-screen
+          path: artifacts/universe-screen.v1.json
+          if-no-files-found: warn
+          retention-days: 7

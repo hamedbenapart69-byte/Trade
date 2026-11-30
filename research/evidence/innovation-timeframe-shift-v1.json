@@ -1,0 +1,107 @@
+{
+  "registration_id": "innovation-timeframe-shift-v1",
+  "classification": "RESEARCH_ONLY",
+  "protocol": "INNOVATION_PROTOCOL_2_TIMEFRAME_SHIFT",
+  "created_at_utc": "2026-11-30T00:00:00Z",
+  "source_dataset": "OKX public 1H OHLCV exact nine-asset V1/V2/V3 reference",
+  "comparison_reference_dataset": {
+    "start_ms": 1732950000000,
+    "end_ms": 1796022000000,
+    "market_data_sha256": "c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5"
+  },
+  "universe": [
+    "BTC-USDT-SWAP",
+    "ETH-USDT-SWAP",
+    "SOL-USDT-SWAP",
+    "BNB-USDT-SWAP",
+    "XRP-USDT-SWAP",
+    "DOGE-USDT-SWAP",
+    "ADA-USDT-SWAP",
+    "LINK-USDT-SWAP",
+    "AVAX-USDT-SWAP"
+  ],
+  "tunable_parameters": {
+    "rs_lookback_bars": 168,
+    "volume_lookback": 20,
+    "volume_ratio_min": 1.2
+  },
+  "fixed_indicator_constants": {
+    "tenkan": 9,
+    "kijun": 26,
+    "senkou_b": 52,
+    "atr_period": 14,
+    "stop_atr_multiple": 1.5,
+    "target_atr_multiple": 2.25
+  },
+  "timeframes": {
+    "1H_REFERENCE": {
+      "base_interval_hours": 1,
+      "higher_context_hours": [
+        4,
+        24
+      ],
+      "role": "V2 reference only"
+    },
+    "4H": {
+      "base_interval_hours": 4,
+      "higher_context_hours": [
+        24
+      ],
+      "aggregation": "UTC fixed 4H bars; only complete 4-bar aggregates"
+    },
+    "1D": {
+      "base_interval_hours": 24,
+      "higher_context_hours": [
+        168
+      ],
+      "aggregation": "UTC fixed 1D bars; only complete 24-bar aggregates; higher context is fixed 168-hour UTC blocks, not calendar weeks"
+    }
+  },
+  "execution": {
+    "entry": "next base-timeframe bar open after prior fully closed bar confirms persistent base and higher-timeframe Ichimoku state",
+    "exits": "neutral/opposite state, 1.5 ATR stop, 2.25 ATR target, or forced test-window close",
+    "same_bar_stop_and_target": "STOP_FIRST_CONSERVATIVE",
+    "round_trip_cost_pct": 0.12,
+    "funding": "UNAVAILABLE_NOT_INCLUDED_IN_TIMEFRAME_BACKTEST",
+    "leverage": "NONE",
+    "portfolio": "fixed 1/9 notional per asset slot; unused slots remain cash"
+  },
+  "validation": {
+    "walk_forward": "6m context / 2m test / 1m step",
+    "overlap_rule": "LATEST_FOLD_WINS",
+    "no_parameter_tuning_on_test": true,
+    "higher_timeframe_availability": "only after actual higher-timeframe close",
+    "partial_bars": "DROP",
+    "acceptance": {
+      "minimum_oos_trades": 100,
+      "profit_factor_min": 1.2,
+      "mean_net_return_min_exclusive": 0,
+      "max_drawdown_abs_max": 0.25,
+      "pbo_max": 0.5
+    }
+  },
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "A 4H base timeframe with fully closed 1D Ichimoku context produces positive OOS net expectancy and PF >= 1.2.",
+      "falsification": "PF < 1.2, mean net return <= 0, fewer than 100 OOS trades, MaxDD >25%, or PBO unavailable."
+    },
+    {
+      "id": "H2",
+      "statement": "A 1D base timeframe with fully closed fixed 168H UTC Ichimoku context produces positive OOS net expectancy and PF >= 1.2.",
+      "falsification": "PF < 1.2, mean net return <= 0, fewer than 100 OOS trades, MaxDD >25%, or PBO unavailable."
+    },
+    {
+      "id": "H3",
+      "statement": "Resampling and higher-timeframe state alignment are free of future-candle leakage.",
+      "falsification": "Any feature at time t changes when source candles after the relevant completed close are mutated."
+    }
+  ],
+  "exclusions": [
+    "No V4 strategy version is created; this is an Innovation Protocol experiment after V1/V2/V3 exhaustion.",
+    "Funding and OI data expansion is not used to tune or filter these timeframe tests.",
+    "No thresholds or parameters may be changed after observing OOS results.",
+    "DSR, PBO and Brier remain unavailable unless independently implemented and validated.",
+    "Results remain RESEARCH_ONLY and cannot promote Stage 2 or production signals."
+  ]
+}

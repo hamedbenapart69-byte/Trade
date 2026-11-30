@@ -1,0 +1,112 @@
+name: V21.1 Market-Wide Provider Federation Live Gate
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - v21.1/stage2-architecture-and-federation-v2
+    paths:
+      - docs/evidence/trigger-stage2-live.txt
+      - cpp/apps/provider_federation_probe/**
+      - cpp/include/cfss/provider_federation.hpp
+      - cpp/CMakeLists.txt
+      - .github/workflows/cpp-provider-federation-live.yml
+
+permissions:
+  contents: read
+
+jobs:
+  provider-federation-live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout trusted branch without persisted credentials
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libcurl4-openssl-dev nlohmann-json3-dev python3-jsonschema
+      - name: Validate provider eligibility policy
+        run: npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/provider-policy.v1.schema.json -d config/provider-policy.v1.json --all-errors
+      - name: Configure and build provider probe
+        run: |
+          cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target market_pipeline cfss_unit_tests provider_federation_probe provider_federation_tests --parallel 2
+          ctest --test-dir build -R "cfss_unit_tests|provider_federation_tests" --output-on-failure
+      - name: Report configured provider-key presence only (never print secret values)
+        env:
+          COINRANKING_KEY: ${{ secrets.COINRANKING_API_KEY }}
+          CMC_KEY: ${{ secrets.CMC_PRO_API_KEY }}
+          CRYPTORANK_KEY: ${{ secrets.CRYPTORANK_API_KEY }}
+          LIVECOINWATCH_KEY: ${{ secrets.LIVECOINWATCH_API_KEY }}
+          MOBULA_KEY: ${{ secrets.MOBULA_API_KEY }}
+        run: |
+          for pair in \
+            "COINRANKING_API_KEY:$COINRANKING_KEY" \
+            "CMC_PRO_API_KEY:$CMC_KEY" \
+            "CRYPTORANK_API_KEY:$CRYPTORANK_KEY" \
+            "LIVECOINWATCH_API_KEY:$LIVECOINWATCH_KEY" \
+            "MOBULA_API_KEY:$MOBULA_KEY"; do
+            name="${pair%%:*}"
+            value="${pair#*:}"
+            if [[ -n "$value" ]]; then
+              echo "${name}_PRESENT=true"
+            else
+              echo "${name}_PRESENT=false"
+            fi
+          done
+      - name: Probe authenticated and public market-wide providers
+        continue-on-error: true
+        env:
+          COINRANKING_API_KEY: ${{ secrets.COINRANKING_API_KEY }}
+          CMC_PRO_API_KEY: ${{ secrets.CMC_PRO_API_KEY }}
+          CRYPTORANK_API_KEY: ${{ secrets.CRYPTORANK_API_KEY }}
+          LIVECOINWATCH_API_KEY: ${{ secrets.LIVECOINWATCH_API_KEY }}
+        run: |
+          mkdir -p artifacts
+          ./build/provider_federation_probe artifacts/provider-federation-discovery.v1.json
+      - name: Print provider evidence summary (no secrets)
+        if: always()
+        run: |
+          test -f artifacts/provider-federation-discovery.v1.json && cat artifacts/provider-federation-discovery.v1.json || echo "NO_EVIDENCE_FILE"
+
+      - name: Upload provider evidence even when the gate fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v21-provider-federation-live-evidence
+          path: artifacts/provider-federation-discovery.v1.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Validate provider discovery JSON Schema
+        run: |
+          python3 - <<'PY'
+          import json
+          import jsonschema
+          from pathlib import Path
+          schema = json.loads(Path("contracts/provider-federation-discovery.v1.schema.json").read_text())
+          artifact = json.loads(Path("artifacts/provider-federation-discovery.v1.json").read_text())
+          jsonschema.Draft202012Validator(schema).validate(artifact)
+          print("PROVIDER_FEDERATION_JSON_SCHEMA=PASS")
+          PY
+      - name: Require two fresh license-eligible providers across all nine assets
+        run: |
+          set -euo pipefail
+          test -s artifacts/provider-federation-discovery.v1.json
+          jq -e '
+            .schema_version == "1.0.0" and
+            .status == "TWO_FRESH_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_MATCH" and
+            .production_universe_status == "PRODUCTION_UNIVERSE_FROZEN" and
+            .production_eligible_fresh_provider_count >= 2 and
+            .matched_asset_count == 9 and .matched_price_route_count == 9 and
+            .required_asset_count == 9 and
+            ([.field_routes[] | select(.route_status == "REAL_MULTI_SOURCE")] | length) == 9 and
+            ([.candidate_seed[] |
+              select(.classification == "TWO_SOURCE_IDENTITY_MATCHED" and
+                ((.matched_provider_pair | split("+") | length) == 2))] | length) == 9
+          ' artifacts/provider-federation-discovery.v1.json >/dev/null
+          echo "V21_1_TWO_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_PASS"
+
+# 2026-11-29: Re-run the read-only federation probe; no Telegram delivery or production write.

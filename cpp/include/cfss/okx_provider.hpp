@@ -3,6 +3,8 @@
 #include "cfss/atomic_file.hpp"
 #include "cfss/kucoin_provider.hpp"
 #include "cfss/provider_resilience.hpp"
+#include "cfss/provider_federation.hpp"
+#include "cfss/marketlight_provider.hpp"
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
 
@@ -213,9 +215,11 @@ inline CryptoUniverse load_crypto_universe(
         !std::all_of(manifest_sha256.begin(), manifest_sha256.end(),
                      [](unsigned char ch) { return std::isxdigit(ch) != 0; }))
         throw std::invalid_argument("owner_universe_manifest_sha256_invalid");
+    const std::string selection_freeze_status =
+        selection_freeze.value("status", std::string{});
     if (canonical_id_namespace != "cfss:asset" || !canonical_assets.is_array() ||
         canonical_assets.size() != 9U || !selection_freeze.is_object() ||
-        selection_freeze.value("status", std::string{}) != "NOT_VERIFIED")
+        (selection_freeze_status != "NOT_VERIFIED" && selection_freeze_status != "FROZEN"))
         throw std::invalid_argument("owner_universe_canonical_metadata_invalid");
 
     json symbol_array = json::array();
@@ -239,7 +243,7 @@ inline CryptoUniverse load_crypto_universe(
         {"manifest_loaded_at_ms", retrieved_at},
         {"manifest_path", "config/universe.json"},
         {"manifest_sha256", manifest_sha256},
-        {"selection_freeze_status", "NOT_VERIFIED"},
+        {"selection_freeze_status", selection_freeze_status},
         {"canonical_id_namespace", canonical_id_namespace},
         {"assets", canonical_assets},
         {"selection_freeze", selection_freeze},
@@ -292,8 +296,14 @@ inline std::optional<std::int64_t> parse_iso_utc_ms(const std::string& value) {
     return static_cast<std::int64_t>(seconds) * 1000LL;
 }
 
-inline json fetch_market_reference(const json& canonical_assets) {
+inline json fetch_market_reference(
+    const json& canonical_assets, bool production_universe_frozen = false,
+    const json& provider_policy = json::object()) {
     const auto retrieved_at = now_ms();
+    const auto paprika_policy = provider_policy.value("providers", json::object())
+        .value("coinpaprika", json::object());
+    const auto okx_policy = provider_policy.value("futures_venues", json::object())
+        .value("okx", json::object());
     json coinpaprika_rows = json::array();
     json okx_rows = json::array();
     json coinpaprika_provider{
@@ -305,10 +315,12 @@ inline json fetch_market_reference(const json& canonical_assets) {
         {"calls_per_run", 1},
         {"monthly_call_limit", 20000},
         {"max_update_interval_seconds", 600},
-        {"terms_eligibility", "NOT_VERIFIED"},
-        {"iran_eligibility", "NOT_VERIFIED"},
-        {"attribution_status", "NOT_VERIFIED"},
-        {"raw_data_redistribution", "NOT_ALLOWED"},
+        {"terms_eligibility", paprika_policy.value("license_status", std::string{"NOT_VERIFIED"})},
+        {"iran_eligibility", paprika_policy.value("regional_eligibility_status", std::string{"UNVERIFIED"})},
+        {"production_eligible", paprika_policy.value("production_eligible", false)},
+        {"eligibility_reason", paprika_policy.value("jurisdiction_status", std::string{"provider_policy_missing"})},
+        {"attribution_status", paprika_policy.contains("attribution_required") ? "REQUIRED" : "NOT_VERIFIED"},
+        {"raw_data_redistribution", paprika_policy.value("data_redistribution", std::string{"NOT_ALLOWED"})},
         {"retrieved_at_ms", retrieved_at},
         {"http_status", nullptr},
         {"transport_status", "NOT_TESTED"},
@@ -319,6 +331,10 @@ inline json fetch_market_reference(const json& canonical_assets) {
         {"source_class", "EXCHANGE_PUBLISHED_COMPOSITE_INDEX"},
         {"endpoint", "https://www.okx.com/api/v5/market/index-tickers?quoteCcy=USDT"},
         {"authentication_required", false},
+        {"terms_eligibility", okx_policy.value("terms_eligibility", std::string{"NOT_VERIFIED"})},
+        {"iran_eligibility", okx_policy.value("iran_eligibility", std::string{"UNVERIFIED"})},
+        {"production_eligible", okx_policy.value("production_eligible", false)},
+        {"eligibility_reason", okx_policy.value("reason", std::string{"provider_policy_missing"})},
         {"retrieved_at_ms", retrieved_at},
         {"http_status", nullptr},
         {"transport_status", "NOT_TESTED"},
@@ -341,7 +357,11 @@ inline json fetch_market_reference(const json& canonical_assets) {
     coinpaprika_provider["asset_count"] = canonical_assets.size();
     coinpaprika_provider["valid_asset_count"] = 0;
     coinpaprika_provider["fresh_asset_count"] = 0;
-    try {
+    if (!paprika_policy.value("production_eligible", false)) {
+        coinpaprika_provider["status"] = "UNAVAILABLE";
+        coinpaprika_provider["transport_status"] = "NOT_REQUESTED_POLICY_BLOCKED";
+        coinpaprika_provider["error_code"] = "PROVIDER_POLICY_BLOCKED";
+    } else try {
         const auto response = get("https://api.coinpaprika.com/v1/tickers");
         coinpaprika_provider["http_status"] = response.status;
         coinpaprika_provider["transport_status"] =
@@ -435,7 +455,11 @@ inline json fetch_market_reference(const json& canonical_assets) {
     okx_provider["asset_count"] = canonical_assets.size();
     okx_provider["valid_asset_count"] = 0;
     okx_provider["fresh_asset_count"] = 0;
-    try {
+    if (!okx_policy.value("production_eligible", false)) {
+        okx_provider["status"] = "UNAVAILABLE";
+        okx_provider["transport_status"] = "NOT_REQUESTED_POLICY_BLOCKED";
+        okx_provider["error_code"] = "PROVIDER_POLICY_BLOCKED";
+    } else try {
         const auto response = request("/api/v5/market/index-tickers?quoteCcy=USDT");
         okx_provider["http_status"] = 200;
         okx_provider["transport_status"] = "OK";
@@ -529,20 +553,59 @@ inline json fetch_market_reference(const json& canonical_assets) {
     const bool technical_pass =
         coinpaprika_provider.value("status", std::string{}) == "LIVE" &&
         okx_provider.value("status", std::string{}) == "LIVE";
+    const auto provider_federation =
+        cfss::federation::collect_market_wide_provider_federation(
+            production_universe_frozen, provider_policy);
+    const std::string provider_federation_status =
+        provider_federation.value("status", std::string{"PROVIDER_DISCOVERY_PARTIAL"});
+    const bool provider_federation_pass =
+        provider_federation_status == "TWO_FRESH_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_MATCH";
+    json futures_venue_eligibility = json::array();
+    const auto futures_policy = provider_policy.value("futures_venues", json::object());
+    for (auto it = futures_policy.begin(); it != futures_policy.end(); ++it) {
+        if (!it.value().is_object()) continue;
+        futures_venue_eligibility.push_back({
+            {"provider_id", it.key()},
+            {"production_eligible", it.value().value("production_eligible", false)},
+            {"terms_eligibility", it.value().value("terms_eligibility", std::string{"NOT_VERIFIED"})},
+            {"iran_eligibility", it.value().value("iran_eligibility", std::string{"UNVERIFIED"})},
+            {"operational_mode", it.value().value("operational_mode", std::string{"DISABLED"})},
+            {"network_status", it.value().value("network_status", std::string{"NOT_TESTED"})},
+            {"reason", it.value().value("reason", std::string{"provider_policy_missing"})},
+            {"official_source", it.value().value("official_source", std::string{})}
+        });
+    }
+    json derivatives_aggregator_eligibility = json::array();
+    const auto derivatives_policy = provider_policy.value("derivatives_aggregators", json::object());
+    for (auto it = derivatives_policy.begin(); it != derivatives_policy.end(); ++it) {
+        if (!it.value().is_object()) continue;
+        derivatives_aggregator_eligibility.push_back({
+            {"provider_id", it.key()},
+            {"production_eligible", it.value().value("production_eligible", false)},
+            {"terms_eligibility", it.value().value("license_status", std::string{"NOT_VERIFIED"})},
+            {"iran_eligibility", it.value().value("regional_eligibility_status", std::string{"UNVERIFIED"})},
+            {"reason", it.value().value("reason", std::string{"provider_policy_missing"})},
+            {"supported_fields", it.value().value("supported_fields", json::array())},
+            {"unsupported_fields", it.value().value("unsupported_fields", json::array())}
+        });
+    }
     return {
         {"schema_version", "1.0.0"},
         {"artifact_type", "cfss_market_reference_v1"},
         {"generated_at_ms", retrieved_at},
         {"overlapping_fields", json::array({"price_usd"})},
         {"technical_status", technical_pass ? "PASS" : "INCOMPLETE"},
-        {"provider_federation_status", "INCOMPLETE"},
-        {"eligibility_status", "NOT_VERIFIED"},
+        {"provider_federation_status", provider_federation_status},
+        {"eligibility_status", provider_federation_pass ? "VERIFIED" : "NOT_VERIFIED"},
         {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
         {"price_deviation_calibration_status", "NOT_CALIBRATED"},
         {"providers", json::array({coinpaprika_provider, okx_provider})},
+        {"futures_venue_eligibility", futures_venue_eligibility},
+        {"derivatives_aggregator_eligibility", derivatives_aggregator_eligibility},
         {"coinpaprika", {{"assets", coinpaprika_rows}}},
         {"okx_index", {{"assets", okx_rows}}},
-        {"cross_source_comparisons", comparisons}
+        {"cross_source_comparisons", comparisons},
+        {"provider_federation", provider_federation}
     };
 }
 
@@ -770,17 +833,27 @@ inline std::vector<Instrument> discover(
     const std::set<std::string>& required_symbols = {},
     std::size_t* eligible_count = nullptr,
     std::size_t* declared_count = nullptr,
-    std::size_t* excluded_non_crypto_count = nullptr) {
-    try {
-        auto selected = discover_okx(target_count, crypto_symbols, required_symbols,
-                                     eligible_count, declared_count, excluded_non_crypto_count);
-        if (!selected.empty()) return selected;
-        std::cerr << "OKX_DISCOVERY_EMPTY; attempting KuCoin public fallback\n";
-    } catch (const std::exception& e) {
-        std::cerr << "OKX_DISCOVERY_FAILED; attempting KuCoin public fallback: " << e.what() << '\n';
+    std::size_t* excluded_non_crypto_count = nullptr,
+    bool allow_okx = true, bool allow_kucoin = true) {
+    if (eligible_count) *eligible_count = 0U;
+    if (declared_count) *declared_count = 0U;
+    if (excluded_non_crypto_count) *excluded_non_crypto_count = 0U;
+    if (allow_okx) {
+        try {
+            auto selected = discover_okx(target_count, crypto_symbols, required_symbols,
+                                         eligible_count, declared_count, excluded_non_crypto_count);
+            if (!selected.empty()) return selected;
+            std::cerr << "OKX_DISCOVERY_EMPTY; eligible fallback may be attempted\n";
+        } catch (const std::exception& e) {
+            std::cerr << "OKX_DISCOVERY_FAILED: " << e.what() << '\n';
+        }
     }
-    return discover_kucoin(target_count, crypto_symbols, required_symbols,
-                           eligible_count, declared_count, excluded_non_crypto_count);
+    if (allow_kucoin) {
+        return discover_kucoin(target_count, crypto_symbols, required_symbols,
+                               eligible_count, declared_count, excluded_non_crypto_count);
+    }
+    if (declared_count) *declared_count = crypto_symbols.size();
+    return {};
 }
 
 inline json fetch_candles(const Instrument& instrument, std::int64_t start_ms,
@@ -1123,7 +1196,7 @@ inline std::size_t normalize_open_interest_rows(json& rows) {
     return invalid_observations;
 }
 
-inline json probe_provider_health() {
+inline json probe_provider_health(const json& market_reference) {
     const auto checked_at = utc_iso(now_ms());
     struct Probe { const char* id; const char* url; int rank; const char* adapter; };
     const std::vector<Probe> probes{
@@ -1136,27 +1209,54 @@ inline json probe_provider_health() {
     };
     json providers = json::array();
     for (const auto& probe : probes) {
-        const auto response = get(probe.url, 12L);
-        const bool reachable = response.transport == CURLE_OK && response.status == 200;
         const std::string provider_id{probe.id};
-        std::string fallback_status = provider_id == "okx" ? "PRIMARY" :
-            (std::string{probe.adapter} == "REFERENCE_ONLY" ? "REFERENCE_ONLY" : "UNAVAILABLE");
+        json eligibility = json::object();
+        if (market_reference.is_object() &&
+            market_reference.contains("futures_venue_eligibility") &&
+            market_reference.at("futures_venue_eligibility").is_array()) {
+            for (const auto& policy : market_reference.at("futures_venue_eligibility")) {
+                if (policy.is_object() && policy.value("provider_id", std::string{}) == provider_id) {
+                    eligibility = policy;
+                    break;
+                }
+            }
+        }
+        const bool production_eligible = eligibility.value("production_eligible", false);
+        long http_status = 0L;
+        CURLcode transport = CURLE_FAILED_INIT;
+        bool probed = false;
+        if (production_eligible) {
+            const auto response = get(probe.url, 12L);
+            http_status = response.status;
+            transport = response.transport;
+            probed = true;
+        }
+        const bool reachable = probed && transport == CURLE_OK && http_status == 200L;
+        std::string fallback_status = !production_eligible ? "UNAVAILABLE" :
+            (provider_id == "okx" ? "PRIMARY" :
+             (std::string{probe.adapter} == "REFERENCE_ONLY" ? "REFERENCE_ONLY" : "UNAVAILABLE"));
         std::string fallback_equivalence = "NOT_PROVEN";
-        std::string fallback_reason = provider_id == "okx" ? "primary_provider" :
-            (std::string{probe.adapter} == "REFERENCE_ONLY" ? "not_a_futures_fallback" :
-             (!reachable ? "provider_endpoint_unreachable" : "adapter_live_equivalence_not_proven"));
+        std::string fallback_reason = !production_eligible ? "provider_policy_not_production_eligible" :
+            (provider_id == "okx" ? "primary_provider" :
+             (std::string{probe.adapter} == "REFERENCE_ONLY" ? "not_a_futures_fallback" :
+              (!reachable ? "provider_endpoint_unreachable" : "adapter_live_equivalence_not_proven")));
         json entry = {
             {"provider_id", probe.id}, {"fallback_rank", probe.rank}, {"endpoint", probe.url},
+            {"production_eligible", production_eligible},
+            {"terms_eligibility", eligibility.value("terms_eligibility", std::string{"NOT_VERIFIED"})},
+            {"iran_eligibility", eligibility.value("iran_eligibility", std::string{"UNVERIFIED"})},
+            {"eligibility_reason", eligibility.value("reason", std::string{"provider_policy_missing"})},
             {"checked_at_utc", checked_at},
             {"connectivity_status", reachable ? "HTTP_REACHABLE" : "UNAVAILABLE"},
-            {"http_status", response.status},
-            {"transport_status", curl_easy_strerror(response.transport)},
+            {"http_status", probed ? json(http_status) : json(0L)},
+            {"transport_status", !probed ? "NOT_REQUESTED_POLICY_BLOCKED" :
+                (transport == CURLE_OK ? "OK" : curl_easy_strerror(transport))},
             {"adapter_status", probe.adapter},
             {"fallback_status", fallback_status},
             {"fallback_equivalence", fallback_equivalence},
             {"fallback_reason", fallback_reason}
         };
-        if (provider_id == "kucoin" && reachable) {
+        if (provider_id == "kucoin" && production_eligible && reachable) {
             try {
                 const auto live = cfss::kucoin::live_probe("BTC");
                 entry["fallback_probe"] = live;
@@ -1172,16 +1272,19 @@ inline json probe_provider_health() {
                 entry["fallback_reason"] = std::string{"kucoin_public_live_probe_error:"} + e.what();
             }
         }
-        if (provider_id == "okx")
+        if (!production_eligible) {
+            entry["circuit_breaker_state"] = "NOT_APPLICABLE_POLICY_BLOCKED";
+        } else if (provider_id == "okx") {
             entry["circuit_breaker_state"] = cfss::resilience::okx_circuit_breaker().state();
-        else if (provider_id == "kucoin")
+        } else if (provider_id == "kucoin") {
             entry["circuit_breaker_state"] = cfss::resilience::kucoin_circuit_breaker().state();
-        else
+        } else {
             entry["circuit_breaker_state"] = "NOT_APPLICABLE";
+        }
         providers.push_back(std::move(entry));
         std::this_thread::sleep_for(std::chrono::milliseconds(150));
     }
-    return {{"schema_version", "1.1.0"}, {"checked_at_utc", checked_at}, {"providers", providers}};
+    return {{"schema_version", "1.2.0"}, {"checked_at_utc", checked_at}, {"providers", providers}};
 }
 
 inline json fetch_fear_greed() {
@@ -1296,7 +1399,8 @@ inline bool valid_cache_entry(const json& cache_entries, const json& instrument,
 inline json make_market_cache_snapshot(const std::optional<json>& old_cache,
                                        const json& refreshed_instruments,
                                        std::int64_t window_start_ms,
-                                       std::int64_t window_end_ms) {
+                                       std::int64_t window_end_ms,
+                                       const std::string& primary_provider_id = "okx") {
     std::map<std::string, json> by_instrument;
     json cache_entries = json::object();
     if (old_cache && old_cache->is_object() && old_cache->contains("instruments") &&
@@ -1328,9 +1432,9 @@ inline json make_market_cache_snapshot(const std::optional<json>& old_cache,
     return {
         {"schema_version", "1.0.0"},
         {"cache_contract_version", "1.0.0"},
-        {"provider", {{"primary_provider_id", "okx"}}},
+        {"provider", {{"primary_provider_id", primary_provider_id}}},
         {"cache_policy", {
-            {"venue", "OKX"},
+            {"venue", primary_provider_id == "okx" ? "OKX" : "NONE_POLICY_BLOCKED"},
             {"market_type", "LINEAR_PERPETUAL"},
             {"timeframes", {{"candles", "1H"}, {"funding", "8H"}, {"open_interest", "1H"}}},
             {"window_policy", "ROLLING_2Y_OHLCV_30D_DERIVATIVES"},
@@ -1359,10 +1463,54 @@ inline json collect(int symbol_count, int years,
     const auto acquired_text = utc_iso(acquired_ms);
     (void)cached_crypto_universe; // Legacy CoinPaprika cache is deliberately not used by V21.1 production.
     const auto crypto_universe = load_crypto_universe(required_symbols, universe_manifest_sha256, canonical_id_namespace, canonical_assets, selection_freeze);
+    const auto provider_is_production_eligible = [&](const std::string& provider_id) {
+        if (!market_reference.is_object()) return false;
+        for (const char* policy_field : {"futures_venue_eligibility", "derivatives_aggregator_eligibility"}) {
+            if (!market_reference.contains(policy_field) ||
+                !market_reference.at(policy_field).is_array()) continue;
+            for (const auto& policy : market_reference.at(policy_field)) {
+                if (policy.is_object() && policy.value("provider_id", std::string{}) == provider_id)
+                    return policy.value("production_eligible", false);
+            }
+        }
+        return false;
+    };
+    const bool allow_okx = provider_is_production_eligible("okx");
+    const bool allow_kucoin = provider_is_production_eligible("kucoin");
+    const auto effective_cached_market_data = allow_okx ? cached_market_data : std::optional<json>{};
     std::size_t eligible_count = 0U, declared_count = 0U, excluded_non_crypto_count = 0U;
-    const auto selected = discover(symbol_count, crypto_universe.symbols, required_symbols,
-                                    &eligible_count, &declared_count, &excluded_non_crypto_count);
-    const bool discovery_fallback_used = !selected.empty() && selected.front().provider_id != "okx";
+    auto selected = discover(symbol_count, crypto_universe.symbols, required_symbols,
+                             &eligible_count, &declared_count, &excluded_non_crypto_count,
+                             allow_okx, allow_kucoin);
+    if (selected.empty()) {
+        // Marketlight is a derivatives data aggregator, not an exchange venue.
+        // It cannot supply tradable contract metadata or OHLCV discovery.
+        // Keep every missing instrument explicitly UNAVAILABLE until a real venue responds.
+        declared_count = crypto_universe.symbols.size();
+        eligible_count = 0U;
+        for (const auto& base : crypto_universe.symbols) {
+            Instrument unavailable{};
+            unavailable.id = "UNAVAILABLE:" + base + "USDT";
+            unavailable.base = base;
+            unavailable.quote = "USDT";
+            unavailable.settle = "USDT";
+            unavailable.provider_id = "unavailable";
+            unavailable.provider_symbol = "UNAVAILABLE";
+            unavailable.contract_size = 0.0;
+            unavailable.contract_multiplier = 0.0;
+            unavailable.contract_value_currency.clear();
+            unavailable.tick_size = 0.0;
+            unavailable.lot_size = 0.0;
+            unavailable.min_size = 0.0;
+            unavailable.listing_time_ms = 0;
+            unavailable.turnover = 0.0;
+            selected.push_back(std::move(unavailable));
+        }
+    }
+    const bool discovery_fallback_used = !selected.empty() &&
+        selected.front().provider_id != "okx" &&
+        selected.front().provider_id != "kucoin" &&
+        selected.front().provider_id != "unavailable";
     bool fallback_used_any = discovery_fallback_used;
     std::set<std::string> fallback_provider_ids;
     if (discovery_fallback_used) fallback_provider_ids.insert(selected.front().provider_id);
@@ -1376,12 +1524,14 @@ inline json collect(int symbol_count, int years,
         std::string active_provider = item.provider_id;
         std::string provider_instrument_id = item.provider_symbol.empty() ? item.id : item.provider_symbol;
         std::string primary_provider_error;
-        bool item_fallback_used = item.provider_id != "okx";
+        bool item_fallback_used = item.provider_id != "okx" &&
+            item.provider_id != "kucoin" && item.provider_id != "marketlight" &&
+            item.provider_id != "unavailable";
         const json* cached_instrument = nullptr;
-        if (item.provider_id == "okx" && cached_market_data && cached_market_data->is_object() &&
-            cached_market_data->contains("instruments") &&
-            cached_market_data->at("instruments").is_array()) {
-            for (const auto& cached_item : cached_market_data->at("instruments")) {
+        if (item.provider_id == "okx" && effective_cached_market_data && effective_cached_market_data->is_object() &&
+            effective_cached_market_data->contains("instruments") &&
+            effective_cached_market_data->at("instruments").is_array()) {
+            for (const auto& cached_item : effective_cached_market_data->at("instruments")) {
                 if (cached_item.value("instrument_id", std::string{}) == item.id) {
                     cached_instrument = &cached_item;
                     break;
@@ -1389,9 +1539,9 @@ inline json collect(int symbol_count, int years,
             }
         }
         if (cached_instrument) {
-            const bool has_entries = cached_market_data && cached_market_data->contains("cache_entries") &&
-                cached_market_data->at("cache_entries").is_object();
-            if (!has_entries || !valid_cache_entry(cached_market_data->at("cache_entries"),
+            const bool has_entries = effective_cached_market_data && effective_cached_market_data->contains("cache_entries") &&
+                effective_cached_market_data->at("cache_entries").is_object();
+            if (!has_entries || !valid_cache_entry(effective_cached_market_data->at("cache_entries"),
                     *cached_instrument, item.id, start_ms, end_ms))
                 cached_instrument = nullptr;
         }
@@ -1569,21 +1719,26 @@ inline json collect(int symbol_count, int years,
         if (oi_status == "AVAILABLE" && oi_freshness.status != "FRESH")
             oi_status = "PARTIAL";
         const bool kucoin_active = active_provider == "kucoin";
-        const std::string instrument_endpoint = kucoin_active
-            ? "https://api-futures.kucoin.com/api/v1/contracts/active"
-            : "/api/v5/public/instruments?instType=SWAP";
-        const std::string ticker_endpoint = kucoin_active
-            ? "https://api-futures.kucoin.com/api/v1/contracts/active"
-            : "/api/v5/market/tickers?instType=SWAP";
-        const std::string ohlcv_endpoint = kucoin_active
-            ? "https://api-futures.kucoin.com/api/v1/kline/query"
-            : "/api/v5/market/history-candles";
-        const std::string funding_endpoint = kucoin_active
-            ? "https://api-futures.kucoin.com/api/v1/contract/funding-rates"
-            : "/api/v5/public/funding-rate-history";
-        const std::string open_interest_endpoint = kucoin_active
-            ? "https://api.kucoin.com/api/ua/v2/market/open-interest"
-            : "/api/v5/rubik/stat/contracts/open-interest-history";
+        const std::string instrument_endpoint = item.provider_id == "unavailable"
+            ? "NOT_REQUESTED_POLICY_BLOCKED" : (kucoin_active
+                ? "https://api-futures.kucoin.com/api/v1/contracts/active"
+                : "/api/v5/public/instruments?instType=SWAP");
+        const std::string ticker_endpoint = item.provider_id == "unavailable"
+            ? "NOT_REQUESTED_POLICY_BLOCKED" : (kucoin_active
+                ? "https://api-futures.kucoin.com/api/v1/contracts/active"
+                : "/api/v5/market/tickers?instType=SWAP");
+        const std::string ohlcv_endpoint = item.provider_id == "unavailable"
+            ? "NOT_REQUESTED_POLICY_BLOCKED" : (kucoin_active
+                ? "https://api-futures.kucoin.com/api/v1/kline/query"
+                : "/api/v5/market/history-candles");
+        const std::string funding_endpoint = item.provider_id == "unavailable"
+            ? "NOT_REQUESTED_POLICY_BLOCKED" : (kucoin_active
+                ? "https://api-futures.kucoin.com/api/v1/contract/funding-rates"
+                : "/api/v5/public/funding-rate-history");
+        const std::string open_interest_endpoint = item.provider_id == "unavailable"
+            ? "NOT_REQUESTED_POLICY_BLOCKED" : (kucoin_active
+                ? "https://api.kucoin.com/api/ua/v2/market/open-interest"
+                : "/api/v5/rubik/stat/contracts/open-interest-history");
         json provenance = {
             {"instrument_endpoint", instrument_endpoint},
             {"ticker_endpoint", ticker_endpoint},
@@ -1601,15 +1756,17 @@ inline json collect(int symbol_count, int years,
             {"unified_symbol", effective_item.base + "/USDT:USDT"},
             {"base", effective_item.base}, {"quote", effective_item.quote}, {"settle", effective_item.settle},
             {"contract_type", "linear_perpetual"},
-            {"contract_size", effective_item.contract_size},
-            {"contract_multiplier", effective_item.contract_multiplier},
-            {"contract_value_currency", effective_item.contract_value_currency},
-            {"tick_size", effective_item.tick_size},
-            {"lot_size", effective_item.lot_size}, {"min_size", effective_item.min_size},
-            {"listing_time_ms", effective_item.listing_time_ms},
-            {"turnover_24h_usd", effective_item.turnover},
+            {"contract_size", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.contract_size)},
+            {"contract_multiplier", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.contract_multiplier)},
+            {"contract_value_currency", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.contract_value_currency)},
+            {"tick_size", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.tick_size)},
+            {"lot_size", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.lot_size)},
+            {"min_size", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.min_size)},
+            {"listing_time_ms", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.listing_time_ms)},
+            {"turnover_24h_usd", item.provider_id == "unavailable" ? json(nullptr) : json(effective_item.turnover)},
             {"liquidity_threshold_usd", 10000000.0},
-            {"liquidity_status", passes_liquidity(effective_item.turnover) ? "ELIGIBLE" : "BELOW_THRESHOLD_PINNED"},
+            {"liquidity_status", item.provider_id == "unavailable" ? "UNAVAILABLE" :
+                (passes_liquidity(effective_item.turnover) ? "ELIGIBLE" : "BELOW_THRESHOLD_PINNED")},
             {"provider_id", active_provider}, {"timeframe", "1h"}, {"candles", candles},
             {"provenance", provenance},
             {"funding", funding}, {"open_interest", oi},
@@ -1640,8 +1797,8 @@ inline json collect(int symbol_count, int years,
                   << " errors=" << errors.size() << std::endl;
         if (market_cache_path &&
             (instrument_index % 25U == 0U || instrument_index == selected.size())) {
-            const auto snapshot = make_market_cache_snapshot(cached_market_data, instruments,
-                                                          start_ms, end_ms);
+            const auto snapshot = make_market_cache_snapshot(effective_cached_market_data, instruments,
+                                                          start_ms, end_ms, allow_okx ? "okx" : "none");
             cfss::write_file_atomic(*market_cache_path, snapshot.dump(2) + "\n", false);
             std::cout << "L1_CACHE_CHECKPOINT instruments="
                       << snapshot.at("instruments").size() << std::endl;
@@ -1649,7 +1806,7 @@ inline json collect(int symbol_count, int years,
         std::this_thread::sleep_for(std::chrono::milliseconds(120));
     }
     const char* commit = std::getenv("GITHUB_SHA");
-    const auto provider_health = probe_provider_health();
+    const auto provider_health = probe_provider_health(market_reference);
     const auto fear_greed = fetch_fear_greed();
     json selected_ids = json::array();
     std::string scan_material = "1h|" + std::to_string(start_ms) + "|" + std::to_string(end_ms) + "|";
@@ -1657,7 +1814,7 @@ inline json collect(int symbol_count, int years,
         selected_ids.push_back(item.id);
         scan_material += item.id + ":" + item.provider_id + ":" + item.provider_symbol + ";";
     }
-    const std::string run_id = "okx-cpp-" + std::to_string(acquired_ms);
+    const std::string run_id = "futures-cpp-" + std::to_string(acquired_ms);
     const char* workflow_run_id_env = std::getenv("GITHUB_RUN_ID");
     const char* workflow_run_attempt_env = std::getenv("GITHUB_RUN_ATTEMPT");
     const std::string scan_id = make_scan_id(
@@ -1672,8 +1829,12 @@ inline json collect(int symbol_count, int years,
                       {"source_commit", commit ? json(commit) : json(nullptr)}}},
         {"acquired_at_utc", acquired_text},
         {"window", {{"timeframe", "1h"}, {"start_ms", start_ms}, {"end_ms", end_ms}}},
-        {"provider", {{"primary_provider_id", "okx"},
-                      {"display_name", "OKX primary with KuCoin public fallback"},
+        {"provider", {{"primary_provider_id", allow_okx ? "okx" : (allow_kucoin ? "kucoin" : "none")},
+                      {"display_name", allow_okx ? "OKX primary" :
+                          (allow_kucoin ? "KuCoin policy-approved fallback" : "No production-eligible futures provider; policy blocked")},
+                      {"provider_policy_status", (allow_okx || allow_kucoin) ? "ELIGIBLE_PROVIDER_AVAILABLE" : "NO_PRODUCTION_ELIGIBLE_FUTURES_PROVIDER"},
+                      // No derivatives-aggregator fetch is wired into this L1 run yet.
+                      {"derivatives_aggregator_id", "none"},
                       {"fallback_used", fallback_used_any},
                       {"fallback_provider_ids", json(std::vector<std::string>(fallback_provider_ids.begin(), fallback_provider_ids.end()))}}},
         {"provider_health", provider_health}, {"fear_greed", fear_greed},
@@ -1685,7 +1846,7 @@ inline json collect(int symbol_count, int years,
                       {"crypto_universe_symbol_count", crypto_universe.symbols.size()},
                       {"crypto_universe_symbols_sha256", crypto_universe.artifact.at("symbols_sha256")},
                       {"crypto_universe_manifest_sha256", crypto_universe.artifact.at("manifest_sha256")},
-                      {"crypto_universe_selection_freeze_status", "NOT_VERIFIED"},
+                      {"crypto_universe_selection_freeze_status", crypto_universe.artifact.at("selection_freeze_status")},
                       {"excluded_non_crypto_count", excluded_non_crypto_count},
                       {"eligible_count", eligible_count},
                       {"selected_count", selected.size()}, {"target_count", symbol_count},

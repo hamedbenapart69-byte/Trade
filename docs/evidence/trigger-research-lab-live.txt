@@ -1,0 +1,1 @@
+Research lab live execution trigger. No-lookahead relative-strength ranking and persistent multi-timeframe trend-state fixes are covered by passing deterministic CI. 2026-11-30T07:45:00Z. RESEARCH_ONLY; OKX public OHLCV only; no Stage 2 promotion.

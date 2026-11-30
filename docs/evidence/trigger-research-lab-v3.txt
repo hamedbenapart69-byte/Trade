@@ -1,0 +1,1 @@
+Run preregistered V3 BTC-regime research after V2 failure. Use exact V1 reference window start_ms=1732950000000 end_ms=1796022000000 and market-data SHA256=c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5. RESEARCH_ONLY; no Stage 2 or production promotion. Triggered 2026-11-30T12:50:52.692Z.

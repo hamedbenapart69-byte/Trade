@@ -1,0 +1,45 @@
+name: V21.1 C++ Provider Federation Contract CI
+
+on:
+  push:
+    branches:
+      - v21.1/stage2-architecture-and-federation-v2
+    paths:
+      - "cpp/**"
+      - "contracts/**"
+      - "config/universe.json"
+      - "config/provider-policy.v1.json"
+      - ".github/workflows/cpp-stage1-live.yml"
+      - ".github/workflows/cpp-provider-federation-ci.yml"
+  pull_request:
+    paths:
+      - "cpp/**"
+      - "contracts/**"
+      - "config/universe.json"
+      - "config/provider-policy.v1.json"
+      - ".github/workflows/cpp-stage1-live.yml"
+      - ".github/workflows/cpp-provider-federation-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cpp-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install complete C++ production build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev
+      - name: Validate provider eligibility policy
+        run: npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/provider-policy.v1.schema.json -d config/provider-policy.v1.json --all-errors
+      - name: Configure
+        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build every C++ production and delivery target
+        run: cmake --build build --parallel 2
+      - name: Run complete C++ test suite
+        run: ctest --test-dir build --output-on-failure --no-tests=error

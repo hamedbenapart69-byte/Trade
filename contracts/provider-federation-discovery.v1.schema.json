@@ -1,0 +1,483 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CFSS V21.1 Provider Federation Discovery Artifact",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "generated_at_utc",
+    "production_universe_status",
+    "live_provider_count",
+    "production_eligible_fresh_provider_count",
+    "matched_asset_count",
+    "matched_price_route_count",
+    "required_asset_count",
+    "providers",
+    "candidate_seed",
+    "capability_registry",
+    "field_routes",
+    "attribution",
+    "limitations"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "status": {
+      "enum": [
+        "TWO_FRESH_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_MATCH",
+        "PROVIDER_DISCOVERY_PARTIAL"
+      ]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 20
+    },
+    "production_universe_status": {
+      "enum": [
+        "PRODUCTION_UNIVERSE_FROZEN",
+        "DISCOVERY_ONLY_NOT_FROZEN"
+      ]
+    },
+    "live_provider_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "production_eligible_fresh_provider_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "matched_asset_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9
+    },
+    "matched_price_route_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9
+    },
+    "required_asset_count": {
+      "const": 9
+    },
+    "providers": {
+      "type": "array",
+      "minItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider_id",
+          "status",
+          "license_status",
+          "retrieved_at_utc",
+          "http_status",
+          "error",
+          "endpoint_used",
+          "freshness_status",
+          "request_attempts",
+          "quota_budget",
+          "ticker_count",
+          "production_eligible",
+          "regional_eligibility_status",
+          "eligibility_scope"
+        ],
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "license_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "retrieved_at_utc": {
+            "type": "string",
+            "minLength": 20
+          },
+          "http_status": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error": {
+            "type": "string"
+          },
+          "endpoint_used": {
+            "type": "string",
+            "minLength": 1
+          },
+          "freshness_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "request_attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ticker_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "quota_budget": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "monthly_free_call_limit",
+                  "expected_calls_per_scan",
+                  "max_attempts_per_request",
+                  "worst_case_calls_per_scan",
+                  "scans_per_day",
+                  "budget_days",
+                  "worst_case_monthly_calls",
+                  "remaining_monthly_headroom",
+                  "within_free_quota"
+                ],
+                "properties": {
+                  "monthly_free_call_limit": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "expected_calls_per_scan": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "max_attempts_per_request": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "worst_case_calls_per_scan": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "scans_per_day": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "budget_days": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "worst_case_monthly_calls": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "remaining_monthly_headroom": {
+                    "type": "integer"
+                  },
+                  "within_free_quota": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "monthly_free_credits",
+                  "daily_free_credits",
+                  "rate_limit_calls_per_minute",
+                  "expected_monthly_calls_at_four_hour_cron",
+                  "max_attempts_per_request",
+                  "worst_case_monthly_calls",
+                  "within_daily_free_quota",
+                  "within_monthly_free_quota"
+                ],
+                "properties": {
+                  "monthly_free_credits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "daily_free_credits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "rate_limit_calls_per_minute": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "expected_monthly_calls_at_four_hour_cron": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "max_attempts_per_request": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "worst_case_monthly_calls": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "within_daily_free_quota": {
+                    "type": "boolean"
+                  },
+                  "within_monthly_free_quota": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "daily_free_credits",
+                  "expected_calls_per_day",
+                  "max_attempts_per_request",
+                  "remaining_daily_headroom",
+                  "within_daily_free_quota",
+                  "worst_case_daily_credits"
+                ],
+                "properties": {
+                  "daily_free_credits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "expected_calls_per_day": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "max_attempts_per_request": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "remaining_daily_headroom": {
+                    "type": "integer"
+                  },
+                  "within_daily_free_quota": {
+                    "type": "boolean"
+                  },
+                  "worst_case_daily_credits": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            ]
+          },
+          "production_eligible": {
+            "type": "boolean"
+          },
+          "regional_eligibility_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "eligibility_scope": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "candidate_seed": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "canonical_asset_id",
+          "canonical_symbol",
+          "classification",
+          "matched_provider_pair",
+          "price_difference_bps",
+          "price_deviation_status"
+        ],
+        "properties": {
+          "canonical_asset_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^cfss:asset:[A-Z0-9]+$"
+          },
+          "canonical_symbol": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{1,20}$"
+          },
+          "classification": {
+            "enum": [
+              "TWO_SOURCE_IDENTITY_MATCHED",
+              "ONE_SOURCE_IDENTITY_MATCHED",
+              "UNAVAILABLE"
+            ]
+          },
+          "matched_provider_pair": {
+            "type": "string",
+            "minLength": 1
+          },
+          "price_difference_bps": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "price_deviation_status": {
+            "enum": [
+              "OBSERVED_NOT_CALIBRATED",
+              "UNAVAILABLE"
+            ]
+          }
+        }
+      }
+    },
+    "capability_registry": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider_id",
+          "field",
+          "market_scope",
+          "unit",
+          "quote_currency",
+          "canonical_assets",
+          "max_age_ms",
+          "history_days",
+          "license_status",
+          "runtime_status",
+          "production_eligible",
+          "regional_eligibility_status",
+          "eligibility_scope"
+        ],
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "field": {
+            "const": "price_usd"
+          },
+          "market_scope": {
+            "const": "SPOT_REFERENCE"
+          },
+          "unit": {
+            "const": "USD_PER_ASSET"
+          },
+          "quote_currency": {
+            "const": "USD"
+          },
+          "canonical_assets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "max_age_ms": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "history_days": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "license_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "runtime_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "production_eligible": {
+            "type": "boolean"
+          },
+          "regional_eligibility_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "eligibility_scope": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "field_routes": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "canonical_asset_id",
+          "canonical_symbol",
+          "field",
+          "market_scope",
+          "unit",
+          "quote_currency",
+          "eligible_provider_count",
+          "eligible_provider_ids",
+          "route_status",
+          "independence_basis"
+        ],
+        "properties": {
+          "canonical_asset_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^cfss:asset:[A-Z0-9]+$"
+          },
+          "canonical_symbol": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{1,20}$"
+          },
+          "field": {
+            "const": "price_usd"
+          },
+          "market_scope": {
+            "const": "SPOT_REFERENCE"
+          },
+          "unit": {
+            "const": "USD_PER_ASSET"
+          },
+          "quote_currency": {
+            "const": "USD"
+          },
+          "eligible_provider_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "eligible_provider_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          },
+          "route_status": {
+            "enum": [
+              "REAL_MULTI_SOURCE",
+              "REAL_SINGLE_SOURCE",
+              "UNAVAILABLE"
+            ]
+          },
+          "independence_basis": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "attribution": {
+      "type": "string",
+      "minLength": 1
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

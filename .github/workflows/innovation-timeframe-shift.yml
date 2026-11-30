@@ -1,0 +1,51 @@
+name: RESEARCH_ONLY Innovation 2 — 4H and 1D Timeframe Shift
+on:
+  push:
+    branches: ["v21.1/stage2-architecture-and-federation-v2"]
+    paths: ["docs/evidence/trigger-innovation-timeframe-shift.txt"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: research-only-innovation-timeframe-shift-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  timeframe-shift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: research/requirements.txt
+      - name: Install research dependencies
+        run: python -m pip install -r research/requirements.txt
+      - name: Run timeframe resampling, no-lookahead and interval-aware backtest tests
+        run: python -m unittest discover -s tests -p test_research_timeframes.py -v
+      - name: Download immutable V2 validated 1H OHLCV artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: research-only-okx-nine-asset-v2
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 46405721184
+          path: research
+      - name: Verify immutable dataset and execute preregistered timeframe shift
+        run: |
+          test -f research/data/okx-nine-asset-1h.json
+          python -m research.lab.cli run-timeframe-shift \
+            --data research/data/okx-nine-asset-1h.json \
+            --registration research/evidence/innovation-timeframe-shift-v1.json \
+            --output research/evidence/innovation-timeframe-shift-v1-report.json
+      - name: Upload timeframe-shift evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-only-timeframe-shift-4h-1d
+          path: research/evidence/innovation-timeframe-shift-v1-report.json
+          if-no-files-found: warn
+          retention-days: 30

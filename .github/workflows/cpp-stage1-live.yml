@@ -17,18 +17,6 @@ on:
       - "docs/evidence/stage1-replay-trigger.md"
   schedule:
     - cron: "0 */4 * * *"
-  pull_request:
-    branches: [main]
-    paths:
-      - "cpp/**"
-      - "contracts/**"
-      - "config/**"
-      - "cmake/**"
-      - "scripts/**"
-      - ".github/scripts/**"
-      - "CMakeLists.txt"
-      - "CMakePresets.json"
-      - ".github/workflows/cpp-stage1-live.yml"
   workflow_dispatch:
     inputs:
       run_inbound_test:
@@ -128,9 +116,21 @@ jobs:
             (.assets | type == "array" and length == 9) and
             ((.assets | map(.canonical_id) | unique | length) == 9) and
             ((.assets | map(.symbol)) == .symbols) and
-            (.selection_freeze.status == "NOT_VERIFIED") and
-            (.selection_freeze.selection_timestamp_utc == null) and
-            (.selection_freeze.source_snapshot_hashes == [])
+            (
+              (.selection_freeze.status == "NOT_VERIFIED" and
+               .selection_freeze.selection_timestamp_utc == null and
+               .selection_freeze.selection_rules_version == null and
+               .selection_freeze.source_snapshot_hashes == []) or
+              (.selection_freeze.status == "FROZEN" and
+               (.selection_freeze.selection_timestamp_utc | type) == "string" and
+               (.selection_freeze.selection_timestamp_utc | length) > 0 and
+               (.selection_freeze.selection_rules_version | type) == "string" and
+               (.selection_freeze.selection_rules_version | length) > 0 and
+               (.selection_freeze.source_snapshot_hashes | type) == "array" and
+               (.selection_freeze.source_snapshot_hashes | length) > 0 and
+               all(.selection_freeze.source_snapshot_hashes[]; test("^[a-f0-9]{64}$")) and
+               (.selection_freeze.owner_approval_reference | length) > 0)
+            )
           ' config/universe.json >/dev/null
           ./build/market_pipeline --collect-okx "$SYMBOLS" "$YEARS" \
             artifacts/l1-market-data.v1.json artifacts/l2-status.v1.json \
@@ -154,22 +154,22 @@ jobs:
 
       - name: Validate L1 against the versioned JSON Schema
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
       - name: Validate V21.1 universe manifest
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/crypto-universe.v1.schema.json -d artifacts/universe_manifest.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/crypto-universe.v1.schema.json -d artifacts/universe_manifest.json --all-errors
 
       - name: Validate V21.1 release manifest
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/release-manifest.v1.schema.json -d artifacts/release_manifest.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/release-manifest.v1.schema.json -d artifacts/release_manifest.json --all-errors
 
       - name: Validate run manifest
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
 
       - name: Validate L2 against the versioned JSON Schema
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/l2-status.v1.schema.json -d artifacts/l2-status.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/l2-status.v1.schema.json -d artifacts/l2-status.v1.json --all-errors
 
       - name: C++ artifact integrity and state coverage summary
         run: |
@@ -346,10 +346,10 @@ jobs:
 
       - name: Validate required signals performance coverage and system-status artifacts
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/signals.v1.schema.json -d artifacts/signals.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/performance.v1.schema.json -d artifacts/performance.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/coverage.v1.schema.json -d artifacts/coverage.json --all-errors
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/system-status.v1.schema.json -d artifacts/system_status.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/signals.v1.schema.json -d artifacts/signals.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/performance.v1.schema.json -d artifacts/performance.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/coverage.v1.schema.json -d artifacts/coverage.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/system-status.v1.schema.json -d artifacts/system_status.json --all-errors
 
       - name: Validate history CSV header and row count
         run: |
@@ -363,15 +363,35 @@ jobs:
       - name: Record immutable production source tree identity
         run: |
           set -euo pipefail
-          SOURCE_TREE_HASH=$(git ls-tree -r HEAD -- cpp contracts config cmake scripts CMakeLists.txt CMakePresets.json .github/workflows/cpp-stage1-live.yml | sha256sum | awk '{print $1}')
+          SOURCE_TREE_HASH=$(git ls-tree -r HEAD -- cpp contracts config cmake scripts research tests CMakeLists.txt CMakePresets.json .github/workflows/cpp-stage1-live.yml | sha256sum | awk '{print $1}')
           test "${#SOURCE_TREE_HASH}" -eq 64
           jq --arg source_hash "$SOURCE_TREE_HASH" '.production_source_hash = $source_hash' artifacts/run-manifest.v2.json > artifacts/run-manifest.v2.tmp.json
           mv artifacts/run-manifest.v2.tmp.json artifacts/run-manifest.v2.json
           echo "V21_PRODUCTION_SOURCE_TREE_HASH=$SOURCE_TREE_HASH"
 
+      - name: Validate provider eligibility policy
+        run: npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/provider-policy.v1.schema.json -d config/provider-policy.v1.json --all-errors
       - name: Validate V21.0 run manifest
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/run-manifest.v2.schema.json -d artifacts/run-manifest.v2.json --all-errors
+      - name: Redact public signal artifacts before persistence
+        run: |
+          set -euo pipefail
+          python3 research/redact_public_artifacts.py \
+            --l2 artifacts/l2-status.v1.json \
+            --signals artifacts/signals.json \
+            --history artifacts/history.csv \
+            --output-dir artifacts/public
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/public-l2-status.v1.schema.json -d artifacts/public/l2-status-public.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/public-signals.v1.schema.json -d artifacts/public/signals-public.v1.json --all-errors
+          npx --yes -p ajv-cli@5.0.0 -p ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/public-artifact-index.v1.schema.json -d artifacts/public/public-artifact-index.v1.json --all-errors
+          for file in l2-status-public.v1.json signals-public.v1.json history-public.csv; do
+            expected=$(jq -r --arg file "$file" '.artifacts[$file].sha256' artifacts/public/public-artifact-index.v1.json)
+            actual=$(sha256sum "artifacts/public/$file" | awk '{print $1}')
+            test "$expected" = "$actual"
+          done
+          ! grep -Eq ',(BUY_NOW|SELL_NOW|CONDITIONAL_BUY|CONDITIONAL_SELL),|,true,' artifacts/public/history-public.csv
+          echo "PUBLIC_ARTIFACT_REDACTION_AND_SCHEMA_PASS=true"
 
       - name: Persist run manifest and Telegram receipts
         if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.checkout_signals.outcome == 'success'
@@ -387,11 +407,8 @@ jobs:
           for pair in \
             "universe_manifest.json:universe-manifest-${RUN_ID}.json" \
             "release_manifest.json:release-manifest-${RUN_ID}.json" \
-            "l2-status.v1.json:l2-status-${RUN_ID}.json" \
             "provider-health.v1.json:provider-health-${RUN_ID}.json" \
             "fear-greed.v1.json:fear-greed-${RUN_ID}.json" \
-            "signals.json:signals-${RUN_ID}.json" \
-            "history.csv:history-${RUN_ID}.csv" \
             "performance.json:performance-${RUN_ID}.json" \
             "coverage.json:coverage-${RUN_ID}.json" \
             "system_status.json:system-status-${RUN_ID}.json"; do
@@ -399,6 +416,10 @@ jobs:
             dst="${pair#*:}"
             if [ -s "artifacts/$src" ]; then cp "artifacts/$src" "signals-state/cpp_runtime/$dst"; fi
           done
+          cp artifacts/public/l2-status-public.v1.json "signals-state/cpp_runtime/l2-status-${RUN_ID}.json"
+          cp artifacts/public/signals-public.v1.json "signals-state/cpp_runtime/signals-${RUN_ID}.json"
+          cp artifacts/public/history-public.csv "signals-state/cpp_runtime/history-${RUN_ID}.csv"
+          cp artifacts/public/public-artifact-index.v1.json "signals-state/cpp_runtime/public-artifact-index-${RUN_ID}.json"
 
       - name: Persist Telegram delivery and inbound receipts
         id: persist_telegram_state
@@ -439,6 +460,10 @@ jobs:
           git -C signals-state cat-file -e "origin/signals:$MANIFEST_PATH"
           git -C signals-state show "origin/signals:$MANIFEST_PATH" > artifacts/signals-branch-current-manifest.json
           cmp artifacts/run-manifest.v2.json artifacts/signals-branch-current-manifest.json
+          PUBLIC_INDEX_PATH="cpp_runtime/public-artifact-index-${RUN_ID}.json"
+          git -C signals-state cat-file -e "origin/signals:$PUBLIC_INDEX_PATH"
+          git -C signals-state show "origin/signals:$PUBLIC_INDEX_PATH" > artifacts/signals-branch-public-index.json
+          cmp artifacts/public/public-artifact-index.v1.json artifacts/signals-branch-public-index.json
           git -C signals-state cat-file -e "origin/signals:cpp_runtime/telegram_outbox.v1.json"
           git -C signals-state show "origin/signals:cpp_runtime/telegram_outbox.v1.json" > artifacts/signals-branch-telegram-outbox.v1.json
           SCAN_ID=$(jq -r '.scan_id' artifacts/run-manifest.v2.json)
@@ -449,9 +474,31 @@ jobs:
                 (.value.telegram_message_id | type) == "number" and
                 .value.telegram_message_id > 0)
           ' artifacts/signals-branch-telegram-outbox.v1.json >/dev/null
-          for path in             "l2-status-${RUN_ID}.json"             "provider-health-${RUN_ID}.json"             "fear-greed-${RUN_ID}.json"             "universe-manifest-${RUN_ID}.json"             "release-manifest-${RUN_ID}.json"             "signals-${RUN_ID}.json"             "history-${RUN_ID}.csv"             "performance-${RUN_ID}.json"             "coverage-${RUN_ID}.json"             "system-status-${RUN_ID}.json"; do
+          for path in             "l2-status-${RUN_ID}.json"             "provider-health-${RUN_ID}.json"             "fear-greed-${RUN_ID}.json"             "universe-manifest-${RUN_ID}.json"             "release-manifest-${RUN_ID}.json"             "signals-${RUN_ID}.json"             "history-${RUN_ID}.csv"             "performance-${RUN_ID}.json"             "coverage-${RUN_ID}.json"             "system-status-${RUN_ID}.json" \
+            "public-artifact-index-${RUN_ID}.json"; do
             git -C signals-state cat-file -e "origin/signals:cpp_runtime/$path"
           done
+          git -C signals-state show "origin/signals:cpp_runtime/l2-status-${RUN_ID}.json" > artifacts/signals-branch-public-l2.json
+          git -C signals-state show "origin/signals:cpp_runtime/signals-${RUN_ID}.json" > artifacts/signals-branch-public-signals.json
+          git -C signals-state show "origin/signals:cpp_runtime/history-${RUN_ID}.csv" > artifacts/signals-branch-public-history.csv
+          jq -e '
+            .artifact_type == "cfss_l2_status_public_v1" and
+            .public_redaction_status == "APPLIED" and
+            (.instruments | length == 9) and
+            all(.instruments[]; .actionable == false and
+                (.state != "BUY_NOW" and .state != "SELL_NOW" and
+                 .state != "CONDITIONAL_BUY" and .state != "CONDITIONAL_SELL"))
+          ' artifacts/signals-branch-public-l2.json >/dev/null
+          jq -e '
+            .artifact_type == "cfss_signals_public_v1" and
+            .signal_count == 0 and (.signals | length == 0) and
+            .status_report_count == 9 and
+            all(.status_report[]; .actionable == false and
+                (.state != "BUY_NOW" and .state != "SELL_NOW" and
+                 .state != "CONDITIONAL_BUY" and .state != "CONDITIONAL_SELL"))
+          ' artifacts/signals-branch-public-signals.json >/dev/null
+          ! grep -Eq ',(BUY_NOW|SELL_NOW|CONDITIONAL_BUY|CONDITIONAL_SELL),|,true,' artifacts/signals-branch-public-history.csv
+          echo "PUBLIC_SIGNAL_REDACTION_REMOTE_VERIFIED=true"
           echo "SIGNALS_BRANCH_REMOTE_PERSISTENCE_PASS run_id=$RUN_ID"
 
       - name: Enforce V21 Stage 1 acceptance gate

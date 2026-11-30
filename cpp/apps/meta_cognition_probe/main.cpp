@@ -195,10 +195,7 @@ json evaluate_candidate(const json& candidate, const std::string& regime,
         candidate, regime, outcomes, ledger_available, decision_time);
     const auto& report = evaluated.calibration;
     const auto path = candidate.value("path", std::string{"UNKNOWN"});
-    const auto score_model_version = candidate.value(
-        "score_model_version",
-        path == "PLAN_A_LRT" ? std::string{"LFS_V2_PROXY"} :
-        (path == "PLAN_A_NMT" ? std::string{"NSS_V2_PROXY"} : std::string{"UNAVAILABLE"}));
+    const auto score_model_version = candidate.value("score_model_version", std::string{"UNAVAILABLE"});
     const auto score = candidate.contains("score") && candidate.at("score").is_number()
         ? std::optional<double>{candidate.at("score").get<double>()} : std::nullopt;
     return {
@@ -208,6 +205,7 @@ json evaluate_candidate(const json& candidate, const std::string& regime,
         {"raw_score", optional_number(score)},
         {"data_class", candidate.value("data_class", std::string{"UNAVAILABLE"})},
         {"score_model_version", score_model_version},
+        {"profile", candidate.value("profile", std::string{"UNAVAILABLE"})},
         {"hypothesis", candidate.value("hypothesis", std::string{})},
         {"falsification", candidate.value("falsification", std::string{})},
         {"confidence_status", report.status == "CALIBRATED" ? "CALIBRATED" : "NOT_CALIBRATED"},

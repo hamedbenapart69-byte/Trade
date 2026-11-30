@@ -1,0 +1,27 @@
+name: RESEARCH_ONLY Quant Lab CI
+on:
+  pull_request:
+    paths: ["research/lab/**", "tests/test_research_*.py", ".github/workflows/research-lab-ci.yml", "research/requirements.txt"]
+  push:
+    branches: ["v21.1/stage2-architecture-and-federation-v2"]
+    paths: ["research/lab/**", "tests/test_research_*.py", ".github/workflows/research-lab-ci.yml", "research/requirements.txt"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: research-only-quant-lab-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  research-lab-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11", cache: pip, cache-dependency-path: research/requirements.txt}
+      - run: python -m pip install -r research/requirements.txt
+      - name: Run deterministic RESEARCH_ONLY unit tests
+        run: python -m unittest discover -s tests -p 'test_research_*.py' -v
+      - name: Validate provider-independent partial federation schema
+        run: python -m unittest discover -s tests -p test_market_reference_schema.py -v

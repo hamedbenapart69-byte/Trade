@@ -46,12 +46,59 @@ void add_market_reference_fixture(nlohmann::json& contract) {
         {"assets",assets},{"selection_freeze",{{"status","NOT_VERIFIED"}}},
         {"symbol_count",9},{"symbols_sha256",std::string(64U,'b')},{"symbols",symbols}};
     contract["market_reference"] = {
-        {"artifact_type","cfss_market_reference_v1"},{"provider_federation_status","INCOMPLETE"},{"eligibility_status","NOT_VERIFIED"},
+        {"artifact_type","cfss_market_reference_v1"},{"provider_federation_status","PROVIDER_DISCOVERY_PARTIAL"},{"eligibility_status","NOT_VERIFIED"},
         {"providers",nlohmann::json::array({
-            {{"provider_id","coinpaprika"},{"source_class","market_reference"},{"endpoint","fixture://coinpaprika"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}},
-            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}}
+            {{"provider_id","coinpaprika"},{"source_class","market_reference"},{"endpoint","fixture://coinpaprika"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1},{"http_status",0},{"terms_eligibility","PERSONAL_USE_ONLY"},{"iran_eligibility","NO_EXPLICIT_COUNTRY_EXCLUSION_FOUND"},{"production_eligible",true},{"eligibility_reason","private personal use only"}},
+            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1},{"http_status",0},{"terms_eligibility","RESTRICTED_LOCATION_RISK"},{"iran_eligibility","IRAN_LISTED"},{"production_eligible",false},{"eligibility_reason","reference-only fixture; not a futures venue"}},
+            {{"provider_id","test_reference"},{"source_class","market_reference"},{"endpoint","fixture://test-reference"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1},{"http_status",0},{"terms_eligibility","TEST_ONLY"},{"iran_eligibility","NOT_APPLICABLE"},{"production_eligible",false},{"eligibility_reason","dynamic provider contract fixture"}}
+        })},
+        {"futures_venue_eligibility",nlohmann::json::array({
+            {{"provider_id","bybit"},{"production_eligible",true},{"terms_eligibility","TEST_ELIGIBLE"},{"iran_eligibility","TEST_CONFIRMED"},{"operational_mode","TEST_ONLY"},{"network_status","FIXTURE"},{"reason","fixture eligible for L2 unit tests"},{"official_source","https://example.com/bybit"}},
+            {{"provider_id","kucoin"},{"production_eligible",false},{"terms_eligibility","UNVERIFIED"},{"iran_eligibility","UNVERIFIED"},{"operational_mode","DISABLED"},{"network_status","NOT_TESTED"},{"reason","not verified"},{"official_source","https://example.com/kucoin"}}
         })},
         {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},{"cross_source_comparisons",cmp}};
+    nlohmann::json provider_health = nlohmann::json::array();
+    for (const auto& provider_id : std::array<std::string, 7>{
+            "coinmarketcap", "coingecko", "coinranking", "coinpaprika",
+            "cryptorank", "defillama", "test_provider"}) {
+        provider_health.push_back({
+            {"provider_id", provider_id}, {"status", "NOT_CONFIGURED"},
+            {"license_status", "NOT_VERIFIED"}, {"production_eligible", false},
+            {"regional_eligibility_status", "UNVERIFIED"}, {"eligibility_scope", "TEST_FIXTURE"},
+            {"retrieved_at_utc", "2026-11-29T00:00:00Z"},
+            {"http_status", 0}, {"error", ""}, {"endpoint_used", "fixture://unavailable"},
+            {"freshness_status", "UNAVAILABLE"}, {"request_attempts", 0},
+            {"quota_budget", nullptr}, {"ticker_count", 0}
+        });
+    }
+    nlohmann::json candidates = nlohmann::json::array();
+    nlohmann::json routes = nlohmann::json::array();
+    for (const auto& base : bases) {
+        const auto id = "cfss:asset:" + base;
+        candidates.push_back({
+            {"canonical_asset_id", id}, {"canonical_symbol", base},
+            {"classification", "UNAVAILABLE"}, {"matched_provider_pair", "NONE"},
+            {"price_difference_bps", nullptr}, {"price_deviation_status", "UNAVAILABLE"}
+        });
+        routes.push_back({
+            {"canonical_asset_id", id}, {"canonical_symbol", base},
+            {"field", "price_usd"}, {"market_scope", "SPOT_REFERENCE"},
+            {"unit", "USD_PER_ASSET"}, {"quote_currency", "USD"},
+            {"eligible_provider_count", 0}, {"eligible_provider_ids", nlohmann::json::array()},
+            {"route_status", "UNAVAILABLE"}, {"independence_basis", "NOT_ESTABLISHED"}
+        });
+    }
+    contract["market_reference"]["provider_federation"] = {
+        {"schema_version", "1.0.0"}, {"status", "PROVIDER_DISCOVERY_PARTIAL"},
+        {"generated_at_utc", "2026-11-29T00:00:00Z"},
+        {"production_universe_status", "DISCOVERY_ONLY_NOT_FROZEN"},
+        {"live_provider_count", 0}, {"production_eligible_fresh_provider_count", 0},
+        {"matched_asset_count", 0}, {"matched_price_route_count", 0},
+        {"required_asset_count", 9}, {"providers", provider_health},
+        {"candidate_seed", candidates}, {"capability_registry", nlohmann::json::array()},
+        {"field_routes", routes}, {"attribution", "fixture-only"},
+        {"limitations", nlohmann::json::array({"fixture; not live provider evidence"})}
+    };
 }
 
 nlohmann::json sample_contract(std::int64_t now_ms) {
@@ -61,12 +108,12 @@ nlohmann::json sample_contract(std::int64_t now_ms) {
         {"scan_id", "scan-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
         {"acquired_at_utc", "2026-11-17T12:00:00Z"},
         {"window", {{"timeframe", "1h"}, {"start_ms", now_ms - 7'200'000}, {"end_ms", now_ms}}},
-        {"provider", {{"primary_provider_id", "okx"}, {"display_name", "OKX public REST"}, {"fallback_used", false}}},
+        {"provider", {{"primary_provider_id", "bybit"}, {"display_name", "Bybit public REST fixture"}, {"fallback_used", false}}},
         {"instruments", nlohmann::json::array({
             {
                 {"instrument_id", "BTC-USDT-SWAP"}, {"unified_symbol", "BTC/USDT:USDT"},
                 {"base", "BTC"}, {"quote", "USDT"}, {"settle", "USDT"},
-                {"contract_type", "linear_perpetual"}, {"provider_id", "okx"}, {"timeframe", "1h"},
+                {"contract_type", "linear_perpetual"}, {"provider_id", "bybit"}, {"timeframe", "1h"},
                 {"candles", nlohmann::json::array({
                     {{"timestamp_ms", candle_ms}, {"open", 100.0}, {"high", 105.0},
                      {"low", 99.0}, {"close", 103.0}, {"price_currency", "USDT"}, {"volume", 10.0},
@@ -479,6 +526,17 @@ int main() {
         complete_item.at("data_quality") != "PARTIAL" ||
         complete_item.at("reason_code") != "MARKET_REFERENCE_FEDERATION_INCOMPLETE") {
         std::cerr << "C10 incomplete market-reference federation did not fail closed\n"; return EXIT_FAILURE;
+    }
+    auto policy_blocked_contract = complete_contract;
+    policy_blocked_contract["market_reference"]["futures_venue_eligibility"][0]["production_eligible"] = false;
+    policy_blocked_contract["market_reference"]["providers"][1]["production_eligible"] = false;
+    const auto policy_blocked_artifact = cfss::build_l2_artifact(policy_blocked_contract, now_ms);
+    const auto& policy_blocked_item = policy_blocked_artifact.at("instruments").at(0);
+    if (policy_blocked_item.at("state") != "MARKET_DATA_DEGRADED" ||
+        policy_blocked_item.at("actionable") != false ||
+        policy_blocked_item.at("provider_eligibility_status") != "BLOCKED" ||
+        policy_blocked_item.at("reason_code") != "FUTURES_PROVIDER_POLICY_BLOCKED") {
+        std::cerr << "Restricted futures provider was not blocked at L2\n"; return EXIT_FAILURE;
     }
     auto stale_funding_contract = complete_contract;
     stale_funding_contract["instruments"][0]["coverage"]["funding_latest_age_ms"] =

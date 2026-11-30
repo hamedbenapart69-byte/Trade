@@ -340,6 +340,24 @@
                 "mark_price_currency": {
                   "type": "string",
                   "minLength": 1
+                },
+                "exchange": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "funding_interval_hours": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "exclusiveMinimum": 0
+                },
+                "aggregation_scope": {
+                  "type": "string",
+                  "enum": [
+                    "SINGLE_VENUE",
+                    "AGGREGATED_MULTI_VENUE"
+                  ]
                 }
               }
             }
@@ -383,7 +401,11 @@
                   "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
                 },
                 "open_interest_unit": {
-                  "const": "contracts"
+                  "type": "string",
+                  "enum": [
+                    "contracts",
+                    "usd_notional"
+                  ]
                 },
                 "open_interest_base": {
                   "type": [
@@ -398,6 +420,25 @@
                 },
                 "open_interest_value_currency": {
                   "const": "USD"
+                },
+                "interval": {
+                  "type": "string",
+                  "enum": [
+                    "1h",
+                    "1d",
+                    "snapshot"
+                  ]
+                },
+                "aggregation_scope": {
+                  "type": "string",
+                  "enum": [
+                    "SINGLE_VENUE",
+                    "AGGREGATED_MULTI_VENUE"
+                  ]
+                },
+                "exchange": {
+                  "type": "string",
+                  "minLength": 1
                 }
               }
             }
@@ -525,31 +566,52 @@
             }
           },
           "contract_multiplier": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "exclusiveMinimum": 0
           },
           "contract_value_currency": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "minLength": 1
           },
           "tick_size": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "exclusiveMinimum": 0
           },
           "lot_size": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "exclusiveMinimum": 0
           },
           "min_size": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "exclusiveMinimum": 0
           },
           "listing_time_ms": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 1
           },
           "turnover_24h_usd": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "exclusiveMinimum": 0
           },
           "liquidity_threshold_usd": {
@@ -559,7 +621,8 @@
           "liquidity_status": {
             "enum": [
               "ELIGIBLE",
-              "BELOW_THRESHOLD_PINNED"
+              "BELOW_THRESHOLD_PINNED",
+              "UNAVAILABLE"
             ]
           }
         }
@@ -603,7 +666,10 @@
           "const": 9
         },
         "crypto_universe_selection_freeze_status": {
-          "const": "NOT_VERIFIED"
+          "enum": [
+            "NOT_VERIFIED",
+            "FROZEN"
+          ]
         },
         "crypto_universe_manifest_sha256": {
           "type": "string",
@@ -816,7 +882,7 @@
       ],
       "properties": {
         "schema_version": {
-          "const": "1.1.0"
+          "const": "1.2.0"
         },
         "checked_at_utc": {
           "type": "string",
@@ -838,7 +904,11 @@
               "adapter_status",
               "fallback_status",
               "fallback_equivalence",
-              "fallback_reason"
+              "fallback_reason",
+              "production_eligible",
+              "terms_eligibility",
+              "iran_eligibility",
+              "eligibility_reason"
             ],
             "properties": {
               "provider_id": {
@@ -963,6 +1033,21 @@
                   "HALF_OPEN",
                   "NOT_APPLICABLE"
                 ]
+              },
+              "production_eligible": {
+                "type": "boolean"
+              },
+              "terms_eligibility": {
+                "type": "string",
+                "minLength": 1
+              },
+              "iran_eligibility": {
+                "type": "string",
+                "minLength": 1
+              },
+              "eligibility_reason": {
+                "type": "string",
+                "minLength": 1
               }
             }
           }
@@ -1061,7 +1146,9 @@
         "providers",
         "coinpaprika",
         "okx_index",
-        "cross_source_comparisons"
+        "cross_source_comparisons",
+        "provider_federation",
+        "futures_venue_eligibility"
       ],
       "properties": {
         "schema_version": {
@@ -1128,7 +1215,11 @@
               "retrieved_at_ms",
               "http_status",
               "transport_status",
-              "status"
+              "status",
+              "terms_eligibility",
+              "iran_eligibility",
+              "production_eligible",
+              "eligibility_reason"
             ],
             "properties": {
               "provider_id": {
@@ -1167,6 +1258,21 @@
                   "DEGRADED",
                   "UNAVAILABLE"
                 ]
+              },
+              "terms_eligibility": {
+                "type": "string",
+                "minLength": 1
+              },
+              "iran_eligibility": {
+                "type": "string",
+                "minLength": 1
+              },
+              "production_eligible": {
+                "type": "boolean"
+              },
+              "eligibility_reason": {
+                "type": "string",
+                "minLength": 1
               }
             },
             "additionalProperties": true
@@ -1212,6 +1318,59 @@
           "maxItems": 9,
           "items": {
             "$ref": "#/$defs/marketReference/$defs/comparison"
+          }
+        },
+        "provider_federation": {
+          "$ref": "#/$defs/providerFederation"
+        },
+        "futures_venue_eligibility": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "provider_id",
+              "production_eligible",
+              "terms_eligibility",
+              "iran_eligibility",
+              "operational_mode",
+              "network_status",
+              "reason",
+              "official_source"
+            ],
+            "properties": {
+              "provider_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "production_eligible": {
+                "type": "boolean"
+              },
+              "terms_eligibility": {
+                "type": "string",
+                "minLength": 1
+              },
+              "iran_eligibility": {
+                "type": "string",
+                "minLength": 1
+              },
+              "operational_mode": {
+                "type": "string",
+                "minLength": 1
+              },
+              "network_status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "official_source": {
+                "type": "string"
+              }
+            }
           }
         }
       },
@@ -1434,6 +1593,407 @@
             "deviation_status": {
               "const": "NOT_CALIBRATED"
             }
+          }
+        }
+      }
+    },
+    "providerFederation": {
+      "title": "CFSS V21.1 Provider Federation Discovery Artifact",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "status",
+        "generated_at_utc",
+        "production_universe_status",
+        "live_provider_count",
+        "production_eligible_fresh_provider_count",
+        "matched_asset_count",
+        "matched_price_route_count",
+        "required_asset_count",
+        "providers",
+        "candidate_seed",
+        "capability_registry",
+        "field_routes",
+        "attribution",
+        "limitations"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0.0"
+        },
+        "status": {
+          "enum": [
+            "TWO_FRESH_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_MATCH",
+            "PROVIDER_DISCOVERY_PARTIAL"
+          ]
+        },
+        "generated_at_utc": {
+          "type": "string",
+          "minLength": 20
+        },
+        "production_universe_status": {
+          "enum": [
+            "PRODUCTION_UNIVERSE_FROZEN",
+            "DISCOVERY_ONLY_NOT_FROZEN"
+          ]
+        },
+        "live_provider_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "production_eligible_fresh_provider_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "matched_asset_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9
+        },
+        "matched_price_route_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9
+        },
+        "required_asset_count": {
+          "const": 9
+        },
+        "providers": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "provider_id",
+              "status",
+              "license_status",
+              "retrieved_at_utc",
+              "http_status",
+              "error",
+              "endpoint_used",
+              "freshness_status",
+              "request_attempts",
+              "quota_budget",
+              "ticker_count",
+              "production_eligible",
+              "regional_eligibility_status",
+              "eligibility_scope"
+            ],
+            "properties": {
+              "provider_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "license_status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "retrieved_at_utc": {
+                "type": "string",
+                "minLength": 20
+              },
+              "http_status": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "error": {
+                "type": "string"
+              },
+              "endpoint_used": {
+                "type": "string",
+                "minLength": 1
+              },
+              "freshness_status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "request_attempts": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ticker_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "quota_budget": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "monthly_free_call_limit",
+                      "expected_calls_per_scan",
+                      "max_attempts_per_request",
+                      "worst_case_calls_per_scan",
+                      "scans_per_day",
+                      "budget_days",
+                      "worst_case_monthly_calls",
+                      "remaining_monthly_headroom",
+                      "within_free_quota"
+                    ],
+                    "properties": {
+                      "monthly_free_call_limit": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "expected_calls_per_scan": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "max_attempts_per_request": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "worst_case_calls_per_scan": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "scans_per_day": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "budget_days": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "worst_case_monthly_calls": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "remaining_monthly_headroom": {
+                        "type": "integer"
+                      },
+                      "within_free_quota": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                ]
+              },
+              "production_eligible": {
+                "type": "boolean"
+              },
+              "regional_eligibility_status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "eligibility_scope": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "candidate_seed": {
+          "type": "array",
+          "minItems": 9,
+          "maxItems": 9,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "canonical_asset_id",
+              "canonical_symbol",
+              "classification",
+              "matched_provider_pair",
+              "price_difference_bps",
+              "price_deviation_status"
+            ],
+            "properties": {
+              "canonical_asset_id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^cfss:asset:[A-Z0-9]+$"
+              },
+              "canonical_symbol": {
+                "type": "string",
+                "pattern": "^[A-Z0-9]{1,20}$"
+              },
+              "classification": {
+                "enum": [
+                  "TWO_SOURCE_IDENTITY_MATCHED",
+                  "ONE_SOURCE_IDENTITY_MATCHED",
+                  "UNAVAILABLE"
+                ]
+              },
+              "matched_provider_pair": {
+                "type": "string",
+                "minLength": 1
+              },
+              "price_difference_bps": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "price_deviation_status": {
+                "enum": [
+                  "OBSERVED_NOT_CALIBRATED",
+                  "UNAVAILABLE"
+                ]
+              }
+            }
+          }
+        },
+        "capability_registry": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "provider_id",
+              "field",
+              "market_scope",
+              "unit",
+              "quote_currency",
+              "canonical_assets",
+              "max_age_ms",
+              "history_days",
+              "license_status",
+              "runtime_status",
+              "production_eligible",
+              "regional_eligibility_status",
+              "eligibility_scope"
+            ],
+            "properties": {
+              "provider_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "field": {
+                "const": "price_usd"
+              },
+              "market_scope": {
+                "const": "SPOT_REFERENCE"
+              },
+              "unit": {
+                "const": "USD_PER_ASSET"
+              },
+              "quote_currency": {
+                "const": "USD"
+              },
+              "canonical_assets": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "uniqueItems": true
+              },
+              "max_age_ms": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "history_days": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "license_status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "runtime_status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "production_eligible": {
+                "type": "boolean"
+              },
+              "regional_eligibility_status": {
+                "type": "string",
+                "minLength": 1
+              },
+              "eligibility_scope": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "field_routes": {
+          "type": "array",
+          "minItems": 9,
+          "maxItems": 9,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "canonical_asset_id",
+              "canonical_symbol",
+              "field",
+              "market_scope",
+              "unit",
+              "quote_currency",
+              "eligible_provider_count",
+              "eligible_provider_ids",
+              "route_status",
+              "independence_basis"
+            ],
+            "properties": {
+              "canonical_asset_id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^cfss:asset:[A-Z0-9]+$"
+              },
+              "canonical_symbol": {
+                "type": "string",
+                "pattern": "^[A-Z0-9]{1,20}$"
+              },
+              "field": {
+                "const": "price_usd"
+              },
+              "market_scope": {
+                "const": "SPOT_REFERENCE"
+              },
+              "unit": {
+                "const": "USD_PER_ASSET"
+              },
+              "quote_currency": {
+                "const": "USD"
+              },
+              "eligible_provider_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "eligible_provider_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "uniqueItems": true
+              },
+              "route_status": {
+                "enum": [
+                  "REAL_MULTI_SOURCE",
+                  "REAL_SINGLE_SOURCE",
+                  "UNAVAILABLE"
+                ]
+              },
+              "independence_basis": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "attribution": {
+          "type": "string",
+          "minLength": 1
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         }
       }

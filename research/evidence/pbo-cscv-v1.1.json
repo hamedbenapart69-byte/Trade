@@ -1,0 +1,84 @@
+{
+  "registration_id": "pbo-cscv-v1.1",
+  "classification": "RESEARCH_ONLY",
+  "created_at_utc": "2026-11-30T11:20:10Z",
+  "parent_experiment": "innovation-alternative-market-v1",
+  "purpose": "Retrospective selection-bias diagnostic for the fixed 4H long-only baseline family; this is not an independent validation or production approval.",
+  "source_window": {
+    "start_ms": 1732950000000,
+    "end_ms": 1796022000000,
+    "assets": [
+      "BTC-USDT-SWAP",
+      "ETH-USDT-SWAP",
+      "SOL-USDT-SWAP",
+      "BNB-USDT-SWAP",
+      "XRP-USDT-SWAP",
+      "DOGE-USDT-SWAP",
+      "ADA-USDT-SWAP",
+      "LINK-USDT-SWAP",
+      "AVAX-USDT-SWAP"
+    ],
+    "perpetual_market_data_sha256": "c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5",
+    "spot_market_data_sha256": "4fcfcce3af45910205612b6c5d99c789339e97c1bdf63cea354c65668b8717d5",
+    "spot_data_lock_note": "Locked after spot data quality PASS in workflow 46407641335 and before any strategy evaluation; prior v1 registration hash mismatch aborted before evaluation."
+  },
+  "candidate_universe": {
+    "scope": "4H_LONG_ONLY_BASELINE_FAMILY",
+    "completeness": "COMPLETE_FOR_THIS_REGISTERED_FAMILY_NOT_ALL_PRIOR_1H_OR_SHORT_STRATEGY_TRIALS",
+    "selection_rule": "Highest in-sample annualized Sharpe across the six fixed candidates; no parameter search.",
+    "candidates": [
+      "ICHIMOKU_MTF_LONG_ONLY",
+      "EMA50_200_LONG_ONLY",
+      "DONCHIAN20_LONG_ONLY",
+      "CROSS_SECTIONAL_RS_TOP_THIRD",
+      "RSI14_MEAN_REVERSION_LONG_ONLY",
+      "BUY_AND_HOLD_LONG_ONLY"
+    ]
+  },
+  "method": {
+    "name": "CSCV_HALF_SPLITS_LOGIT_RELATIVE_OOS_RANK",
+    "block_count": 12,
+    "blocks_per_split": 6,
+    "selection_metric": "ANNUALIZED_SHARPE",
+    "annualization_periods_per_year": 2190,
+    "tie_breaking": "AVERAGE_OOS_RANK_AND_LEXICAL_IN_SAMPLE_SELECTION",
+    "pbo_definition": "Fraction of all 6-of-12 CSCV splits where the in-sample winner's complementary OOS relative rank is below the median.",
+    "minimum_observations_per_block": 10
+  },
+  "acceptance": {
+    "pbo_strictly_less_than": 0.5,
+    "insufficient_or_incomplete_data": "UNAVAILABLE_NOT_PASS"
+  },
+  "fixed_strategy_rules": {
+    "timeframe": "4H",
+    "higher_timeframe_context": "1D closed-bar Ichimoku context for Ichimoku candidate only",
+    "ichimoku": {
+      "tenkan": 9,
+      "kijun": 26,
+      "senkou_b": 52
+    },
+    "atr_period": 14,
+    "stop_atr_multiple": 1.5,
+    "target_atr_multiple": 2.25,
+    "ema_periods": [
+      50,
+      200
+    ],
+    "donchian_lookback": 20,
+    "cross_sectional_rs_lookback_bars": 42,
+    "cross_sectional_rs_top_percentile": 0.67,
+    "rsi_period": 14,
+    "rsi_entry_cross_up": 30,
+    "rsi_exit_cross_up": 70,
+    "portfolio": "1/9 notional per asset slot; no leverage; cash when no position",
+    "costs": "0.12% round-trip fixed proxy; same for both market types",
+    "buy_and_hold": "Next-bar-open entry; no stop or target; close at OOS window end"
+  },
+  "limitations": [
+    "The PBO is a retrospective diagnostic for the declared 4H long-only family only.",
+    "It does not cover every prior 1H, short, regime or parameter trial in the broader research history.",
+    "It cannot establish production eligibility, independent provider evidence, or future profitability.",
+    "DSR remains a separate metric; Brier remains unavailable until probabilities are calibrated.",
+    "Perpetual funding and verified spot-specific costs remain unavailable."
+  ]
+}

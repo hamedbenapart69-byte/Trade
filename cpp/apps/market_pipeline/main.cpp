@@ -2,6 +2,7 @@
 #include "cfss/hash.hpp"
 #include "cfss/atomic_file.hpp"
 #include "cfss/okx_provider.hpp"
+#include "cfss/universe_selection.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -207,19 +208,65 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
                 throw std::runtime_error("owner_universe_manifest_duplicate_base:" + base);
         }
         const auto& freeze = universe_json.at("selection_freeze");
-        if (freeze.value("status", std::string{}) != "NOT_VERIFIED" ||
-            !freeze.contains("selection_timestamp_utc") || !freeze.at("selection_timestamp_utc").is_null() ||
-            !freeze.contains("selection_rules_version") || !freeze.at("selection_rules_version").is_null() ||
-            !freeze.contains("source_snapshot_hashes") || !freeze.at("source_snapshot_hashes").is_array() ||
-            !freeze.at("source_snapshot_hashes").empty() ||
-            !freeze.contains("exclusions") || !freeze.at("exclusions").is_array() ||
-            freeze.value("owner_approval_reference", std::string{}).empty())
+        const std::string freeze_status = freeze.value("status", std::string{});
+        const bool freeze_common_valid =
+            freeze.contains("selection_timestamp_utc") &&
+            freeze.contains("selection_rules_version") &&
+            freeze.contains("source_snapshot_hashes") &&
+            freeze.at("source_snapshot_hashes").is_array() &&
+            freeze.contains("exclusions") && freeze.at("exclusions").is_array() &&
+            !freeze.value("owner_approval_reference", std::string{}).empty();
+        bool freeze_pending = false;
+        bool freeze_accepted = false;
+        if (freeze_common_valid) {
+            freeze_pending =
+                freeze_status == "NOT_VERIFIED" &&
+                freeze.at("selection_timestamp_utc").is_null() &&
+                freeze.at("selection_rules_version").is_null() &&
+                freeze.at("source_snapshot_hashes").empty() &&
+                freeze.at("exclusions").empty();
+            const auto& snapshot_hashes = freeze.at("source_snapshot_hashes");
+            const bool hashes_valid = std::all_of(
+                snapshot_hashes.begin(), snapshot_hashes.end(), [](const nlohmann::json& value) {
+                    if (!value.is_string()) return false;
+                    const auto hash = value.get<std::string>();
+                    return hash.size() == 64U && std::all_of(hash.begin(), hash.end(), [](char c) {
+                        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+                    });
+                });
+            freeze_accepted =
+                freeze_status == "FROZEN" &&
+                freeze.at("selection_timestamp_utc").is_string() &&
+                !freeze.at("selection_timestamp_utc").get<std::string>().empty() &&
+                freeze.at("selection_rules_version").is_string() &&
+                !freeze.at("selection_rules_version").get<std::string>().empty() &&
+                !snapshot_hashes.empty() && hashes_valid;
+        }
+        if (!freeze_common_valid || (!freeze_pending && !freeze_accepted))
             throw std::runtime_error("owner_universe_selection_freeze_metadata_invalid");
+        if (freeze_accepted) {
+            const auto evidence_verification =
+                cfss::universe::verify_owner_approved_fixed_nine(universe_json);
+            if (!evidence_verification.verified)
+                throw std::runtime_error(
+                    "owner_universe_selection_evidence_invalid:" + evidence_verification.reason);
+        }
         if (required_symbols.size() != 9U || !required_symbols.contains("BTC"))
             throw std::runtime_error("owner_universe_manifest_not_exactly_nine_assets");
         const std::string universe_manifest_sha256 = cfss::sha256_hex(universe_manifest_input_raw);
 
-        const auto market_reference = cfss::okx::fetch_market_reference(universe_json.at("assets"));
+        const std::filesystem::path provider_policy_path{"config/provider-policy.v1.json"};
+        std::ifstream provider_policy_input(provider_policy_path, std::ios::binary);
+        if (!provider_policy_input)
+            throw std::runtime_error("provider_policy_open_failed");
+        const auto provider_policy = json::parse(provider_policy_input);
+        if (provider_policy.value("schema_version", std::string{}) != "1.0.0" ||
+            !provider_policy.contains("futures_venues") ||
+            !provider_policy.contains("providers"))
+            throw std::runtime_error("provider_policy_contract_invalid");
+
+        const auto market_reference = cfss::okx::fetch_market_reference(
+            universe_json.at("assets"), freeze_status == "FROZEN", provider_policy);
         auto contract = cfss::okx::collect(symbols, years, std::nullopt,
                                             cached_market_data, required_symbols,
                                             universe_manifest_sha256,
