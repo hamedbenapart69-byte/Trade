@@ -45,7 +45,7 @@ class DerivativesExpansionTests(unittest.TestCase):
         self.assertEqual(parsed[1]["oi_usd_status"], "UNAVAILABLE_NOT_DERIVED")
 
     def test_quality_requires_exact_nine_and_hourly_oi_coverage(self):
-        start = 1_700_000_000_000
+        start = (1_700_000_000_000 // 3_600_000) * 3_600_000
         end = start + 720 * 3_600_000
         instruments = {}
         for inst_id in UNIVERSE:
