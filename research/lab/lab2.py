@@ -7,7 +7,7 @@ Not a reconstruction of LRT (mean reversion), NMT (narrative) or VTM (volume tri
 import sys, itertools, json, math, numpy as np, pandas as pd
 sys.path.insert(0, __file__.rsplit("/",1)[0]); import lab
 from lab import *
-def h4(D4,D1,e,lb,fund=False):
+def h4(D4,D1,e,lb,fund=False,start_idx=1,end_idx=None,close_at_end=True):
     """Daily signal logic executed on 4h bars so funding is charged at settlement times."""
     btc=D1["BTC"].close
     reg=(btc>ema(btc.values,200)).values
@@ -24,19 +24,19 @@ def h4(D4,D1,e,lb,fund=False):
         pos4=updates.reindex(bars.index).ffill().fillna(0).values
         o,h,l,c=[bars[x].values for x in ("open","high","low","close")]
         br,tr=lab.run_pos(o,h,l,c,pos4,atr(h,l,c),None,None,
-            bars["fund"].values if fund else None)
+            bars["fund"].values if fund else None,start_idx,end_idx,close_at_end)
         BR[sym]=pd.Series(br,bars.index)
         T += [(bars.index[a],bars.index[b],sg,r_) for a,b,sg,r_ in tr]
     idx=D4["BTC"].index
     return pd.DataFrame(BR).reindex(idx).fillna(0).sum(axis=1)/len(SYMS),T
-def h5(D4,N,stp,comp,fund=False):
+def h5(D4,N,stp,comp,fund=False,start_idx=1,end_idx=None,close_at_end=True):
     BR={}; T=[]
     for s in SYMS:
         df=D4[s]; o,h,l,c=[df[x].values for x in ("open","high","low","close")]; a=atr(h,l,c)
         hi=pd.Series(h).rolling(N).max().shift(1).values; lo=pd.Series(l).rolling(N).min().shift(1).values
         v=pd.Series(a/c); cp=(v.rolling(20).min()<0.8*v.rolling(180).median()).shift(1).fillna(False).values if comp else np.ones(len(c),bool)
         sig=np.where((c>hi)&cp,1.0,np.where((c<lo)&cp,-1.0,np.nan)); pos=pd.Series(sig).ffill().fillna(0).values
-        br,tr=lab.run_pos(o,h,l,c,pos,a,stp,None,df['fund'].values if fund else None); BR[s]=pd.Series(br,df.index); T+=[(df.index[a_],df.index[b_],sg,r) for a_,b_,sg,r in tr]
+        br,tr=lab.run_pos(o,h,l,c,pos,a,stp,None,df['fund'].values if fund else None,start_idx,end_idx,close_at_end); BR[s]=pd.Series(br,df.index); T+=[(df.index[a_],df.index[b_],sg,r) for a_,b_,sg,r in tr]
     return pd.DataFrame(BR).fillna(0).sum(axis=1)/len(SYMS),T
 def main(d,out):
     D4=lab.load(d,"4h"); D1=lab.load(d,"1d"); split=pd.Timestamp("2025-11-10"); R={}; names=[]
