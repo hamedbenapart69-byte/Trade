@@ -219,10 +219,10 @@ def main() -> int:
             max_dd = metrics.get("max_drawdown")
             trade_count = int(metrics.get("trade_count") or 0)
             core_pass = (
-                trade_count >= registration["acceptance"]["minimum_oos_trades"] and
-                pf is not None and pf >= registration["acceptance"]["profit_factor_min"] and
+                trade_count >= registration["validation"]["acceptance"]["minimum_oos_trades"] and
+                pf is not None and pf >= registration["validation"]["acceptance"]["profit_factor_min"] and
                 mean_return is not None and mean_return > 0 and
-                max_dd is not None and abs(max_dd) <= registration["acceptance"]["max_drawdown_abs_max"]
+                max_dd is not None and abs(max_dd) <= registration["validation"]["acceptance"]["max_drawdown_abs_max"]
             )
             gates[name] = {
                 "core_metrics_pass": core_pass,
