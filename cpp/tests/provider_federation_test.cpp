@@ -95,6 +95,30 @@ int main() {
         std::cerr << "Optional provider enablement policy is not independent/fail-closed\\n";
         return EXIT_FAILURE;
     }
+    json diagnostic_policy = optional_policy;
+    diagnostic_policy["providers"]["coinranking"] = {
+        {"enabled", false},
+        {"diagnostic_enabled", true},
+        {"production_eligible", false},
+        {"license_status", "PERSONAL_INTERNAL_USE_FREE_PLAN"},
+        {"regional_eligibility_status", "NO_EXPLICIT_COUNTRY_EXCLUSION_FOUND_NOT_LEGAL_CERTIFICATION"},
+        {"eligibility_scope", "DIAGNOSTIC_ONLY_PRIVATE_INTERNAL_USE"}
+    };
+    auto blocked_diagnostic_policy = diagnostic_policy;
+    blocked_diagnostic_policy["providers"]["coinranking"]["regional_eligibility_status"] =
+        "BLOCKED_BY_PROVIDER_TERMS";
+    cfss::federation::ProviderSnapshot diagnostic_snapshot;
+    diagnostic_snapshot.provider_id = "coinranking";
+    cfss::federation::apply_provider_policy(diagnostic_snapshot, diagnostic_policy);
+    if (!cfss::federation::provider_is_diagnostic_enabled(diagnostic_policy, "coinranking") ||
+        !cfss::federation::provider_should_probe(diagnostic_policy, "coinranking") ||
+        cfss::federation::provider_is_enabled(diagnostic_policy, "coinranking") ||
+        diagnostic_snapshot.production_eligible ||
+        cfss::federation::provider_is_diagnostic_enabled(blocked_diagnostic_policy, "coinranking") ||
+        cfss::federation::provider_should_probe(optional_policy, "coinranking")) {
+        std::cerr << "Diagnostic probing must remain separate from production eligibility and fail closed on explicit blocks\\n";
+        return EXIT_FAILURE;
+    }
     const auto disabled = cfss::federation::disabled_provider_snapshot("coinranking", optional_policy);
     const auto disabled_defillama = cfss::federation::disabled_provider_snapshot("defillama", optional_policy);
     const auto disabled_coinmetrics = cfss::federation::disabled_provider_snapshot("coinmetrics_community", optional_policy);
