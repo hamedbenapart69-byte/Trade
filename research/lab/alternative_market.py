@@ -39,6 +39,7 @@ def fetch_spot_universe(start_ms: int, end_ms: int) -> dict:
         "classification": "RESEARCH_ONLY",
         "provider": "OKX_PUBLIC_SPOT_MARKET_DATA",
         "market_type": "SPOT",
+        "venue": "OKX",
         "bar": "1H",
         "start_ms": start_ms,
         "end_ms": end_ms,
@@ -56,6 +57,7 @@ def spot_quality_report(dataset: dict, now_ms: int | None = None) -> dict:
         or dataset.get("artifact_type") != SPOT_ARTIFACT_TYPE
         or dataset.get("provider") != "OKX_PUBLIC_SPOT_MARKET_DATA"
         or dataset.get("market_type") != "SPOT"
+        or dataset.get("venue") != "OKX"
         or dataset.get("instrument_mapping") != SPOT_INSTRUMENTS
     ):
         raise ValueError("spot_dataset_contract_mismatch")
@@ -90,6 +92,7 @@ def spot_quality_report(dataset: dict, now_ms: int | None = None) -> dict:
     content_payload = {
         "provider": dataset["provider"],
         "market_type": dataset["market_type"],
+        "venue": dataset["venue"],
         "bar": dataset["bar"],
         "start_ms": dataset["start_ms"],
         "end_ms": dataset["end_ms"],
@@ -154,6 +157,7 @@ def evaluate_spot_alternative(
         perpetual_dataset.get("provider") != "OKX_PUBLIC_MARKET_DATA"
         or perpetual_dataset.get("bar") != "1H"
         or spot_dataset.get("provider") != "OKX_PUBLIC_SPOT_MARKET_DATA"
+        or spot_dataset.get("venue") != "OKX"
         or spot_dataset.get("artifact_type") != SPOT_ARTIFACT_TYPE
         or spot_dataset.get("bar") != "1H"
         or spot_dataset.get("instrument_mapping") != SPOT_INSTRUMENTS
