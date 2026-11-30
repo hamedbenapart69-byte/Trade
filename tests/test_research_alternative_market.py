@@ -5,6 +5,7 @@ from research.lab.alternative_market import (
     SPOT_INSTRUMENTS,
     evaluate_spot_alternative,
     spot_quality_report,
+    rsi_mean_reversion_state,
 )
 from research.lab.preregistration import UNIVERSE
 
@@ -64,6 +65,13 @@ class AlternativeMarketTests(unittest.TestCase):
         dataset["market_type"] = "PERPETUAL"
         with self.assertRaisesRegex(ValueError, "spot_dataset_contract_mismatch"):
             spot_quality_report(dataset)
+
+    def test_rsi_baseline_does_not_enter_when_one_bar_crosses_both_thresholds(self):
+        import pandas as pd
+
+        rsi = pd.Series([20.0, 80.0, 60.0, 20.0, 35.0, 72.0, 65.0])
+        state = rsi_mean_reversion_state(rsi).tolist()
+        self.assertEqual(state, [0, 0, 0, 0, 1, 0, 0])
 
     def test_alternative_market_rejects_unregistered_or_mismatched_window(self):
         spot = self._spot_fixture()
