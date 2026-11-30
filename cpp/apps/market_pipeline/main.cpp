@@ -253,7 +253,9 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         const std::string provider_raw = contract.at("provider_health").dump(2) + "\n";
         const std::string fear_raw = contract.at("fear_greed").dump(2) + "\n";
         const std::string universe_manifest_artifact_raw = contract.at("crypto_universe").dump(2) + "\n";
-        const std::string market_reference_raw = contract.at("market_reference").dump(2) + "\n";
+        const auto public_market_reference =
+            cfss::okx::sanitize_market_reference_for_publication(contract.at("market_reference"));
+        const std::string market_reference_raw = public_market_reference.dump(2) + "\n";
         if (!std::filesystem::exists(release_gate_config_path))
             throw std::runtime_error("release_gate_config_missing");
         std::ifstream release_gate_input(release_gate_config_path, std::ios::binary);
@@ -270,7 +272,7 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         write_json(provider_path, contract.at("provider_health"));
         write_json(fear_path, contract.at("fear_greed"));
         write_json(universe_manifest_path, contract.at("crypto_universe"));
-        write_json(market_reference_path, contract.at("market_reference"));
+        write_json(market_reference_path, public_market_reference);
 
         bool any_degraded = false;
         json signals = json::array();
