@@ -1,0 +1,1 @@
+V3 research execution checkpoint. V2 failure evidence is frozen in preregistration-ichimoku-v3.json. Run the BTC 1H EMA50/EMA200 regime-aligned Ichimoku state against the same exact nine-asset OKX OHLCV window as V1/V2. Compare directly with V2 stateful baseline. 2026-11-30T08:41:37.346Z. RESEARCH_ONLY; do not promote Stage 2.
