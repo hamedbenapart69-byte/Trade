@@ -1,0 +1,43 @@
+name: RESEARCH_ONLY Lab V3 (Binance Vision ingestion + walk-forward)
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/v21-lab-v1]
+    paths:
+      - "docs/evidence/trigger-research-lab-v3.txt"
+permissions:
+  contents: write
+jobs:
+  lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install pandas numpy scipy pyarrow
+      - name: Unit/fixture tests
+        run: |
+          set -e
+          for t in research/lab/test_lab.py research/lab/test_ingest.py research/lab/test_wf.py; do python -I "$t"; done
+      - name: Ingest Binance Vision (public data only)
+        run: python research/lab/ingest_vision.py out 2020-01 2026-10 | tee out_ingest.log
+      - name: Walk-forward evaluation
+        run: python research/lab/wf.py out/proc out/wf_result.json | tee out/wf_summary.txt
+      - name: Print evidence summary (no secrets)
+        if: always()
+        run: |
+          python - <<'PY'
+          import json,os
+          if os.path.exists("out/quality.json"):
+              q=json.load(open("out/quality.json")); print("STATUS",q["status_counts"],"PROBES",q["probes"])
+              for s,v in q["symbols"].items(): print(s,{k:v.get(k) for k in ("rows","first","last","gap_events","missing_bars","duplicates","ohlc_violations","funding_events")})
+          PY
+      - name: Publish outputs to a new data branch (no force push)
+        run: |
+          set -e
+          cp -r out /tmp/out_copy; BR="research-data/v3-run-${{ github.run_id }}"
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git checkout --orphan "$BR"; git rm -rf . -q; rm -rf out; cp -r /tmp/out_copy/* .
+          git add -A; git commit -q -m "Research Lab V3 outputs (run ${{ github.run_id }}, commit ${{ github.sha }})"; git push origin "$BR"

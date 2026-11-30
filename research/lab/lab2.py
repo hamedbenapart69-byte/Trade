@@ -7,23 +7,23 @@ Not a reconstruction of LRT (mean reversion), NMT (narrative) or VTM (volume tri
 import sys, itertools, json, math, numpy as np, pandas as pd
 sys.path.insert(0, __file__.rsplit("/",1)[0]); import lab
 from lab import *
-def h4(D1,e,lb):
+def h4(D1,e,lb,fund=False):
     btc=D1["BTC"].close; reg=(btc>ema(btc.values,200)).values; BR={}; T=[]
     for s in SYMS:
         df=D1[s]; c=df.close.values; o,h,l=df.open.values,df.high.values,df.low.values
         reg_s=pd.Series(reg,btc.index).reindex(df.index).fillna(False).values
         mom=pd.Series(c).pct_change(lb).values
         pos=np.where((c>ema(c,e))&(mom>0)&reg_s,1,0)
-        br,tr=lab.run_pos(o,h,l,c,pos,atr(h,l,c),None); BR[s]=pd.Series(br,df.index); T+=[(df.index[a],df.index[b],sg,r) for a,b,sg,r in tr]
+        br,tr=lab.run_pos(o,h,l,c,pos,atr(h,l,c),None,None,df['fund'].values if fund else None); BR[s]=pd.Series(br,df.index); T+=[(df.index[a],df.index[b],sg,r) for a,b,sg,r in tr]
     return pd.DataFrame(BR).fillna(0).sum(axis=1)/len(SYMS),T
-def h5(D4,N,stp,comp):
+def h5(D4,N,stp,comp,fund=False):
     BR={}; T=[]
     for s in SYMS:
         df=D4[s]; o,h,l,c=[df[x].values for x in ("open","high","low","close")]; a=atr(h,l,c)
         hi=pd.Series(h).rolling(N).max().shift(1).values; lo=pd.Series(l).rolling(N).min().shift(1).values
         v=pd.Series(a/c); cp=(v.rolling(20).min()<0.8*v.rolling(180).median()).shift(1).fillna(False).values if comp else np.ones(len(c),bool)
         sig=np.where((c>hi)&cp,1.0,np.where((c<lo)&cp,-1.0,np.nan)); pos=pd.Series(sig).ffill().fillna(0).values
-        br,tr=lab.run_pos(o,h,l,c,pos,a,stp); BR[s]=pd.Series(br,df.index); T+=[(df.index[a_],df.index[b_],sg,r) for a_,b_,sg,r in tr]
+        br,tr=lab.run_pos(o,h,l,c,pos,a,stp,None,df['fund'].values if fund else None); BR[s]=pd.Series(br,df.index); T+=[(df.index[a_],df.index[b_],sg,r) for a_,b_,sg,r in tr]
     return pd.DataFrame(BR).fillna(0).sum(axis=1)/len(SYMS),T
 def main(d,out):
     D4=lab.load(d,"4h"); D1=lab.load(d,"1d"); split=pd.Timestamp("2025-11-10"); R={}; names=[]

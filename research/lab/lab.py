@@ -27,9 +27,10 @@ def rsi(c,n=14):
     d = pd.Series(c).diff(); up = d.clip(lower=0).ewm(alpha=1/n,adjust=False).mean(); dn = (-d.clip(upper=0)).ewm(alpha=1/n,adjust=False).mean()
     return (100-100/(1+up/dn.replace(0,np.nan))).values
 def ema(c,n): return pd.Series(c).ewm(span=n, adjust=False).mean().values
-def run_pos(o,h,l,c,pos,a,stop_mult,maxhold=None):
+def run_pos(o,h,l,c,pos,a,stop_mult,maxhold=None,fund=None):
     """pos[i] = desired position decided at close of bar i (-1/0/1). Returns bar returns (len n) and trades."""
-    n=len(c); br=np.zeros(n); trades=[]; cur=0; ent=0.0; ei=0; stop=np.nan; blocked=0
+    n=len(c); br=np.zeros(n); trades=[]; cur=0; ent=0.0; ei=0; stop=np.nan; blocked=0; fc=0.0
+    f=(lambda i: float(fund[i])) if fund is not None else (lambda i: 0.0)   # OBSERVED funding paid per bar held (long pays when >0)
     for i in range(1,n):
         want = pos[i-1]
         if cur!=0:
@@ -39,19 +40,19 @@ def run_pos(o,h,l,c,pos,a,stop_mult,maxhold=None):
                 if cur==1 and l[i]<=stop:  px=min(o[i],stop); hit=True
                 if cur==-1 and h[i]>=stop: px=max(o[i],stop); hit=True
             if hit:
-                r = cur*(px/ref-1) - COST; br[i]+=r; trades.append((ei,i,cur,(px/ent-1)*cur-2*COST)); cur=0; blocked=want if want!=0 else 0
+                fc+=cur*f(i); r = cur*(px/ref-1) - COST - cur*f(i); br[i]+=r; trades.append((ei,i,cur,(px/ent-1)*cur-2*COST-fc)); cur=0; blocked=want if want!=0 else 0
                 continue
             if want!=cur or (maxhold and i-ei>=maxhold):
-                r = cur*(o[i]/ref-1) - COST; br[i]+=r; trades.append((ei,i,cur,(o[i]/ent-1)*cur-2*COST)); cur=0
+                r = cur*(o[i]/ref-1) - COST; br[i]+=r; trades.append((ei,i,cur,(o[i]/ent-1)*cur-2*COST-fc)); cur=0
                 if want!=0 and not (maxhold and want==trades[-1][2] and False): pass
             else:
-                br[i]+=cur*(c[i]/ref-1); ref=c[i]; continue
+                fc+=cur*f(i); br[i]+=cur*(c[i]/ref-1)-cur*f(i); ref=c[i]; continue
         if cur==0 and want!=0 and want!=blocked:
             cur=want; ent=o[i]; ref=ent; ei=i; stop=(ent-cur*stop_mult*a[i-1]) if stop_mult else np.nan
-            br[i]+= -COST + cur*(c[i]/ref-1); ref=c[i]
+            fc=cur*f(i); br[i]+= -COST + cur*(c[i]/ref-1) - cur*f(i); ref=c[i]
         if want==0 or (blocked and want!=blocked): blocked=0
     if cur!=0:  # mark-to-market, close at last close w/ cost
-        br[-1]-=COST; trades.append((ei,n-1,cur,(c[-1]/ent-1)*cur-2*COST))
+        br[-1]-=COST; trades.append((ei,n-1,cur,(c[-1]/ent-1)*cur-2*COST-fc))
     return br, trades
 def sig_ichimoku(df, p):
     t,k,sb,mtf,_ = p; h,l,c = df.high.values, df.low.values, df.close.values
@@ -70,7 +71,7 @@ CFG=[]
 for (t,k,sb),stp,m in itertools.product([(9,26,52),(7,22,44),(12,30,60)],[2.5,4.0],[0,1]): CFG.append(("ichimoku",(t,k,sb,m,stp),stp,None))
 for thr,stp in itertools.product([35,40,45],[2.0,3.0]): CFG.append(("pullback",(thr,stp),stp,24))
 for lb,kk in itertools.product([14,30,60],[2,3]): CFG.append(("relstrength",(lb,kk),None,None))
-def run_cfg(D, cfg):
+def run_cfg(D, cfg, fund=False):
     fam,p,stp,mh = cfg; idx=D["BTC"].index; BR={}; T=[]
     if fam=="relstrength":
         lb,k = p; C=pd.DataFrame({s:D[s].close for s in SYMS}).reindex(idx); O=pd.DataFrame({s:D[s].open for s in SYMS}).reindex(idx)
@@ -78,9 +79,13 @@ def run_cfg(D, cfg):
         cur=np.zeros(len(SYMS))
         for i in range(per+1,len(idx)):
             if (i-per)%reb==0:
-                m=mom[i-1]; o=np.argsort(m); new=np.zeros(len(SYMS)); new[o[-k:]]=0.5/k; new[o[:k]]=-0.5/k; cur=new
+                m=mom[i-1]; ok=np.isfinite(m); new=np.zeros(len(SYMS))
+                if ok.sum()>=2*k:   # only assets with history participate (no fabricated pre-listing data)
+                    idxs=np.where(ok)[0]; o=idxs[np.argsort(m[idxs])]; new[o[-k:]]=0.5/k; new[o[:k]]=-0.5/k
+                cur=new
             w[i]=cur
         ret=O.shift(-1).values  # unused
+        FU=pd.DataFrame({s:D[s].fund for s in SYMS}).reindex(idx).fillna(0).values if fund else None
         Cv=C.values; Ov=O.values; port=np.zeros(len(idx)); prevw=np.zeros(len(SYMS)); tr=[]
         legs={}  # symbol -> (entry idx, entry px, sign)
         for i in range(1,len(idx)):
@@ -95,13 +100,14 @@ def run_cfg(D, cfg):
                     s0,px0=legs.pop(j); sg=np.sign(prevw[j]); tr.append((s0,i,sg,(Ov[i,j]/px0-1)*sg-2*COST))
                 if wi[j]!=0 and (prevw[j]==0 or np.sign(wi[j])!=np.sign(prevw[j])): legs[j]=(i,Ov[i,j])
             # symbols held across: close-to-close handled by mixing; approximate carried legs via close->open already above
+            if fund: r-=float(np.nansum(prevw*FU[i]))
             port[i]=r-COST*dw; prevw=wi
         # NOTE carried legs earn open->close each bar and close->open overnight (above) = close-to-close continuity
         return pd.Series(port,idx), [(idx[a],idx[b],s,r_) for a,b,s,r_ in tr]
     for s in SYMS:
         df=D[s]; o,h,l,c=[df[x].values for x in ("open","high","low","close")]; a=atr(h,l,c)
         pos = sig_ichimoku(df,p) if fam=="ichimoku" else sig_pullback(df,p)
-        br,tr=run_pos(o,h,l,c,pos,a,stp,mh); BR[s]=pd.Series(br,df.index)
+        br,tr=run_pos(o,h,l,c,pos,a,stp,mh,df['fund'].values if fund else None); BR[s]=pd.Series(br,df.index)
         T+= [(df.index[a_],df.index[b_],sg,r_) for a_,b_,sg,r_ in tr]
     return pd.DataFrame(BR).reindex(idx).fillna(0).sum(axis=1)/len(SYMS), T
 def stats(trades):
