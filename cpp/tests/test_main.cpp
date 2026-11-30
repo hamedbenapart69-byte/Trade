@@ -242,6 +242,7 @@ int main() {
     private_reference["market_wide_cross_source_comparisons"][0]["comparison_status"] = "LIVE_OVERLAP_UNCALIBRATED";
     const auto public_reference = cfss::okx::sanitize_market_reference_for_publication(private_reference);
     if (public_reference.value("publication_status", std::string{}) != "SANITIZED_PUBLIC_SUMMARY" ||
+        public_reference["attribution"].at(0).value("credit", std::string{}) != "Powered by CoinPaprika" ||
         !public_reference["coinpaprika"]["assets"][0]["price_usd"].is_null() ||
         !public_reference["coinpaprika"]["assets"][0]["spot_volume_24h_usd"].is_null() ||
         !public_reference["coinpaprika"]["assets"][0]["market_cap_usd"].is_null() ||
