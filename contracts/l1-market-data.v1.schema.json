@@ -1061,11 +1061,13 @@
         "providers",
         "coinpaprika",
         "okx_index",
-        "cross_source_comparisons"
+        "cross_source_comparisons",
+        "defillama",
+        "market_wide_cross_source_comparisons"
       ],
       "properties": {
         "schema_version": {
-          "const": "1.0.0"
+          "const": "1.1.0"
         },
         "artifact_type": {
           "const": "cfss_market_reference_v1"
@@ -1117,7 +1119,7 @@
         "providers": {
           "type": "array",
           "minItems": 2,
-          "maxItems": 2,
+          "maxItems": 3,
           "items": {
             "type": "object",
             "required": [
@@ -1134,7 +1136,8 @@
               "provider_id": {
                 "enum": [
                   "coinpaprika",
-                  "okx_index"
+                  "okx_index",
+                  "defillama_price_oracle"
                 ]
               },
               "source_class": {
@@ -1183,7 +1186,7 @@
               "minItems": 9,
               "maxItems": 9,
               "items": {
-                "$ref": "#/$defs/marketReference/$defs/coinpaprikaAsset"
+                "$ref": "#/$defs/coinpaprikaAsset"
               }
             }
           },
@@ -1200,7 +1203,7 @@
               "minItems": 9,
               "maxItems": 9,
               "items": {
-                "$ref": "#/$defs/marketReference/$defs/indexAsset"
+                "$ref": "#/$defs/indexAsset"
               }
             }
           },
@@ -1211,7 +1214,32 @@
           "minItems": 9,
           "maxItems": 9,
           "items": {
-            "$ref": "#/$defs/marketReference/$defs/comparison"
+            "$ref": "#/$defs/comparison"
+          }
+        },
+        "defillama": {
+          "type": "object",
+          "required": [
+            "assets"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "assets": {
+              "type": "array",
+              "minItems": 9,
+              "maxItems": 9,
+              "items": {
+                "$ref": "#/$defs/defillamaAsset"
+              }
+            }
+          }
+        },
+        "market_wide_cross_source_comparisons": {
+          "type": "array",
+          "minItems": 9,
+          "maxItems": 9,
+          "items": {
+            "$ref": "#/$defs/marketWideComparison"
           }
         }
       },
@@ -1430,6 +1458,166 @@
                 "null"
               ],
               "minimum": 0
+            },
+            "deviation_status": {
+              "const": "NOT_CALIBRATED"
+            }
+          }
+        },
+        "defillamaAsset": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "canonical_id",
+            "symbol",
+            "provider_id",
+            "provider_asset_id",
+            "source_timestamp_ms",
+            "retrieved_at_ms",
+            "source_age_ms",
+            "price_usd",
+            "confidence",
+            "freshness_status",
+            "data_quality",
+            "mapping_status"
+          ],
+          "properties": {
+            "canonical_id": {
+              "type": "string",
+              "pattern": "^cfss:asset:[A-Z0-9]+$"
+            },
+            "symbol": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]+USDT$"
+            },
+            "provider_id": {
+              "const": "defillama_price_oracle"
+            },
+            "provider_asset_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source_timestamp_ms": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "retrieved_at_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "source_age_ms": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "price_usd": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "confidence": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "freshness_status": {
+              "enum": [
+                "LIVE",
+                "STALE",
+                "FUTURE_TIMESTAMP",
+                "INVALID_TIMESTAMP",
+                "UNAVAILABLE"
+              ]
+            },
+            "data_quality": {
+              "enum": [
+                "REAL",
+                "PROXY",
+                "UNAVAILABLE"
+              ]
+            },
+            "mapping_status": {
+              "enum": [
+                "NOT_TESTED",
+                "MATCHED",
+                "NOT_FOUND",
+                "NOT_MAPPED",
+                "SYMBOL_MISMATCH"
+              ]
+            }
+          }
+        },
+        "marketWideComparison": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "canonical_id",
+            "symbol",
+            "coinpaprika_price_usd",
+            "defillama_price_usd",
+            "coinpaprika_age_ms",
+            "defillama_age_ms",
+            "price_deviation_pct",
+            "comparison_status",
+            "deviation_status"
+          ],
+          "properties": {
+            "canonical_id": {
+              "type": "string",
+              "pattern": "^cfss:asset:[A-Z0-9]+$"
+            },
+            "symbol": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]+USDT$"
+            },
+            "coinpaprika_price_usd": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "defillama_price_usd": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "coinpaprika_age_ms": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "defillama_age_ms": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "price_deviation_pct": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "comparison_status": {
+              "enum": [
+                "UNAVAILABLE",
+                "LIVE_OVERLAP_UNCALIBRATED"
+              ]
             },
             "deviation_status": {
               "const": "NOT_CALIBRATED"
