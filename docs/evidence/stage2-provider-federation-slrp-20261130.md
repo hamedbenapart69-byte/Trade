@@ -150,3 +150,21 @@ Evidence from the job log:
 - Standalone/embedded v1.1.0 structural contract checks: PASS.
 
 This resolves the previously observed D3 validation defects: stale provider-count guards, nested JSON Schema resource identity, and the missing URI format plugin. The current Stage 2 contract workflow is therefore CI-PASS. It does **not** establish live DefiLlama eligibility, two-source independence, field-level provider routing, or full Stage 2 L1/L2/L3 acceptance. The separate Stage 1 live workflow on the PR branch remains in progress and is required for fresh live-data and artifact-retention evidence.
+
+
+## Sixth validation result — PR live L1/L2 vertical slice
+
+GitHub Actions run **46459092232**, job **141991918440**, completed successfully for the PR branch.
+
+Verified from the job steps and log:
+- C++20 configure/build: PASS.
+- Full registered CTest suite: PASS.
+- Live OKX L1 collection: PASS; log marker `CPP_L1_COLLECTED provider=okx symbols=9`.
+- L2 artifact creation: 9 instruments.
+- Exact-nine gate: `V21_1_NINE_ASSET_L1_L2_PASS assets=9`.
+- Required artifacts created: universe manifest, release manifest, market-reference summary, signals, history, performance, coverage, system status and run manifest.
+- AJV validation passed for L1, market-reference, universe, release, run-manifest, L2, signals, performance, coverage and system-status schemas.
+- Market-reference artifact validation passed; its SHA-256 and byte count matched the run manifest (`MARKET_REFERENCE_PUBLIC_ARTIFACT_HASH_AND_SIZE_PASS`).
+- History CSV header/row-count and artifact-integrity checks passed.
+
+**Scope limitation:** this was a `pull_request` event. Telegram outbound/inbound, signals-branch persistence, and the main-branch two-run acceptance gate were correctly skipped by workflow conditions. Therefore this is fresh PR L1/L2 evidence only, not a production L1/L2/L3 acceptance run. The main-branch Stage 1 operational acceptance remains the independently verified #654/#677 evidence in the Stage 1 ledger.
