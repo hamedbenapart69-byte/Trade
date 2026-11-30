@@ -213,7 +213,8 @@ def main() -> int:
                 features, "donchian_state", risk_config=risk_config
             ),
             "BUY_AND_HOLD_TRUE": evaluate_stateful(
-                features, "buy_hold_signal", risk_config=risk_config
+                features, "buy_hold_signal", risk_config=risk_config,
+                hold_to_test_end=True,
             ),
         }
     else:
