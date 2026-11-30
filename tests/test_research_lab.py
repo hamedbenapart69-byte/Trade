@@ -23,6 +23,10 @@ class ResearchLabTests(unittest.TestCase):
   self.assertEqual(quality_report(doc,now_ms=doc["end_ms"])["status"],"PASS")
   doc["instruments"]["BTC-USDT-SWAP"].append(dict(rows[-1]))
   self.assertEqual(quality_report(doc,now_ms=doc["end_ms"])["status"],"DEGRADED")
+  wrong=dict(doc); wrong["instruments"]=dict(doc["instruments"])
+  wrong["instruments"]["FAKE-USDT-SWAP"]=wrong["instruments"].pop("AVAX-USDT-SWAP")
+  wrong["instruments"]["BTC-USDT-SWAP"]=list(rows)
+  self.assertEqual(quality_report(wrong,now_ms=wrong["end_ms"])["status"],"DEGRADED")
  def test_ichimoku_cloud_uses_only_lagged_values(self):
   n=200; close=pd.Series(range(100,100+n),dtype=float)
   frame=pd.DataFrame({"timestamp_ms":[i*3600000 for i in range(n)],"open":close,"high":close+1,"low":close-1,"close":close,"volume_quote_usdt":1000})
