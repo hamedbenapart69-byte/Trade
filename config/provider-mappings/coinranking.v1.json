@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0.0",
+  "provider_id": "coinranking_market_aggregator",
+  "mapping_method": "coinmarketcap_id",
+  "mapping_source": "CoinMarketCap connector search_cryptos lookup; verified 2026-11-30",
+  "uuid_resolution": "Coinranking /v2/coins response; exact coinMarketCapId + symbol + name required",
+  "assets": [
+    {
+      "canonical_id": "cfss:asset:BTC",
+      "canonical_name": "Bitcoin",
+      "base_symbol": "BTC",
+      "coinmarketcap_id": 1
+    },
+    {
+      "canonical_id": "cfss:asset:ETH",
+      "canonical_name": "Ethereum",
+      "base_symbol": "ETH",
+      "coinmarketcap_id": 1027
+    },
+    {
+      "canonical_id": "cfss:asset:SOL",
+      "canonical_name": "Solana",
+      "base_symbol": "SOL",
+      "coinmarketcap_id": 5426
+    },
+    {
+      "canonical_id": "cfss:asset:BNB",
+      "canonical_name": "BNB",
+      "base_symbol": "BNB",
+      "coinmarketcap_id": 1839
+    },
+    {
+      "canonical_id": "cfss:asset:XRP",
+      "canonical_name": "XRP",
+      "base_symbol": "XRP",
+      "coinmarketcap_id": 52
+    },
+    {
+      "canonical_id": "cfss:asset:DOGE",
+      "canonical_name": "Dogecoin",
+      "base_symbol": "DOGE",
+      "coinmarketcap_id": 74
+    },
+    {
+      "canonical_id": "cfss:asset:ADA",
+      "canonical_name": "Cardano",
+      "base_symbol": "ADA",
+      "coinmarketcap_id": 2010
+    },
+    {
+      "canonical_id": "cfss:asset:LINK",
+      "canonical_name": "Chainlink",
+      "base_symbol": "LINK",
+      "coinmarketcap_id": 1975
+    },
+    {
+      "canonical_id": "cfss:asset:AVAX",
+      "canonical_name": "Avalanche",
+      "base_symbol": "AVAX",
+      "coinmarketcap_id": 5805
+    }
+  ]
+}
