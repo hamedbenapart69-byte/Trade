@@ -333,6 +333,7 @@ def evaluate_stateful(
             }
 
     interval_candidates = set()
+    irregular_interval_symbols = []
     for symbol, frame in frames.items():
         timestamps_for_symbol = np.sort(frame.timestamp_ms.astype("int64").unique())
         differences = np.diff(timestamps_for_symbol)
@@ -341,11 +342,7 @@ def evaluate_stateful(
         values, counts = np.unique(differences, return_counts=True)
         inferred_interval = int(values[int(np.argmax(counts))])
         if np.any(differences != inferred_interval):
-            return {
-                "status": "UNAVAILABLE",
-                "classification": "RESEARCH_ONLY",
-                "reason": f"irregular_bar_interval:{symbol}",
-            }
+            irregular_interval_symbols.append(symbol)
         interval_candidates.add(inferred_interval)
     if len(interval_candidates) != 1:
         return {
@@ -637,14 +634,17 @@ def evaluate_stateful(
     portfolio_returns = bars.groupby("timestamp_ms").bar_return.mean().sort_index()
     timestamps = portfolio_returns.index.astype("int64").tolist()
     expected_bars = (timestamps[-1] - timestamps[0]) // bar_interval_ms + 1
-    complete_bar_grid = len(timestamps) == expected_bars and all(
-        b - a == bar_interval_ms for a, b in zip(timestamps, timestamps[1:])
-    )
-    complete_hourly_grid = complete_bar_grid and bar_interval_ms == BAR_MS
     common_timestamp_coverage_pct = (
         100.0 * len(common_timestamps) / len(union_timestamps)
         if union_timestamps else 0.0
     )
+    complete_bar_grid = (
+        not irregular_interval_symbols and
+        len(timestamps) == expected_bars and
+        all(b - a == bar_interval_ms for a, b in zip(timestamps, timestamps[1:])) and
+        common_timestamp_coverage_pct >= 99.9999
+    )
+    complete_hourly_grid = complete_bar_grid and bar_interval_ms == BAR_MS
     equity = (1.0 + portfolio_returns).cumprod()
     drawdown = equity / equity.cummax() - 1.0
     max_drawdown = float(drawdown.min()) if len(drawdown) else None
@@ -706,6 +706,7 @@ def evaluate_stateful(
         "sharpe_status": sharpe_status,
         "bar_interval_ms": bar_interval_ms,
         "bar_interval_hours": bar_interval_ms / 3_600_000.0,
+        "irregular_interval_symbols": irregular_interval_symbols,
         "complete_bar_grid": complete_bar_grid,
         "complete_hourly_grid": complete_hourly_grid,
         "oos_timestamp_count": int(len(portfolio_returns)),
