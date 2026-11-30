@@ -202,6 +202,10 @@ class ResearchLabTests(unittest.TestCase):
   self.assertIsNone(result["sharpe"])
   self.assertEqual(result["sharpe_status"],"UNAVAILABLE_INCOMPLETE_HOURLY_GRID")
   self.assertLess(result["oos_common_timestamp_coverage_pct"],100.0)
+  self.assertEqual(len(result["walk_forward_folds"]),1)
+  self.assertTrue(result["walk_forward_folds"][0]["test_window_complete"])
+  data_end_exclusive=times[-1]+pd.Timedelta(hours=1)
+  self.assertLessEqual(pd.Timestamp(result["walk_forward_folds"][0]["test_end"]),data_end_exclusive)
 
  def test_stateful_volume_entry_gate_can_block_entries(self):
   n=24*31*8
