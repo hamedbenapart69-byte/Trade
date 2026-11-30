@@ -103,3 +103,5 @@ The Stage 2 branch now:
 - requires the current run's market-reference file to exist in the signals branch.
 
 This is a D3 implementation/data-retention correction. It must pass the fresh workflow before being considered complete.
+
+The persistence metadata gate is also corrected: retained_in_signals_branch is true only when GITHUB_EVENT_NAME is not pull_request and GITHUB_REF is exactly refs/heads/main. The workflow copies the sanitized file from artifacts/market_reference.v1.json to cpp_runtime/market-reference-{run_id}.json, checks the declared manifest path, verifies the remote file exists, and byte-compares it to the sanitized local artifact. The workflow also validates the public artifact against market-reference.v1.schema.json and checks its SHA-256 and byte count.
