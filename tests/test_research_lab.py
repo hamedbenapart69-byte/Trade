@@ -12,7 +12,7 @@ class ResearchLabTests(unittest.TestCase):
    p=Path(td)/"pre.json"; doc=create_registration(p)
    self.assertEqual(load_registration(p)["spec_sha256"],doc["spec_sha256"])
    with self.assertRaises(FileExistsError): create_registration(p)
-   changed=json.loads(p.read_text()); changed["parameters"]["tenkan"]=8; p.write_text(json.dumps(changed))
+   changed=json.loads(p.read_text()); changed["tunable_parameters"]["rs_lookback_bars"]=167; p.write_text(json.dumps(changed))
    with self.assertRaises(ValueError): load_registration(p)
  def test_quality_requires_all_nine_assets_and_rejects_duplicates(self):
   rows=[]
