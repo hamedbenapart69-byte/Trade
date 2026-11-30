@@ -192,6 +192,32 @@ class ResearchLabTests(unittest.TestCase):
   self.assertGreater(result["trades"][0]["holding_hours"],1.0)
   self.assertEqual(result["trades"][0]["exit_reason"],"STATE_EXIT_AT_OPEN")
   self.assertFalse(result["parameter_tuning_on_test"])
+ def test_stateful_overlapping_walk_forward_uses_unique_latest_fold_ownership(self):
+  index=pd.date_range("2024-01-01T00:00:00Z","2024-10-01T00:00:00Z",freq="h",inclusive="left")
+  n=len(index)
+  ts=(index.astype("int64")//1_000_000).astype("int64").tolist()
+  first_test=next(i for i,t in enumerate(index) if t>=index[0]+pd.DateOffset(months=6))
+  close=[100.0+i*0.001 for i in range(n)]
+  state=[0]*n
+  state[first_test-1:]=[1]*(n-first_test+1)
+  frame=pd.DataFrame({
+   "timestamp_ms":ts,"open":[x-0.0005 for x in close],
+   "high":[x+0.2 for x in close],"low":[x-0.2 for x in close],
+   "close":close,"atr14":[1.0]*n,"state":state,
+  })
+  result=evaluate_stateful({"BTC-USDT-SWAP":frame},"state")
+  self.assertEqual(len(result["walk_forward_folds"]),2)
+  folds=result["walk_forward_folds"]
+  self.assertEqual(folds[0]["oos_ownership_policy"],"LATEST_FOLD_WINS_UNIQUE_INTERVAL")
+  self.assertEqual(folds[0]["scored_oos_end"],folds[1]["scored_oos_start"])
+  self.assertEqual(
+   sum(f["scored_unique_oos_rows"] for f in folds),
+   result["oos_timestamp_count"],
+  )
+  self.assertEqual(result["trade_count"],2)
+  self.assertTrue(all(t["exit_reason"]=="OOS_OWNERSHIP_WINDOW_END" for t in result["trades"]))
+  self.assertEqual(result["walk_forward_method"].count("LATEST_FOLD_WINS"),1)
+
  def test_true_buy_hold_ignores_atr_brackets_and_holds_to_test_window_end(self):
   n=24*31*8
   start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
