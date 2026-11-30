@@ -1,0 +1,738 @@
+{
+  "audit_version": "1.0.0",
+  "target": {
+    "repository": "hamedbenapart69-byte/Trade",
+    "branch": "research/v21-lab-v1",
+    "commit": "0469bfd48571c3ba113a6a3244a7e58ca03612dc"
+  },
+  "audit_branch": "audit/lab-v3-independent-20261130",
+  "overall_status": "FAILED_PENDING_CORRECTED_REPLAY",
+  "holdout": {
+    "start": "2026-04-01",
+    "end_inclusive": "2026-10-31",
+    "status": "COMPROMISED",
+    "used_in_v1_oos": true,
+    "used_in_v2_design_and_oos": true,
+    "processed_by_v3_full_history_runners": true,
+    "used_in_new_audit_replay": false
+  },
+  "historical_data_manifest": {
+    "entries": 1476,
+    "ok": 1430,
+    "not_found": 46,
+    "sha256_verified_entries": 1430,
+    "processed_parquet_hashes_in_original_manifest": false
+  },
+  "historical_walk_forward": {
+    "train_months": 12,
+    "test_months": 3,
+    "step_months": 3,
+    "embargo_days": 7,
+    "first_test": "2022-01-01",
+    "final_test_end_exclusive": "2026-04-01",
+    "n_windows": 17,
+    "train_windows_overlap": true,
+    "test_windows_overlap": false,
+    "train_test_state_isolated": false,
+    "observation_counts_basis": "calendar daily grid inferred from resampled series; original artifact did not persist per-window observation counts",
+    "windows": [
+      {
+        "n": 1,
+        "train_start": "2021-01-01",
+        "train_end": "2021-12-24",
+        "embargo_start": "2021-12-25",
+        "embargo_end": "2021-12-31",
+        "test_start": "2022-01-01",
+        "test_end": "2022-03-31",
+        "train_obs": 358,
+        "test_obs": 90,
+        "trades": {
+          "ichimoku": 181,
+          "pullback": 146,
+          "relstrength": 27,
+          "H4": 0,
+          "H5": 30,
+          "ALL36": 0
+        }
+      },
+      {
+        "n": 2,
+        "train_start": "2021-04-01",
+        "train_end": "2022-03-24",
+        "embargo_start": "2022-03-25",
+        "embargo_end": "2022-03-31",
+        "test_start": "2022-04-01",
+        "test_end": "2022-06-30",
+        "train_obs": 358,
+        "test_obs": 91,
+        "trades": {
+          "ichimoku": 168,
+          "pullback": 137,
+          "relstrength": 14,
+          "H4": 9,
+          "H5": 28,
+          "ALL36": 9
+        }
+      },
+      {
+        "n": 3,
+        "train_start": "2021-07-01",
+        "train_end": "2022-06-23",
+        "embargo_start": "2022-06-24",
+        "embargo_end": "2022-06-30",
+        "test_start": "2022-07-01",
+        "test_end": "2022-09-30",
+        "train_obs": 358,
+        "test_obs": 92,
+        "trades": {
+          "ichimoku": 235,
+          "pullback": 244,
+          "relstrength": 28,
+          "H4": 0,
+          "H5": 45,
+          "ALL36": 28
+        }
+      },
+      {
+        "n": 4,
+        "train_start": "2021-10-01",
+        "train_end": "2022-09-23",
+        "embargo_start": "2022-09-24",
+        "embargo_end": "2022-09-30",
+        "test_start": "2022-10-01",
+        "test_end": "2022-12-31",
+        "train_obs": 358,
+        "test_obs": 92,
+        "trades": {
+          "ichimoku": 259,
+          "pullback": 248,
+          "relstrength": 30,
+          "H4": 0,
+          "H5": 58,
+          "ALL36": 58
+        }
+      },
+      {
+        "n": 5,
+        "train_start": "2022-01-01",
+        "train_end": "2022-12-24",
+        "embargo_start": "2022-12-25",
+        "embargo_end": "2022-12-31",
+        "test_start": "2023-01-01",
+        "test_end": "2023-03-31",
+        "train_obs": 358,
+        "test_obs": 90,
+        "trades": {
+          "ichimoku": 267,
+          "pullback": 240,
+          "relstrength": 31,
+          "H4": 48,
+          "H5": 44,
+          "ALL36": 44
+        }
+      },
+      {
+        "n": 6,
+        "train_start": "2022-04-01",
+        "train_end": "2023-03-24",
+        "embargo_start": "2023-03-25",
+        "embargo_end": "2023-03-31",
+        "test_start": "2023-04-01",
+        "test_end": "2023-06-30",
+        "train_obs": 358,
+        "test_obs": 91,
+        "trades": {
+          "ichimoku": 289,
+          "pullback": 96,
+          "relstrength": 27,
+          "H4": 41,
+          "H5": 57,
+          "ALL36": 27
+        }
+      },
+      {
+        "n": 7,
+        "train_start": "2022-07-01",
+        "train_end": "2023-06-23",
+        "embargo_start": "2023-06-24",
+        "embargo_end": "2023-06-30",
+        "test_start": "2023-07-01",
+        "test_end": "2023-09-30",
+        "train_obs": 358,
+        "test_obs": 92,
+        "trades": {
+          "ichimoku": 241,
+          "pullback": 98,
+          "relstrength": 23,
+          "H4": 16,
+          "H5": 52,
+          "ALL36": 23
+        }
+      },
+      {
+        "n": 8,
+        "train_start": "2022-10-01",
+        "train_end": "2023-09-23",
+        "embargo_start": "2023-09-24",
+        "embargo_end": "2023-09-30",
+        "test_start": "2023-10-01",
+        "test_end": "2023-12-31",
+        "train_obs": 358,
+        "test_obs": 92,
+        "trades": {
+          "ichimoku": 189,
+          "pullback": 144,
+          "relstrength": 21,
+          "H4": 11,
+          "H5": 20,
+          "ALL36": 189
+        }
+      },
+      {
+        "n": 9,
+        "train_start": "2023-01-01",
+        "train_end": "2023-12-24",
+        "embargo_start": "2023-12-25",
+        "embargo_end": "2023-12-31",
+        "test_start": "2024-01-01",
+        "test_end": "2024-03-31",
+        "train_obs": 358,
+        "test_obs": 91,
+        "trades": {
+          "ichimoku": 181,
+          "pullback": 232,
+          "relstrength": 29,
+          "H4": 20,
+          "H5": 30,
+          "ALL36": 30
+        }
+      },
+      {
+        "n": 10,
+        "train_start": "2023-04-01",
+        "train_end": "2024-03-24",
+        "embargo_start": "2024-03-25",
+        "embargo_end": "2024-03-31",
+        "test_start": "2024-04-01",
+        "test_end": "2024-06-30",
+        "train_obs": 359,
+        "test_obs": 91,
+        "trades": {
+          "ichimoku": 222,
+          "pullback": 168,
+          "relstrength": 29,
+          "H4": 39,
+          "H5": 48,
+          "ALL36": 48
+        }
+      },
+      {
+        "n": 11,
+        "train_start": "2023-07-01",
+        "train_end": "2024-06-23",
+        "embargo_start": "2024-06-24",
+        "embargo_end": "2024-06-30",
+        "test_start": "2024-07-01",
+        "test_end": "2024-09-30",
+        "train_obs": 359,
+        "test_obs": 92,
+        "trades": {
+          "ichimoku": 164,
+          "pullback": 136,
+          "relstrength": 42,
+          "H4": 26,
+          "H5": 43,
+          "ALL36": 42
+        }
+      },
+      {
+        "n": 12,
+        "train_start": "2023-10-01",
+        "train_end": "2024-09-23",
+        "embargo_start": "2024-09-24",
+        "embargo_end": "2024-09-30",
+        "test_start": "2024-10-01",
+        "test_end": "2024-12-31",
+        "train_obs": 359,
+        "test_obs": 92,
+        "trades": {
+          "ichimoku": 178,
+          "pullback": 115,
+          "relstrength": 12,
+          "H4": 38,
+          "H5": 34,
+          "ALL36": 12
+        }
+      },
+      {
+        "n": 13,
+        "train_start": "2024-01-01",
+        "train_end": "2024-12-24",
+        "embargo_start": "2024-12-25",
+        "embargo_end": "2024-12-31",
+        "test_start": "2025-01-01",
+        "test_end": "2025-03-31",
+        "train_obs": 359,
+        "test_obs": 90,
+        "trades": {
+          "ichimoku": 259,
+          "pullback": 105,
+          "relstrength": 20,
+          "H4": 39,
+          "H5": 53,
+          "ALL36": 20
+        }
+      },
+      {
+        "n": 14,
+        "train_start": "2024-04-01",
+        "train_end": "2025-03-24",
+        "embargo_start": "2025-03-25",
+        "embargo_end": "2025-03-31",
+        "test_start": "2025-04-01",
+        "test_end": "2025-06-30",
+        "train_obs": 358,
+        "test_obs": 91,
+        "trades": {
+          "ichimoku": 222,
+          "pullback": 99,
+          "relstrength": 19,
+          "H4": 27,
+          "H5": 119,
+          "ALL36": 19
+        }
+      },
+      {
+        "n": 15,
+        "train_start": "2024-07-01",
+        "train_end": "2025-06-23",
+        "embargo_start": "2025-06-24",
+        "embargo_end": "2025-06-30",
+        "test_start": "2025-07-01",
+        "test_end": "2025-09-30",
+        "train_obs": 358,
+        "test_obs": 92,
+        "trades": {
+          "ichimoku": 159,
+          "pullback": 264,
+          "relstrength": 17,
+          "H4": 58,
+          "H5": 98,
+          "ALL36": 17
+        }
+      },
+      {
+        "n": 16,
+        "train_start": "2024-10-01",
+        "train_end": "2025-09-23",
+        "embargo_start": "2025-09-24",
+        "embargo_end": "2025-09-30",
+        "test_start": "2025-10-01",
+        "test_end": "2025-12-31",
+        "train_obs": 358,
+        "test_obs": 92,
+        "trades": {
+          "ichimoku": 144,
+          "pullback": 234,
+          "relstrength": 16,
+          "H4": 19,
+          "H5": 38,
+          "ALL36": 16
+        }
+      },
+      {
+        "n": 17,
+        "train_start": "2025-01-01",
+        "train_end": "2025-12-24",
+        "embargo_start": "2025-12-25",
+        "embargo_end": "2025-12-31",
+        "test_start": "2026-01-01",
+        "test_end": "2026-03-31",
+        "train_obs": 358,
+        "test_obs": 90,
+        "trades": {
+          "ichimoku": 181,
+          "pullback": 224,
+          "relstrength": 18,
+          "H4": 0,
+          "H5": 52,
+          "ALL36": 18
+        }
+      }
+    ]
+  },
+  "historical_metrics": {
+    "ichimoku": {
+      "days": 1551,
+      "ret": 0.26031921342262576,
+      "sharpe": 0.3492929700048636,
+      "mdd": -0.41388367536355597,
+      "trades": 3539,
+      "WR": 0.28539135348968636,
+      "PF": 1.1428125780191714,
+      "expectancy": 0.002483151551912793,
+      "DSR_Z": -2.55836337162269,
+      "PBO": 0.6878010878010878,
+      "GATES": {
+        "WR>0.5": false,
+        "PF>1.4": false,
+        "PBO<0.4": false,
+        "DSR_Z>1": false
+      },
+      "PASS_ALL": false,
+      "windows_profitable": "10/17"
+    },
+    "pullback": {
+      "days": 1551,
+      "ret": -0.6565720609830963,
+      "sharpe": -1.48039743235792,
+      "mdd": -0.6604571783496745,
+      "trades": 2930,
+      "WR": 0.6706484641638225,
+      "PF": 0.7342731272958031,
+      "expectancy": -0.003114315562669822,
+      "DSR_Z": -6.58949807560061,
+      "PBO": 0.21794871794871795,
+      "GATES": {
+        "WR>0.5": true,
+        "PF>1.4": false,
+        "PBO<0.4": true,
+        "DSR_Z>1": false
+      },
+      "PASS_ALL": false,
+      "windows_profitable": "3/17"
+    },
+    "relstrength": {
+      "days": 1551,
+      "ret": -0.07362128447045102,
+      "sharpe": 0.06690544226796415,
+      "mdd": -0.3176585532740517,
+      "trades": 403,
+      "WR": 0.4665012406947891,
+      "PF": 1.1770376991831835,
+      "expectancy": 0.010292908597612402,
+      "DSR_Z": -3.1271662912564864,
+      "PBO": 0.8091686091686092,
+      "GATES": {
+        "WR>0.5": false,
+        "PF>1.4": false,
+        "PBO<0.4": false,
+        "DSR_Z>1": false
+      },
+      "PASS_ALL": false,
+      "windows_profitable": "6/17"
+    },
+    "H4": {
+      "days": 1551,
+      "ret": 0.8167681460506748,
+      "sharpe": 0.6075137945807007,
+      "mdd": -0.3685610927794716,
+      "trades": 391,
+      "WR": 0.27877237851662406,
+      "PF": 1.8794631897917728,
+      "expectancy": 0.02847472763833363,
+      "DSR_Z": -2.006758558772869,
+      "PBO": 0.368997668997669,
+      "GATES": {
+        "WR>0.5": false,
+        "PF>1.4": true,
+        "PBO<0.4": true,
+        "DSR_Z>1": false
+      },
+      "PASS_ALL": false,
+      "windows_profitable": "5/17"
+    },
+    "H5": {
+      "days": 1551,
+      "ret": 0.3871630138392743,
+      "sharpe": 0.3919466489410952,
+      "mdd": -0.5223113890009743,
+      "trades": 849,
+      "WR": 0.2944640753828033,
+      "PF": 1.3873185078086574,
+      "expectancy": 0.013221384777154968,
+      "DSR_Z": -2.465178616845237,
+      "PBO": 0.10124320124320124,
+      "GATES": {
+        "WR>0.5": false,
+        "PF>1.4": false,
+        "PBO<0.4": true,
+        "DSR_Z>1": false
+      },
+      "PASS_ALL": false,
+      "windows_profitable": "9/17"
+    },
+    "ALL38_ARTIFACT_KEY_ALL36": {
+      "days": 1551,
+      "ret": -0.12586224261035184,
+      "sharpe": -0.00035187782779012616,
+      "mdd": -0.2860555267451963,
+      "trades": 600,
+      "WR": 0.345,
+      "PF": 1.399066945401258,
+      "expectancy": 0.015549735765976146,
+      "DSR_Z": -3.265816650053951,
+      "PBO": 0.6602175602175602,
+      "GATES": {
+        "WR>0.5": false,
+        "PF>1.4": false,
+        "PBO<0.4": false,
+        "DSR_Z>1": false
+      },
+      "PASS_ALL": false,
+      "windows_profitable": "8/17"
+    }
+  },
+  "h4_regime_metrics": {
+    "bull": {
+      "windows": 5,
+      "ret": 2.687565525132306,
+      "sharpe": 2.49920810682749,
+      "trade_n": 144,
+      "trade_wr": 0.3402777777777778,
+      "trade_pf": 4.561407145990113,
+      "trade_exp": 0.0978621866441614
+    },
+    "bear": {
+      "windows": 3,
+      "ret": -0.18182304847524366,
+      "sharpe": -1.2369113793809392,
+      "trade_n": 28,
+      "trade_wr": 0.25,
+      "trade_pf": 0.9785122247780959,
+      "trade_exp": -0.0011668742855833578
+    },
+    "sideways": {
+      "windows": 9,
+      "ret": -0.39783914523631825,
+      "sharpe": -0.8967039003871703,
+      "trade_n": 219,
+      "trade_wr": 0.2420091324200913,
+      "trade_pf": 0.5926195114340245,
+      "trade_exp": -0.01336010908755458
+    }
+  },
+  "findings": [
+    {
+      "id": "F-001",
+      "severity": "CRITICAL",
+      "status": "FAILED",
+      "title": "Final holdout is compromised",
+      "evidence": [
+        "research/lab/lab.py:134-139 uses split 2025-11-10 and evaluates OOS to the end of the loaded data; docs/evidence/research-lab-v1.md:3-4 records data through 2026-11-09 and an OOS-last-365d protocol.",
+        "research/lab/lab2.py:29,33 uses the same 2025-11-10 split; H4/H5 were developed in round 2 after round-1 OOS was observed.",
+        "research/lab/wf.py at 0469bfd loads 2020-01..2026-10 data and executes all runners before clipping the evaluation span at 2026-04-01."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Do not call 2026-04-01..2026-10-31 untouched. Retire it as a holdout; obtain a new prospective holdout not previously inspected.",
+      "test": "research/lab/test_audit_v3.py::test_prior_single_split_oos_overlapped_final_holdout"
+    },
+    {
+      "id": "F-002",
+      "severity": "CRITICAL",
+      "status": "FAILED",
+      "title": "Walk-forward position state crossed test-window boundaries",
+      "evidence": [
+        "research/lab/wf.py:35-43 (0469bfd) computed all configuration returns over the full history, then sliced training/test returns; it did not reset positions at train_start/test_start.",
+        "Trades were selected by exit timestamp only, so positions opened before a test window could contribute to its test returns."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Run each training and test window from flat state while retaining only causal pre-window indicator warm-up. Liquidate at each window end. Implemented in audit branch research/lab/wf.py and lab.py; regression test covers flat window start.",
+      "test": "research/lab/test_wf.py::test_window_starts_flat_without_carrying_prior_position"
+    },
+    {
+      "id": "F-003",
+      "severity": "HIGH",
+      "status": "FAILED",
+      "title": "Funding was applied to the wrong holding interval",
+      "evidence": [
+        "research/lab/ingest_vision.py:69-72 (0469bfd) aggregated funding into 4h bars and then daily bars for H4.",
+        "research/lab/lab.py:30-58 (0469bfd) charged funding on bars in which a position was held, including the entry bar; close-at-open branch did not charge settlement at that bar open.",
+        "research/lab/lab2.py:10-16 (0469bfd) ran H4 on daily bars, losing the 00:00/08:00/16:00 settlement/position ordering."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Apply settlement at the 4h bar open to the position held immediately before that timestamp; run H4 daily signals through a 4h execution/funding clock. Implemented in audit branch.",
+      "test": "research/lab/test_wf.py::test_funding_not_charged_on_entry_bar; test_funding_at_exit_open_is_charged_before_exit"
+    },
+    {
+      "id": "F-004",
+      "severity": "HIGH",
+      "status": "FAILED",
+      "title": "Intraday simple returns were summed instead of compounded",
+      "evidence": [
+        "research/lab/lab.py:137 (0469bfd) and research/lab/wf.py:main (0469bfd) used resample('1D').sum() for 4h simple returns."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Aggregate daily returns as product(1+r)-1. Implemented in audit branch.",
+      "test": "research/lab/test_wf.py::test_intraday_returns_are_compounded_not_summed"
+    },
+    {
+      "id": "F-005",
+      "severity": "HIGH",
+      "status": "FAILED",
+      "title": "V2 H5 registry/report omitted two executed configurations",
+      "evidence": [
+        "research/lab/lab2.py:35,40 (0469bfd) generated 8 H5 variants (2x2x2) and N=38, but selected H5 over range(30,36), pooled ALL36 over range(36), and reported per-config range(24,36).",
+        "V3 wf_result.json contains registry length 38 and protocol.n_trials=38; the key ALL36 is a misleading label for all 38 in V3."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Include all 8 H5 configurations in H5 selection and all 38 in aggregate selection/report. Implemented in audit branch; v2 historical evidence remains unchanged.",
+      "test": "research/lab/test_audit_v3.py::test_all_38_historical_configurations_are_registered; test_v2_reporter_includes_all_eight_h5_variants"
+    },
+    {
+      "id": "F-006",
+      "severity": "HIGH",
+      "status": "FAILED",
+      "title": "CSCV PBO used ordinal ranks for ties and counted median ties as overfit",
+      "evidence": [
+        "research/lab/lab.py:125-132 (0469bfd) used argsort().argsort() for OOS ranks and counted lambda<=0; tied Sharpe values received arbitrary ordinal ranks and exact median ties were counted as PBO events."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Use average ranks for ties and strict lambda<0. Implemented in audit branch; historical PBO values require recomputation.",
+      "test": "research/lab/test_wf.py::test_pbo_exact_ties_are_not_counted_as_below_median"
+    },
+    {
+      "id": "F-007",
+      "severity": "MEDIUM",
+      "status": "FAILED",
+      "title": "Maximum drawdown omitted initial equity",
+      "evidence": [
+        "research/lab/lab.py:119 (0469bfd) computed cumprod returns and peak from first post-return observation, omitting initial equity 1.0."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Prepend initial equity 1.0 before computing peak-to-trough drawdown. Implemented in audit branch.",
+      "test": "research/lab/test_wf.py::test_drawdown_includes_initial_capital"
+    },
+    {
+      "id": "F-008",
+      "severity": "HIGH",
+      "status": "FAILED",
+      "title": "Relative-strength trade statistics did not include funding and did not reflect changing leg weights",
+      "evidence": [
+        "research/lab/lab.py:89-107 (0469bfd) subtracts funding from portfolio returns, but constructs leg trade returns from entry/exit prices and fees only; rebalance weight changes are not represented in trade-level returns."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Rebuild relative-strength trade ledger from timestamped weighted fills and funding cashflows before treating WR/PF/expectancy as valid. Not yet implemented; relative-strength trade statistics remain NOT_VERIFIED.",
+      "test": "Required: weighted-leg ledger regression test (open finding)."
+    },
+    {
+      "id": "F-009",
+      "severity": "HIGH",
+      "status": "NOT_VERIFIED",
+      "title": "DSR and PBO values were not independently reproducible from persisted return series",
+      "evidence": [
+        "The committed V3 evidence contains aggregate wf_result.json and raw monthly zip checksums, but no immutable per-configuration daily-return matrix or per-trade ledger.",
+        "DSR uses N=38 and a variance of strategy Sharpe values; no effective-trial adjustment for correlated variants is recorded."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Rebuild from raw zips, retain per-config daily return matrices and trade ledgers, independently recompute DSR/PBO, and disclose the dependence treatment. Corrected replay is running in audit workflow."
+    },
+    {
+      "id": "F-010",
+      "severity": "MEDIUM",
+      "status": "NOT_VERIFIED",
+      "title": "SOL/XRP gap timestamps were absent from the original quality evidence",
+      "evidence": [
+        "docs/evidence/research-lab-v3/quality.json records SOL 2 gap events/30 missing bars and XRP 2/30, but no exact gap timestamps or affected WF windows."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Record exact missing intervals and evaluate whether they intersect training/test windows. Audit-branch ingestion now records gap intervals."
+    },
+    {
+      "id": "F-011",
+      "severity": "HIGH",
+      "status": "FAILED",
+      "title": "Historical universe has survivorship bias",
+      "evidence": [
+        "research/lab/lab.py:9 (0469bfd) fixes SYMS to BTC, ETH, SOL, BNB, XRP, DOGE, ADA, LINK, AVAX; no point-in-time universe membership or delisted contracts are present in the registry/data manifest."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Do not generalize results beyond the nine-symbol survivor universe; obtain point-in-time listings and delisted instruments for future research."
+    },
+    {
+      "id": "F-012",
+      "severity": "MEDIUM",
+      "status": "NOT_VERIFIED",
+      "title": "Slippage was not independently modeled",
+      "evidence": [
+        "COST=0.0006 in research/lab/lab.py is a fixed per-side cost; no order-book/market-impact observations or calibration are persisted. The V3 protocol text says slippage is 'inside' the fee, but the code does not decompose it."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Keep slippage UNAVAILABLE until empirical execution data support a model; do not label it observed or included in exchange fees."
+    },
+    {
+      "id": "F-013",
+      "severity": "MEDIUM",
+      "status": "FAILED",
+      "title": "Required risk/performance metrics were not reported",
+      "evidence": [
+        "Historical wf_result contains return, Sharpe, MDD, trade count, WR, PF, expectancy; no Sortino, average win/loss, exposure or turnover fields."
+      ],
+      "changes_reported_results": false,
+      "required_correction": "Add independent Sortino and average win/loss; report exposure/turnover only where the position ledger supports them. Corrected evaluator adds these, with weighted relative-strength exposure explicitly unavailable."
+    },
+    {
+      "id": "F-014",
+      "severity": "MEDIUM",
+      "status": "NOT_VERIFIED",
+      "title": "Complete historical experiment registry is not established",
+      "evidence": [
+        "Lab V1 has 24 configs; V2 generated 14 new configs; V3 registry lists 38. Earlier repository research commits for Alpha/Rank-IC exist outside the Lab registry, with no common immutable trial registry linking them to Lab selection."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Preserve the 38 Lab configurations and separately inventory earlier non-Lab research; do not claim the full project-wide trial count is known."
+    },
+    {
+      "id": "F-015",
+      "severity": "MEDIUM",
+      "status": "NOT_VERIFIED",
+      "title": "Funding event completeness and duplicate handling were not audited at event level",
+      "evidence": [
+        "Original ingestion dropped duplicate calc_time rows silently and filled missing funding bars with 0.0; only month-level missingness was recorded."
+      ],
+      "changes_reported_results": true,
+      "required_correction": "Record duplicate counts, interval anomalies, missing event intervals and processed hashes. Audit-branch ingestion now records these diagnostics."
+    },
+    {
+      "id": "F-016",
+      "severity": "LOW",
+      "status": "VERIFIED",
+      "title": "No direct feature look-ahead found in inspected indicator formulas",
+      "evidence": [
+        "Ichimoku cloud is shifted from prior values; Donchian extrema use shift(1); relative-strength momentum is read from i-1; run_pos enters at next bar open after close signal."
+      ],
+      "changes_reported_results": false,
+      "required_correction": "Retain causal feature tests; this finding does not cure state carry across walk-forward windows."
+    },
+    {
+      "id": "F-017",
+      "severity": "LOW",
+      "status": "VERIFIED",
+      "title": "Calendar walk-forward schedule has 17 contiguous non-overlapping test windows",
+      "evidence": [
+        "TRAIN=12 months, TEST=3 months, STEP=3 months, EMBARGO=7 days; first test 2022-01-01, final test ends exclusive 2026-04-01."
+      ],
+      "changes_reported_results": false,
+      "required_correction": "Keep overlapping training windows distinct from non-overlapping test windows."
+    }
+  ],
+  "implementation_changes": [
+    "Funding settlement now applies at 4h bar open to pre-existing positions.",
+    "H4 daily signals now execute on 4h bars.",
+    "Walk-forward simulation resets position state and liquidates per window.",
+    "Intraday simple returns are compounded to daily returns.",
+    "MDD includes initial equity.",
+    "PBO uses average ranks for ties and strict lambda<0.",
+    "V2 reporting now includes all 8 H5 variants and 38 total configs.",
+    "Ingestion records exact kline gaps, funding timestamp anomalies, and processed parquet hashes."
+  ],
+  "verification": {
+    "historical_result_independent_reproduction": "NOT_VERIFIED",
+    "corrected_replay": "PENDING_GITHUB_ACTIONS",
+    "regression_tests": "FIRST_RUN_FAILED_TWO_AUDIT_TEST_ASSERTIONS; ASSERTIONS_CORRECTED; RERUN_PENDING",
+    "raw_manifest_pre_holdout": "PENDING",
+    "processed_parquet_hashes": "PENDING",
+    "holdout_protection": "NEW_REPLAY_EXCLUDES_HOLDOUT"
+  },
+  "reproducibility_command": "bash research/lab/reproduce_audit.sh"
+}
