@@ -55,7 +55,7 @@ jobs:
             research/data/okx-nine-asset-1h.json
             research/data/okx-nine-asset-spot-1h.json
             research/evidence/innovation-alternative-market-v1.json
-            research/evidence/pbo-cscv-v1.json
+            research/evidence/pbo-cscv-v1.1.json
             research/evidence/innovation-alternative-market-v1-report.json
           if-no-files-found: warn
           retention-days: 30
