@@ -303,10 +303,24 @@ inline json sanitize_market_reference_for_publication(const json& source) {
         "Raw prices, volumes, market capitalization, confidence values, and derived price deviations are withheld from the public signals branch pending provider redistribution review.";
     published["attribution"] = json::array({
         {{"provider_id", "coinpaprika"}, {"credit", "Powered by CoinPaprika"},
-         {"source_url", "https://coinpaprika.com/api"}},
-        {{"provider_id", "coinranking_market_aggregator"}, {"credit", "Data by Coinranking"},
-         {"source_url", "https://coinranking.com/api/documentation"}}
+         {"source_url", "https://coinpaprika.com/api"}}
     });
+    // انتساب Coinranking فقط وقتی ثبت می‌شود که واقعاً دادهٔ آن وارد محاسبه شده باشد.
+    if (source.contains("providers") && source.at("providers").is_array()) {
+        const auto used = std::find_if(source.at("providers").begin(), source.at("providers").end(),
+            [](const json& provider) {
+                return provider.value("provider_id", std::string{}) == "coinranking_market_aggregator" &&
+                    (provider.value("status", std::string{}) == "LIVE" ||
+                     provider.value("status", std::string{}) == "DEGRADED");
+            });
+        if (used != source.at("providers").end()) {
+            published["attribution"].push_back({
+                {"provider_id", "coinranking_market_aggregator"},
+                {"credit", "Data by Coinranking"},
+                {"source_url", "https://coinranking.com/api/documentation"}
+            });
+        }
+    }
 
     const auto redact_asset_fields = [&](const char* section, std::initializer_list<const char*> fields) {
         if (!published.contains(section) || !published[section].is_object() ||
