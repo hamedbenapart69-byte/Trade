@@ -82,6 +82,11 @@ def evaluate(
             "status": "UNAVAILABLE",
             "classification": "RESEARCH_ONLY",
             "reason": "incomplete_strategy_frames_or_atr",
+            "funding_status": "UNAVAILABLE_NOT_INCLUDED",
+            "brier_score": "UNAVAILABLE_NOT_CALIBRATED",
+            "brier_status": "UNAVAILABLE_NOT_CALIBRATED",
+            "dsr_status": "UNAVAILABLE_NOT_COMPUTED",
+            "pbo_status": "UNAVAILABLE_NOT_COMPUTED",
         }
 
     all_data = pd.concat(all_parts, ignore_index=True).sort_values(
