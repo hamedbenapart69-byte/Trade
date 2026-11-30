@@ -187,6 +187,14 @@ int main() {
         std::cerr << "DefiLlama canonical symbol mismatch was accepted\\n"; return EXIT_FAILURE;
     }
 
+    const auto disabled_defillama = cfss::defillama::unavailable_bundle(
+        reference_assets, reference_now, "DISABLED_PENDING_TERMS_AND_TERRITORIAL_REVIEW");
+    if (disabled_defillama.at("provider").value("status", std::string{}) != "UNAVAILABLE" ||
+        disabled_defillama.at("provider").value("error_code", std::string{}) !=
+            "DISABLED_PENDING_TERMS_AND_TERRITORIAL_REVIEW") {
+        std::cerr << "DefiLlama unverified-provider default-off guard failed\\n"; return EXIT_FAILURE;
+    }
+
     // KuCoin public fallback parsing and unit normalization tests.
     const nlohmann::json kucoin_contract_row = {
         {"symbol", "XBTUSDTM"}, {"baseCurrency", "XBT"},
