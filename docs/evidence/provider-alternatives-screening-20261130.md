@@ -38,6 +38,19 @@ Official sources:
 
 The current Free plan is documented as 10,000 credits/month at 1 RPS and production access requires a free API key. Asset details expose priceUSD and marketCapUSD, with token-level volume fields. The documented volume scope is not yet established as a comparable global CEX+DEX total. No current official API terms page or Iran-specific eligibility determination was verified. It is disabled and does not count toward the market-wide gate.
 
+## CoinMarketCap — keyless evaluation endpoint is not a production substitute
+
+Official sources:
+- API pricing / Keyless Public API FAQ: https://coinmarketcap.com/api/pricing/
+- Personal API User Agreement: https://pro.coinmarketcap.com/user-agreement-personal/
+
+Findings:
+- CoinMarketCap documents a curated Keyless Public API subset with no signup or API key, but says it is rate-limited, has a fixed endpoint subset, and directs production use to an authenticated Free Basic key or paid plan.
+- The Personal API User Agreement requires a CMC Personal Account and limits the service to personal use. It prohibits sharing API keys, making content available to third parties, and redistribution or other exploitation outside the stated personal-use licence.
+- The project has no authenticated CMC key and no account eligibility verification. The keyless endpoint previously returned HTTP 429 in diagnostic probing and is not polled in production.
+
+Decision: keep CoinMarketCap disabled for production federation. The keyless endpoint may be considered only for bounded evaluation research; it does not satisfy a stable production reference-provider requirement. No account eligibility or legal attestation is made on the user's behalf.
+
 ## CoinLore — technically attractive, terms conflict unresolved
 
 Official sources:
