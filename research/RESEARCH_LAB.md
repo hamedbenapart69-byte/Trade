@@ -90,3 +90,16 @@ All artifacts are RESEARCH_ONLY. No research result can promote Stage 2 or produ
 ## V2 baseline defect and correction — 2026-11-30
 
 The first completed stateful V2 report (workflow 46379032971) showed \`BUY_AND_HOLD_TRUE\` with mean holding time of only 7.8 hours. Inspection of \`evaluate_stateful\` showed the baseline was still subject to ATR stop/target exits, so it was not Buy & Hold. This is a D3 implementation defect. The baseline now uses \`hold_to_test_end=True\`: it enters at the next 1H open, ignores ATR brackets and signal-state exits, and closes only at the 2m OOS test-window end. A deterministic regression test uses wide intrabar highs/lows that would trigger ATR brackets in ordinary strategies and asserts all baseline trades exit only at \`TEST_WINDOW_END\`.
+
+
+## Verified V2 outcome and V3 handoff (2026-11-30)
+
+V2 workflow 46381825323 completed successfully and produced artifact 15359945851. Data quality PASS: nine instruments, 17,520 hourly bars each, 100% coverage, zero gaps/duplicates/invalid rows. Its market-data content SHA256 exactly matched the V1 reference: c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5.
+
+The main V2 Ichimoku stateful strategy failed the preregistered PF >=1.2 gate: 1,859 OOS trades, 39.11% win rate, PF 0.9360, mean net return -0.0545% per trade, MaxDD -21.32%, Sharpe -0.398. The volume-gated variant was worse (1,410 trades, PF 0.8882, mean net return -0.1025%, MaxDD -22.25%). PBO, DSR and Brier are UNAVAILABLE; funding was not included. No promotion is permitted.
+
+V2 diagnosis: D2_ASSUMPTION (trend alignment alone was not a sufficient edge hypothesis) and D5_REGIME (main Ichimoku PF below 1.0 in 11/17 overlapping test folds; positive mean trade return in 7/17). This does not establish that a regime filter will succeed.
+
+V3 is preregistered as ichimoku-mtf-v3-btc-regime. It changes the assumption by allowing long MTF Ichimoku state only when closed BTC 1H EMA50 > EMA200, and short only when EMA50 < EMA200; TRANSITION means no position. No new tunable parameters are added. It must use the same exact V1/V2 data range and compare directly to the unfiltered V2 stateful strategy. Workflow: .github/workflows/research-lab-v3.yml. Results remain RESEARCH_ONLY and cannot promote Stage 2.
+
+Full V2 SLRP evidence: docs/evidence/research-lab-v2-slpr-20261130.md.
