@@ -116,6 +116,7 @@ def evaluate(
                     "train_context_end": test_start.isoformat(),
                     "test_start": test_start.isoformat(),
                     "test_end": test_end.isoformat(),
+                    "test_window_complete": True,
                     "test_rows": int(len(test)),
                     "parameter_fitting": "NONE_FIXED_PREREGISTERED_RULE",
                 }
@@ -368,7 +369,9 @@ def evaluate_stateful(
             "fold_index": int(current_fold),
         }
 
-    while test_start < end:
+    # Reject partial trailing test windows; candle timestamps mark interval opens.
+    data_end_exclusive = end + pd.Timedelta(milliseconds=BAR_MS)
+    while test_start + pd.DateOffset(months=2) <= data_end_exclusive:
         test_end = test_start + pd.DateOffset(months=2)
         fold_trade_count = 0
         fold_row_count = 0
