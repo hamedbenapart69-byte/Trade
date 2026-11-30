@@ -83,7 +83,7 @@ class ResearchLabTests(unittest.TestCase):
   self.assertFalse(result["parameter_tuning_on_test"])
   self.assertEqual(len(result["walk_forward_folds"]),1)
   self.assertTrue(result["walk_forward_folds"][0]["test_window_complete"])
-  data_end_exclusive=times[-1]+pd.Timedelta(hours=1)
+  data_end_exclusive=pd.to_datetime(ts[-1],unit="ms",utc=True)+pd.Timedelta(hours=1)
   self.assertLessEqual(pd.Timestamp(result["walk_forward_folds"][0]["test_end"]),data_end_exclusive)
   self.assertEqual(result["funding_status"],"UNAVAILABLE_NOT_INCLUDED")
   self.assertEqual(result["dsr_status"],"UNAVAILABLE_NOT_COMPUTED")
