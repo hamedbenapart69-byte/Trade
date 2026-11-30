@@ -46,6 +46,64 @@ def _dataset_comparison(dataset: dict, quality: dict, reference: dict | None) ->
     }
 
 
+def _performance_gates(registration: dict, strategies: dict) -> dict:
+    """Fail closed when core metrics fail or PBO remains unavailable."""
+    validation = registration.get("validation", {})
+    gate = validation.get("performance_gate", {})
+    minimum_trades = int(validation.get("minimum_trade_count_for_performance_gate", 100))
+    minimum_pf = float(gate.get("profit_factor_min", 1.2))
+    maximum_dd = float(gate.get("max_drawdown_max", 0.25))
+    results = {}
+    for name, metrics in strategies.items():
+        trades = int(metrics.get("trade_count") or 0)
+        pf = metrics.get("profit_factor")
+        mean_return = metrics.get("mean_net_return")
+        drawdown = metrics.get("max_drawdown")
+        core_checks = {
+            "minimum_trade_count": trades >= minimum_trades,
+            "profit_factor": pf is not None and float(pf) >= minimum_pf,
+            "positive_mean_net_return": mean_return is not None and float(mean_return) > 0.0,
+            "maximum_drawdown": drawdown is not None and abs(float(drawdown)) <= maximum_dd,
+        }
+        core_pass = all(core_checks.values())
+        pbo_status = metrics.get("pbo_status", "UNAVAILABLE_NOT_COMPUTED")
+        full_pass = core_pass and pbo_status == "PASS"
+        results[name] = {
+            "status": "PASS" if full_pass else ("FAIL_CORE" if not core_pass else "UNAVAILABLE_PBO"),
+            "core_checks": core_checks,
+            "core_metrics_pass": core_pass,
+            "pbo_status": pbo_status,
+            "pbo_required": True,
+            "thresholds": {
+                "minimum_oos_trades": minimum_trades,
+                "profit_factor_min": minimum_pf,
+                "max_drawdown_abs_max": maximum_dd,
+            },
+        }
+
+    if registration.get("registration_id") == "ichimoku-mtf-v3-btc-regime":
+        v3 = strategies.get("ICHIMOKU_MTF_BTC_REGIME_RESTRICTED", {})
+        v2 = strategies.get("ICHIMOKU_MTF_STATEFUL_V2_REFERENCE", {})
+        v3_pf, v2_pf = v3.get("profit_factor"), v2.get("profit_factor")
+        v3_mean = v3.get("mean_net_return")
+        comparative_core = {
+            "v3_pf_exceeds_v2": v3_pf is not None and v2_pf is not None and float(v3_pf) > float(v2_pf),
+            "v3_mean_net_return_positive": v3_mean is not None and float(v3_mean) > 0.0,
+            "v3_minimum_trade_count": int(v3.get("trade_count") or 0) >= minimum_trades,
+            "v3_maximum_drawdown": v3.get("max_drawdown") is not None and abs(float(v3["max_drawdown"])) <= maximum_dd,
+        }
+        core_pass = all(comparative_core.values())
+        pbo_status = v3.get("pbo_status", "UNAVAILABLE_NOT_COMPUTED")
+        results["V3_VS_V2_COMPARATIVE_GATE"] = {
+            "status": "PASS" if core_pass and pbo_status == "PASS" else ("FAIL_CORE" if not core_pass else "UNAVAILABLE_PBO"),
+            "core_checks": comparative_core,
+            "core_metrics_pass": core_pass,
+            "pbo_status": pbo_status,
+            "pbo_required": True,
+        }
+    return results
+
+
 def _summary(report: dict) -> dict:
     return {
         "classification": report.get("classification"),
@@ -381,6 +439,7 @@ def main() -> int:
         "dataset_lock": dataset_lock,
         "dataset_comparison_status": comparison["dataset_comparison_status"],
         "strategies": strategies,
+        "performance_gates": _performance_gates(registration, strategies),
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "promotion_status": "NOT_ELIGIBLE_STAGE2_UNCHANGED",
     }
