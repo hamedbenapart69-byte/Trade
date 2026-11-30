@@ -13,6 +13,7 @@ from .data import fetch_universe, quality_report, save_dataset, load_dataset
 from .signals import add_context
 from .backtest import evaluate, evaluate_stateful
 from .derivatives import fetch_derivatives_universe, derivatives_quality_report, save_derivatives_dataset
+from .timeframes import resample_complete_bars, add_timeframe_context
 
 
 def _dataset_comparison(dataset: dict, quality: dict, reference: dict | None) -> dict:
@@ -93,6 +94,11 @@ def main() -> int:
     derivatives.add_argument("--days", type=int, default=30)
     derivatives.add_argument("--output", default="research/data/okx-nine-asset-derivatives-30d.json")
 
+    timeframe_run = sub.add_parser("run-timeframe-shift")
+    timeframe_run.add_argument("--data", default="research/data/okx-nine-asset-1h.json")
+    timeframe_run.add_argument("--registration", default="research/evidence/innovation-timeframe-shift-v1.json")
+    timeframe_run.add_argument("--output", default="research/evidence/innovation-timeframe-shift-v1-report.json")
+
     run = sub.add_parser("run")
     run.add_argument("--data", default="research/data/okx-nine-asset-1h.json")
     run.add_argument(
@@ -154,6 +160,86 @@ def main() -> int:
         save_derivatives_dataset(dataset, args.output)
         print(json.dumps({"data_path": args.output, "quality": quality}, indent=2, allow_nan=False))
         return 0 if quality["status"] == "PASS" else 2
+
+    if args.command == "run-timeframe-shift":
+        registration_path = Path(args.registration)
+        registration = json.loads(registration_path.read_text(encoding="utf-8"))
+        if registration.get("registration_id") != "innovation-timeframe-shift-v1":
+            raise SystemExit("invalid_timeframe_shift_registration")
+        dataset = load_dataset(args.data)
+        quality = quality_report(dataset)
+        if quality["status"] != "PASS":
+            raise SystemExit("research_data_quality_gate_failed")
+        reference = registration["comparison_reference_dataset"]
+        comparison = _dataset_comparison(dataset, quality, reference)
+        if comparison["dataset_comparison_status"] != "PASS_EXACT_REFERENCE":
+            raise SystemExit("timeframe_shift_dataset_reference_mismatch")
+        frames = {symbol: pd.DataFrame(rows) for symbol, rows in dataset["instruments"].items()}
+        constants = registration["fixed_indicator_constants"]
+        risk_config = {
+            "stop_atr_multiple": constants["stop_atr_multiple"],
+            "target_atr_multiple": constants["target_atr_multiple"],
+        }
+        baseline_features = add_context(frames)
+        baseline = evaluate_stateful(baseline_features, "ichimoku_mtf_state", risk_config=risk_config)
+        strategies = {"ICHIMOKU_1H_V2_REFERENCE": baseline}
+        resampling_quality = {}
+        for label, base_hours, higher_hours in (
+            ("4H", 4, 24),
+            ("1D", 24, 168),
+        ):
+            base_frames = resample_complete_bars(frames, 1, base_hours)
+            features = add_timeframe_context(base_frames, base_hours, higher_hours, constants)
+            result = evaluate_stateful(features, "ichimoku_mtf_state", risk_config=risk_config)
+            strategies[f"ICHIMOKU_{label}_MTF"] = result
+            per_asset = {}
+            for symbol, frame in base_frames.items():
+                ts = frame.timestamp_ms.astype("int64").to_numpy()
+                diffs = pd.Series(ts).diff().dropna()
+                per_asset[symbol] = {
+                    "bars": int(len(frame)),
+                    "interval_ms": int(diffs.mode().iloc[0]) if len(diffs) else None,
+                    "duplicate_timestamps": int(frame.timestamp_ms.duplicated().sum()),
+                    "gaps": int((diffs != base_hours * 3_600_000).sum()),
+                    "status": "PASS" if len(frame) > 0 and not frame.timestamp_ms.duplicated().any() and (diffs == base_hours * 3_600_000).all() else "DEGRADED",
+                }
+            resampling_quality[label] = per_asset
+        gates = {}
+        for name, metrics in strategies.items():
+            pbo_available = metrics.get("pbo_status") not in (None, "UNAVAILABLE_NOT_COMPUTED")
+            pf = metrics.get("profit_factor")
+            mean_return = metrics.get("mean_net_return")
+            max_dd = metrics.get("max_drawdown")
+            trade_count = int(metrics.get("trade_count") or 0)
+            core_pass = (
+                trade_count >= registration["acceptance"]["minimum_oos_trades"] and
+                pf is not None and pf >= registration["acceptance"]["profit_factor_min"] and
+                mean_return is not None and mean_return > 0 and
+                max_dd is not None and abs(max_dd) <= registration["acceptance"]["max_drawdown_abs_max"]
+            )
+            gates[name] = {
+                "core_metrics_pass": core_pass,
+                "pbo_available": pbo_available,
+                "status": "PASS" if core_pass and pbo_available and metrics.get("pbo_status") == "PASS" else "FAIL" if not core_pass else "UNAVAILABLE_PBO",
+            }
+        report = {
+            "classification": "RESEARCH_ONLY",
+            "registration_id": registration["registration_id"],
+            "registration_sha256": __import__("hashlib").sha256(registration_path.read_bytes()).hexdigest(),
+            "source_dataset_quality": quality,
+            "dataset_comparison": comparison,
+            "timeframe_resampling_quality": resampling_quality,
+            "strategies": strategies,
+            "performance_gates": gates,
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+            "promotion_status": "NOT_ELIGIBLE_STAGE2_UNCHANGED",
+            "no_strategy_version_increment": True,
+        }
+        out = Path(args.output)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        print(json.dumps(_summary(report), indent=2, allow_nan=False))
+        return 0
 
     registration = load_registration(args.registration)
     dataset = load_dataset(args.data)
