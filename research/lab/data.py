@@ -63,10 +63,11 @@ def quality_report(dataset: dict, now_ms: int|None=None) -> dict:
   ordered_unique=sorted(set(ts)); gaps=sum(1 for a,b in zip(ordered_unique,ordered_unique[1:]) if b-a!=BAR_MS)
   expected=max(0,(dataset["end_ms"]-dataset["start_ms"])//BAR_MS)
   coverage=100.0*unique/expected if expected else 0.0
+  aligned=all((t-dataset["start_ms"])%BAR_MS==0 for t in ts) if ts else False
   latest=max(ts) if ts else None; age_hours=(now_ms-latest)/3_600_000 if latest else None
-  ok=bool(rows) and unique==len(rows) and ordered and invalid==0 and coverage>=95.0 and age_hours is not None and age_hours<=3.0
+  ok=bool(rows) and unique==len(rows) and ordered and aligned and invalid==0 and coverage>=95.0 and age_hours is not None and age_hours<=3.0
   all_valid=all_valid and ok
-  results[inst_id]={"rows":len(rows),"unique_timestamps":unique,"ordered":ordered,"invalid_ohlc_or_volume_rows":invalid,"hourly_gaps":gaps,"expected_rows":expected,"coverage_pct":round(coverage,4),"latest_timestamp_ms":latest,"latest_age_hours":round(age_hours,3) if age_hours is not None else None,"status":"PASS" if ok else "DEGRADED"}
+  results[inst_id]={"rows":len(rows),"unique_timestamps":unique,"ordered":ordered,"hourly_grid_aligned":aligned,"invalid_ohlc_or_volume_rows":invalid,"hourly_gaps":gaps,"expected_rows":expected,"coverage_pct":round(coverage,4),"latest_timestamp_ms":latest,"latest_age_hours":round(age_hours,3) if age_hours is not None else None,"status":"PASS" if ok else "DEGRADED"}
  return {"classification":"RESEARCH_ONLY","status":"PASS" if all_valid and len(results)==9 else "DEGRADED","provider":"OKX_PUBLIC_MARKET_DATA","instruments":results,"raw_payload_sha256":hashlib.sha256(json.dumps(dataset,sort_keys=True,separators=(",",":")).encode()).hexdigest(),"limitations":["OHLCV only; funding and OI are not included in this artifact.","Single venue; not a provider-federation or production-eligibility assertion."]}
 
 def save_dataset(dataset: dict,path: str|Path) -> None:
