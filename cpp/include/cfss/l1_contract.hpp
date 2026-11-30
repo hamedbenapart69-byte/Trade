@@ -116,7 +116,7 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
         market_reference.value("provider_federation_status", std::string{}) != "INCOMPLETE" ||
         market_reference.value("eligibility_status", std::string{}) != "NOT_VERIFIED" ||
         !market_reference.contains("providers") || !market_reference.at("providers").is_array() ||
-        market_reference.at("providers").size() != 2U ||
+        market_reference.at("providers").size() != 3U ||
         !market_reference.contains("coinpaprika") || !market_reference.at("coinpaprika").is_object() ||
         !market_reference.contains("okx_index") || !market_reference.at("okx_index").is_object() ||
         !market_reference.contains("defillama") || !market_reference.at("defillama").is_object() ||
