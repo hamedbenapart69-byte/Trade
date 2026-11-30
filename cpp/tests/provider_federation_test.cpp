@@ -451,6 +451,8 @@ int main() {
     defillama_live.regional_eligibility_status = "NO_EXPLICIT_COUNTRY_EXCLUSION_FOUND_LOCAL_COMPLIANCE_UNVERIFIED";
     defillama_live.eligibility_scope = "PRIVATE_PERSONAL_NONCOMMERCIAL_ANALYSIS_ONLY";
     defillama_live.tickers = defillama;
+    for (auto& ticker : defillama_live.tickers)
+        ticker.provider_timestamp_utc = fresh_timestamp;
     const auto defillama_routes = cfss::federation::build_spot_price_capability_routes(
         one_asset, {{&defillama_live, defillama_live.production_eligible}, {&paprika_live, true}});
     if (defillama_routes.at("routes").at(0).value("route_status", std::string{}) != "REAL_SINGLE_SOURCE" ||
