@@ -1,0 +1,61 @@
+name: RESEARCH_ONLY Innovation 5 — OKX Spot Alternative Market
+on:
+  push:
+    branches: ["v21.1/stage2-architecture-and-federation-v2"]
+    paths: ["docs/evidence/trigger-innovation-alternative-market.txt"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: research-only-alternative-market-\${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  spot-alternative-market:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: research/requirements.txt
+      - name: Install research dependencies
+        run: python -m pip install -r research/requirements.txt
+      - name: Run complete deterministic RESEARCH_ONLY tests
+        run: python -m unittest discover -s tests -p 'test_research_*.py' -v
+      - name: Download immutable V2 validated perpetual dataset
+        uses: actions/download-artifact@v4
+        with:
+          name: research-only-okx-nine-asset-v2
+          github-token: \${{ secrets.GITHUB_TOKEN }}
+          repository: \${{ github.repository }}
+          run-id: 46381825323
+          path: research
+      - name: Fetch exact-window nine-asset OKX spot OHLCV
+        run: |
+          python -m research.lab.cli fetch-spot \
+            --start-ms 1732950000000 \
+            --end-ms 1796022000000 \
+            --output research/data/okx-nine-asset-spot-1h.json
+      - name: Run preregistered matched 4H long-only spot/perpetual experiment
+        run: |
+          python -m research.lab.cli run-alternative-market \
+            --perp-data research/data/okx-nine-asset-1h.json \
+            --spot-data research/data/okx-nine-asset-spot-1h.json \
+            --registration research/evidence/innovation-alternative-market-v1.json \
+            --output research/evidence/innovation-alternative-market-v1-report.json
+      - name: Upload frozen sources, locks and research report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-only-okx-spot-alternative-market
+          path: |
+            research/data/okx-nine-asset-1h.json
+            research/data/okx-nine-asset-spot-1h.json
+            research/evidence/innovation-alternative-market-v1.json
+            research/evidence/innovation-alternative-market-v1-report.json
+          if-no-files-found: warn
+          retention-days: 30
