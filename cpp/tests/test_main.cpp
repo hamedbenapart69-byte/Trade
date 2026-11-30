@@ -5,6 +5,7 @@
 #include "cfss/okx_provider.hpp"
 #include "cfss/signal.hpp"
 #include "cfss/telegram_l3.hpp"
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -15,6 +16,7 @@
 #include <iostream>
 #include <limits>
 #include <map>
+#include <set>
 #include <string>
 
 namespace {
