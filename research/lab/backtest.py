@@ -789,3 +789,9 @@ def evaluate_stateful(
             "Single-venue OHLCV; RESEARCH_ONLY, not production evidence.",
         ],
     }
+    if include_return_series:
+        result["portfolio_return_series"] = [
+            {"timestamp_ms": int(timestamp), "return": float(value)}
+            for timestamp, value in portfolio_returns.items()
+        ]
+    return result
