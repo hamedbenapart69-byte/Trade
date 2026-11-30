@@ -672,18 +672,19 @@ def evaluate_stateful(
         trade_count = 0
 
     hourly_std = float(portfolio_returns.std(ddof=1)) if len(portfolio_returns) > 1 else 0.0
+    periods_per_year = (HOURS_PER_YEAR * BAR_MS) / bar_interval_ms
     sharpe = (
-        float(portfolio_returns.mean() / hourly_std * np.sqrt(HOURS_PER_YEAR))
-        if complete_hourly_grid and hourly_std > 0
+        float(portfolio_returns.mean() / hourly_std * np.sqrt(periods_per_year))
+        if complete_bar_grid and hourly_std > 0
         else None
     )
     sharpe_status = (
-        "COMPUTED_COMPLETE_HOURLY_GRID"
+        ("COMPUTED_COMPLETE_HOURLY_GRID" if complete_hourly_grid else "COMPUTED_COMPLETE_BAR_GRID")
         if sharpe is not None
         else (
             "UNDEFINED_ZERO_VARIANCE"
-            if complete_hourly_grid and hourly_std == 0
-            else "UNAVAILABLE_INCOMPLETE_HOURLY_GRID"
+            if complete_bar_grid and hourly_std == 0
+            else "UNAVAILABLE_INCOMPLETE_BAR_GRID"
         )
     )
 
