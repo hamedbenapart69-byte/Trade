@@ -4,7 +4,7 @@ import pandas as pd
 from research.lab.preregistration import create_registration, load_registration
 from research.lab.data import quality_report
 from research.lab.signals import ichimoku, add_context
-from research.lab.backtest import evaluate
+from research.lab.backtest import evaluate, evaluate_stateful
 
 class ResearchLabTests(unittest.TestCase):
  def test_preregistration_is_immutable_and_hash_checked(self):
@@ -14,6 +14,11 @@ class ResearchLabTests(unittest.TestCase):
    with self.assertRaises(FileExistsError): create_registration(p)
    changed=json.loads(p.read_text()); changed["tunable_parameters"]["rs_lookback_bars"]=167; p.write_text(json.dumps(changed))
    with self.assertRaises(ValueError): load_registration(p)
+  with tempfile.TemporaryDirectory() as td:
+   p=Path(td)/"pre-v2.json"; v2=create_registration(p,"v2")
+   self.assertEqual(v2["registration_id"],"ichimoku-mtf-v2-stateful")
+   self.assertEqual(v2["dataset_lock"]["raw_payload_sha256"],"9aa10dcd0a77d356bfb8a3ac9ff6fc8180a1e48198db6e07399837b938598fbd")
+   self.assertEqual(load_registration(p)["spec_sha256"],v2["spec_sha256"])
  def test_quality_requires_all_nine_assets_and_rejects_duplicates(self):
   rows=[]
   for i in range(24*100):
@@ -43,6 +48,9 @@ class ResearchLabTests(unittest.TestCase):
   self.assertEqual(result.loc[3,"timestamp_ms"],3*3600000)
   self.assertTrue(pd.isna(result.loc[2,"mtf_4h_context_close_time"]))
   self.assertEqual(result.loc[3,"mtf_4h_context_close_time"],pd.Timestamp("1970-01-01T04:00:00Z"))
+  self.assertIn("ichimoku_mtf_state",result.columns)
+  self.assertIn("donchian_state",result.columns)
+  self.assertEqual(result["volume_entry_gate"].dtype,bool)
  def test_backtest_uses_walk_forward_oos_and_explicit_costs(self):
   n=24*30*8
   start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
@@ -102,5 +110,44 @@ class ResearchLabTests(unittest.TestCase):
    baseline["BTC-USDT-SWAP"].loc[170,"cross_sectional_rs_rank"],
    mutated["BTC-USDT-SWAP"].loc[170,"cross_sectional_rs_rank"],
   )
+
+
+ def test_stateful_backtest_holds_until_state_exit_and_respects_walk_forward(self):
+  n=24*30*8
+  start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
+  ts=[start+i*3600000 for i in range(n)]
+  times=pd.to_datetime(ts,unit="ms",utc=True)
+  first_test=next(i for i,t in enumerate(times) if t>=times[0]+pd.DateOffset(months=6))
+  state=[0]*n
+  state[first_test+10:first_test+15]=[1]*5
+  close=[100.0+i*0.02 for i in range(n)]
+  frame=pd.DataFrame({
+   "timestamp_ms":ts,"open":[x-0.01 for x in close],"high":[x+0.5 for x in close],
+   "low":[x-0.5 for x in close],"close":close,"atr14":[1.0]*n,
+   "state":state,"gate":[True]*n,
+  })
+  result=evaluate_stateful({"BTC-USDT-SWAP":frame},"state",risk_config={"stop_atr_multiple":1.5,"target_atr_multiple":2.25})
+  self.assertGreater(result["trade_count"],0)
+  self.assertTrue(result["complete_hourly_grid"])
+  self.assertGreater(result["trades"][0]["holding_hours"],1.0)
+  self.assertEqual(result["trades"][0]["exit_reason"],"STATE_EXIT_AT_OPEN")
+  self.assertFalse(result["parameter_tuning_on_test"])
+ def test_stateful_volume_entry_gate_can_block_entries(self):
+  n=24*30*8
+  start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
+  ts=[start+i*3600000 for i in range(n)]
+  times=pd.to_datetime(ts,unit="ms",utc=True)
+  first_test=next(i for i,t in enumerate(times) if t>=times[0]+pd.DateOffset(months=6))
+  state=[0]*n
+  state[first_test+10:first_test+30]=[1]*20
+  close=[100.0+i*0.01 for i in range(n)]
+  frame=pd.DataFrame({
+   "timestamp_ms":ts,"open":[x-0.005 for x in close],"high":[x+0.5 for x in close],
+   "low":[x-0.5 for x in close],"close":close,"atr14":[1.0]*n,
+   "state":state,"gate":[False]*n,
+  })
+  result=evaluate_stateful({"BTC-USDT-SWAP":frame},"state",entry_gate_col="gate")
+  self.assertEqual(result["trade_count"],0)
+  self.assertEqual(result["status"],"NO_TRADES")
 
 if __name__=="__main__": unittest.main()
