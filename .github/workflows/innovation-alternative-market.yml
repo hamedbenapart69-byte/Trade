@@ -8,7 +8,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: research-only-alternative-market-\${{ github.ref }}
+  group: research-only-alternative-market-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   spot-alternative-market:
@@ -30,8 +30,8 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: research-only-okx-nine-asset-v2
-          github-token: \${{ secrets.GITHUB_TOKEN }}
-          repository: \${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
           run-id: 46381825323
           path: research
       - name: Fetch exact-window nine-asset OKX spot OHLCV
