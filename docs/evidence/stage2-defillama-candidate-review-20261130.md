@@ -55,3 +55,16 @@ END_TO_END_VERIFIED: not achieved.
 ACCEPTED: not achieved.
 
 The production provider-federation gate remains INCOMPLETE. No strategy signal is enabled by this candidate.
+
+## Public repository redaction finding
+
+The repository visibility is confirmed as public. The two latest qualifying main-run manifests (run IDs `okx-cpp-1795969497362` and `okx-cpp-1795991157066`) record the market-reference artifact as retained in the `signals` branch, with SHA-256 values:
+
+- `bb0df7bf6a45198172abab103f97ebdc6987549c98b2e14ba63fc5176d1f2b4b`
+- `5928969430902c8e31b67f7ae1094f6dc2425edafcf6402484162d66d2a5af2c`
+
+The production writer previously serialized the full market-reference object into that retained artifact. This is a publication-risk finding because provider terms restrict some forms of redistribution.
+
+A fail-closed publication sanitizer is now implemented in the Stage 2 branch. It removes price, 24-hour volume, market-cap, confidence and cross-source deviation values from the public market-reference artifact while preserving internal in-memory data for computation. It labels the artifact `SANITIZED_PUBLIC_SUMMARY`. Regression tests assert both redaction and that the in-memory source object remains unchanged.
+
+Historical branch contents have not been rewritten. The exact stored artifact path could not be resolved through the current repository file-fetch interface, so historical content removal and history rewriting are not claimed. The two hashes above preserve the audit evidence. No destructive Git history rewrite has been performed.
