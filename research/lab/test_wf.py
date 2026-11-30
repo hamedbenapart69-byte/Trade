@@ -38,6 +38,14 @@ class T(unittest.TestCase):
         idx=pd.date_range("2024-01-01",periods=2,freq="4h")
         daily=wf.daily_compound(pd.Series([0.10,0.10],index=idx))
         self.assertAlmostEqual(float(daily.iloc[0]),0.21,places=9)
+    def test_nonfinite_trade_returns_are_disclosed_and_excluded(self):
+        t=[(pd.Timestamp("2024-01-01"),pd.Timestamp("2024-01-02"),1,0.1),
+           (pd.Timestamp("2024-01-02"),pd.Timestamp("2024-01-03"),1,float("nan"))]
+        m=wf.trade_metrics(t)
+        self.assertEqual(m["raw_trade_count"],2)
+        self.assertEqual(m["invalid_trades"],1)
+        self.assertEqual(m["n"],1)
+        self.assertAlmostEqual(m["exp"],0.1,places=9)
     def test_funding_charged_long(self):
         o=np.full(6,100.); h=o+1; l=o-1; c=o.copy(); pos=np.array([0,1,1,1,0,0]); f=np.full(6,0.001)
         br,tr=lab.run_pos(o,h,l,c,pos,np.ones(6),None,None,f); b0,t0=lab.run_pos(o,h,l,c,pos,np.ones(6),None)
