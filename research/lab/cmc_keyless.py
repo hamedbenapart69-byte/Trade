@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 BASE_URL = "https://pro-api.coinmarketcap.com/public-api"
-ENDPOINT = "/v3/cryptocurrency/quotes/latest"
+ENDPOINT = "/v3/cryptocurrency/listings/latest"
 USER_AGENT = "CFSS-Research-Lab/1.0 (one-off keyless provider evaluation; read-only)"
 MAX_AGE_MS = 15 * 60 * 1000
 ASSET_IDS = {
@@ -98,6 +98,7 @@ def evaluate_payload(payload: dict, *, retrieved_at_ms: int) -> dict:
         assets[expected_symbol] = {
             "canonical_symbol": expected_symbol,
             "provider_asset_id": asset_id,
+            "market_cap_rank": row.get("cmc_rank") if isinstance(row.get("cmc_rank"), int) else None,
             "identity_status": "PASS",
             "required_fields_present": fields,
             "field_coverage_status": "PASS" if all(fields.values()) else "DEGRADED",
@@ -109,7 +110,8 @@ def evaluate_payload(payload: dict, *, retrieved_at_ms: int) -> dict:
 
     duplicates = sorted(symbol for symbol, count in seen.items() if count != 1)
     missing = sorted(set(ASSET_IDS) - set(assets))
-    valid_assets = len(assets) == 9 and not missing and not duplicates and not identity_errors and all(
+    market_wide_sample_count = len(rows)
+    valid_assets = market_wide_sample_count >= 100 and len(assets) == 9 and not missing and not duplicates and not identity_errors and all(
         row["status"] == "PASS" for row in assets.values()
     )
     raw_bytes = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
@@ -124,6 +126,8 @@ def evaluate_payload(payload: dict, *, retrieved_at_ms: int) -> dict:
         "status": "PASS_RESEARCH_ONLY" if valid_assets else "DEGRADED",
         "required_asset_count": 9,
         "matched_asset_count": len(assets),
+        "market_wide_sample_count": market_wide_sample_count,
+        "market_wide_sample_status": "PASS_TOP_100" if market_wide_sample_count >= 100 else "DEGRADED_INCOMPLETE_SAMPLE",
         "missing_assets": missing,
         "duplicate_assets": duplicates,
         "identity_errors": identity_errors,
@@ -137,7 +141,7 @@ def evaluate_payload(payload: dict, *, retrieved_at_ms: int) -> dict:
         "regional_eligibility_status": "NOT_CERTIFIED",
         "stage2_credit": False,
         "limitations": [
-            "CoinMarketCap documents Keyless Public API access for prototypes, evaluation and one-off queries; this run is not a production entitlement.",
+            "CoinMarketCap documents the keyless Listings Latest endpoint for prototypes, evaluation and one-off queries; this run is not a production entitlement.",
             "No personal account, API key, user attestation or legal eligibility declaration is used.",
             "No raw payload or quoted price, market-cap or volume values are persisted.",
             "A successful technical response does not establish production license, regional eligibility, source independence or Stage 2 acceptance.",
@@ -146,7 +150,7 @@ def evaluate_payload(payload: dict, *, retrieved_at_ms: int) -> dict:
 
 
 def fetch_live(timeout_seconds: int = 15) -> tuple[dict, int, int]:
-    params = {"id": ",".join(ASSET_IDS.values()), "convert": "USD"}
+    params = {"start": "1", "limit": "100", "convert": "USD"}
     url = BASE_URL + ENDPOINT + "?" + urllib.parse.urlencode(params)
     request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": USER_AGENT})
     attempts = 0
@@ -172,8 +176,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="One-off RESEARCH_ONLY CoinMarketCap keyless API evaluation")
     parser.add_argument("--output", default="artifacts/cmc-keyless-evaluation.json")
     args = parser.parse_args()
-    retrieved_at_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     payload, http_status, attempts = fetch_live()
+    retrieved_at_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     result = evaluate_payload(payload, retrieved_at_ms=retrieved_at_ms) if "_transport_error" not in payload else {
         "schema_version": "1.0.0",
         "artifact_type": "cfss_cmc_keyless_evaluation_v1",
@@ -198,6 +202,7 @@ def main() -> int:
         "classification": result.get("classification"),
         "status": result.get("status"),
         "matched_asset_count": result.get("matched_asset_count"),
+        "market_wide_sample_count": result.get("market_wide_sample_count"),
         "required_asset_count": result.get("required_asset_count"),
         "production_eligible": False,
         "stage2_credit": False,
