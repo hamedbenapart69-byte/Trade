@@ -77,7 +77,8 @@ int main() {
         {"missing_eligibility", {{"enabled", true}}},
         {"cryptorank", {{"enabled", false}}},
         {"defillama", {{"enabled", false}, {"production_eligible", false}}},
-        {"coinmetrics_community", {{"enabled", true}, {"production_eligible", false}}}
+        {"coinmetrics_community", {{"enabled", true}, {"production_eligible", false}}},
+        {"livecoinwatch", {{"enabled", true}, {"production_eligible", false}}}
     }}};
     if (cfss::federation::provider_is_enabled(optional_policy, "coinmarketcap") ||
         cfss::federation::provider_is_enabled(optional_policy, "coinranking") ||
@@ -85,20 +86,25 @@ int main() {
         !cfss::federation::provider_is_enabled(optional_policy, "coinpaprika") ||
         cfss::federation::provider_is_enabled(optional_policy, "defillama") ||
         cfss::federation::provider_is_enabled(optional_policy, "coinmetrics_community") ||
-        cfss::federation::provider_is_enabled(optional_policy, "missing_eligibility")) {
+        cfss::federation::provider_is_enabled(optional_policy, "missing_eligibility") ||
+        cfss::federation::provider_is_enabled(optional_policy, "livecoinwatch")) {
         std::cerr << "Optional provider enablement policy is not independent/fail-closed\\n";
         return EXIT_FAILURE;
     }
     const auto disabled = cfss::federation::disabled_provider_snapshot("coinranking", optional_policy);
     const auto disabled_defillama = cfss::federation::disabled_provider_snapshot("defillama", optional_policy);
     const auto disabled_coinmetrics = cfss::federation::disabled_provider_snapshot("coinmetrics_community", optional_policy);
+    const auto disabled_livecoinwatch = cfss::federation::disabled_provider_snapshot("livecoinwatch", optional_policy);
     if (disabled.status != "DISABLED_BY_POLICY" || disabled.endpoint_used != "no_request_issued" ||
         disabled_defillama.status != "DISABLED_BY_POLICY" ||
         disabled_defillama.endpoint_used != "no_request_issued" ||
         disabled_defillama.http_status != 0 || disabled_defillama.request_attempts != 0 ||
         disabled_coinmetrics.status != "DISABLED_BY_POLICY" ||
         disabled_coinmetrics.endpoint_used != "no_request_issued" ||
-        disabled_coinmetrics.http_status != 0 || disabled_coinmetrics.request_attempts != 0) {
+        disabled_coinmetrics.http_status != 0 || disabled_coinmetrics.request_attempts != 0 ||
+        disabled_livecoinwatch.status != "DISABLED_BY_POLICY" ||
+        disabled_livecoinwatch.endpoint_used != "no_request_issued" ||
+        disabled_livecoinwatch.http_status != 0 || disabled_livecoinwatch.request_attempts != 0) {
         std::cerr << "Disabled providers must not issue requests\\n";
         return EXIT_FAILURE;
     }
@@ -215,6 +221,33 @@ int main() {
     if (cmc_quotes.size() != 1U || cmc_quotes[0].provider_asset_id != "1" ||
         cmc_quotes[0].symbol != "BTC") {
         std::cerr << "CoinMarketCap quotes/latest object envelope parsing failed\n";
+        return EXIT_FAILURE;
+    }
+    const json livecoinwatch_fixture = {
+        {"code","BTC"},{"name","Bitcoin"},{"rank",1},
+        {"history",json::array({
+            {{"date",1796025600000LL},{"rate",100000.0},{"cap",2000000000000.0},{"volume",30000000000.0}},
+            {{"date",1796025660000LL},{"rate",100100.0},{"cap",2001000000000.0},{"volume",30100000000.0}}
+        })}
+    };
+    const auto livecoinwatch = cfss::federation::parse_livecoinwatch_history(livecoinwatch_fixture,"BTC");
+    const auto livecoinwatch_mismatch = cfss::federation::parse_livecoinwatch_history(livecoinwatch_fixture,"ETH");
+    if (!livecoinwatch || livecoinwatch_mismatch || livecoinwatch->provider_id != "livecoinwatch" ||
+        livecoinwatch->provider_asset_id != "BTC" || livecoinwatch->symbol != "BTC" ||
+        livecoinwatch->provider_timestamp_utc.empty() ||
+        std::abs(livecoinwatch->price_usd - 100100.0) > 1e-9 ||
+        std::abs(livecoinwatch->market_cap_usd - 2001000000000.0) > 1e-3 ||
+        std::abs(livecoinwatch->volume_24h_usd - 30100000000.0) > 1e-3) {
+        std::cerr << "LiveCoinWatch timestamped history parsing or identity guard failed\\n";
+        return EXIT_FAILURE;
+    }
+    const auto livecoinwatch_unconfigured = cfss::federation::fetch_livecoinwatch(std::string{});
+    const auto livecoinwatch_quota = cfss::federation::livecoinwatch_quota_budget();
+    if (livecoinwatch_unconfigured.status != "NOT_CONFIGURED" ||
+        livecoinwatch_unconfigured.http_status != 0 || livecoinwatch_unconfigured.request_attempts != 0 ||
+        !livecoinwatch_quota.value("within_daily_free_quota", false) ||
+        livecoinwatch_quota.value("worst_case_daily_credits", std::int64_t{0}) != 108) {
+        std::cerr << "LiveCoinWatch missing-key fail-closed behavior or quota budget failed\\n";
         return EXIT_FAILURE;
     }
     const auto paprika = cfss::federation::parse_coinpaprika(paprika_fixture);
