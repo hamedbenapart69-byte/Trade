@@ -292,3 +292,372 @@ def evaluate(
             "Single-venue OHLCV; RESEARCH_ONLY, not production evidence.",
         ],
     }
+
+
+def evaluate_stateful(
+    frames: dict[str, pd.DataFrame],
+    state_col: str,
+    entry_gate_col: str | None = None,
+    risk_config: dict | None = None,
+) -> dict:
+    """Walk-forward stateful position simulation; 1/N asset slots, cash when flat."""
+    risk_config = risk_config or {
+        "stop_atr_multiple": STOP_ATR,
+        "target_atr_multiple": TARGET_ATR,
+    }
+    stop_atr = float(risk_config["stop_atr_multiple"])
+    target_atr = float(risk_config["target_atr_multiple"])
+    if not frames:
+        return {
+            "status": "UNAVAILABLE",
+            "classification": "RESEARCH_ONLY",
+            "reason": "empty_asset_frames",
+        }
+    for symbol, frame in frames.items():
+        if state_col not in frame or "atr14" not in frame:
+            return {
+                "status": "UNAVAILABLE",
+                "classification": "RESEARCH_ONLY",
+                "reason": f"missing_state_or_atr:{symbol}:{state_col}",
+            }
+        if entry_gate_col and entry_gate_col not in frame:
+            return {
+                "status": "UNAVAILABLE",
+                "classification": "RESEARCH_ONLY",
+                "reason": f"missing_entry_gate:{symbol}:{entry_gate_col}",
+            }
+
+    all_timestamps = [
+        int(ts)
+        for frame in frames.values()
+        for ts in frame.timestamp_ms.tolist()
+    ]
+    start = pd.to_datetime(min(all_timestamps), unit="ms", utc=True)
+    end = pd.to_datetime(max(all_timestamps), unit="ms", utc=True)
+    test_start = start + pd.DateOffset(months=6)
+    fold_index = 0
+    fold_rows = []
+    bar_records = []
+    trade_records = []
+
+    def close_trade(position, exit_price, exit_ts, reason, current_fold):
+        side = int(position["side"])
+        gross = side * (float(exit_price) / float(position["entry_price"]) - 1.0)
+        return {
+            "symbol": position["symbol"],
+            "direction": "LONG" if side > 0 else "SHORT",
+            "entry_timestamp_ms": int(position["entry_timestamp_ms"]),
+            "exit_timestamp_ms": int(exit_ts),
+            "entry_price": float(position["entry_price"]),
+            "exit_price": float(exit_price),
+            "gross_return": float(gross),
+            "net_return": float(gross - ROUND_TRIP_COST),
+            "holding_hours": max(
+                1.0,
+                (int(exit_ts) - int(position["entry_timestamp_ms"])) / BAR_MS,
+            ),
+            "exit_reason": reason,
+            "fold_index": int(current_fold),
+        }
+
+    while test_start < end:
+        test_end = test_start + pd.DateOffset(months=2)
+        fold_trade_count = 0
+        fold_row_count = 0
+
+        for symbol, raw in frames.items():
+            d = raw.sort_values("timestamp_ms").reset_index(drop=True)
+            times = pd.to_datetime(d.timestamp_ms, unit="ms", utc=True)
+            indices = np.flatnonzero(((times >= test_start) & (times < test_end)).to_numpy())
+            if len(indices) == 0:
+                continue
+
+            position = None
+            blocked_state = 0
+            symbol_rows = []
+
+            for i in indices:
+                if i == 0:
+                    continue
+                previous = d.iloc[i - 1]
+                row = d.iloc[i]
+                previous_state = previous[state_col]
+                desired_state = (
+                    int(np.sign(float(previous_state)))
+                    if pd.notna(previous_state)
+                    else 0
+                )
+                entry_allowed = True
+                if entry_gate_col:
+                    gate_value = previous[entry_gate_col]
+                    entry_allowed = bool(gate_value) if pd.notna(gate_value) else False
+
+                open_price = float(row.open)
+                high_price = float(row.high)
+                low_price = float(row.low)
+                close_price = float(row.close)
+                previous_close = float(previous.close)
+                timestamp_ms = int(row.timestamp_ms)
+                bar_return = 0.0
+                closed_this_bar = False
+
+                if position is not None:
+                    side = int(position["side"])
+                    stop_price = float(position["stop_price"])
+                    target_price = float(position["target_price"])
+
+                    if desired_state != side:
+                        exit_price = open_price
+                        bar_return = side * (exit_price / previous_close - 1.0) - ROUND_TRIP_COST
+                        trade_records.append(
+                            close_trade(position, exit_price, timestamp_ms, "STATE_EXIT_AT_OPEN", fold_index)
+                        )
+                        position = None
+                        closed_this_bar = True
+                    else:
+                        gap_stop = (
+                            open_price <= stop_price if side > 0 else open_price >= stop_price
+                        )
+                        gap_target = (
+                            open_price >= target_price if side > 0 else open_price <= target_price
+                        )
+                        if gap_stop or gap_target:
+                            exit_price = open_price
+                            reason = "GAP_STOP" if gap_stop else "GAP_TARGET"
+                            bar_return = side * (exit_price / previous_close - 1.0) - ROUND_TRIP_COST
+                            trade_records.append(
+                                close_trade(position, exit_price, timestamp_ms, reason, fold_index)
+                            )
+                            blocked_state = side if gap_stop else 0
+                            position = None
+                            closed_this_bar = True
+                        else:
+                            stop_hit = (
+                                low_price <= stop_price if side > 0 else high_price >= stop_price
+                            )
+                            target_hit = (
+                                high_price >= target_price if side > 0 else low_price <= target_price
+                            )
+                            if stop_hit or target_hit:
+                                # Conservative intrabar ambiguity: stop wins.
+                                exit_price = stop_price if stop_hit else target_price
+                                reason = "ATR_STOP" if stop_hit else "ATR_TARGET"
+                                bar_return = side * (exit_price / previous_close - 1.0) - ROUND_TRIP_COST
+                                trade_records.append(
+                                    close_trade(position, exit_price, timestamp_ms, reason, fold_index)
+                                )
+                                blocked_state = side if stop_hit else 0
+                                position = None
+                                closed_this_bar = True
+                            else:
+                                bar_return = side * (close_price / previous_close - 1.0)
+
+                if position is None and not closed_this_bar:
+                    if desired_state == 0:
+                        blocked_state = 0
+                    elif blocked_state != 0 and desired_state != blocked_state:
+                        blocked_state = 0
+
+                    if desired_state != 0 and desired_state != blocked_state and entry_allowed:
+                        atr_value = previous.atr14
+                        if pd.notna(atr_value) and float(atr_value) > 0.0:
+                            side = desired_state
+                            entry_price = open_price
+                            stop_price = entry_price - side * stop_atr * float(atr_value)
+                            target_price = entry_price + side * target_atr * float(atr_value)
+                            new_position = {
+                                "symbol": symbol,
+                                "side": side,
+                                "entry_timestamp_ms": timestamp_ms,
+                                "entry_price": entry_price,
+                                "stop_price": stop_price,
+                                "target_price": target_price,
+                            }
+                            stop_hit = (
+                                low_price <= stop_price if side > 0 else high_price >= stop_price
+                            )
+                            target_hit = (
+                                high_price >= target_price if side > 0 else low_price <= target_price
+                            )
+                            if stop_hit or target_hit:
+                                exit_price = stop_price if stop_hit else target_price
+                                reason = "ATR_STOP_SAME_BAR" if stop_hit else "ATR_TARGET_SAME_BAR"
+                                bar_return = side * (exit_price / entry_price - 1.0) - ROUND_TRIP_COST
+                                trade_records.append(
+                                    close_trade(new_position, exit_price, timestamp_ms, reason, fold_index)
+                                )
+                                blocked_state = side if stop_hit else 0
+                                closed_this_bar = True
+                            else:
+                                bar_return = side * (close_price / entry_price - 1.0)
+                                position = new_position
+
+                symbol_rows.append(
+                    {
+                        "timestamp_ms": timestamp_ms,
+                        "symbol": symbol,
+                        "bar_return": float(bar_return),
+                        "fold_index": fold_index,
+                    }
+                )
+
+            if position is not None and symbol_rows:
+                last_row = d[d.timestamp_ms == symbol_rows[-1]["timestamp_ms"]].iloc[0]
+                exit_price = float(last_row.close)
+                trade_records.append(
+                    close_trade(
+                        position,
+                        exit_price,
+                        int(last_row.timestamp_ms),
+                        "TEST_WINDOW_END",
+                        fold_index,
+                    )
+                )
+                symbol_rows[-1]["bar_return"] -= ROUND_TRIP_COST
+
+            bar_records.extend(symbol_rows)
+            fold_trade_count += sum(
+                1 for trade in trade_records
+                if trade["fold_index"] == fold_index and trade["symbol"] == symbol
+            )
+            fold_row_count += len(symbol_rows)
+
+        fold_rows.append(
+            {
+                "fold": fold_index,
+                "train_context_start": start.isoformat(),
+                "train_context_end": test_start.isoformat(),
+                "test_start": test_start.isoformat(),
+                "test_end": test_end.isoformat(),
+                "test_rows": int(fold_row_count),
+                "closed_trades": int(fold_trade_count),
+                "parameter_fitting": "NONE_FIXED_PREREGISTERED_RULE",
+            }
+        )
+        fold_index += 1
+        test_start = test_start + pd.DateOffset(months=1)
+
+    if not bar_records:
+        return {
+            "status": "UNAVAILABLE",
+            "classification": "RESEARCH_ONLY",
+            "reason": "no_stateful_walk_forward_bars",
+            "funding_status": "UNAVAILABLE_NOT_INCLUDED",
+            "brier_status": "UNAVAILABLE_NOT_CALIBRATED",
+            "dsr_status": "UNAVAILABLE_NOT_COMPUTED",
+            "pbo_status": "UNAVAILABLE_NOT_COMPUTED",
+        }
+
+    bars = pd.DataFrame(bar_records)
+    # For overlapping 2m test windows, retain the latest fold's OOS prediction per asset/hour.
+    bars = (
+        bars.sort_values(["timestamp_ms", "symbol", "fold_index"])
+        .drop_duplicates(["timestamp_ms", "symbol"], keep="last")
+    )
+    portfolio_returns = bars.groupby("timestamp_ms").bar_return.mean().sort_index()
+    timestamps = portfolio_returns.index.astype("int64").tolist()
+    expected_hours = (timestamps[-1] - timestamps[0]) // BAR_MS + 1
+    complete_hourly_grid = len(timestamps) == expected_hours and all(
+        b - a == BAR_MS for a, b in zip(timestamps, timestamps[1:])
+    )
+    equity = (1.0 + portfolio_returns).cumprod()
+    drawdown = equity / equity.cummax() - 1.0
+    max_drawdown = float(drawdown.min()) if len(drawdown) else None
+
+    trades = pd.DataFrame(trade_records)
+    if not trades.empty:
+        trades = (
+            trades.sort_values(["symbol", "entry_timestamp_ms", "fold_index"])
+            .drop_duplicates(["symbol", "entry_timestamp_ms"], keep="last")
+            .sort_values(["exit_timestamp_ms", "symbol"])
+        )
+        net_returns = trades.net_return.to_numpy(dtype=float)
+        wins = net_returns[net_returns > 0]
+        losses = -net_returns[net_returns < 0]
+        profit_factor = float(wins.sum() / losses.sum()) if losses.sum() > 0 else None
+        win_rate = float(np.mean(net_returns > 0))
+        mean_net_return = float(np.mean(net_returns))
+        mean_holding_hours = float(trades.holding_hours.mean())
+        trade_count = int(len(trades))
+    else:
+        profit_factor = None
+        win_rate = None
+        mean_net_return = None
+        mean_holding_hours = None
+        trade_count = 0
+
+    hourly_std = float(portfolio_returns.std(ddof=1)) if len(portfolio_returns) > 1 else 0.0
+    sharpe = (
+        float(portfolio_returns.mean() / hourly_std * np.sqrt(HOURS_PER_YEAR))
+        if complete_hourly_grid and hourly_std > 0
+        else None
+    )
+    sharpe_status = (
+        "COMPUTED_COMPLETE_HOURLY_GRID"
+        if sharpe is not None
+        else (
+            "UNDEFINED_ZERO_VARIANCE"
+            if complete_hourly_grid and hourly_std == 0
+            else "UNAVAILABLE_INCOMPLETE_HOURLY_GRID"
+        )
+    )
+
+    return {
+        "status": "COMPUTED" if trade_count else "NO_TRADES",
+        "classification": "RESEARCH_ONLY",
+        "trade_count": trade_count,
+        "win_rate": win_rate,
+        "profit_factor": profit_factor,
+        "mean_net_return": mean_net_return,
+        "mean_holding_hours": mean_holding_hours,
+        "max_drawdown": max_drawdown,
+        "max_drawdown_status": (
+            "COMPLETE_HOURLY_GRID"
+            if complete_hourly_grid
+            else "OBSERVED_HOURLY_GRID_PROXY"
+        ),
+        "sharpe": sharpe,
+        "sharpe_status": sharpe_status,
+        "complete_hourly_grid": complete_hourly_grid,
+        "oos_timestamp_count": int(len(portfolio_returns)),
+        "walk_forward_folds": fold_rows,
+        "walk_forward_method": (
+            "6m context / 2m test / 1m step; stateful next-bar-open execution; "
+            "overlapping OOS timestamps use latest fold; entries are deduplicated by symbol/time"
+        ),
+        "parameter_tuning_on_test": False,
+        "risk_model": {
+            "atr_period": 14,
+            "stop_distance_atr": stop_atr,
+            "target_distance_atr": target_atr,
+            "nominal_reward_risk": target_atr / stop_atr,
+            "same_bar_stop_and_target": "STOP_FIRST_CONSERVATIVE",
+        },
+        "portfolio_model": (
+            "FIXED_1_OVER_N_ASSET_SLOTS; equal weight across the 9 registered symbols; "
+            "cash when no position; no leverage"
+        ),
+        "costs": {
+            "fee_pct_per_side": 0.04,
+            "slippage_pct_per_side": 0.02,
+            "round_trip_pct": 0.12,
+        },
+        "funding_status": "UNAVAILABLE_NOT_INCLUDED",
+        "brier_score": "UNAVAILABLE_NOT_CALIBRATED",
+        "brier_status": "UNAVAILABLE_NOT_CALIBRATED",
+        "dsr_status": "UNAVAILABLE_NOT_COMPUTED",
+        "pbo_status": "UNAVAILABLE_NOT_COMPUTED",
+        "execution_model": (
+            "STATEFUL_NEXT_BAR_OPEN; ATR_STOP_TARGET; EXIT_ON_NEUTRAL_OR_OPPOSITE_STATE; "
+            "GAP_AWARE; FORCE_CLOSE_AT_TEST_WINDOW_END"
+        ),
+        "trades": trades.to_dict(orient="records") if not trades.empty else [],
+        "limitations": [
+            "No funding deducted; this is not fully net of perpetual carry.",
+            "No bid/ask or market-impact replay; slippage is a fixed conservative proxy.",
+            "One fixed 1/N notional slot per asset; no leverage, liquidation or margin simulation.",
+            "DSR and PBO are explicitly unavailable; no multiple-testing or CSCV estimate is claimed.",
+            "Brier score is unavailable until calibrated probabilities and outcomes exist.",
+            "Single-venue OHLCV; RESEARCH_ONLY, not production evidence.",
+        ],
+    }
