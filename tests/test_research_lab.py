@@ -5,7 +5,7 @@ from research.lab.preregistration import create_registration, load_registration
 from research.lab.data import quality_report
 from research.lab.signals import ichimoku, add_context
 from research.lab.backtest import evaluate, evaluate_stateful
-from research.lab.cli import _dataset_comparison
+from research.lab.cli import _dataset_comparison, _performance_gates
 
 class ResearchLabTests(unittest.TestCase):
  def test_v2_dataset_lock_requires_complete_exact_v1_range_and_market_data_hash(self):
@@ -254,5 +254,25 @@ class ResearchLabTests(unittest.TestCase):
   result=evaluate_stateful({"BTC-USDT-SWAP":frame},"state",entry_gate_col="gate")
   self.assertEqual(result["trade_count"],0)
   self.assertEqual(result["status"],"NO_TRADES")
+
+ def test_performance_gate_never_passes_when_pbo_is_unavailable(self):
+  registration={"registration_id":"ichimoku-mtf-v2-stateful","validation":{"minimum_trade_count_for_performance_gate":100,"performance_gate":{"profit_factor_min":1.2,"max_drawdown_max":0.25}}}
+  good_core={"trade_count":150,"profit_factor":1.35,"mean_net_return":0.001,"max_drawdown":-0.18,"pbo_status":"UNAVAILABLE_NOT_COMPUTED"}
+  result=_performance_gates(registration,{"STRATEGY":good_core})["STRATEGY"]
+  self.assertTrue(result["core_metrics_pass"])
+  self.assertEqual(result["status"],"UNAVAILABLE_PBO")
+  failed={**good_core,"profit_factor":0.9}
+  self.assertEqual(_performance_gates(registration,{"STRATEGY":failed})["STRATEGY"]["status"],"FAIL_CORE")
+
+ def test_v3_comparative_gate_requires_improvement_and_calibration_evidence(self):
+  registration={"registration_id":"ichimoku-mtf-v3-btc-regime","validation":{"minimum_trade_count_for_performance_gate":100,"performance_gate":{"profit_factor_min":1.2,"max_drawdown_max":0.25}}}
+  v3={"trade_count":150,"profit_factor":1.4,"mean_net_return":0.002,"max_drawdown":-0.2,"pbo_status":"UNAVAILABLE_NOT_COMPUTED"}
+  v2={"trade_count":200,"profit_factor":1.1,"mean_net_return":0.001,"max_drawdown":-0.22,"pbo_status":"UNAVAILABLE_NOT_COMPUTED"}
+  result=_performance_gates(registration,{"ICHIMOKU_MTF_BTC_REGIME_RESTRICTED":v3,"ICHIMOKU_MTF_STATEFUL_V2_REFERENCE":v2})["V3_VS_V2_COMPARATIVE_GATE"]
+  self.assertTrue(result["core_metrics_pass"])
+  self.assertEqual(result["status"],"UNAVAILABLE_PBO")
+  v3_bad={**v3,"profit_factor":1.0}
+  result=_performance_gates(registration,{"ICHIMOKU_MTF_BTC_REGIME_RESTRICTED":v3_bad,"ICHIMOKU_MTF_STATEFUL_V2_REFERENCE":v2})["V3_VS_V2_COMPARATIVE_GATE"]
+  self.assertEqual(result["status"],"FAIL_CORE")
 
 if __name__=="__main__": unittest.main()
