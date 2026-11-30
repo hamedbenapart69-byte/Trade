@@ -8,6 +8,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: research-only-quant-lab-ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   research-lab-tests:
     runs-on: ubuntu-24.04
