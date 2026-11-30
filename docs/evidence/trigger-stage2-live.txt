@@ -5,3 +5,5 @@ Re-run after latest provider-policy, C++ federation, and alternative-provider re
 Run a read-only provider credential-presence diagnostic (booleans only) and re-evaluate the independent provider federation gate. No API keys or personal data are logged; policy-disabled providers must receive no request. 2026-11-30T12:59:58.222Z.
 
 Enable one-off Coinranking diagnostic probing (diagnostic_enabled=true, production_eligible=false) using the already-present API secret. Verify 9-asset identity, freshness, schema and quota; do not count it toward Stage 2 until separately promoted after successful validation. 2026-11-30T13:10:44.185Z.
+
+Re-run after fixing provider policy field typing and adding schema enforcement. Execute Coinranking diagnostic-only probe; verify live response and preserve production_eligible=false until the probe is reviewed. 2026-11-30T13:16:56.794Z.
