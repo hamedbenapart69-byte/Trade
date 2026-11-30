@@ -1,4 +1,5 @@
 #include "cfss/provider_federation.hpp"
+#include "cfss/universe_selection.hpp"
 
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
@@ -45,9 +46,13 @@ int main(int argc, char** argv) {
             std::ifstream universe_input(universe_path, std::ios::binary);
             if (!universe_input) throw std::runtime_error("provider_federation_universe_open_failed");
             const auto universe = json::parse(universe_input);
-            production_universe_frozen =
-                universe.value("selection_freeze", json::object())
-                    .value("status", std::string{}) == "FROZEN";
+            const auto freeze_verification =
+                cfss::universe::verify_owner_approved_fixed_nine(universe);
+            production_universe_frozen = freeze_verification.verified;
+            if (!production_universe_frozen) {
+                std::cerr << "PRODUCTION_UNIVERSE_FREEZE_REJECTED reason="
+                          << freeze_verification.reason << '\\n';
+            }
         }
         const std::filesystem::path provider_policy_path{"config/provider-policy.v1.json"};
         std::ifstream provider_policy_input(provider_policy_path, std::ios::binary);
