@@ -68,3 +68,19 @@ The production writer previously serialized the full market-reference object int
 A fail-closed publication sanitizer is now implemented in the Stage 2 branch. It removes price, 24-hour volume, market-cap, confidence and cross-source deviation values from the public market-reference artifact while preserving internal in-memory data for computation. It labels the artifact `SANITIZED_PUBLIC_SUMMARY`. Regression tests assert both redaction and that the in-memory source object remains unchanged.
 
 Historical branch contents have not been rewritten. The exact stored artifact path could not be resolved through the current repository file-fetch interface, so historical content removal and history rewriting are not claimed. The two hashes above preserve the audit evidence. No destructive Git history rewrite has been performed.
+
+## CoinPaprika licence clarification
+
+The provider's current official API page and API terms (terms page last updated February 2026) distinguish:
+- Free/keyless: 20,000 calls/month per IP, personal use only, with data refresh up to 10 minutes.
+- Attribution: a "Powered by CoinPaprika" credit is required.
+- Redistribution: bulk redistribution and customer-facing display/sharing require explicit permission / Enterprise licensing.
+
+The private compute path uses CoinPaprika for personal market-reference validation only. The public signals-branch artifact now strips all provider price, volume, market-cap and derived-deviation values and adds the required "Powered by CoinPaprika" credit. No raw CoinPaprika snapshot is intentionally published by the revised writer.
+
+Official sources:
+- https://coinpaprika.com/api
+- https://coinpaprika.com/terms-api
+- https://coinpaprika.com/api/licensing
+
+Iran/territorial eligibility is still NOT_VERIFIED. The API pages reviewed do not establish an explicit Iran permission or prohibition, and GitHub Actions runner reachability is not proof of a user's legal eligibility.
