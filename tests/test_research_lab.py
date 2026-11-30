@@ -154,6 +154,29 @@ class ResearchLabTests(unittest.TestCase):
   self.assertGreater(result["trades"][0]["holding_hours"],1.0)
   self.assertEqual(result["trades"][0]["exit_reason"],"STATE_EXIT_AT_OPEN")
   self.assertFalse(result["parameter_tuning_on_test"])
+ def test_true_buy_hold_ignores_atr_brackets_and_holds_to_test_window_end(self):
+  n=24*31*8
+  start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
+  ts=[start+i*3600000 for i in range(n)]
+  close=[100.0+i*0.01 for i in range(n)]
+  frame=pd.DataFrame({
+   "timestamp_ms":ts,"open":[x-0.005 for x in close],
+   "high":[x+5.0 for x in close],"low":[x-5.0 for x in close],
+   "close":close,"atr14":[1.0]*n,"buy_hold_signal":[1]*n,
+  })
+  result=evaluate_stateful(
+   {"BTC-USDT-SWAP":frame},"buy_hold_signal",
+   hold_to_test_end=True,
+  )
+  self.assertGreater(result["trade_count"],0)
+  self.assertTrue(all(t["exit_reason"]=="TEST_WINDOW_END" for t in result["trades"]))
+  self.assertGreater(min(t["holding_hours"] for t in result["trades"]),600.0)
+  self.assertEqual(result["risk_model"]["mode"],"UNBRACKETED_BUY_AND_HOLD_TEST_WINDOW")
+  self.assertEqual(
+   result["execution_model"],
+   "BUY_AND_HOLD_NEXT_BAR_OPEN_TO_TEST_WINDOW_END_NO_STOPS_NO_STATE_EXIT",
+  )
+
  def test_stateful_portfolio_sharpe_requires_all_registered_assets_each_hour(self):
   n=24*31*8
   start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
