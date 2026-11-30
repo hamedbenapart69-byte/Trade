@@ -103,3 +103,23 @@ Diagnosis: D1/D2 provider coverage and eligibility evidence is incomplete, not a
 - **Coinbase public market data:** rejected for this owner-context deployment because Coinbase's official prohibited-regions guidance denies access in jurisdictions subject to its sanctions programmes, and its sanctions material explicitly includes Iran. Sources: https://help.coinbase.com/en/coinbase/managing-my-account/other/prohibited-regions ; https://static-assets.coinbase.com/user_agreements/cbsg_cbpl_user_agreement_dated_01_2020.pdf
 
 The KuCoin rejection is architectural as well as contractual: this project cannot satisfy a provider's API licence by creating or connecting an exchange trading account, because that would violate the project's read-only/no-exchange-account boundary.
+
+
+## Latest live-gate evidence — 2026-11-30 11:06 UTC
+
+- Workflow run: 46405899060
+- Artifact: 15370459992 (v21-provider-federation-live-evidence)
+- C++ configure/build: PASS.
+- Provider policy JSON Schema: PASS.
+- Provider discovery JSON Schema: PASS.
+- Live parsed providers: 1 (CoinPaprika HTTP 200; 2,000 tickers; FRESH).
+- Eligible fresh providers under the current private-use policy: 1.
+- Matched two-provider assets: 0/9.
+- Matched multi-source price routes: 0/9.
+- All nine canonical assets have one CoinPaprika single-source route only; no independent pair is established.
+- CoinMarketCap and Coinranking: disabled by policy; zero requests; no account or legal eligibility attestation.
+- CoinGecko: disabled by published excluded-country terms.
+- CoinMetrics Community, CryptoRank, LiveCoinWatch, DefiLlama: disabled; their licence/account/jurisdiction/provenance conditions remain unresolved or non-production.
+- Stage 2 gate: FAIL, correctly. No threshold was relaxed.
+
+The current live probe confirms that the architecture is no longer hard-locked to CMC/Coinranking, but no second qualifying provider has emerged. The failure is narrowly evidenced as a missing second independent, fresh, license-eligible provider across the exact nine assets—not a build, schema, or provider-configuration defect.
