@@ -34,6 +34,10 @@ class T(unittest.TestCase):
     def test_pbo_exact_ties_are_not_counted_as_below_median(self):
         M=np.ones((160,4),dtype=float)
         self.assertEqual(lab.pbo_cscv(M),0.0)
+    def test_intraday_returns_are_compounded_not_summed(self):
+        idx=pd.date_range("2024-01-01",periods=2,freq="4h")
+        daily=wf.daily_compound(pd.Series([0.10,0.10],index=idx))
+        self.assertAlmostEqual(float(daily.iloc[0]),0.21,places=9)
     def test_funding_charged_long(self):
         o=np.full(6,100.); h=o+1; l=o-1; c=o.copy(); pos=np.array([0,1,1,1,0,0]); f=np.full(6,0.001)
         br,tr=lab.run_pos(o,h,l,c,pos,np.ones(6),None,None,f); b0,t0=lab.run_pos(o,h,l,c,pos,np.ones(6),None)
