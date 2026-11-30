@@ -79,7 +79,7 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     prereg = sub.add_parser("preregister")
-    prereg.add_argument("--version", choices=["v1", "v2"], default="v1")
+    prereg.add_argument("--version", choices=["v1", "v2", "v3"], default="v1")
     prereg.add_argument("--output", default=None)
 
     fetch = sub.add_parser("fetch")
@@ -192,7 +192,7 @@ def main() -> int:
     }
     features = add_context(frames, parameters, constants)
 
-    if registration["registration_id"] == "ichimoku-mtf-v2-stateful":
+    if registration["registration_id"] in {"ichimoku-mtf-v2-stateful", "ichimoku-mtf-v3-btc-regime"}:
         strategies = {
             "ICHIMOKU_MTF_STATEFUL": evaluate_stateful(
                 features, "ichimoku_mtf_state", risk_config=risk_config
@@ -217,6 +217,14 @@ def main() -> int:
                 hold_to_test_end=True,
             ),
         }
+        if registration["registration_id"] == "ichimoku-mtf-v3-btc-regime":
+            strategies = {
+                "ICHIMOKU_MTF_BTC_REGIME_RESTRICTED": evaluate_stateful(
+                    features, "ichimoku_mtf_regime_state", risk_config=risk_config
+                ),
+                "ICHIMOKU_MTF_STATEFUL_V2_REFERENCE": strategies["ICHIMOKU_MTF_STATEFUL"],
+                "BUY_AND_HOLD_TRUE": strategies["BUY_AND_HOLD_TRUE"],
+            }
     else:
         strategies = {
             "ICHIMOKU_MTF_BREAKOUT_V1": evaluate(
@@ -240,9 +248,13 @@ def main() -> int:
         }
 
     output = args.output or (
-        "research/evidence/ichimoku-v2-report.json"
-        if registration["registration_id"] == "ichimoku-mtf-v2-stateful"
-        else "research/evidence/ichimoku-v1-report.json"
+        "research/evidence/ichimoku-v3-report.json"
+        if registration["registration_id"] == "ichimoku-mtf-v3-btc-regime"
+        else (
+            "research/evidence/ichimoku-v2-report.json"
+            if registration["registration_id"] == "ichimoku-mtf-v2-stateful"
+            else "research/evidence/ichimoku-v1-report.json"
+        )
     )
     report = {
         "classification": "RESEARCH_ONLY",
