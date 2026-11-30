@@ -131,6 +131,7 @@ def _summary(report: dict) -> dict:
                     "sharpe",
                     "sharpe_status",
                     "dsr_status",
+                    "dsr_value",
                     "pbo_status",
                 ]
             }
@@ -169,6 +170,7 @@ def main() -> int:
     alternative_run.add_argument("--spot-data", default="research/data/okx-nine-asset-spot-1h.json")
     alternative_run.add_argument("--registration", default="research/evidence/innovation-alternative-market-v1.json")
     alternative_run.add_argument("--pbo-registration", default="research/evidence/pbo-cscv-v1.1.json")
+    alternative_run.add_argument("--dsr-registration", default="research/evidence/dsr-cscv-v1.0.json")
     alternative_run.add_argument("--output", default="research/evidence/innovation-alternative-market-v1-report.json")
 
     timeframe_run = sub.add_parser("run-timeframe-shift")
@@ -258,6 +260,11 @@ def main() -> int:
         pbo_registration_sha256 = hashlib.sha256(pbo_registration_path.read_bytes()).hexdigest()
         if pbo_registration.get("registration_id") != "pbo-cscv-v1.1":
             raise SystemExit("invalid_pbo_registration")
+        dsr_registration_path = Path(args.dsr_registration)
+        dsr_registration = json.loads(dsr_registration_path.read_text(encoding="utf-8"))
+        dsr_registration_sha256 = hashlib.sha256(dsr_registration_path.read_bytes()).hexdigest()
+        if dsr_registration.get("registration_id") != "dsr-cscv-v1.0":
+            raise SystemExit("invalid_dsr_registration")
         perpetual_dataset = load_dataset(args.perp_data)
         spot_dataset = load_spot_dataset(args.spot_data)
         perp_quality = quality_report(perpetual_dataset, now_ms=perpetual_dataset["end_ms"])
@@ -279,9 +286,10 @@ def main() -> int:
         ):
             raise SystemExit("alternative_market_spot_window_mismatch")
         report = evaluate_spot_alternative(
-            perpetual_dataset, spot_dataset, registration, pbo_registration
+            perpetual_dataset, spot_dataset, registration, pbo_registration, dsr_registration
         )
         report["pbo_registration_sha256"] = pbo_registration_sha256
+        report["dsr_registration_sha256"] = dsr_registration_sha256
         report.update({
             "registration_sha256": registration["registration_sha256"],
             "perpetual_dataset_quality": perp_quality,
