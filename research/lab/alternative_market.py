@@ -15,6 +15,22 @@ from .preregistration import UNIVERSE
 
 SPOT_INSTRUMENTS = {canonical: canonical.removesuffix("-SWAP") for canonical in UNIVERSE}
 SPOT_ARTIFACT_TYPE = "cfss_research_spot_ohlcv_v1"
+
+
+def rsi_mean_reversion_state(rsi: pd.Series) -> np.ndarray:
+    """Long-only RSI(14) state: enter cross-up 30, exit cross-up 70."""
+    state = np.zeros(len(rsi), dtype=int)
+    active = 0
+    for index in range(1, len(rsi)):
+        previous_rsi = rsi.iloc[index - 1]
+        current_rsi = rsi.iloc[index]
+        if pd.notna(previous_rsi) and pd.notna(current_rsi):
+            if active == 0 and float(previous_rsi) < 30.0 <= float(current_rsi):
+                active = 1 if float(current_rsi) < 70.0 else 0
+            elif active == 1 and float(previous_rsi) < 70.0 <= float(current_rsi):
+                active = 0
+        state[index] = active
+    return state
 HOUR_MS = 3_600_000
 
 
@@ -250,19 +266,7 @@ def evaluate_spot_alternative(
             rsi = rsi.mask((losses == 0.0) & (gains > 0.0), 100.0)
             rsi = rsi.mask((gains == 0.0) & (losses > 0.0), 0.0)
             rsi = rsi.mask((gains == 0.0) & (losses == 0.0), 50.0)
-            rsi_state = np.zeros(len(frame), dtype=int)
-            active = 0
-            for index in range(1, len(frame)):
-                previous_rsi = rsi.iloc[index - 1]
-                current_rsi = rsi.iloc[index]
-                if pd.notna(previous_rsi) and pd.notna(current_rsi):
-                    if active == 0 and float(previous_rsi) < 30.0 <= float(current_rsi):
-                        # A single bar that jumps through both thresholds is not an entry.
-                        active = 1 if float(current_rsi) < 70.0 else 0
-                    elif active == 1 and float(previous_rsi) < 70.0 <= float(current_rsi):
-                        active = 0
-                rsi_state[index] = active
-            frame["RSI14_MEAN_REVERSION_LONG_ONLY"] = rsi_state
+            frame["RSI14_MEAN_REVERSION_LONG_ONLY"] = rsi_mean_reversion_state(rsi)
             # Candidate 6: unbracketed Buy & Hold baseline.
             frame["BUY_AND_HOLD_LONG_ONLY"] = 1
 
