@@ -8,13 +8,16 @@ from research.lab.backtest import evaluate, evaluate_stateful
 from research.lab.cli import _dataset_comparison
 
 class ResearchLabTests(unittest.TestCase):
- def test_v2_dataset_lock_requires_exact_v1_range_and_market_data_hash(self):
-  reference={"start_ms":1000,"end_ms":2000,"market_data_sha256":"abc"}
+ def test_v2_dataset_lock_requires_complete_exact_v1_range_and_market_data_hash(self):
+  digest="a"*64
+  reference={"start_ms":1000,"end_ms":2000,"market_data_sha256":digest}
   dataset={"start_ms":1000,"end_ms":2000}
-  quality={"market_data_sha256":"abc"}
+  quality={"market_data_sha256":digest}
   self.assertEqual(_dataset_comparison(dataset,quality,reference)["dataset_comparison_status"],"PASS_EXACT_REFERENCE")
   self.assertEqual(_dataset_comparison(dataset,{"market_data_sha256":"different"},reference)["dataset_comparison_status"],"FAIL_REFERENCE_DATA_MISMATCH")
   self.assertEqual(_dataset_comparison({"start_ms":1001,"end_ms":2000},quality,reference)["dataset_comparison_status"],"FAIL_REFERENCE_DATA_MISMATCH")
+  self.assertEqual(_dataset_comparison(dataset,quality,{"market_data_sha256":digest})["dataset_comparison_status"],"FAIL_REFERENCE_DATA_MISMATCH")
+  self.assertEqual(_dataset_comparison(dataset,quality,{"start_ms":1000,"end_ms":2000,"market_data_sha256":"short"})["dataset_comparison_status"],"FAIL_REFERENCE_DATA_MISMATCH")
 
  def test_preregistration_is_immutable_and_hash_checked(self):
   with tempfile.TemporaryDirectory() as td:
