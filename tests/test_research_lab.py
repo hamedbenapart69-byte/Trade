@@ -37,7 +37,8 @@ class ResearchLabTests(unittest.TestCase):
   # The 04:00 close is the first point where that completed 4H candle may be used.
   self.assertEqual(result.loc[2,"timestamp_ms"],2*3600000)
   self.assertEqual(result.loc[3,"timestamp_ms"],3*3600000)
-  self.assertEqual(result.loc[2,"mtf_4h_bull"],False)
+  self.assertTrue(pd.isna(result.loc[2,"mtf_4h_context_close_time"]))
+  self.assertEqual(result.loc[3,"mtf_4h_context_close_time"],pd.Timestamp("1970-01-01T04:00:00Z"))
  def test_backtest_uses_walk_forward_oos_and_explicit_costs(self):
   n=24*30*8
   start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
