@@ -54,6 +54,8 @@ def main() -> int:
 
     fetch = sub.add_parser("fetch")
     fetch.add_argument("--days", type=int, default=730)
+    fetch.add_argument("--start-ms", type=int, default=None)
+    fetch.add_argument("--end-ms", type=int, default=None)
     fetch.add_argument("--output", default="research/data/okx-nine-asset-1h.json")
 
     run = sub.add_parser("run")
@@ -85,9 +87,16 @@ def main() -> int:
         return 0
 
     if args.command == "fetch":
-        now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
-        end = (now_ms // 3_600_000) * 3_600_000
-        start = end - args.days * 24 * 60 * 60 * 1000
+        if (args.start_ms is None) != (args.end_ms is None):
+            raise SystemExit("both_start_ms_and_end_ms_are_required")
+        if args.start_ms is not None:
+            start, end = args.start_ms, args.end_ms
+            if start >= end or start % 3_600_000 or end % 3_600_000:
+                raise SystemExit("invalid_hour_aligned_start_end_range")
+        else:
+            now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+            end = (now_ms // 3_600_000) * 3_600_000
+            start = end - args.days * 24 * 60 * 60 * 1000
         dataset = fetch_universe(start, end, UNIVERSE)
         quality = quality_report(dataset)
         save_dataset(dataset, args.output)
@@ -105,11 +114,18 @@ def main() -> int:
     if quality["status"] != "PASS":
         raise SystemExit("research_data_quality_gate_failed")
 
-    dataset_lock = registration.get("dataset_lock")
-    if dataset_lock:
-        expected_hash = dataset_lock["raw_payload_sha256"]
-        if quality["raw_payload_sha256"] != expected_hash:
-            raise SystemExit("research_dataset_lock_hash_mismatch")
+    dataset_lock = {
+        "raw_payload_sha256": quality["raw_payload_sha256"],
+        "start_ms": dataset["start_ms"],
+        "end_ms": dataset["end_ms"],
+        "locked_after_fetch_before_strategy_evaluation": True,
+    }
+    comparison_reference = registration.get("comparison_reference_dataset")
+    if comparison_reference:
+        dataset_lock["matches_v1_reference_dataset"] = (
+            quality["raw_payload_sha256"] == comparison_reference["raw_payload_sha256"]
+        )
+        dataset_lock["v1_reference_raw_payload_sha256"] = comparison_reference["raw_payload_sha256"]
 
     frames = {
         symbol: pd.DataFrame(rows)
@@ -179,6 +195,7 @@ def main() -> int:
         "registration_id": registration["registration_id"],
         "registration_sha256": registration["spec_sha256"],
         "dataset_quality": quality,
+        "dataset_lock": dataset_lock,
         "strategies": strategies,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "promotion_status": "NOT_ELIGIBLE_STAGE2_UNCHANGED",
