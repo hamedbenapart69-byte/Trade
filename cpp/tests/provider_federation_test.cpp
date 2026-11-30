@@ -73,7 +73,8 @@ int main() {
     const json optional_policy = {{"providers", {
         {"coinmarketcap", {{"enabled", false}}},
         {"coinranking", {{"enabled", false}}},
-        {"coinpaprika", {{"enabled", true}}},
+        {"coinpaprika", {{"enabled", true}, {"production_eligible", true}}},
+        {"missing_eligibility", {{"enabled", true}}},
         {"cryptorank", {{"enabled", false}}},
         {"defillama", {{"enabled", false}, {"production_eligible", false}}},
         {"coinmetrics_community", {{"enabled", true}, {"production_eligible", false}}}
@@ -83,7 +84,8 @@ int main() {
         cfss::federation::provider_is_enabled(optional_policy, "cryptorank") ||
         !cfss::federation::provider_is_enabled(optional_policy, "coinpaprika") ||
         cfss::federation::provider_is_enabled(optional_policy, "defillama") ||
-        cfss::federation::provider_is_enabled(optional_policy, "coinmetrics_community")) {
+        cfss::federation::provider_is_enabled(optional_policy, "coinmetrics_community") ||
+        cfss::federation::provider_is_enabled(optional_policy, "missing_eligibility")) {
         std::cerr << "Optional provider enablement policy is not independent/fail-closed\\n";
         return EXIT_FAILURE;
     }
