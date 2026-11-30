@@ -77,6 +77,19 @@ int main() {
         }
     });
 
+
+    const json cryptorank_fixture = {
+        {"status", {{"success", true}, {"usedCredits", 1}}},
+        {"data", json::array({
+            {{"id", 1}, {"symbol", "BTC"}, {"name", "Bitcoin"}, {"rank", 1},
+             {"price", "100030.0"}, {"marketCap", "2000700000000.0"},
+             {"volume24h", "30070000000.0"}, {"lastUpdated", 1795737601000LL}},
+            {{"id", 1027}, {"symbol", "ETH"}, {"name", "Ethereum"}, {"rank", 2},
+             {"price", 3003.0}, {"marketCap", 360300000000.0},
+             {"volume24h", 12130000000.0}, {"lastUpdated", 1795737601}}
+        })}
+    };
+
     const json gecko_fixture = json::array({
         {
             {"id", "bitcoin"}, {"symbol", "btc"}, {"name", "Bitcoin"}, {"market_cap_rank", 1},
@@ -126,8 +139,9 @@ int main() {
         return EXIT_FAILURE;
     }
     const auto paprika = cfss::federation::parse_coinpaprika(paprika_fixture);
+    const auto cryptorank = cfss::federation::parse_cryptorank(cryptorank_fixture);
     const auto gecko = cfss::federation::parse_coingecko(gecko_fixture);
-    if (cmc.size() != 2U || paprika.size() != 2U || gecko.size() != 2U) {
+    if (cmc.size() != 2U || paprika.size() != 2U || cryptorank.size() != 2U || gecko.size() != 2U) {
         std::cerr << "provider fixture parsing count failed\n";
         return EXIT_FAILURE;
     }
@@ -139,6 +153,27 @@ int main() {
     if (paprika[0].provider_id != "coinpaprika" || paprika[0].provider_asset_id != "btc-bitcoin" ||
         paprika[0].symbol != "BTC" || std::abs(paprika[1].volume_24h_usd - 12100000000.0) > 1e-3) {
         std::cerr << "CoinPaprika normalization failed\n";
+        return EXIT_FAILURE;
+    }
+    if (cryptorank[0].provider_id != "cryptorank" || cryptorank[0].provider_asset_id != "1" ||
+        cryptorank[0].symbol != "BTC" || cryptorank[0].provider_timestamp_utc != "2026-11-27T00:00:01Z" ||
+        std::abs(cryptorank[1].market_cap_usd - 360300000000.0) > 1e-3) {
+        std::cerr << "CryptoRank v2 market data normalization failed\n";
+        return EXIT_FAILURE;
+    }
+    const auto cryptorank_unconfigured = cfss::federation::fetch_cryptorank(std::string{});
+    if (cryptorank_unconfigured.status != "NOT_CONFIGURED" ||
+        cryptorank_unconfigured.http_status != 0 ||
+        cryptorank_unconfigured.request_attempts != 0 ||
+        cryptorank_unconfigured.error != "cryptorank_api_key_missing") {
+        std::cerr << "CryptoRank missing-key fail-closed behavior failed\n";
+        return EXIT_FAILURE;
+    }
+    const auto cryptorank_quota = cfss::federation::cryptorank_quota_budget();
+    if (!cryptorank_quota.value("within_daily_free_quota", false) ||
+        !cryptorank_quota.value("within_monthly_free_quota", false) ||
+        cryptorank_quota.value("worst_case_monthly_calls", std::int64_t{0}) != 372) {
+        std::cerr << "CryptoRank Sandbox quota budget is not within published free limits\n";
         return EXIT_FAILURE;
     }
 
@@ -331,7 +366,7 @@ int main() {
     }
 
     const std::vector<cfss::federation::AssetIdentity> one_asset{
-        {"bitcoin", "BTC", "1", "bitcoin", "btc-bitcoin"}
+        {"bitcoin", "BTC", "1", "bitcoin", "btc-bitcoin", "Bitcoin"}
     };
     const auto fresh_timestamp = cfss::federation::utc_now_iso();
     cfss::federation::ProviderSnapshot cmc_live;
@@ -360,7 +395,7 @@ int main() {
     ranking_unavailable.freshness_status = "UNAVAILABLE";
     ranking_unavailable.license_status = "PERSONAL_INTERNAL_USE_FREE_PLAN";
     const auto two_source_routes = cfss::federation::build_spot_price_capability_routes(
-        one_asset, cmc_live, ranking_unavailable, paprika_live, true, false, true);
+        one_asset, {{&cmc_live, true}, {&ranking_unavailable, false}, {&paprika_live, true}});
     if (two_source_routes.at("routes").size() != 1U ||
         two_source_routes.at("routes").at(0).value("route_status", std::string{}) != "REAL_MULTI_SOURCE" ||
         two_source_routes.at("routes").at(0).value("eligible_provider_count", std::size_t{0}) != 2U) {
@@ -368,9 +403,33 @@ int main() {
         return EXIT_FAILURE;
     }
     const auto single_source_routes = cfss::federation::build_spot_price_capability_routes(
-        one_asset, cmc_live, ranking_unavailable, paprika_live, true, false, false);
+        one_asset, {{&cmc_live, true}, {&ranking_unavailable, false}, {&paprika_live, false}});
     if (single_source_routes.at("routes").at(0).value("route_status", std::string{}) != "REAL_SINGLE_SOURCE") {
         std::cerr << "single-source route was not distinguished from multi-source consensus\n";
+        return EXIT_FAILURE;
+    }
+    cfss::federation::ProviderSnapshot cryptorank_live;
+    cryptorank_live.provider_id = "cryptorank";
+    cryptorank_live.status = "LIVE_RESPONSE_PARSED";
+    cryptorank_live.freshness_status = "FRESH";
+    cryptorank_live.license_status = "CC_BY_NC_SA_4_0_NONCOMMERCIAL";
+    cryptorank_live.production_eligible = true; // synthetic route fixture only; policy default remains false.
+    cryptorank_live.regional_eligibility_status = "CONFIRMED";
+    cryptorank_live.eligibility_scope = "NONCOMMERCIAL_PRIVATE_USE";
+    cryptorank_live.tickers.push_back({"cryptorank", "1", "BTC", "Bitcoin",
+        fresh_timestamp, 100030.0, 2000700000000.0, 30070000000.0, 1, ""});
+    const auto cryptorank_routes = cfss::federation::build_spot_price_capability_routes(
+        one_asset, {{&cryptorank_live, true}, {&paprika_live, true}});
+    if (cryptorank_routes.at("routes").at(0).value("route_status", std::string{}) != "REAL_MULTI_SOURCE" ||
+        cryptorank_routes.at("routes").at(0).value("eligible_provider_count", std::size_t{0}) != 2U) {
+        std::cerr << "optional CryptoRank provider capability routing failed\n";
+        return EXIT_FAILURE;
+    }
+    auto cryptorank_freshness = cryptorank_live;
+    cfss::federation::evaluate_snapshot_freshness(
+        cryptorank_freshness, one_asset, 1795737603000LL, 900000LL);
+    if (cryptorank_freshness.freshness_status != "FRESH") {
+        std::cerr << "CryptoRank identity and timestamp freshness validation failed\n";
         return EXIT_FAILURE;
     }
 
