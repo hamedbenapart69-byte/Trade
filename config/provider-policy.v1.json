@@ -39,7 +39,7 @@
       "expected_calls_per_4h_run": 10,
       "required_secret": "COINRANKING_API_KEY",
       "operational_status": "DIAGNOSTIC_ONLY_KEY_PRESENT_LIVE_AUTH_VALIDATION_PENDING",
-      "production_eligibility": false,
+      "production_eligibility": "PENDING_LIVE_VALIDATION; NOT_COUNTED_IN_STAGE2",
       "jurisdiction_status": "Reviewed Coinranking API and general Terms (updated 2026-05-05): no explicit Iran/country exclusion text found. User owner authorization for private internal use was given 2026-11-30. COINRANKING_API_KEY presence was confirmed in GitHub Actions without exposing its value. Live authentication and provider response validation are still pending. This is not a legal certification; applicable-law compliance remains with the account holder.",
       "free_plan_positioning": "Official Free plan: 5,000 calls/month, 5 requests/second, one API key, up to 100 results/request, one year of price history, no credit card. Free key is required for reliable use; account eligibility remains unverified until key issuance.",
       "official_pricing_source": "https://coinranking.com/api/pricing",
