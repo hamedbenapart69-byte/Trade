@@ -25,6 +25,9 @@ def add_context(frames: dict[str,pd.DataFrame]) -> dict[str,pd.DataFrame]:
   d["ema50"]=d.close.ewm(span=50,adjust=False,min_periods=50).mean()
   d["ema200"]=d.close.ewm(span=200,adjust=False,min_periods=200).mean()
   d["realized_vol_24"]=d.close.pct_change().rolling(24,min_periods=24).std(ddof=0)
+  previous_close=d.close.shift(1)
+  true_range=pd.concat([(d.high-d.low),(d.high-previous_close).abs(),(d.low-previous_close).abs()],axis=1).max(axis=1)
+  d["atr14"]=true_range.rolling(14,min_periods=14).mean()
   d["volume_sma20"]=d.volume_quote_usdt.rolling(20,min_periods=20).mean()
   d["volume_ratio20"]=d.volume_quote_usdt/d.volume_sma20.replace(0,np.nan)
   d["rs_7d"]=d.close/d.close.shift(168)-1.0
@@ -50,6 +53,7 @@ def add_context(frames: dict[str,pd.DataFrame]) -> dict[str,pd.DataFrame]:
   for symbol,d in out.items():
    daily_rank=rs[symbol].reindex(pd.to_datetime(d.timestamp_ms,unit="ms",utc=True).floor("D")).to_numpy()
    d["cross_sectional_rs_rank"]=daily_rank
+   d["rs_rank_signal"]=np.where(daily_rank>=0.67,1,np.where(daily_rank<=0.33,-1,0))
    d["btc_regime"]="UNAVAILABLE"
    if "BTC-USDT-SWAP" in out:
     btc=out["BTC-USDT-SWAP"].set_index(pd.to_datetime(out["BTC-USDT-SWAP"].timestamp_ms,unit="ms",utc=True))
