@@ -216,10 +216,20 @@ struct ProviderSnapshot {
 inline bool provider_is_enabled(const json& provider_policy, const std::string& provider_id) {
     const auto providers = provider_policy.value("providers", json::object());
     const auto policy = providers.value(provider_id, json::object());
-    // Production federation is fail-closed: opt-in alone never overrides
-    // an unresolved license or target-jurisdiction eligibility decision.
+    const auto license = policy.value("license_status", std::string{"UNVERIFIED"});
+    const auto region = policy.value("regional_eligibility_status", std::string{"UNVERIFIED"});
+    const auto contains_unresolved = [](const std::string& value) {
+        return value.empty() || value.find("UNVERIFIED") != std::string::npos ||
+               value.find("NOT_VERIFIED") != std::string::npos ||
+               value.find("PENDING") != std::string::npos ||
+               value.find("BLOCKED") != std::string::npos;
+    };
+    // Production federation is fail-closed: opt-in and a boolean alone never
+    // override missing license evidence or unresolved target-jurisdiction review.
     return policy.value("enabled", false) &&
-           policy.value("production_eligible", false);
+           policy.value("production_eligible", false) &&
+           !contains_unresolved(license) &&
+           !contains_unresolved(region);
 }
 
 inline ProviderSnapshot disabled_provider_snapshot(
