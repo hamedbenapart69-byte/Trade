@@ -50,3 +50,11 @@ Classification: RESEARCH_ONLY / NO_PRODUCTION_PROMOTION
 5. Weakest assumption? **The Innovation 5 candidate's positive backtest statistics are not yet statistically persuasive after DSR deflation and do not include full derivatives carrying costs.**
 
 **Final decision:** Honest Stop is complete for this strategy line, not for the TRADE project. Continue provider and infrastructure engineering; do not manufacture a production strategy pass.
+
+## Superseding infrastructure checkpoint — Stage 2 subsequently passed
+
+After the Honest Stop decision for the Ichimoku strategy line, the independent provider-federation gate was completed without changing strategy gates. Workflow `46427491210` passed with two fresh production-eligible market-wide sources (CoinPaprika and Coinranking), 9/9 asset identity matches and 9/9 multi-source routes. Coinranking's free-tier budget and attribution controls are in place. See `provider-federation-live-gate-20261130.md`.
+
+This later infrastructure PASS does **not** reverse the strategy Honest Stop: the Innovation 5 candidate remains RESEARCH_ONLY because its family-local DSR is below 0.95 and funding/market-impact validation remains unavailable.
+
+**Updated handoff:** Stage 2 is PASS; proceed to Stage 3 (NSS) validation. No production trading signal is enabled by the Stage 2 provider pass.
