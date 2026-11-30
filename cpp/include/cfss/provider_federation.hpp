@@ -1196,15 +1196,10 @@ inline const MarketTicker* ticker_for_identity(
 
 inline json build_spot_price_capability_routes(
     const std::vector<AssetIdentity>& identities,
-    const ProviderSnapshot& cmc, const ProviderSnapshot& ranking,
-    const ProviderSnapshot& paprika, bool cmc_eligible,
-    bool ranking_eligible, bool paprika_eligible,
+    const std::vector<std::pair<const ProviderSnapshot*, bool>>& providers,
     std::int64_t max_age_ms = 15LL * 60LL * 1000LL) {
     ProviderCapabilityRegistry registry;
     json capabilities = json::array();
-    const std::vector<std::pair<const ProviderSnapshot*, bool>> providers{
-        {&cmc, cmc_eligible}, {&ranking, ranking_eligible}, {&paprika, paprika_eligible}
-    };
 
     for (const auto& provider : providers) {
         const auto& snapshot = *provider.first;
@@ -1282,25 +1277,31 @@ inline json build_spot_price_capability_routes(
 
 inline json collect_market_wide_provider_federation(
     bool frozen_production_universe, const json& provider_policy) {
-    // Optional market-wide adapters are opt-in. A disabled provider is never contacted.
+    // Provider adapters are independently opt-in; disabled providers receive no HTTP request.
     auto cmc = provider_is_enabled(provider_policy, "coinmarketcap")
         ? fetch_coinmarketcap() : disabled_provider_snapshot("coinmarketcap", provider_policy);
-    auto gecko = fetch_coingecko(); // hard-disabled by provider terms; no network request.
+    auto gecko = fetch_coingecko(); // hard-disabled by published provider terms.
     auto ranking = provider_is_enabled(provider_policy, "coinranking")
         ? fetch_coinranking() : disabled_provider_snapshot("coinranking", provider_policy);
     auto paprika = provider_is_enabled(provider_policy, "coinpaprika")
         ? fetch_coinpaprika() : disabled_provider_snapshot("coinpaprika", provider_policy);
+    auto cryptorank = provider_is_enabled(provider_policy, "cryptorank")
+        ? fetch_cryptorank() : disabled_provider_snapshot("cryptorank", provider_policy);
+
     apply_provider_policy(cmc, provider_policy);
     apply_provider_policy(gecko, provider_policy);
     apply_provider_policy(ranking, provider_policy);
     apply_provider_policy(paprika, provider_policy);
+    apply_provider_policy(cryptorank, provider_policy);
 
     const auto& identities = candidate_identity_seed();
     const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
-    evaluate_snapshot_freshness(cmc, identities, now_ms, 15LL * 60LL * 1000LL);
-    evaluate_snapshot_freshness(ranking, identities, now_ms, 15LL * 60LL * 1000LL);
-    evaluate_snapshot_freshness(paprika, identities, now_ms, 15LL * 60LL * 1000LL);
+    constexpr std::int64_t max_age_ms = 15LL * 60LL * 1000LL;
+    evaluate_snapshot_freshness(cmc, identities, now_ms, max_age_ms);
+    evaluate_snapshot_freshness(ranking, identities, now_ms, max_age_ms);
+    evaluate_snapshot_freshness(paprika, identities, now_ms, max_age_ms);
+    evaluate_snapshot_freshness(cryptorank, identities, now_ms, max_age_ms);
 
     const bool cmc_eligible = cmc.production_eligible && cmc.freshness_status == "FRESH" &&
         cmc.license_status == "PERSONAL_FREE_BASIC_API_KEY";
@@ -1308,74 +1309,77 @@ inline json collect_market_wide_provider_federation(
         ranking.license_status == "PERSONAL_INTERNAL_USE_FREE_PLAN";
     const bool paprika_eligible = paprika.production_eligible && paprika.freshness_status == "FRESH" &&
         paprika.license_status == "PERSONAL_USE_ONLY";
-    const auto cmc_ranking = compare_cmc_coinranking_references(cmc, ranking);
-    const auto cmc_paprika = compare_cmc_coinpaprika_references(cmc, paprika);
-    const auto ranking_paprika = compare_coinranking_coinpaprika_references(ranking, paprika);
-    const auto spot_price_routing = build_spot_price_capability_routes(
-        identities, cmc, ranking, paprika, cmc_eligible, ranking_eligible, paprika_eligible);
+    const bool cryptorank_eligible = cryptorank.production_eligible &&
+        cryptorank.freshness_status == "FRESH" &&
+        cryptorank.license_status == "CC_BY_NC_SA_4_0_NONCOMMERCIAL";
+
+    const std::vector<std::pair<const ProviderSnapshot*, bool>> providers{
+        {&cmc, cmc_eligible}, {&gecko, false}, {&ranking, ranking_eligible},
+        {&paprika, paprika_eligible}, {&cryptorank, cryptorank_eligible}
+    };
+    const auto spot_price_routing = build_spot_price_capability_routes(identities, providers);
 
     json candidate_rows = json::array();
     bool btc_two_source_match = false;
     std::size_t matched_asset_count = 0U;
-    for (std::size_t i = 0; i < identities.size(); ++i) {
-        const auto& cr = cmc_ranking[i];
-        const auto& cp = cmc_paprika[i];
-        const auto& rp = ranking_paprika[i];
-        const bool cr_match = cmc_eligible && ranking_eligible &&
-            cr.classification == "TWO_SOURCE_IDENTITY_MATCHED";
-        const bool cp_match = cmc_eligible && paprika_eligible &&
-            cp.classification == "TWO_SOURCE_IDENTITY_MATCHED";
-        const bool rp_match = ranking_eligible && paprika_eligible &&
-            rp.classification == "TWO_SOURCE_IDENTITY_MATCHED";
+    for (const auto& identity : identities) {
+        std::vector<std::pair<std::string, const MarketTicker*>> valid_quotes;
+        for (const auto& provider : providers) {
+            if (!provider.second) continue;
+            const auto* ticker = ticker_for_identity(*provider.first, identity);
+            if (!ticker || ticker->symbol != identity.canonical_symbol ||
+                !std::isfinite(ticker->price_usd) || ticker->price_usd <= 0.0) continue;
+            const auto source_ms = parse_utc_iso_ms(ticker->provider_timestamp_utc);
+            if (!source_ms) continue;
+            const auto age_ms = now_ms - *source_ms;
+            if (age_ms < -300'000LL || age_ms > max_age_ms) continue;
+            valid_quotes.emplace_back(provider.first->provider_id, ticker);
+        }
 
         std::string classification = "UNAVAILABLE";
         std::string pair = "NONE";
         double price_difference_bps = 0.0;
-        if (cr_match || cp_match || rp_match) {
+        if (valid_quotes.size() >= 2U) {
             classification = "TWO_SOURCE_IDENTITY_MATCHED";
             double best_difference = std::numeric_limits<double>::max();
-            const auto consider = [&](bool matched, const CrossProviderReference& row,
-                                      const std::string& pair_name) {
-                if (matched && row.price_difference_bps < best_difference) {
-                    best_difference = row.price_difference_bps;
-                    price_difference_bps = row.price_difference_bps;
-                    pair = pair_name;
+            for (std::size_t left = 0; left < valid_quotes.size(); ++left) {
+                for (std::size_t right = left + 1; right < valid_quotes.size(); ++right) {
+                    const double a = valid_quotes[left].second->price_usd;
+                    const double b = valid_quotes[right].second->price_usd;
+                    const double midpoint = (a + b) / 2.0;
+                    if (midpoint <= 0.0) continue;
+                    const double difference = std::abs(a - b) / midpoint * 10000.0;
+                    if (difference < best_difference) {
+                        best_difference = difference;
+                        price_difference_bps = difference;
+                        pair = valid_quotes[left].first + "+" + valid_quotes[right].first;
+                    }
                 }
-            };
-            consider(cr_match, cr, "coinmarketcap+coinranking");
-            consider(cp_match, cp, "coinmarketcap+coinpaprika");
-            consider(rp_match, rp, "coinranking+coinpaprika");
-            ++matched_asset_count;
-        } else {
-            const auto* cmc_ticker = find_by_provider_id(cmc, identities[i].coinmarketcap_id);
-            const auto* ranking_ticker = find_by_external_id(ranking, identities[i].coinmarketcap_id);
-            const auto* paprika_ticker = find_by_provider_id(paprika, identities[i].coinpaprika_id);
-            if ((cmc_eligible && cmc_ticker) || (ranking_eligible && ranking_ticker) ||
-                (paprika_eligible && paprika_ticker)) {
-                classification = "ONE_SOURCE_IDENTITY_MATCHED";
             }
+            ++matched_asset_count;
+        } else if (valid_quotes.size() == 1U) {
+            classification = "ONE_SOURCE_IDENTITY_MATCHED";
         }
-        if (identities[i].canonical_symbol == "BTC" &&
+        if (identity.canonical_symbol == "BTC" &&
             classification == "TWO_SOURCE_IDENTITY_MATCHED") btc_two_source_match = true;
-        const std::string price_deviation_status =
-            classification == "TWO_SOURCE_IDENTITY_MATCHED"
-                ? "OBSERVED_NOT_CALIBRATED" : "UNAVAILABLE";
         candidate_rows.push_back({
-            {"canonical_asset_id", identities[i].canonical_asset_id},
-            {"canonical_symbol", identities[i].canonical_symbol},
+            {"canonical_asset_id", identity.canonical_asset_id},
+            {"canonical_symbol", identity.canonical_symbol},
             {"classification", classification},
             {"matched_provider_pair", pair},
             {"price_difference_bps", classification == "TWO_SOURCE_IDENTITY_MATCHED"
                 ? json(price_difference_bps) : json(nullptr)},
-            {"price_deviation_status", price_deviation_status}
+            {"price_deviation_status", classification == "TWO_SOURCE_IDENTITY_MATCHED"
+                ? "OBSERVED_NOT_CALIBRATED" : "UNAVAILABLE"}
         });
     }
-    const int live_provider_count =
-        (cmc.status == "LIVE_RESPONSE_PARSED" ? 1 : 0) +
-        (ranking.status == "LIVE_RESPONSE_PARSED" ? 1 : 0) +
-        (paprika.status == "LIVE_RESPONSE_PARSED" ? 1 : 0);
-    const int eligible_fresh_provider_count =
-        (cmc_eligible ? 1 : 0) + (ranking_eligible ? 1 : 0) + (paprika_eligible ? 1 : 0);
+
+    const int live_provider_count = static_cast<int>(std::count_if(
+        providers.begin(), providers.end(), [](const auto& item) {
+            return item.first->status == "LIVE_RESPONSE_PARSED";
+        }));
+    const int eligible_fresh_provider_count = static_cast<int>(std::count_if(
+        providers.begin(), providers.end(), [](const auto& item) { return item.second; }));
     const auto matched_price_route_count = static_cast<std::size_t>(std::count_if(
         spot_price_routing.at("routes").begin(), spot_price_routing.at("routes").end(),
         [](const json& route) {
@@ -1384,6 +1388,10 @@ inline json collect_market_wide_provider_federation(
     const bool pass = frozen_production_universe && eligible_fresh_provider_count >= 2 &&
         btc_two_source_match && matched_asset_count == identities.size() &&
         matched_price_route_count == identities.size();
+
+    json provider_health = json::array();
+    for (const auto& provider : providers)
+        provider_health.push_back(snapshot_health_to_json(*provider.first));
 
     return {
         {"schema_version", "1.0.0"},
@@ -1398,21 +1406,16 @@ inline json collect_market_wide_provider_federation(
         {"matched_asset_count", matched_asset_count},
         {"matched_price_route_count", matched_price_route_count},
         {"required_asset_count", identities.size()},
-        {"providers", json::array({
-            snapshot_health_to_json(cmc),
-            snapshot_health_to_json(gecko),
-            snapshot_health_to_json(ranking),
-            snapshot_health_to_json(paprika)
-        })},
+        {"providers", provider_health},
         {"candidate_seed", candidate_rows},
         {"capability_registry", spot_price_routing.at("capabilities")},
         {"field_routes", spot_price_routing.at("routes")},
-        {"attribution", "Powered by CoinPaprika. Market-wide reference candidates: CoinMarketCap and Coinranking. CoinGecko is disabled under its published excluded-country terms."},
+        {"attribution", "Powered by CoinPaprika. CryptoRank is an optional CC BY-NC-SA candidate and remains excluded until its key, data scope, attribution, account and jurisdiction eligibility are verified. CoinGecko is disabled under its published excluded-country terms."},
         {"limitations", json::array({
             "CoinGecko is disabled under its published excluded-country terms; HTTP reachability does not override contractual eligibility.",
-            "CoinMarketCap keyless access is evaluation-only. Production eligibility requires the free Basic API key and an eligible account.",
-            "Coinranking free tier requires COINRANKING_API_KEY and internal-use compliance; account eligibility must be confirmed by key issuance. The 4-hour schedule is budgeted at no more than 3,720 requests per 31-day month under two attempts per request, below the published 5,000-call quota.",
+            "CoinMarketCap and Coinranking remain optional and disabled by default; neither is required for the independent research lane.",
             "CoinPaprika free API is personal-use only; no raw ticker payload is redistributed.",
+            "CryptoRank Sandbox is CC BY-NC-SA, requires an API key, and is limited to non-commercial use with attribution and share-alike obligations; it is not production-eligible until account, jurisdiction and downstream-use checks pass.",
             "Provider account and target-user jurisdiction eligibility are explicit production gates; backend HTTP reachability is not eligibility.",
             "Raw provider ticker payloads and absolute market metrics are not emitted to public workflow artifacts.",
             "Market-wide spot references are not perpetual contract prices.",
