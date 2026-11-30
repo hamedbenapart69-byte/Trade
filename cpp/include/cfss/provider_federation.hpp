@@ -1194,8 +1194,8 @@ inline json snapshot_to_json(const ProviderSnapshot& snapshot) {
         {"error", snapshot.error}, {"endpoint_used", snapshot.endpoint_used},
         {"freshness_status", snapshot.freshness_status},
         {"request_attempts", snapshot.request_attempts},
-        {"quota_budget", snapshot.provider_id == "coinranking"
-            ? coinranking_quota_budget() : json(nullptr)},
+        {"quota_budget", snapshot.provider_id == "coinranking" ? coinranking_quota_budget() :
+            (snapshot.provider_id == "cryptorank" ? cryptorank_quota_budget() : json(nullptr))},
         {"ticker_count", tickers.size()}, {"tickers", tickers}
     };
 }
