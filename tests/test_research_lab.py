@@ -133,6 +133,32 @@ class ResearchLabTests(unittest.TestCase):
   self.assertGreater(result["trades"][0]["holding_hours"],1.0)
   self.assertEqual(result["trades"][0]["exit_reason"],"STATE_EXIT_AT_OPEN")
   self.assertFalse(result["parameter_tuning_on_test"])
+ def test_stateful_portfolio_sharpe_requires_all_registered_assets_each_hour(self):
+  n=24*30*8
+  start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
+  ts=[start+i*3600000 for i in range(n)]
+  times=pd.to_datetime(ts,unit="ms",utc=True)
+  first_test=next(i for i,t in enumerate(times) if t>=times[0]+pd.DateOffset(months=6))
+  state=[0]*n
+  state[first_test+10:first_test+30]=[1]*20
+  close=[100.0+i*0.01 for i in range(n)]
+  def make_frame():
+   return pd.DataFrame({
+    "timestamp_ms":ts,"open":[x-0.005 for x in close],"high":[x+0.5 for x in close],
+    "low":[x-0.5 for x in close],"close":close,"atr14":[1.0]*n,"state":state,
+   })
+  btc=make_frame()
+  eth=make_frame().drop(index=first_test+20).reset_index(drop=True)
+  result=evaluate_stateful(
+   {"BTC-USDT-SWAP":btc,"ETH-USDT-SWAP":eth},
+   "state",
+   risk_config={"stop_atr_multiple":1.5,"target_atr_multiple":2.25},
+  )
+  self.assertFalse(result["complete_hourly_grid"])
+  self.assertIsNone(result["sharpe"])
+  self.assertEqual(result["sharpe_status"],"UNAVAILABLE_INCOMPLETE_HOURLY_GRID")
+  self.assertLess(result["oos_common_timestamp_coverage_pct"],100.0)
+
  def test_stateful_volume_entry_gate_can_block_entries(self):
   n=24*30*8
   start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
