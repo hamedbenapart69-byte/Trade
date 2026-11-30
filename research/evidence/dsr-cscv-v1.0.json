@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0.0",
+  "registration_id": "dsr-cscv-v1.0",
+  "classification": "RESEARCH_ONLY",
+  "method": {
+    "name": "BAILEY_LOPEZ_DE_PRADO_DEFLATED_SHARPE_RATIO_2014",
+    "formula": "DSR=Phi(((SR_hat-SR0)*sqrt(T-1))/sqrt(1-skew*SR_hat+((kurtosis_non_excess-1)/4)*SR_hat^2))",
+    "expected_max_sharpe": "SR0=sqrt(Var(SR_i))*((1-gamma)*Phi^-1(1-1/N)+gamma*Phi^-1(1-1/(N*e)))",
+    "euler_mascheroni_constant": 0.5772156649015329,
+    "target_candidate": "ICHIMOKU_MTF_LONG_ONLY",
+    "candidate_count": 6,
+    "candidate_count_source": "pbo-cscv-v1.1.json candidate_universe.candidates",
+    "trial_scope": "FAMILY_LOCAL_INNOVATION_5_SIX_CANDIDATES_ONLY",
+    "independence_assumption": "N=6 is treated as independent trials for the published expected-maximum approximation; no correlation adjustment is applied. Candidate return correlations are reported as diagnostics, not used to alter N.",
+    "sharpe_frequency": "native 4H OOS observation frequency; no annualization in the DSR statistic",
+    "sample_size": "T is the number of aligned unique OOS 4H portfolio-return observations",
+    "moments": "sample skewness and non-excess kurtosis (normal distribution kurtosis=3)",
+    "candidate_sharpe_variance": "sample variance (ddof=1) of the six candidates' per-observation Sharpe estimates",
+    "significance_threshold": 0.95
+  },
+  "source_window": {
+    "start_ms": 1732950000000,
+    "end_ms": 1796022000000,
+    "assets": 9,
+    "source_timeframe": "1H OKX public OHLCV",
+    "strategy_timeframe": "4H",
+    "perpetual_market_data_sha256": "c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5",
+    "spot_market_data_sha256": "4fcfcce3af45910205612b6c5d99c789339e97c1bdf63cea354c65668b8717d5"
+  },
+  "validation": {
+    "return_source": "evaluate_stateful portfolio_return_series with unique OOS timestamp ownership",
+    "after_costs": true,
+    "fee_pct_per_side": 0.04,
+    "slippage_pct_per_side": 0.02,
+    "funding": "UNAVAILABLE_NOT_INCLUDED",
+    "parameter_changes": false,
+    "pbo_registration_reference": "pbo-cscv-v1.1",
+    "diagnostic_only": true,
+    "does_not_change_innovation5_acceptance_gate": true
+  },
+  "limitations": [
+    "This is a family-local DSR for the six registered Innovation 5 candidates; it is not a project-global DSR.",
+    "Earlier V1 1H configurations, V2/V3 variants, short-side experiments and other prior research trials are not included in N.",
+    "Candidate dependence is not adjusted; the N=6 independence assumption is explicit and must be interpreted cautiously.",
+    "Funding, bid/ask replay and market impact are unavailable; the existing fixed 0.12% round-trip cost remains a proxy.",
+    "A DSR probability is a statistical diagnostic, not proof of future profitability or production readiness."
+  ],
+  "registered_at_utc": "2026-11-30T13:02:22Z",
+  "spec_sha256": "32629586bf6a3f29e5504255f306bcf0582252491e2e402e86ffa9c7566ec3b9"
+}
