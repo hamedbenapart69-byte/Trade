@@ -22,7 +22,7 @@ def windows():
 def names_and_runners(D4,D1):
     out=[]
     for cfg in lab.CFG: out.append((f"v1:{cfg[0]}:{cfg[1]}",cfg[0],lambda f,cfg=cfg: lab.run_cfg(D4,cfg,f)))
-    for e,lb in itertools.product([50,100,200],[20,60]): out.append((f"v2:H4:ema{e}_lb{lb}","H4",lambda f,e=e,lb=lb: lab2.h4(D1,e,lb,f)))
+    for e,lb in itertools.product([50,100,200],[20,60]): out.append((f"v2:H4:ema{e}_lb{lb}","H4",lambda f,e=e,lb=lb: lab2.h4(D4,D1,e,lb,f)))
     for N,stp,cp in itertools.product([20,55],[2.0,3.0],[0,1]): out.append((f"v2:H5:N{N}_stop{stp}_comp{cp}","H5",lambda f,N=N,stp=stp,cp=cp: lab2.h5(D4,N,stp,cp,f)))
     return out
 def clean(o):
@@ -61,7 +61,7 @@ def main(d,out):
     for fund in (True,False):
         cols={}; TR={}
         for i,(nm,fam,fn) in enumerate(runners):
-            dr,T=fn(fund); cols[i]=dr.resample("1D").sum() if fam in("ichimoku","pullback","relstrength","H5") else dr; TR[i]=T
+            dr,T=fn(fund); cols[i]=(1+dr).resample("1D").prod()-1; TR[i]=T
         Ms[fund]=pd.DataFrame(cols).fillna(0); TRs[fund]=TR
     fams={"ichimoku":[i for i,r in enumerate(runners) if r[1]=="ichimoku"],"pullback":[i for i,r in enumerate(runners) if r[1]=="pullback"],"relstrength":[i for i,r in enumerate(runners) if r[1]=="relstrength"],"H4":[i for i,r in enumerate(runners) if r[1]=="H4"],"H5":[i for i,r in enumerate(runners) if r[1]=="H5"],"ALL36":list(range(N))}
     primary=evaluate(Ms[True],TRs[True],fams,wins,btc,N); nofund=evaluate(Ms[False],TRs[False],fams,wins,btc,N)
