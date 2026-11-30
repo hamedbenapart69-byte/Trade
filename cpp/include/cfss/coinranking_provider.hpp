@@ -355,13 +355,14 @@ inline json parse_coin_detail_response(const json& payload, const json& asset,
     const auto price_at = integer_value(coin.value("priceAt", json{}));
     const auto market_count = integer_value(coin.value("numberOfMarkets", json{}));
     const auto exchange_count = integer_value(coin.value("numberOfExchanges", json{}));
-    const bool low_volume = coin.value("lowVolume", false);
+    const bool low_volume_present = coin.contains("lowVolume") && coin.at("lowVolume").is_boolean();
+    const bool low_volume = low_volume_present && coin.at("lowVolume").get<bool>();
 
     json row = unavailable_asset(asset, retrieved_at_ms, "MATCHED", "COINRANKING_DATA_UNAVAILABLE", http_status);
     row["provider_asset_id"] = uuid;
     row["market_count"] = market_count ? json(*market_count) : json(nullptr);
     row["exchange_count"] = exchange_count ? json(*exchange_count) : json(nullptr);
-    row["low_volume"] = low_volume;
+    row["low_volume"] = low_volume_present ? json(low_volume) : json(nullptr);
 
     if (price_at && *price_at > 0 &&
         *price_at <= std::numeric_limits<std::int64_t>::max() / 1000LL) {
@@ -375,7 +376,7 @@ inline json parse_coin_detail_response(const json& payload, const json& asset,
     }
 
     const bool market_coverage_ok = market_count && *market_count > 0 &&
-        exchange_count && *exchange_count > 0;
+        exchange_count && *exchange_count > 0 && low_volume_present;
     if (price && *price > 0.0 && market_coverage_ok) {
         row["price_usd"] = *price;
         if (row["freshness_status"] == "LIVE" && !low_volume) {
@@ -391,7 +392,8 @@ inline json parse_coin_detail_response(const json& payload, const json& asset,
             row["error_code"] = "COINRANKING_TIMESTAMP_INVALID";
         }
     } else {
-        row["error_code"] = market_coverage_ok ? "COINRANKING_PRICE_INVALID" : "COINRANKING_MARKET_COVERAGE_MISSING";
+        row["error_code"] = !low_volume_present ? "COINRANKING_LOW_VOLUME_FIELD_MISSING" :
+            (market_coverage_ok ? "COINRANKING_PRICE_INVALID" : "COINRANKING_MARKET_COVERAGE_MISSING");
     }
     return row;
 }
