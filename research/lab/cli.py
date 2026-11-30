@@ -17,18 +17,27 @@ from .backtest import evaluate, evaluate_stateful
 def _dataset_comparison(dataset: dict, quality: dict, reference: dict | None) -> dict:
     if not reference:
         return {"dataset_comparison_status": "NOT_REQUIRED"}
-    range_matches = (
-        ("start_ms" not in reference or dataset.get("start_ms") == reference["start_ms"])
-        and ("end_ms" not in reference or dataset.get("end_ms") == reference["end_ms"])
+    reference_complete = (
+        isinstance(reference.get("start_ms"), int)
+        and isinstance(reference.get("end_ms"), int)
+        and reference.get("start_ms", 0) > 0
+        and reference.get("end_ms", 0) > reference.get("start_ms", 0)
+        and isinstance(reference.get("market_data_sha256"), str)
+        and len(reference.get("market_data_sha256", "")) == 64
     )
-    hash_matches = (
-        quality.get("market_data_sha256") == reference.get("market_data_sha256")
+    range_matches = reference_complete and (
+        dataset.get("start_ms") == reference["start_ms"]
+        and dataset.get("end_ms") == reference["end_ms"]
+    )
+    hash_matches = reference_complete and (
+        quality.get("market_data_sha256") == reference["market_data_sha256"]
     )
     return {
         "dataset_comparison_status": (
-            "PASS_EXACT_REFERENCE" if range_matches and hash_matches
+            "PASS_EXACT_REFERENCE" if reference_complete and range_matches and hash_matches
             else "FAIL_REFERENCE_DATA_MISMATCH"
         ),
+        "reference_complete": reference_complete,
         "matches_v1_reference_range": range_matches,
         "matches_v1_reference_market_data": hash_matches,
         "v1_reference_market_data_sha256": reference.get("market_data_sha256"),
