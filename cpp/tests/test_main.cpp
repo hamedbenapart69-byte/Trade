@@ -23,6 +23,7 @@ void add_market_reference_fixture(nlohmann::json& contract) {
     nlohmann::json cp = nlohmann::json::array();
     nlohmann::json okx = nlohmann::json::array();
     nlohmann::json dl = nlohmann::json::array();
+    nlohmann::json cr = nlohmann::json::array();
     nlohmann::json cmp = nlohmann::json::array();
     nlohmann::json mwc = nlohmann::json::array();
     for (const auto& base : bases) {
@@ -44,12 +45,25 @@ void add_market_reference_fixture(nlohmann::json& contract) {
             {"provider_asset_id",nullptr},{"source_timestamp_ms",nullptr},{"retrieved_at_ms",1LL},
             {"source_age_ms",nullptr},{"price_usd",nullptr},{"confidence",nullptr},
             {"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"},{"mapping_status","NOT_TESTED"}});
+        const auto* cr_mapping = cfss::coinranking::mapping_for({
+            {"canonical_id",id},{"base_symbol",base},{"canonical_name",base == "BTC" ? "Bitcoin" :
+                (base == "ETH" ? "Ethereum" : (base == "SOL" ? "Solana" : (base == "DOGE" ? "Dogecoin" :
+                (base == "ADA" ? "Cardano" : (base == "LINK" ? "Chainlink" : (base == "AVAX" ? "Avalanche" : base)))))}});
+        cr.push_back({
+            {"canonical_id",id},{"symbol",symbol},{"provider_id","coinranking_market_aggregator"},
+            {"coinmarketcap_id",cr_mapping ? nlohmann::json(cr_mapping->coinmarketcap_id) : nlohmann::json(nullptr)},
+            {"provider_asset_id",nullptr},{"source_timestamp_ms",nullptr},{"retrieved_at_ms",1LL},
+            {"source_age_ms",nullptr},{"price_usd",nullptr},{"market_count",nullptr},{"exchange_count",nullptr},
+            {"low_volume",nullptr},{"confidence_status","NOT_PROVIDED"},{"freshness_status","UNAVAILABLE"},
+            {"data_quality","UNAVAILABLE"},{"mapping_status","NOT_TESTED"},{"http_status",nullptr},
+            {"error_code","MISSING_API_KEY"}});
         cmp.push_back({
             {"canonical_id",id},{"symbol",symbol},{"coinpaprika_price_usd",nullptr},
             {"okx_index_price_usd",nullptr},{"price_deviation_pct",nullptr},{"deviation_status","NOT_CALIBRATED"}});
         mwc.push_back({
             {"canonical_id",id},{"symbol",symbol},{"coinpaprika_price_usd",nullptr},
             {"defillama_price_usd",nullptr},{"coinpaprika_age_ms",nullptr},{"defillama_age_ms",nullptr},
+            {"coinranking_price_usd",nullptr},{"coinranking_age_ms",nullptr},
             {"price_deviation_pct",nullptr},{"comparison_status","UNAVAILABLE"},{"deviation_status","NOT_CALIBRATED"}});
     }
 
@@ -72,7 +86,7 @@ void add_market_reference_fixture(nlohmann::json& contract) {
         {"assets",assets},{"selection_freeze",{{"status","NOT_VERIFIED"}}},
         {"symbol_count",9},{"symbols_sha256",std::string(64U,'b')},{"symbols",symbols}};
     contract["market_reference"] = {
-        {"schema_version","1.1.0"},{"artifact_type","cfss_market_reference_v1"},{"generated_at_ms",1LL},
+        {"schema_version","1.2.0"},{"artifact_type","cfss_market_reference_v1"},{"generated_at_ms",1LL},
         {"overlapping_fields",nlohmann::json::array({"price_usd"})},{"technical_status","INCOMPLETE"},
         {"provider_federation_status","INCOMPLETE"},{"eligibility_status","NOT_VERIFIED"},
         {"underlying_constituent_overlap_status","NOT_VERIFIED"},
@@ -86,10 +100,13 @@ void add_market_reference_fixture(nlohmann::json& contract) {
              {"retrieved_at_ms",1},{"http_status",nullptr}},
             {{"provider_id","defillama_price_oracle"},{"source_class","non_exchange_market_wide_oracle"},
              {"endpoint","fixture://defillama"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},
-             {"authentication_required",false},{"retrieved_at_ms",1},{"http_status",nullptr}}
+             {"authentication_required",false},{"retrieved_at_ms",1},{"http_status",nullptr}},
+            {{"provider_id","coinranking_market_aggregator"},{"source_class","non_exchange_market_wide_aggregator"},
+             {"endpoint","fixture://coinranking"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},
+             {"authentication_required",true},{"retrieved_at_ms",1},{"http_status",nullptr}}
         })},
         {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},
-        {"defillama",{{"assets",dl}}},{"cross_source_comparisons",cmp},
+        {"defillama",{{"assets",dl}}},{"coinranking",{{"assets",cr}}},{"cross_source_comparisons",cmp},
         {"market_wide_cross_source_comparisons",mwc}};
 }
 
@@ -233,11 +250,13 @@ int main() {
     private_reference["okx_index"]["assets"][0]["price_usd"] = 123.40;
     private_reference["defillama"]["assets"][0]["price_usd"] = 123.42;
     private_reference["defillama"]["assets"][0]["confidence"] = 0.99;
+    private_reference["coinranking"]["assets"][0]["price_usd"] = 123.43;
     private_reference["cross_source_comparisons"][0]["coinpaprika_price_usd"] = 123.45;
     private_reference["cross_source_comparisons"][0]["okx_index_price_usd"] = 123.40;
     private_reference["cross_source_comparisons"][0]["price_deviation_pct"] = 0.04;
     private_reference["market_wide_cross_source_comparisons"][0]["coinpaprika_price_usd"] = 123.45;
     private_reference["market_wide_cross_source_comparisons"][0]["defillama_price_usd"] = 123.42;
+    private_reference["market_wide_cross_source_comparisons"][0]["coinranking_price_usd"] = 123.43;
     private_reference["market_wide_cross_source_comparisons"][0]["price_deviation_pct"] = 0.02;
     private_reference["market_wide_cross_source_comparisons"][0]["comparison_status"] = "LIVE_OVERLAP_UNCALIBRATED";
     const auto public_reference = cfss::okx::sanitize_market_reference_for_publication(private_reference);
@@ -249,6 +268,9 @@ int main() {
         !public_reference["okx_index"]["assets"][0]["price_usd"].is_null() ||
         !public_reference["defillama"]["assets"][0]["price_usd"].is_null() ||
         !public_reference["defillama"]["assets"][0]["confidence"].is_null() ||
+        !public_reference["coinranking"]["assets"][0]["price_usd"].is_null() ||
+        !public_reference["market_wide_cross_source_comparisons"][0]["coinranking_price_usd"].is_null() ||
+        public_reference["attribution"].size() < 2U ||
         !public_reference["cross_source_comparisons"][0]["price_deviation_pct"].is_null() ||
         public_reference["market_wide_cross_source_comparisons"][0].value("comparison_status", std::string{}) != "REDACTED_FOR_PUBLICATION" ||
         !public_reference["market_wide_cross_source_comparisons"][0]["price_deviation_pct"].is_null() ||
