@@ -232,7 +232,8 @@
       },
       "production_eligible": true,
       "operational_mode": "PRODUCTION_OI_AND_FUNDING_ONLY_SUBJECT_TO_PER_FIELD_COVERAGE_GATES",
-      "reason": "Public keyless API and CC BY 4.0 license support attributed reuse for derivatives OI/funding fields. Live probe covered all nine assets; daily OI history is 90 days, hourly OI history is about seven days, and funding history is 29.33 days, below the mandatory 30-day requirement. No futures OHLCV, close-price, or volume series is exposed by the documented API; it cannot qualify as the price/volume signal source."
+      "reason": "Public keyless API and CC BY 4.0 license support attributed reuse for derivatives OI/funding fields. Live probe covered all nine assets; daily OI history is 90 days, hourly OI history is about seven days, and funding history is 29.33 days, below the mandatory 30-day requirement. No futures OHLCV, close-price, or volume series is exposed by the documented API; it cannot qualify as the price/volume signal source.",
+      "iran_eligibility": "NOT_VERIFIED"
     },
     "optimistfi": {
       "role": "candidate_cross_venue_perpetual_market_snapshot",
@@ -264,7 +265,8 @@
       },
       "production_eligible": false,
       "operational_mode": "RESEARCH_AND_ENGINEERING_ONLY_PENDING_WRITTEN_TERMS_AND_LICENSE_REVIEW",
-      "reason": "Live public endpoint returned current aggregated perpetual snapshots for all nine assets, including price and rolling 24h volume, with multiple venues. No published terms/data license was verified and no historical crypto OHLCV was exposed. Do not use for production signals or redistribute its data until terms and scope are confirmed."
+      "reason": "Live public endpoint returned current aggregated perpetual snapshots for all nine assets, including price and rolling 24h volume, with multiple venues. No published terms/data license was verified and no historical crypto OHLCV was exposed. Do not use for production signals or redistribute its data until terms and scope are confirmed.",
+      "iran_eligibility": "NOT_VERIFIED"
     }
   },
   "global_eligibility_rule": "A provider is production-eligible only when network reachability, terms/license permission, target-user jurisdiction eligibility, field coverage, freshness, and operational tests all pass. HTTP 200 alone is never eligibility. Providers marked production_eligible=false may be used only for the expressly stated research/engineering purpose."

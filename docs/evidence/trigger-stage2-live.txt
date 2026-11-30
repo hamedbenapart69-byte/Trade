@@ -1,2 +1,2 @@
-Stage 2 provider federation live gate trigger.
-Run #3: print evidence JSON in log (artifact blob host is not reachable from the agent). 2026-11-30T06:43:04Z
+Stage 2 live gate trigger. 2026-11-30T06:50:14Z
+Run #4 after policy schema fix for marketlight/optimistfi.
