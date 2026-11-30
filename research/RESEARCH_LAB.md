@@ -16,7 +16,7 @@ This lane is independent of the Stage 2 market-wide provider-federation gate. It
 - 4H and 1D context is forward-filled only after the higher-timeframe candle has fully closed.
 - Data quality requires the exact nine assets, unique ordered hourly timestamps, valid OHLC/quote-volume, at least 95% coverage, and recent data. The V1 source artifact achieved 100% coverage, zero gaps, and zero invalid rows for all nine assets.
 
-The fetcher uses OKX public /api/v5/market/candles and /api/v5/market/history-candles. Official documentation: https://www.okx.com/docs-v5/en/.
+The fetcher uses OKX public /api/v5/market/candles and /api/v5/market/history-candles. Nine assets are fetched with bounded parallelism and a shared global request-start limiter (8.3 requests/second ceiling) to overlap network latency without exceeding the conservative public endpoint rate budget. Official documentation: https://www.okx.com/docs-v5/en/.
 
 ## V1 — one-bar breakout/forward-return proxy
 
@@ -76,3 +76,12 @@ V2:
 3. python -m research.lab.cli run --data research/data/okx-nine-asset-1h.json --registration research/evidence/preregistration-ichimoku-v2.json
 
 All artifacts are RESEARCH_ONLY. No research result can promote Stage 2 or production engines.
+
+
+## Current execution checkpoint — 2026-11-30
+
+- V1 is a measured FAIL, not a Stage 2 result. Diagnosis: D2 one-bar holding assumption; D3 event-only 4H/1D confirmation and incorrect Buy & Hold lifecycle; D4 volume filter eliminated all OOS entries.
+- V2 changes the holding/signal-state assumptions without tuning the indicator parameters. Deterministic tests cover persistent state, next-bar execution, ATR stop/target, state exits, volume entry gating, OOS-only evaluation, full cross-sectional timestamps and immutable registration.
+- The original V2 live workflow run 46377737817 used the earlier sequential fetcher and is not accepted as final evidence. The fetcher now uses bounded parallel asset requests with a shared rate limiter. A new run must be triggered on the latest branch head.
+- The V2 comparison lock is exact: start_ms=1732950000000, end_ms=1796022000000, 17,520 hourly candles per asset, 9 assets. The market-data content hash excludes retrieved_at_utc; the raw artifact hash still includes metadata and is recorded separately.
+- The current research lane remains RESEARCH_ONLY and cannot change Stage 2, Stage 1 or production strategy admission.
