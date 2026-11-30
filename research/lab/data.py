@@ -9,6 +9,7 @@ from .preregistration import UNIVERSE
 
 BASE="https://www.okx.com"
 BAR_MS=3_600_000
+HISTORY_PAGE_LIMIT=300  # OKX documented maximum for /market/history-candles
 USER_AGENT="CFSS-Research-Lab/1.0 (public market data; read-only)"
 _REQUEST_INTERVAL_SECONDS=0.12
 _REQUEST_LOCK=threading.Lock()
@@ -52,7 +53,7 @@ def fetch_instrument(inst_id: str, start_ms: int, end_ms: int, sleep_seconds: fl
   if start_ms<=row["timestamp_ms"]<end_ms and row["confirmed"]: rows_by_ts[row["timestamp_ms"]]=row
  cursor=end_ms; pages=0
  while cursor>start_ms:
-  payload=_get("/api/v5/market/history-candles",{"instId":inst_id,"bar":"1H","limit":"100","after":str(cursor)})
+  payload=_get("/api/v5/market/history-candles",{"instId":inst_id,"bar":"1H","limit":str(HISTORY_PAGE_LIMIT),"after":str(cursor)})
   page=_parse(payload.get("data",[]),inst_id)
   if not page: break
   for row in page:
