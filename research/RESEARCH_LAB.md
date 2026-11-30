@@ -58,7 +58,7 @@ V2 was created only after the V1 failure evidence. Indicator parameters are unch
 - Fixed portfolio sizing: 1/9 notional per asset slot; unused slots remain cash; no leverage.
 - Fees + slippage: 0.12% round trip. Funding remains UNAVAILABLE_NOT_INCLUDED.
 - Walk-forward: 6m context / 2m test / 1m step. Overlapping timestamps use the latest fold. Sharpe is computed only when the complete hourly OOS grid exists.
-- The V2 registration locks to the exact V1 dataset SHA256 above; no refreshed data is mixed into the comparison.
+- V2 fetches the exact same start_ms/end_ms window as V1, then freezes the raw payload SHA256 after quality validation and before strategy evaluation. The report states whether the new payload hash exactly matches the V1 reference hash; any difference remains visible and is not silently substituted.
 
 V2 performance gate remains strict: at least 100 OOS trades, PF ≥ 1.2, MaxDD ≤ 25%, PBO < 0.5. DSR, PBO and Brier remain explicitly UNAVAILABLE until independently implemented and validated; therefore no performance gate can pass by omission.
 
@@ -71,7 +71,7 @@ V1:
 
 V2:
 1. python -m research.lab.cli preregister --version v2
-2. Download the locked source dataset artifact (the dedicated V2 GitHub Actions workflow does this).
+2. python -m research.lab.cli fetch --start-ms 1732950000000 --end-ms 1796022000000
 3. python -m research.lab.cli run --data research/data/okx-nine-asset-1h.json --registration research/evidence/preregistration-ichimoku-v2.json
 
 All artifacts are RESEARCH_ONLY. No research result can promote Stage 2 or production engines.
