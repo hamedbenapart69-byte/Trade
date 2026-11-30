@@ -74,7 +74,10 @@ class AlternativeMarketTests(unittest.TestCase):
         }
         registration = {"registration_id": "innovation-alternative-market-v1"}
         with self.assertRaisesRegex(ValueError, "spot_perpetual_window_mismatch"):
-            evaluate_spot_alternative(perpetual, spot, registration)
+            evaluate_spot_alternative(
+                perpetual, spot, registration,
+                {"registration_id": "pbo-cscv-v1"},
+            )
 
 
 if __name__ == "__main__":
