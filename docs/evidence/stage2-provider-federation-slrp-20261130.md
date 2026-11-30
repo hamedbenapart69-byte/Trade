@@ -117,3 +117,21 @@ PR workflow run 803 produced:
 Diagnosis: D3 — schema resource packaging/URI resolution, not market data or C++ computation.
 
 Correction: standalone market-reference schema now declares draft 2020-12 and its own stable $id; the identical self-contained schema is embedded into the L1 schema. Fresh AJV validation is pending. The public market-reference artifact validation was skipped after the L1 schema step failed, so no schema PASS is claimed yet.
+
+## Fourth validation finding — AJV URI format plugin
+
+The post-schema-resource correction run (workflow run 46446467248, job 141946226389) reached the live L1/L2 stage successfully:
+- C++20 configure/build and CTest: PASS.
+- OKX L1 collection: 9/9 canonical assets; 17,532 hourly candles, 90 funding observations and 720 OI observations per asset; zero collection errors.
+- C10/L2 exact-nine check: PASS.
+- L1 JSON Schema validation: FAIL before validating the instance because AJV 8 does not bundle JSON Schema string formats by default. The exact error was: `unknown format "uri" ignored in schema at path "#/properties/attribution/items/properties/source_url"`.
+
+Diagnosis: D3 — CI validator dependency configuration, not a malformed URI value, provider failure or C++ data defect.
+
+Correction: pin `ajv-cli@5.0.0` and `ajv-formats@3.0.1`, load the plugin using AJV CLI `-c ajv-formats`, and apply the same validator configuration to L1, market-reference, universe, release, run-manifest and L2 schemas. The Stage 2 contract workflow also compiles both the standalone market-reference schema and the embedded L1 schema using this pinned format-aware validator.
+
+The correction is committed in:
+- `80a7e1dc31117b57038acedcc62132e0258d35c2` — production workflow validator setup.
+- `bb56cb3a79a231bfac21a9c8a515a00c29471bfe` — Stage 2 standalone/embedded schema compilation.
+
+Fresh workflow validation is pending. No schema PASS or Stage 2 acceptance is claimed until the new jobs complete.
