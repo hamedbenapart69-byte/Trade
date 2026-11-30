@@ -171,6 +171,11 @@ def derivatives_quality_report(dataset: dict, now_ms: int | None = None) -> dict
         oi_coverage = 100.0 * len(set(oi_ts)) / expected_oi_rows if expected_oi_rows else 0.0
         latest_oi = max(oi_ts) if oi_ts else None
         latest_oi_age_h = (now_ms - latest_oi) / HOUR_MS if latest_oi else None
+        latest_funding = max(funding_ts) if funding_ts else None
+        latest_funding_age_h = (now_ms - latest_funding) / HOUR_MS if latest_funding else None
+        oi_grid_aligned = bool(oi_ts) and all(ts % HOUR_MS == 0 for ts in oi_ts)
+        oi_in_window = all(dataset["start_ms"] <= ts < dataset["end_ms"] for ts in oi_ts)
+        funding_in_window = all(dataset["start_ms"] <= ts < dataset["end_ms"] for ts in funding_ts)
         invalid_funding = sum(
             1 for row in funding
             if not math.isfinite(float(row["funding_rate"])) or
@@ -186,9 +191,11 @@ def derivatives_quality_report(dataset: dict, now_ms: int | None = None) -> dict
             right - left for left, right in zip(funding_ts, funding_ts[1:])
         })
         ok = (
-            bool(funding) and bool(oi) and funding_unique and oi_unique and
-            funding_ordered and oi_ordered and invalid_funding == 0 and invalid_oi == 0 and
-            oi_coverage >= 95.0 and latest_oi_age_h is not None and latest_oi_age_h <= 3.0
+            len(funding) >= 30 and bool(oi) and funding_unique and oi_unique and
+            funding_ordered and oi_ordered and funding_in_window and oi_in_window and
+            oi_grid_aligned and invalid_funding == 0 and invalid_oi == 0 and
+            oi_coverage >= 95.0 and latest_oi_age_h is not None and latest_oi_age_h <= 3.0 and
+            latest_funding_age_h is not None and latest_funding_age_h <= 24.0
         )
         all_valid = all_valid and ok
         results[inst_id] = {
@@ -197,11 +204,15 @@ def derivatives_quality_report(dataset: dict, now_ms: int | None = None) -> dict
             "funding_ordered": funding_ordered,
             "funding_observed_intervals_ms": funding_intervals,
             "funding_coverage_status": "NOT_RATE_EXPECTED_INTERVALS_REPORTED",
+            "funding_in_window": funding_in_window,
+            "latest_funding_age_hours": round(latest_funding_age_h, 3) if latest_funding_age_h is not None else None,
             "invalid_funding_rows": invalid_funding,
             "oi_rows": len(oi),
             "oi_unique_timestamps": oi_unique,
             "oi_ordered": oi_ordered,
             "oi_hourly_gaps": oi_gaps,
+            "oi_hourly_grid_aligned": oi_grid_aligned,
+            "oi_in_window": oi_in_window,
             "oi_expected_rows": expected_oi_rows,
             "oi_coverage_pct": round(oi_coverage, 4),
             "oi_invalid_rows": invalid_oi,
