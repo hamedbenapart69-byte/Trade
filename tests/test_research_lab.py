@@ -70,7 +70,7 @@ class ResearchLabTests(unittest.TestCase):
   self.assertIn("donchian_state",result.columns)
   self.assertEqual(result["volume_entry_gate"].dtype,bool)
  def test_backtest_uses_walk_forward_oos_and_explicit_costs(self):
-  n=24*30*8
+  n=24*31*8
   start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
   ts=[start+i*3600000 for i in range(n)]
   signal=[1 if i%2==0 else -1 for i in range(n)]
@@ -81,6 +81,10 @@ class ResearchLabTests(unittest.TestCase):
   self.assertGreater(result["trade_count"],0)
   self.assertGreater(len(result["walk_forward_folds"]),0)
   self.assertFalse(result["parameter_tuning_on_test"])
+  self.assertEqual(len(result["walk_forward_folds"]),1)
+  self.assertTrue(result["walk_forward_folds"][0]["test_window_complete"])
+  data_end_exclusive=times[-1]+pd.Timedelta(hours=1)
+  self.assertLessEqual(pd.Timestamp(result["walk_forward_folds"][0]["test_end"]),data_end_exclusive)
   self.assertEqual(result["funding_status"],"UNAVAILABLE_NOT_INCLUDED")
   self.assertEqual(result["dsr_status"],"UNAVAILABLE_NOT_COMPUTED")
   self.assertEqual(result["pbo_status"],"UNAVAILABLE_NOT_COMPUTED")
@@ -93,7 +97,7 @@ class ResearchLabTests(unittest.TestCase):
   self.assertEqual(result["pbo_status"],"UNAVAILABLE_NOT_COMPUTED")
   self.assertEqual(result["brier_score"],"UNAVAILABLE_NOT_CALIBRATED")
  def test_sharpe_is_not_reported_as_annualized_when_hourly_grid_has_gaps(self):
-  n=24*30*8
+  n=24*31*8
   start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
   ts=[start+i*3600000 for i in range(n)]
   signal=[1 if i%2==0 else -1 for i in range(n)]
@@ -131,7 +135,7 @@ class ResearchLabTests(unittest.TestCase):
 
 
  def test_stateful_backtest_holds_until_state_exit_and_respects_walk_forward(self):
-  n=24*30*8
+  n=24*31*8
   start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
   ts=[start+i*3600000 for i in range(n)]
   times=pd.to_datetime(ts,unit="ms",utc=True)
@@ -151,7 +155,7 @@ class ResearchLabTests(unittest.TestCase):
   self.assertEqual(result["trades"][0]["exit_reason"],"STATE_EXIT_AT_OPEN")
   self.assertFalse(result["parameter_tuning_on_test"])
  def test_stateful_portfolio_sharpe_requires_all_registered_assets_each_hour(self):
-  n=24*30*8
+  n=24*31*8
   start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
   ts=[start+i*3600000 for i in range(n)]
   times=pd.to_datetime(ts,unit="ms",utc=True)
@@ -177,7 +181,7 @@ class ResearchLabTests(unittest.TestCase):
   self.assertLess(result["oos_common_timestamp_coverage_pct"],100.0)
 
  def test_stateful_volume_entry_gate_can_block_entries(self):
-  n=24*30*8
+  n=24*31*8
   start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
   ts=[start+i*3600000 for i in range(n)]
   times=pd.to_datetime(ts,unit="ms",utc=True)
