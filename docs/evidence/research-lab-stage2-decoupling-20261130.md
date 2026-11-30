@@ -128,3 +128,17 @@ Official sources:
 - https://docs.llama.fi/ (DefiLlama methodology)
 - https://api-docs.defillama.com/
 - https://defillama.com/terms
+
+
+## Coin Metrics Community Reference Rates — bounded research probe (2026-11-30)
+
+The provider policy now enables a single keyless Community API request per four-hour run for a research-only probe of ReferenceRateUSD at 1m granularity across BTC, ETH, SOL, BNB, XRP, DOGE, ADA, LINK and AVAX. The C++ adapter selects the newest observation per asset and independently rejects missing or older-than-15-minute observations.
+
+This does not promote Coin Metrics to production. The Community dataset is licensed CC BY-NC 4.0 and requires attribution; raw data must not be republished. The 2025 Master Terms list Iran among sanctioned jurisdictions for services supplied under an Order Form, while the applicability of those Master Terms to the no-key Community API is not established from the reviewed material. Accordingly, regional eligibility remains NOT_VERIFIED and the provider is explicitly production-ineligible until the exact nine-asset coverage, freshness, attribution workflow and applicable terms scope are verified.
+
+Official sources:
+- Community API: https://community-api.coinmetrics.io/v4
+- API documentation: https://docs.coinmetrics.io/
+- Community data package: https://github.com/coinmetrics/product-docs/blob/master/docs/packages/coin-metrics-community-data.md
+- CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
+- Master Terms: https://coinmetrics.io/terms-and-conditions/
