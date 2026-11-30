@@ -139,7 +139,10 @@ def main() -> int:
             end = (now_ms // 3_600_000) * 3_600_000
             start = end - args.days * 24 * 60 * 60 * 1000
         dataset = fetch_universe(start, end, UNIVERSE)
-        quality = quality_report(dataset)
+        # Fixed historical comparison windows are validated as-of their own
+        # exclusive end boundary; current freshness belongs to live pipelines.
+        quality_as_of_ms = dataset["end_ms"] if args.start_ms is not None else None
+        quality = quality_report(dataset, now_ms=quality_as_of_ms)
         save_dataset(dataset, args.output)
         print(
             json.dumps(
@@ -252,7 +255,9 @@ def main() -> int:
 
     registration = load_registration(args.registration)
     dataset = load_dataset(args.data)
-    quality = quality_report(dataset)
+    # Research artifacts may intentionally replay a fixed historical window.
+    # Validate candle freshness relative to that window, not wall-clock now.
+    quality = quality_report(dataset, now_ms=dataset["end_ms"])
     if quality["status"] != "PASS":
         raise SystemExit("research_data_quality_gate_failed")
 
