@@ -1,11 +1,1 @@
-Re-run the live provider federation probe after correcting the quota_budget schema to support LiveCoinWatch daily-credit budgets. No CMC or Coinranking account eligibility is asserted. 2026-11-30T10:49:34.531Z.
-
-Re-run after latest provider-policy, C++ federation, and alternative-provider review. CMC/Coinranking remain disabled; no personal account or legal attestation is asserted. The run must preserve Stage 2's two-independent-source gate and may fail without blocking RESEARCH_ONLY work. 2026-11-30T11:04:30Z.
-
-Run a read-only provider credential-presence diagnostic (booleans only) and re-evaluate the independent provider federation gate. No API keys or personal data are logged; policy-disabled providers must receive no request. 2026-11-30T12:59:58.222Z.
-
-Enable one-off Coinranking diagnostic probing (diagnostic_enabled=true, production_eligible=false) using the already-present API secret. Verify 9-asset identity, freshness, schema and quota; do not count it toward Stage 2 until separately promoted after successful validation. 2026-11-30T13:10:44.185Z.
-
-Re-run after fixing provider policy field typing and adding schema enforcement. Execute Coinranking diagnostic-only probe; verify live response and preserve production_eligible=false until the probe is reviewed. 2026-11-30T13:16:56.794Z.
-
-Promote Coinranking to production-eligible private internal use after its live 9/9 fresh response and quota validation; run the two-source Stage 2 gate with CoinPaprika and Coinranking. Attribution is implemented in the web app and federation evidence. 2026-11-30T13:20:55.339Z.
+Re-run current-head V21.1 market-wide provider federation live gate. Verify two fresh license-eligible public market reference providers across all nine frozen assets. CMC and Coinranking account attestations are not fabricated; use only providers enabled by the checked-in policy and their independently recorded terms scope. RESEARCH/CONTRACT VALIDATION ONLY; no Telegram delivery, no production write, no order execution. Triggered 2026-11-30T14:13:23.375Z.
