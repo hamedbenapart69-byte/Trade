@@ -88,3 +88,66 @@ Official sources:
 - https://coinpaprika.com/api/licensing
 
 Iran/territorial eligibility is still NOT_VERIFIED. The API pages reviewed do not establish an explicit Iran permission or prohibition, and GitHub Actions runner reachability is not proof of a user's legal eligibility.
+
+
+## Coinranking — v2 candidate research (2026-11-30)
+
+### Technical capability
+
+Official Coinranking documentation confirms:
+- The Free plan is a true $0/month tier, not a time-limited trial; it provides 5,000 API calls/month, one API key, 5 requests/second burst limit, no credit card, one-year historical range, and price updates every minute.
+- The Free plan includes the Coins list and Coin Details endpoints. The coin list supports multiple `symbols[]` filters and returns each coin's UUID plus `coinMarketCapId`; the Coin Details endpoint returns `price`, `priceAt` (epoch seconds when price was calculated), `numberOfMarkets`, `numberOfExchanges`, and `coinMarketCapId`.
+- The coin market-listings endpoint, exchange data, and all futures endpoints are Professional-only. Therefore this adapter is strictly a spot-price reference; it will not be used for OHLCV, funding, OI, or market-constituent overlap proof.
+- Proposed request budget: one `/coins` mapping request plus nine `/coin/{uuid}` detail requests per 4-hour scan = 10 calls/scan, approximately 1,800 calls per 30-day month at six scans/day. One retry per request gives a 3,600-call worst-case scheduled budget, below 5,000. The adapter must cap retries at one, keep requests below 5/second, and fail closed on quota/auth errors.
+
+Official documentation:
+- Pricing: https://coinranking.com/api/pricing
+- Coin list and external IDs: https://coinranking.com/api/documentation/coins/coins
+- Coin details and `priceAt`: https://coinranking.com/api/documentation/coins/coin-details
+- API Terms & Conditions: https://support.coinranking.com/article/131-api-terms-conditions
+
+### Terms and territorial eligibility
+
+The official API Terms (last updated 2026-05-05) state:
+- API access requires an accurate registration, explicit acceptance of the API Terms, and formal acceptance by Coinranking; Coinranking may reject registration at its discretion.
+- The license permits access, analysis, display, internal applications and reports. Data is primarily for internal use but may be shared publicly; resale requires prior written consent.
+- The application must clearly identify Coinranking as the data source. Credentials are confidential and must be protected.
+- The API user must comply with applicable laws. The reviewed API Terms contain no explicit Iran permission or explicit Iran exclusion; this does **not** establish legal eligibility or provider approval.
+- No account has been created, no terms have been accepted on the user's behalf, and no API key has been created or stored.
+
+Eligibility states:
+- Provider operator independence from CoinPaprika: DISTINCT PROVIDER — VERIFIED.
+- Underlying exchange-constituent overlap: NOT_VERIFIED (the free plan does not expose the markets/exchange-listing endpoints needed to calculate overlap).
+- Iran / territorial eligibility: NOT_VERIFIED.
+- Account registration and formal provider acceptance: REQUIRED / NOT_COMPLETED.
+- Redistribution: INTERNAL USE PERMITTED; PUBLIC SHARING ALLOWED WITH ATTRIBUTION; RESALE PROHIBITED WITHOUT WRITTEN CONSENT.
+- Production status: DISABLED until a legitimate free API key is issued to the project owner and the provider's eligibility/approval is established.
+
+### Verified canonical mapping inputs
+
+CoinMarketCap connector lookup independently returned the following exact numeric IDs and canonical names; the Coinranking coin-list response must match both `coinMarketCapId` and symbol before accepting a UUID:
+
+| Canonical asset | Symbol | CoinMarketCap ID |
+|---|---|---:|
+| Bitcoin | BTC | 1 |
+| Ethereum | ETH | 1027 |
+| Solana | SOL | 5426 |
+| BNB | BNB | 1839 |
+| XRP | XRP | 52 |
+| Dogecoin | DOGE | 74 |
+| Cardano | ADA | 2010 |
+| Chainlink | LINK | 1975 |
+| Avalanche | AVAX | 5805 |
+
+These IDs are mapping anchors only; they are not evidence that Coinranking currently returns all nine UUIDs or that the API key is eligible. Runtime mapping must verify the exact ID, symbol and canonical name; ambiguous/missing mappings become UNAVAILABLE.
+
+### v2 design decision
+
+Replace DefiLlama as the intended second live market-wide spot reference with Coinranking:
+- DefiLlama remains disabled and is retained only as a rejected/unqualified v1 candidate because terms, territorial eligibility, redistribution and source overlap remain unverified.
+- Coinranking is a separate market-data provider and has a documented $0 tier suitable for the planned spot-reference call budget.
+- Coinranking will be an optional, key-gated adapter. Missing key, 401/403, quota exhaustion, stale `priceAt`, symbol/CMC-ID mismatch, or duplicate mapping must produce UNAVAILABLE/DEGRADED and must never block the primary L1 scan.
+- The adapter will use Coinranking only for spot-price cross-checks. Derivatives fields remain sourced from independently tested public exchange adapters.
+- The adapter will not be enabled in production merely because a key exists; provider approval, territorial eligibility, data-quality checks and fallback tests remain separate gates.
+
+This is a v2 design change (provider eligibility and source-access assumption), not a claim that Stage 2 has passed. Stage 2 remains NOT ACCEPTED until the key-gated live integration, source independence review, field-level provenance/routing and L1/L2/L3 evidence succeed.
