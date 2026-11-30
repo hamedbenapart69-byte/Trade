@@ -102,3 +102,13 @@ Official evidence: https://cryptorank.io/public-api/pricing ; https://cryptorank
 - **CoinAPI:** Rejected for the zero-cost requirement; its advertised initial credit is tied to a verified payment method and is not a recurring free tier.
 
 Official sources: https://coinpaprika.com/terms-api ; https://coinpaprika.com/api/licensing ; https://coincap.io/terms-of-service ; https://www.cryptocompare.com/api-licence-agreement ; https://www.coinapi.io/products/market-data-api/faq
+
+
+## Additional independent-source screening (2026-11-30)
+
+- **DIA Free Crypto API:** technically attractive for research: official page says no API key/registration, 3,000+ tokens and direct trade sourcing from 100+ CEX/DEX sources. However, the same page says the free API is for testing/exploration and a dedicated feed is needed for going live. Its Terms also restrict commercial API use and reserve rights over derivative works and systematic storage. It is therefore not counted as a production-eligible reference provider; no adapter was activated.
+- **CoinStats API:** advertises a free tier, but its official API Terms expressly prohibit use by persons/entities in sanctioned countries and state that users must not be located in a country subject to U.S. embargo or designated as terrorist-supporting. It is excluded; the free credit allowance does not override the terms.
+- **Pyth:** public feed discovery is unauthenticated, but the current official API reference requires an API key for latest price updates. It is not treated as a zero-cost keyless provider.
+- **RedStone:** provides on-chain oracle feeds, but no verified free off-chain reference API suitable for this project was found. Its site terms prohibit automated site access and systematic data retrieval; no scraping or site automation is used.
+
+Official sources: https://www.diadata.org/free-crypto-api/ ; https://www.diadata.org/terms-conditions/ ; https://openapi.coinstats.app/terms ; https://docs.pyth.network/api-reference ; https://www.redstone.finance/terms-of-use
