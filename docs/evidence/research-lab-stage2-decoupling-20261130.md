@@ -130,3 +130,17 @@ Official sources:
 - https://api-docs.defillama.com/
 - https://defillama.com/terms
 - https://github.com/DefiLlama/api-docs/blob/main/llms-free.txt
+
+
+## DefiLlama upstream-independence review (2026-11-30)
+
+- DefiLlama's official public price API is keyless, and its published terms limit use to personal/non-commercial purposes and prohibit raw-data republication. The project keeps the adapter private and does not emit raw DefiLlama prices to Telegram or public artifacts.
+- DefiLlama's official methodology states that almost all token prices are sourced from CoinGecko API. The public price endpoint does not expose per-asset upstream provenance in its documented response. Since CoinGecko is separately excluded by this project's provider policy, independence for the nine-asset universe cannot be established from the available evidence.
+- Therefore DefiLlama remains enabled for private research cross-checks but production_eligible=false. It must not count toward the second independent-provider requirement unless per-asset upstream provenance is verified for all nine assets and is demonstrably independent of excluded sources.
+- This is a source-independence restriction, not a claim that DefiLlama's API is unavailable or that its terms prohibit private non-commercial use.
+
+Official evidence:
+- API docs: https://api-docs.defillama.com/
+- Terms: https://defillama.com/terms
+- Methodology: https://docs.llama.fi/
+- Price-source requirements: https://docs.llama.fi/list-your-project/how-to-request-token-pricing
