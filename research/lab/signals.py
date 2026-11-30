@@ -112,6 +112,14 @@ def add_context(
             d1.ichi_bear_state.reindex(d.index, method="ffill")
             .astype("boolean").fillna(False).astype(bool)
         )
+        d["ichimoku_mtf_state"] = np.select(
+            [
+                d.ichi_bull_state & d.mtf_4h_bull & d.mtf_1d_bull,
+                d.ichi_bear_state & d.mtf_4h_bear & d.mtf_1d_bear,
+            ],
+            [1, -1],
+            default=0,
+        )
         d["signal"] = np.select(
             [
                 d.ichi_long & d.mtf_4h_bull & d.mtf_1d_bull,
@@ -128,6 +136,18 @@ def add_context(
         d["donchian_signal"] = np.select(
             [d.close > prior_high, d.close < prior_low], [1, -1], default=0
         )
+        donchian_events = pd.Series(
+            np.select(
+                [d.close > prior_high, d.close < prior_low],
+                [1.0, -1.0],
+                default=np.nan,
+            ),
+            index=d.index,
+        )
+        d["donchian_state"] = donchian_events.ffill().fillna(0).astype(int)
+        d["volume_entry_gate"] = (
+            d.volume_ratio20 >= float(parameters["volume_ratio_min"])
+        ).fillna(False).astype(bool)
         d["ichimoku_mtf_volume_signal"] = np.where(
             (d.signal != 0) & (d.volume_ratio20 >= float(parameters["volume_ratio_min"])),
             d.signal,
