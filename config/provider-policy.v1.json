@@ -214,6 +214,49 @@
       "upstream_independence_status": "NOT_VERIFIED",
       "upstream_dependency_note": "The general DefiLlama methodology says almost all tokens are priced using CoinGecko API in the context of TVL valuation; this does not establish the upstream source for the separate /prices/current endpoint. That endpoint does not document per-asset upstream provenance. Do not count this adapter as independent until non-CoinGecko upstream sources are verified for every asset.",
       "source_independence_status": "UPSTREAM_COIN_GECKO_DEPENDENCY_NOT_INDEPENDENT"
+    },
+    "livecoinwatch": {
+      "enabled": false,
+      "role": "market_wide_reference_candidate",
+      "access": "free_api_key_required",
+      "plan_cost_usd": 0,
+      "free_daily_credits": 10000,
+      "expected_calls_per_4h_run": 9,
+      "expected_calls_per_day": 54,
+      "required_secret": "LIVECOINWATCH_API_KEY",
+      "endpoint_used": "coins/single/history",
+      "license_status": "API_ATTRIBUTION_REQUIRED_TERMS_REVIEWED",
+      "attribution_required": "LiveCoinWatch",
+      "operational_status": "NOT_CONFIGURED_NO_API_KEY",
+      "production_eligibility": "PENDING_API_KEY_REGIONAL_REVIEW_AND_HISTORY_FRESHNESS_VALIDATION",
+      "production_eligible": false,
+      "regional_eligibility_status": "UNVERIFIED_PROVIDER_TERMS_DEFER_TO_LOCAL_LAW",
+      "eligibility_scope": "PRIVATE_SIGNAL_COMPUTATION_ONLY;NO_RAW_DATA_REPUBLICATION;ATTRIBUTE_WHERE_DISPLAYED",
+      "freshness_status": "NOT_VERIFIED;HISTORY_ENDPOINT_TIMESTAMP_AVAILABLE_BUT_RESOLUTION_NOT_YET_TESTED",
+      "source_independence_status": "NOT_LIVE_TESTED",
+      "official_api_documentation": "https://livecoinwatch.github.io/lcw-api-docs/",
+      "official_terms": "https://www.livecoinwatch.com/legal/terms",
+      "reason": "Official docs describe /coins/single as a multi-exchange aggregated coin endpoint with exchange/market/pair counts, price, market cap and 24h volume. The /coins/single/history response includes millisecond timestamps, so freshness can be tested. API access requires an API key; docs show 10,000 daily credits. Terms require attribution for use in websites/apps and state access may not be lawful in some countries; no Iran-specific eligibility determination is made. Disabled pending key, regional review and live timestamp/coverage tests."
+    },
+    "mobula": {
+      "enabled": false,
+      "role": "onchain_asset_price_cross_check_candidate",
+      "access": "free_api_key_required",
+      "plan_cost_usd": 0,
+      "free_monthly_credits": 10000,
+      "free_rate_limit_rps": 1,
+      "required_secret": "MOBULA_API_KEY",
+      "endpoint_used": "POST /api/2/asset/details",
+      "license_status": "TERMS_NOT_VERIFIED",
+      "operational_status": "NOT_CONFIGURED_NO_API_KEY",
+      "production_eligibility": "NOT_QUALIFIED_PENDING_TERMS_REGION_AND_DATA_SCOPE_REVIEW",
+      "production_eligible": false,
+      "regional_eligibility_status": "UNVERIFIED",
+      "eligibility_scope": "RESEARCH_CROSS_CHECK_ONLY_PENDING_REVIEW",
+      "source_independence_status": "NOT_VERIFIED",
+      "official_api_documentation": "https://docs.mobula.io/rest-api-reference/endpoint/asset-details",
+      "official_pricing": "https://docs.mobula.io/pricing",
+      "reason": "Official docs provide priceUSD, marketCapUSD, rank and per-token volume24hUSD, with batch asset lookup. Current Free plan is 10,000 credits/month at 1 RPS and requires a free API key for production. The documented asset details include token-level DEX/on-chain market fields; it is not yet established as a comparable global CEX+DEX market-wide volume source. No current official API terms page or Iran eligibility determination was verified. Disabled and excluded from Stage 2."
     }
   },
   "operational_rule": "CoinMarketCap, Coinranking and CryptoRank are optional, independently enabled candidates. Disabled, unconfigured, ineligible, stale, or unmatched providers are excluded without blocking the separate RESEARCH_ONLY OKX OHLCV laboratory. Production Stage 2 federation acceptance still requires two independent fresh eligible market-wide providers across all nine assets; no personal attestation or keyless diagnostic can satisfy eligibility.",
@@ -372,5 +415,23 @@
       "iran_eligibility": "NOT_VERIFIED"
     }
   },
-  "global_eligibility_rule": "A provider is production-eligible only when network reachability, terms/license permission, target-user jurisdiction eligibility, field coverage, freshness, and operational tests all pass. HTTP 200 alone is never eligibility. Providers marked production_eligible=false may be used only for the expressly stated research/engineering purpose."
+  "global_eligibility_rule": "A provider is production-eligible only when network reachability, terms/license permission, target-user jurisdiction eligibility, field coverage, freshness, and operational tests all pass. HTTP 200 alone is never eligibility. Providers marked production_eligible=false may be used only for the expressly stated research/engineering purpose.",
+  "alternative_provider_screening": {
+    "livecoinwatch": {
+      "status": "CANDIDATE_DISABLED_PENDING_ACCOUNT_AND_REGIONAL_VALIDATION",
+      "reason": "Potentially suitable market-wide multi-exchange reference: official /coins/single provides price, market cap, 24h volume and exchange/market/pair counts; /coins/single/history includes millisecond timestamps. API key required. Terms require attribution for public-facing use and caution that access may not be lawful in certain jurisdictions; Iran eligibility and live timestamp freshness are unverified.",
+      "sources": [
+        "https://livecoinwatch.github.io/lcw-api-docs/",
+        "https://www.livecoinwatch.com/legal/terms"
+      ]
+    },
+    "mobula": {
+      "status": "RESEARCH_CROSS_CHECK_ONLY_DISABLED",
+      "reason": "Official docs support batch asset details with price and market-cap fields, but token-level volume is on-chain/DEX-scoped and not proven comparable to total global market volume. Free plan is 10,000 credits/month at 1 RPS and requires an API key for production. API terms and jurisdiction eligibility remain unverified.",
+      "sources": [
+        "https://docs.mobula.io/rest-api-reference/endpoint/asset-details",
+        "https://docs.mobula.io/pricing"
+      ]
+    }
+  }
 }
