@@ -73,8 +73,10 @@ int main() {
     const json optional_policy = {{"providers", {
         {"coinmarketcap", {{"enabled", false}}},
         {"coinranking", {{"enabled", false}}},
-        {"coinpaprika", {{"enabled", true}, {"production_eligible", true}}},
+        {"coinpaprika", {{"enabled", true}, {"production_eligible", true}, {"license_status", "PERSONAL_USE_ONLY"}, {"regional_eligibility_status", "REVIEWED_NO_EXPLICIT_EXCLUSION"}}},
         {"missing_eligibility", {{"enabled", true}}},
+        {"unverified_region", {{"enabled", true}, {"production_eligible", true}, {"license_status", "PERSONAL_USE_ONLY"}, {"regional_eligibility_status", "UNVERIFIED"}}},
+        {"missing_region", {{"enabled", true}, {"production_eligible", true}, {"license_status", "PERSONAL_USE_ONLY"}}},
         {"cryptorank", {{"enabled", false}}},
         {"defillama", {{"enabled", false}, {"production_eligible", false}}},
         {"coinmetrics_community", {{"enabled", true}, {"production_eligible", false}}},
@@ -87,7 +89,9 @@ int main() {
         cfss::federation::provider_is_enabled(optional_policy, "defillama") ||
         cfss::federation::provider_is_enabled(optional_policy, "coinmetrics_community") ||
         cfss::federation::provider_is_enabled(optional_policy, "missing_eligibility") ||
-        cfss::federation::provider_is_enabled(optional_policy, "livecoinwatch")) {
+        cfss::federation::provider_is_enabled(optional_policy, "livecoinwatch") ||
+        cfss::federation::provider_is_enabled(optional_policy, "unverified_region") ||
+        cfss::federation::provider_is_enabled(optional_policy, "missing_region")) {
         std::cerr << "Optional provider enablement policy is not independent/fail-closed\\n";
         return EXIT_FAILURE;
     }
