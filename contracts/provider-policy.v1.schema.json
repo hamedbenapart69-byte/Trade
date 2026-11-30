@@ -31,7 +31,43 @@
       "type": "object",
       "minProperties": 1,
       "additionalProperties": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "diagnostic_enabled": {
+            "type": "boolean"
+          },
+          "production_eligible": {
+            "type": "boolean"
+          },
+          "production_eligibility": {
+            "type": "string"
+          },
+          "license_status": {
+            "type": "string"
+          },
+          "regional_eligibility_status": {
+            "type": "string"
+          },
+          "eligibility_scope": {
+            "type": "string"
+          },
+          "owner_authorization_status": {
+            "type": "string"
+          },
+          "owner_authorization_reference": {
+            "type": "string"
+          },
+          "operational_status": {
+            "type": "string"
+          },
+          "jurisdiction_status": {
+            "type": "string"
+          }
+        }
       }
     },
     "operational_rule": {
