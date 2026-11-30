@@ -1,0 +1,65 @@
+name: Lab V3 Independent Audit (holdout-safe)
+on:
+  push:
+    branches: [audit/lab-v3-independent-20261130]
+    paths:
+      - "research/lab/**"
+      - ".github/workflows/lab-v3-independent-audit.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check pandas numpy scipy pyarrow
+      - name: Run deterministic regression tests
+        run: |
+          set -euo pipefail
+          for t in research/lab/test_lab.py research/lab/test_ingest.py research/lab/test_wf.py; do
+            python -I "$t"
+          done
+      - name: Re-ingest immutable historical raw data (stop before holdout)
+        run: |
+          set -euo pipefail
+          python research/lab/ingest_vision.py audit-out 2020-01 2026-03
+      - name: Run corrected isolated-window walk-forward (38 fixed historical configs only)
+        run: |
+          set -euo pipefail
+          python -I research/lab/wf.py audit-out/proc audit-out/corrected_wf_result.json
+      - name: Verify raw checksums, processed hashes, and compare historical results
+        run: |
+          set -euo pipefail
+          mkdir -p docs/audit
+          python -I research/lab/audit_v3.py \
+            --out-dir audit-out \
+            --historical-manifest docs/evidence/research-lab-v3/raw_manifest.json \
+            --historical-result docs/evidence/research-lab-v3/wf_result.json \
+            --corrected-result audit-out/corrected_wf_result.json \
+            --output docs/audit/lab-v3-audit.json
+          python - <<'PY'
+          import json
+          r=json.load(open("docs/audit/lab-v3-audit.json",encoding="utf-8"))
+          print("AUDIT_STATUS",r["overall_status"])
+          print("RAW_MANIFEST_PASS",r["raw_manifest_verification"]["pass"])
+          print("PROCESSED_HASHES_PASS",r["processed_dataset_hash_verification"]["pass"])
+          for family,metrics in r["corrected_walk_forward"]["families"].items():
+              print("FAMILY",family,{k:metrics.get(k) for k in ("ret","sharpe","mdd","trades","WR","PF","DSR_Z","PBO","PASS_ALL")})
+          PY
+      - name: Upload audit evidence (pre-holdout only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-v3-independent-audit-preholdout
+          path: |
+            audit-out/raw_manifest.json
+            audit-out/quality.json
+            audit-out/corrected_wf_result.json
+            docs/audit/lab-v3-audit.json
+          if-no-files-found: warn
