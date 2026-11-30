@@ -1,0 +1,1 @@
+Innovation Protocol 1 — Data Expansion. Fetch 30d of real public OKX funding history and 1H open interest for the exact nine approved USDT swaps. No strategy parameters or strategy version changes. Validate coverage, timestamps, duplicates, units and source limitations. 2026-11-30T08:52:17.109Z. RESEARCH_ONLY only.
