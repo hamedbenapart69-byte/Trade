@@ -1,1 +1,3 @@
 One-off RESEARCH_ONLY evaluation of CoinMarketCap Keyless Public API. No account, no API key, no raw payload persistence, no production eligibility claim, no Stage 2 credit. Run only as a bounded prototype/evaluation request.
+
+Re-run one-off evaluation against the documented market-wide Listings Latest keyless endpoint after endpoint adjustment. No API key, no account, no raw payload, no production eligibility, no Stage 2 credit. 2026-11-30T12:56:47.745Z.
