@@ -84,7 +84,7 @@ SPEC_V2.update({
   "Funding is unavailable and is not included in PnL.",
   "No bid/ask replay or market-impact model; slippage remains a fixed proxy.",
   "DSR, PBO and Brier remain UNAVAILABLE until their independent implementations and evidence exist.",
-  "The source dataset is locked to the exact V1 raw payload hash; no refreshed data is mixed into this comparison."
+  "The V2 comparison is locked to the exact V1 start/end range and market-data content SHA256; the raw artifact SHA256 is retained for provenance but differs when retrieval metadata changes."
  ]
 })
 
