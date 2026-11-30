@@ -28,12 +28,14 @@ jobs:
         run: python -m unittest discover -s tests -p test_research_lab.py -v
       - name: Freeze V3 preregistration
         run: python -m research.lab.cli preregister --version v3 --output research/evidence/preregistration-ichimoku-v3.json
-      - name: Fetch exact V1 and V2 comparison window
-        run: |
-          python -m research.lab.cli fetch \
-            --start-ms 1732950000000 \
-            --end-ms 1796022000000 \
-            --output research/data/okx-nine-asset-1h.json
+      - name: Download the exact V2 quality-validated dataset artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: research-only-okx-nine-asset-v2
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: 46381825323
+          path: research
       - name: Run BTC regime-restricted V3 and fixed V2 baseline
         run: |
           python -m research.lab.cli run \
