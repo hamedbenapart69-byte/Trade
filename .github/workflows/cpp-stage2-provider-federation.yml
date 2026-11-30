@@ -1,0 +1,54 @@
+name: C++ Stage 2 Provider Federation Contract
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "cpp/**"
+      - "contracts/market-reference.v1.schema.json"
+      - ".github/workflows/cpp-stage2-provider-federation.yml"
+  push:
+    branches:
+      - "feat/stage2-defillama-reference-v1-20261130"
+    paths:
+      - "cpp/**"
+      - "contracts/market-reference.v1.schema.json"
+      - ".github/workflows/cpp-stage2-provider-federation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stage2-provider-federation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cpp-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install C++20 dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev
+      - name: Configure C++20
+        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build all C++ targets
+        run: cmake --build build --parallel 2
+      - name: Run complete CTest suite
+        run: ctest --test-dir build --output-on-failure
+      - name: Validate market-reference JSON Schema
+        run: |
+          python3 -m pip install --disable-pip-version-check jsonschema
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          schema = json.loads(Path("contracts/market-reference.v1.schema.json").read_text())
+          assert schema["properties"]["schema_version"]["const"] == "1.1.0"
+          assert "defillama" in schema["required"]
+          assert "market_wide_cross_source_comparisons" in schema["required"]
+          assert schema["properties"]["providers"]["maxItems"] == 3
+          print("market-reference schema v1.1.0: structural checks PASS")
+          PY
