@@ -554,11 +554,38 @@ def evaluate_stateful(
         bars.sort_values(["timestamp_ms", "symbol", "fold_index"])
         .drop_duplicates(["timestamp_ms", "symbol"], keep="last")
     )
+    # A portfolio timestamp is valid only when every registered asset has a
+    # bar. Averaging the available subset would silently overweight assets
+    # whose feeds happened to be present at that timestamp.
+    symbol_timestamps = [
+        set(group.timestamp_ms.astype("int64").tolist())
+        for _, group in bars.groupby("symbol")
+    ]
+    union_timestamps = set(bars.timestamp_ms.astype("int64").tolist())
+    common_timestamps = (
+        set.intersection(*symbol_timestamps) if len(symbol_timestamps) == len(frames) else set()
+    )
+    if not common_timestamps:
+        return {
+            "status": "UNAVAILABLE",
+            "classification": "RESEARCH_ONLY",
+            "reason": "no_complete_cross_sectional_stateful_oos_timestamps",
+            "walk_forward_folds": fold_rows,
+            "funding_status": "UNAVAILABLE_NOT_INCLUDED",
+            "brier_status": "UNAVAILABLE_NOT_CALIBRATED",
+            "dsr_status": "UNAVAILABLE_NOT_COMPUTED",
+            "pbo_status": "UNAVAILABLE_NOT_COMPUTED",
+        }
+    bars = bars[bars.timestamp_ms.astype("int64").isin(common_timestamps)].copy()
     portfolio_returns = bars.groupby("timestamp_ms").bar_return.mean().sort_index()
     timestamps = portfolio_returns.index.astype("int64").tolist()
     expected_hours = (timestamps[-1] - timestamps[0]) // BAR_MS + 1
     complete_hourly_grid = len(timestamps) == expected_hours and all(
         b - a == BAR_MS for a, b in zip(timestamps, timestamps[1:])
+    )
+    common_timestamp_coverage_pct = (
+        100.0 * len(common_timestamps) / len(union_timestamps)
+        if union_timestamps else 0.0
     )
     equity = (1.0 + portfolio_returns).cumprod()
     drawdown = equity / equity.cummax() - 1.0
@@ -620,6 +647,7 @@ def evaluate_stateful(
         "sharpe_status": sharpe_status,
         "complete_hourly_grid": complete_hourly_grid,
         "oos_timestamp_count": int(len(portfolio_returns)),
+        "oos_common_timestamp_coverage_pct": round(common_timestamp_coverage_pct, 4),
         "walk_forward_folds": fold_rows,
         "walk_forward_method": (
             "6m context / 2m test / 1m step; stateful next-bar-open execution; "
