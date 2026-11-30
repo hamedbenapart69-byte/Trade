@@ -7,6 +7,22 @@
 using cfss::federation::json;
 
 int main() {
+    const json optional_policy = {{"providers", {
+        {"coinmarketcap", {{"enabled", false}}},
+        {"coinranking", {{"enabled", false}}},
+        {"coinpaprika", {{"enabled", true}}}
+    }}};
+    if (cfss::federation::provider_is_enabled(optional_policy, "coinmarketcap") ||
+        cfss::federation::provider_is_enabled(optional_policy, "coinranking") ||
+        !cfss::federation::provider_is_enabled(optional_policy, "coinpaprika")) {
+        std::cerr << "Optional provider enablement policy is not independent/fail-closed\\n";
+        return EXIT_FAILURE;
+    }
+    const auto disabled = cfss::federation::disabled_provider_snapshot("coinranking", optional_policy);
+    if (disabled.status != "DISABLED_BY_POLICY" || disabled.endpoint_used != "no_request_issued") {
+        std::cerr << "Disabled provider must not issue a request\\n";
+        return EXIT_FAILURE;
+    }
     const auto quota = cfss::federation::coinranking_quota_budget();
     if (quota.value("monthly_free_call_limit", std::int64_t{0}) != 5000LL ||
         quota.value("worst_case_monthly_calls", std::int64_t{0}) != 3720LL ||
