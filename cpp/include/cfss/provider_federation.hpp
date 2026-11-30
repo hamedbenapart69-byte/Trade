@@ -684,6 +684,25 @@ inline json coinranking_quota_budget() {
     };
 }
 
+inline json cryptorank_quota_budget() {
+    constexpr std::int64_t monthly_free_credits = 10000;
+    constexpr std::int64_t daily_free_credits = 400;
+    constexpr std::int64_t calls_per_day = 6;
+    constexpr std::int64_t days_per_month = 31;
+    constexpr std::int64_t max_attempts_per_request = 2;
+    constexpr std::int64_t worst_case_monthly_calls =
+        calls_per_day * days_per_month * max_attempts_per_request;
+    return {
+        {"monthly_free_credits", monthly_free_credits},
+        {"daily_free_credits", daily_free_credits},
+        {"rate_limit_calls_per_minute", 10},
+        {"expected_monthly_calls_at_four_hour_cron", calls_per_day * days_per_month},
+        {"max_attempts_per_request", max_attempts_per_request},
+        {"worst_case_monthly_calls", worst_case_monthly_calls},
+        {"within_daily_free_quota", calls_per_day * max_attempts_per_request <= daily_free_credits},
+        {"within_monthly_free_quota", worst_case_monthly_calls <= monthly_free_credits}
+    };
+}
 
 inline std::vector<MarketTicker> parse_cryptorank(const json& payload) {
     if (!payload.is_object() || !payload.contains("data") || !payload.at("data").is_array())
@@ -1152,8 +1171,8 @@ inline json snapshot_health_to_json(const ProviderSnapshot& snapshot) {
         {"endpoint_used", snapshot.endpoint_used},
         {"freshness_status", snapshot.freshness_status},
         {"request_attempts", snapshot.request_attempts},
-        {"quota_budget", snapshot.provider_id == "coinranking"
-            ? coinranking_quota_budget() : json(nullptr)},
+        {"quota_budget", snapshot.provider_id == "coinranking" ? coinranking_quota_budget() :
+            (snapshot.provider_id == "cryptorank" ? cryptorank_quota_budget() : json(nullptr))},
         {"ticker_count", snapshot.tickers.size()}
     };
 }
