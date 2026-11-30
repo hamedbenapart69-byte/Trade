@@ -1,4 +1,4 @@
-"""Round 2 (pre-registered BEFORE running; 12 new configs; total trials counted for DSR/PBO = 24 + 12 = 36).
+"""Round 2 (pre-registered BEFORE running; 14 new configs; total trials counted for DSR/PBO = 24 + 14 = 38).
 H4 daily time-series momentum, long-only, BTC-regime gated (mechanism: trend persistence + cash in bear regime).
     long if close>EMA(e) and 20/60d return>0 and BTC close>EMA(200d); exit when close<EMA(e) or BTC regime off. e in {50,100,200}, lb in {20,60}. Falsified if OOS PF<=1.40 or DSR_Z<=1.
 H5 Donchian breakout after volatility compression, long/short, 4h (mechanism: vol clustering/expansion). N in {20,55}, ATR stop in {2,3}, compression filter in {0,1}.
@@ -45,12 +45,12 @@ def main(d,out):
     for N,stp,cp in itertools.product([20,55],[2.0,3.0],[0,1]): dr,T=h5(D4,N,stp,cp); R[len(R)]=((1+dr).resample("1D").prod()-1,T); names.append(f"H5 N{N} stop{stp} comp{cp}")
     M=pd.DataFrame({i:R[i][0] for i in R}).fillna(0); IS=M[M.index<split]; OOS=M[M.index>=split]; N=len(R)
     var_sr=float(np.var([sharpe(OOS[i])/math.sqrt(365) for i in OOS.columns])); res=[]
-    for fam,ids in [("H4",range(24,30)),("H5",range(30,36)),("ALL36",range(36))]:
+    for fam,ids in [("H4",range(24,30)),("H5",range(30,38)),("ALL38",range(38))]:
         ids=list(ids); best=max(ids,key=lambda i:sharpe(IS[i])); o=OOS[best]; st=stats([t for t in R[best][1] if t[1]>=split])
         z=dsr_z(o.mean()/o.std() if o.std()>0 else 0,len(o),N,var_sr,float(o.skew()),float(o.kurt()+3)); pbo=pbo_cscv(M[ids].values)
         g={"WR>0.5":bool(st["wr"]>0.5),"PF>1.4":bool(st["pf"]>1.4),"PBO<0.4":bool(pbo<0.4),"DSR_Z>1":bool(z>1)}
         res.append(dict(family=fam,selected=names[best],IS_sharpe=sharpe(IS[best]),OOS_sharpe=sharpe(o),OOS_ret=float((1+o).prod()-1),OOS_mdd=mdd(o),OOS_trades=st["n"],OOS_WR=st["wr"],OOS_PF=st["pf"],DSR_Z=z,PBO=pbo,GATES=g,PASS_ALL=all(g.values())))
-    per=[{"cfg":names[i],"IS_sharpe":sharpe(IS[i]),"OOS_sharpe":sharpe(OOS[i]),**{("OOS_"+k):v for k,v in stats([t for t in R[i][1] if t[1]>=split]).items()}} for i in range(24,36)]
+    per=[{"cfg":names[i],"IS_sharpe":sharpe(IS[i]),"OOS_sharpe":sharpe(OOS[i]),**{("OOS_"+k):v for k,v in stats([t for t in R[i][1] if t[1]>=split]).items()}} for i in range(24,38)]
     json.dump({"n_trials":N,"results":res,"per_config_OOS":per},open(out,"w"),indent=1,default=str)
     for r in res: print({k:(round(v,3) if isinstance(v,float) else v) for k,v in r.items()})
     for p in per: print(p["cfg"],round(p["IS_sharpe"],2),round(p["OOS_sharpe"],2),p["OOS_n"],round(p["OOS_wr"],3),round(p["OOS_pf"],3))
