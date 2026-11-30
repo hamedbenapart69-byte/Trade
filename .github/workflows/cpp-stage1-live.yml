@@ -152,13 +152,17 @@ jobs:
           ' artifacts/l2-status.v1.json >/dev/null
           echo "V21_1_NINE_ASSET_L1_L2_PASS assets=9"
 
+      - name: Install pinned JSON Schema validator and URI formats
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts ajv-cli@5.0.0 ajv-formats@3.0.1
+
       - name: Validate L1 against the versioned JSON Schema
         run: |
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/l1-market-data.v1.schema.json -d artifacts/l1-market-data.v1.json --all-errors
       - name: Validate public market-reference summary
         run: |
           set -euo pipefail
-          npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/market-reference.v1.schema.json -d artifacts/market_reference.v1.json --all-errors
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/market-reference.v1.schema.json -d artifacts/market_reference.v1.json --all-errors
           EXPECTED_HASH=$(jq -r '.artifact_manifest.market_reference.sha256' artifacts/run-manifest.v2.json)
           ACTUAL_HASH=$(sha256sum artifacts/market_reference.v1.json | awk '{print $1}')
           EXPECTED_BYTES=$(jq -r '.artifact_manifest.market_reference.bytes' artifacts/run-manifest.v2.json)
