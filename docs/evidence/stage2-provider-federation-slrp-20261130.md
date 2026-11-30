@@ -90,3 +90,16 @@ Official sources:
 - https://coinmarketcap.com/api/resources/coinmarketcap-keyless-public-api-guide-developers-guide/
 
 CMC v2 has not been implemented because the current v2 correction for the actual D3 validator failure is still awaiting a fresh full test. No v3 is built.
+
+## Public-branch retention correction
+
+The public signals branch was inspected through its Git tree. The prior run manifests claimed market_reference was retained, but the actual allowlisted persistence step did not copy artifacts/market_reference.v1.json and no corresponding market-reference file existed under cpp_runtime. Therefore the historical retained_in_signals_branch=true flag was inaccurate; it does not prove that raw market data was published. Historical manifests were not rewritten.
+
+The Stage 2 branch now:
+- emits a sanitized public summary only;
+- copies it as cpp_runtime/market-reference-{run_id}.json;
+- sets the manifest path to that exact branch location;
+- verifies the remote file with cmp against the sanitized local artifact;
+- requires the current run's market-reference file to exist in the signals branch.
+
+This is a D3 implementation/data-retention correction. It must pass the fresh workflow before being considered complete.
