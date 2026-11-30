@@ -46,7 +46,9 @@ class ResearchLabTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as td:
    p=Path(td)/"pre-v3.json"; v3=create_registration(p,"v3")
    self.assertEqual(v3["registration_id"],"ichimoku-mtf-v3-btc-regime")
-   self.assertEqual(v3["diagnosis_of_v2_failure"]["evidence"]["ichimoku_mtf_stateful"]["profit_factor"],0.9360288464226652)
+   self.assertEqual(v3["diagnosis_of_v2_failure"]["source_workflow_run_id"],46405721184)
+   self.assertEqual(v3["diagnosis_of_v2_failure"]["source_artifact_id"],15372381210)
+   self.assertEqual(v3["diagnosis_of_v2_failure"]["evidence"]["ichimoku_mtf_stateful"]["profit_factor"],0.9492853496454562)
    self.assertEqual(v3["regime_filter"]["reference_asset"],"BTC-USDT-SWAP")
    self.assertEqual(v3["regime_filter"]["parameters_added"],0)
    self.assertEqual(load_registration(p)["spec_sha256"],v3["spec_sha256"])
