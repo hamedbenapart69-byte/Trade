@@ -105,3 +105,15 @@ The Stage 2 branch now:
 This is a D3 implementation/data-retention correction. It must pass the fresh workflow before being considered complete.
 
 The persistence metadata gate is also corrected: retained_in_signals_branch is true only when GITHUB_EVENT_NAME is not pull_request and GITHUB_REF is exactly refs/heads/main. The workflow copies the sanitized file from artifacts/market_reference.v1.json to cpp_runtime/market-reference-{run_id}.json, checks the declared manifest path, verifies the remote file exists, and byte-compares it to the sanitized local artifact. The workflow also validates the public artifact against market-reference.v1.schema.json and checks its SHA-256 and byte count.
+
+## Third validation finding — nested JSON Schema resource identity
+
+PR workflow run 803 produced:
+- C++20 production build: PASS.
+- C++ unit/contract tests: PASS.
+- Real L1/L2 collection: PASS, exact 9/9 assets; final log marker V21_1_NINE_ASSET_L1_L2_PASS assets=9. Each completed asset row logged 17,532 candles, 90 funding observations, 720 OI observations, and zero collection errors.
+- L1 JSON Schema validation: FAIL. AJV could not resolve #/$defs/coinpaprikaAsset because the embedded marketReference schema had been replaced without preserving its own $schema/$id resource identity.
+
+Diagnosis: D3 — schema resource packaging/URI resolution, not market data or C++ computation.
+
+Correction: standalone market-reference schema now declares draft 2020-12 and its own stable $id; the identical self-contained schema is embedded into the L1 schema. Fresh AJV validation is pending. The public market-reference artifact validation was skipped after the L1 schema step failed, so no schema PASS is claimed yet.
