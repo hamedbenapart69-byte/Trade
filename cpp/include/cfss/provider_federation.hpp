@@ -103,6 +103,11 @@ inline cfss::resilience::CircuitBreaker& coinpaprika_breaker() {
     static cfss::resilience::CircuitBreaker breaker(3U, std::chrono::seconds(60));
     return breaker;
 }
+
+inline cfss::resilience::CircuitBreaker& coinmetrics_community_breaker() {
+    static cfss::resilience::CircuitBreaker breaker(3U, std::chrono::seconds(60));
+    return breaker;
+}
 inline cfss::resilience::CircuitBreaker& cryptorank_breaker() {
     static cfss::resilience::CircuitBreaker breaker(3U, std::chrono::seconds(60));
     return breaker;
@@ -337,6 +342,28 @@ inline void evaluate_snapshot_freshness(ProviderSnapshot& snapshot,
         if (snapshot.provider_id == "coinmarketcap") provider_id = &identity.coinmarketcap_id;
         else if (snapshot.provider_id == "coingecko") provider_id = &identity.coingecko_id;
         else if (snapshot.provider_id == "coinpaprika") provider_id = &identity.coinpaprika_id;
+        else if (snapshot.provider_id == "coinmetrics_community") {
+            std::string asset = identity.canonical_symbol;
+            std::transform(asset.begin(), asset.end(), asset.begin(),
+                [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+            const auto* ticker = find_by_provider_id(snapshot, asset);
+            if (!ticker || ticker->symbol != identity.canonical_symbol) {
+                snapshot.freshness_status = "PARTIAL_COVERAGE";
+                return;
+            }
+            const auto timestamp = parse_utc_iso_ms(ticker->provider_timestamp_utc);
+            if (!timestamp) {
+                snapshot.freshness_status = "TIMESTAMP_UNAVAILABLE";
+                return;
+            }
+            const auto age = now_ms - *timestamp;
+            if (age < -300'000LL || age > max_age_ms) {
+                snapshot.freshness_status = "STALE";
+                return;
+            }
+            ++checked;
+            continue;
+        }
         else if (snapshot.provider_id == "cryptorank") {
             const auto* ticker = find_cryptorank_ticker(snapshot, identity);
             if (!ticker) {
@@ -413,6 +440,41 @@ inline const std::vector<AssetIdentity>& candidate_identity_seed() {
         {"cfss:asset:AVAX", "AVAX", "5805", "avalanche-2", "avax-avalanche", "Avalanche"}
     };
     return seed;
+}
+
+inline std::vector<MarketTicker> parse_coinmetrics_community(
+    const json& payload,
+    const std::vector<AssetIdentity>& identities = candidate_identity_seed()) {
+    if (!payload.is_object() || !payload.contains("data") || !payload.at("data").is_array())
+        throw std::invalid_argument("coinmetrics_community_response_shape_invalid");
+    std::vector<MarketTicker> output;
+    for (const auto& row : payload.at("data")) {
+        if (!row.is_object()) continue;
+        const auto asset = string_value(row.value("asset", json{}));
+        auto symbol = asset;
+        std::transform(symbol.begin(), symbol.end(), symbol.begin(),
+            [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
+        const auto identity = std::find_if(identities.begin(), identities.end(),
+            [&](const AssetIdentity& item) { return item.canonical_symbol == symbol; });
+        if (identity == identities.end()) continue;
+        const auto price = numeric_value(row.value("ReferenceRateUSD", json{}));
+        const auto timestamp = string_value(row.value("time", json{}));
+        if (!price || *price <= 0.0 || timestamp.empty() || !parse_utc_iso_ms(timestamp)) continue;
+        MarketTicker ticker{
+            "coinmetrics_community", asset, symbol, identity->canonical_name,
+            timestamp, *price, 0.0, 0.0, 0, ""
+        };
+        const auto existing = std::find_if(output.begin(), output.end(),
+            [&](const MarketTicker& item) { return item.provider_asset_id == asset; });
+        if (existing == output.end()) {
+            output.push_back(std::move(ticker));
+        } else {
+            const auto old_time = parse_utc_iso_ms(existing->provider_timestamp_utc);
+            const auto new_time = parse_utc_iso_ms(timestamp);
+            if (new_time && (!old_time || *new_time > *old_time)) *existing = std::move(ticker);
+        }
+    }
+    return output;
 }
 
 inline std::vector<MarketTicker> parse_coinmarketcap(const json& payload) {
@@ -682,6 +744,66 @@ inline json coinranking_quota_budget() {
         {"remaining_monthly_headroom", monthly_free_calls - worst_case_monthly_calls},
         {"within_free_quota", worst_case_monthly_calls <= monthly_free_calls}
     };
+}
+
+inline ProviderSnapshot fetch_coinmetrics_community(
+    const std::vector<AssetIdentity>& identities = candidate_identity_seed()) {
+    ProviderSnapshot snapshot;
+    snapshot.provider_id = "coinmetrics_community";
+    snapshot.license_status = "CC_BY_NC_4_0_NONCOMMERCIAL";
+    snapshot.endpoint_used = "v4_timeseries_asset_metrics_reference_rate_1m";
+    snapshot.retrieved_at_utc = utc_now_iso();
+    snapshot.regional_eligibility_status = "NOT_VERIFIED";
+    snapshot.eligibility_scope = "PRIVATE_NONCOMMERCIAL_RESEARCH_ONLY_ATTRIBUTION_REQUIRED";
+    auto& breaker = coinmetrics_community_breaker();
+    if (!breaker.allow_request()) {
+        snapshot.status = "PROVIDER_CIRCUIT_OPEN";
+        snapshot.error = "coinmetrics_community_circuit_open";
+        return snapshot;
+    }
+    const auto now_seconds = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    const auto start_time = epoch_seconds_to_utc_iso(now_seconds - 30LL * 60LL);
+    const auto end_time = epoch_seconds_to_utc_iso(now_seconds);
+    std::string assets;
+    for (std::size_t i = 0; i < identities.size(); ++i) {
+        if (i != 0U) assets += "%2C";
+        std::string symbol = identities[i].canonical_symbol;
+        std::transform(symbol.begin(), symbol.end(), symbol.begin(),
+            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        assets += symbol;
+    }
+    const std::string url =
+        "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=" + assets +
+        "&metrics=ReferenceRateUSD&frequency=1m&start_time=" + start_time +
+        "&end_time=" + end_time + "&page_size=1000";
+    const auto response = http_get(url, 20L, 2);
+    snapshot.http_status = response.status;
+    snapshot.request_attempts = response.attempts;
+    if (response.transport != CURLE_OK || response.status != 200L) {
+        snapshot.status = response.status == 401L ? "PROVIDER_AUTH_FAILED" :
+            (response.status == 403L ? "PROVIDER_BLOCKED" :
+            (response.status == 429L ? "PROVIDER_RATE_LIMITED" : "UNAVAILABLE"));
+        snapshot.error = "coinmetrics_community_transport_or_http_error:" +
+            std::to_string(response.status) + ":" + curl_easy_strerror(response.transport);
+        breaker.record_failure();
+        return snapshot;
+    }
+    try {
+        snapshot.tickers = parse_coinmetrics_community(json::parse(response.body), identities);
+        snapshot.status = snapshot.tickers.empty() ? "FAILED" : "LIVE_RESPONSE_PARSED";
+        if (snapshot.tickers.empty()) {
+            snapshot.error = "coinmetrics_community_no_valid_reference_rates";
+            breaker.record_failure();
+        } else {
+            breaker.record_success();
+        }
+    } catch (const std::exception& error) {
+        snapshot.status = "FAILED";
+        snapshot.error = std::string{"coinmetrics_community_parse_failed:"} + error.what();
+        breaker.record_failure();
+    }
+    return snapshot;
 }
 
 inline json cryptorank_quota_budget() {
@@ -1208,6 +1330,12 @@ inline const MarketTicker* ticker_for_identity(
         return find_by_external_id(snapshot, identity.coinmarketcap_id);
     if (snapshot.provider_id == "coinpaprika")
         return find_by_provider_id(snapshot, identity.coinpaprika_id);
+    if (snapshot.provider_id == "coinmetrics_community") {
+        std::string asset = identity.canonical_symbol;
+        std::transform(asset.begin(), asset.end(), asset.begin(),
+            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        return find_by_provider_id(snapshot, asset);
+    }
     if (snapshot.provider_id == "cryptorank")
         return find_cryptorank_ticker(snapshot, identity);
     return nullptr;
@@ -1306,11 +1434,14 @@ inline json collect_market_wide_provider_federation(
         ? fetch_coinpaprika() : disabled_provider_snapshot("coinpaprika", provider_policy);
     auto cryptorank = provider_is_enabled(provider_policy, "cryptorank")
         ? fetch_cryptorank() : disabled_provider_snapshot("cryptorank", provider_policy);
+    auto coinmetrics = provider_is_enabled(provider_policy, "coinmetrics_community")
+        ? fetch_coinmetrics_community() : disabled_provider_snapshot("coinmetrics_community", provider_policy);
     apply_provider_policy(cmc, provider_policy);
     apply_provider_policy(gecko, provider_policy);
     apply_provider_policy(ranking, provider_policy);
     apply_provider_policy(paprika, provider_policy);
     apply_provider_policy(cryptorank, provider_policy);
+    apply_provider_policy(coinmetrics, provider_policy);
 
     const auto& identities = candidate_identity_seed();
     const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -1320,6 +1451,7 @@ inline json collect_market_wide_provider_federation(
     evaluate_snapshot_freshness(ranking, identities, now_ms, max_age_ms);
     evaluate_snapshot_freshness(paprika, identities, now_ms, max_age_ms);
     evaluate_snapshot_freshness(cryptorank, identities, now_ms, max_age_ms);
+    evaluate_snapshot_freshness(coinmetrics, identities, now_ms, max_age_ms);
 
     const bool cmc_eligible = cmc.production_eligible && cmc.freshness_status == "FRESH" &&
         cmc.license_status == "PERSONAL_FREE_BASIC_API_KEY";
@@ -1330,9 +1462,13 @@ inline json collect_market_wide_provider_federation(
     const bool cryptorank_eligible = cryptorank.production_eligible &&
         cryptorank.freshness_status == "FRESH" &&
         cryptorank.license_status == "CC_BY_NC_SA_4_0_NONCOMMERCIAL";
+    const bool coinmetrics_eligible = coinmetrics.production_eligible &&
+        coinmetrics.freshness_status == "FRESH" &&
+        coinmetrics.license_status == "CC_BY_NC_4_0_NONCOMMERCIAL";
     const std::vector<std::pair<const ProviderSnapshot*, bool>> providers{
         {&cmc, cmc_eligible}, {&gecko, false}, {&ranking, ranking_eligible},
-        {&paprika, paprika_eligible}, {&cryptorank, cryptorank_eligible}
+        {&paprika, paprika_eligible}, {&cryptorank, cryptorank_eligible},
+        {&coinmetrics, coinmetrics_eligible}
     };
     const auto spot_price_routing = build_spot_price_capability_routes(identities, providers);
 
@@ -1436,6 +1572,7 @@ inline json collect_market_wide_provider_federation(
             "CoinGecko is disabled under its published excluded-country terms; HTTP reachability does not override contractual eligibility.",
             "CoinMarketCap and Coinranking remain optional and disabled by default; neither is required for the independent research lane.",
             "CoinPaprika free API is personal-use only; no raw ticker payload is redistributed.",
+            "Coin Metrics Community ReferenceRateUSD is probed as a research-only second-source candidate; CC BY-NC 4.0 attribution is required and production eligibility remains false until target-jurisdiction terms, nine-asset coverage and <=15-minute freshness are verified.",
             "DefiLlama is disabled by policy: its official methodology says almost all tokens are priced using CoinGecko's API, so it is not independent of the excluded CoinGecko source for this nine-asset universe.",
             "CryptoRank Sandbox is CC BY-NC-SA, requires an API key, and is limited to non-commercial use with attribution and share-alike obligations; it is not production-eligible until account, jurisdiction and downstream-use checks pass.",
             "Provider account and target-user jurisdiction eligibility are explicit production gates; backend HTTP reachability is not eligibility.",
