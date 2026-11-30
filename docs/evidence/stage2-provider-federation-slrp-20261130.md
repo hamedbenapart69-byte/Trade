@@ -63,3 +63,30 @@ Do not promote DefiLlama on HTTP 200 alone. Require source timestamp, 9/9 identi
 ## Budget
 
 Maximum three architectural versions. No parameter relaxation. No live provider opt-in before the required eligibility review. No merge until full C++ build, all CTest cases, both schema checks and policy guards pass.
+
+## CoinMarketCap alternative evaluation (not yet integrated)
+
+A read-only CoinMarketCap connector snapshot resolved and returned all nine canonical assets with per-asset last_updated_time values. The observed quote timestamps ranged from 2026-11-30T14:58:18.019Z to 2026-11-30T14:58:18.210Z. Canonical numeric ID mapping returned:
+
+| Asset | CMC ID |
+|---|---:|
+| BTC | 1 |
+| ETH | 1027 |
+| SOL | 5426 |
+| BNB | 1839 |
+| XRP | 52 |
+| DOGE | 74 |
+| ADA | 2010 |
+| LINK | 1975 |
+| AVAX | 5805 |
+
+This connector snapshot is a mapping/field-availability observation only. It is not a GitHub Actions API integration test and does not count toward Stage 2 acceptance.
+
+CoinMarketCap's official documentation lists a free Basic authenticated tier and a keyless public subset. The keyless route is explicitly for prototyping/evaluation; production use should use an authenticated API plan. The official pricing page currently lists Basic at 15,000 monthly credits and 50 requests/minute. A production CMC adapter is therefore a possible v2 alternative only if a legitimate free Basic key is available and the exact terms/territorial access are verified. No CMC key is present in this branch, and no key has been created or stored.
+
+Official sources:
+- https://coinmarketcap.com/api/pricing/
+- https://coinmarketcap.com/api/documentation/pro-api-reference/keyless-public-api/
+- https://coinmarketcap.com/api/resources/coinmarketcap-keyless-public-api-guide-developers-guide/
+
+CMC v2 has not been implemented because the current v2 correction for the actual D3 validator failure is still awaiting a fresh full test. No v3 is built.
