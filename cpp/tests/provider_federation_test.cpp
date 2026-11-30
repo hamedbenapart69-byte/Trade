@@ -353,9 +353,9 @@ int main() {
     const auto cmc_gecko = cfss::federation::compare_cmc_coingecko_references(
         cmc_snapshot, gecko_snapshot,
         {
-            {"bitcoin", "BTC", "", "bitcoin", "btc-bitcoin", "Bitcoin"},
-            {"ethereum", "ETH", "", "ethereum", "eth-ethereum", "Ethereum"},
-            {"solana", "SOL", "", "solana", "sol-solana", "Solana"}
+            {"bitcoin", "BTC", "1", "bitcoin", "btc-bitcoin"},
+            {"ethereum", "ETH", "1027", "ethereum", "eth-ethereum"},
+            {"solana", "SOL", "5426", "solana", "sol-solana"}
         }
     );
     if (cmc_gecko.size() != 3U ||
@@ -390,9 +390,9 @@ int main() {
     const auto ranking_paprika = cfss::federation::compare_coinranking_coinpaprika_references(
         ranking_snapshot, paprika_snapshot,
         {
-            {"bitcoin", "BTC", "1", "bitcoin", "btc-bitcoin"},
-            {"ethereum", "ETH", "1027", "ethereum", "eth-ethereum"},
-            {"solana", "SOL", "5426", "solana", "sol-solana"}
+            {"bitcoin", "BTC", "", "bitcoin", "btc-bitcoin", "Bitcoin"},
+            {"ethereum", "ETH", "", "ethereum", "eth-ethereum", "Ethereum"},
+            {"solana", "SOL", "", "solana", "sol-solana", "Solana"}
         }
     );
     if (ranking_paprika.size() != 3U ||
