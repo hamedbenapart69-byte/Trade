@@ -167,9 +167,16 @@ def main() -> int:
         if registration.get("registration_id") != "innovation-timeframe-shift-v1":
             raise SystemExit("invalid_timeframe_shift_registration")
         dataset = load_dataset(args.data)
-        quality = quality_report(dataset)
+        # A frozen, hash-locked historical dataset is validated as-of its original
+        # retrieval timestamp; current age must not invalidate reproducible research.
+        retrieved_at = datetime.fromisoformat(dataset["retrieved_at_utc"].replace("Z", "+00:00"))
+        quality = quality_report(
+            dataset,
+            now_ms=int(retrieved_at.astimezone(timezone.utc).timestamp() * 1000),
+        )
         if quality["status"] != "PASS":
-            raise SystemExit("research_data_quality_gate_failed")
+            print(json.dumps({"dataset_quality": quality}, indent=2, allow_nan=False))
+            raise SystemExit("research_data_quality_gate_failed_at_source_retrieval_time")
         reference = registration["comparison_reference_dataset"]
         comparison = _dataset_comparison(dataset, quality, reference)
         if comparison["dataset_comparison_status"] != "PASS_EXACT_REFERENCE":
@@ -227,6 +234,8 @@ def main() -> int:
             "registration_id": registration["registration_id"],
             "registration_sha256": __import__("hashlib").sha256(registration_path.read_bytes()).hexdigest(),
             "source_dataset_quality": quality,
+            "source_dataset_retrieved_at_utc": dataset["retrieved_at_utc"],
+            "quality_evaluated_as_of_retrieval_time": True,
             "dataset_comparison": comparison,
             "timeframe_resampling_quality": resampling_quality,
             "strategies": strategies,
