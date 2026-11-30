@@ -103,6 +103,10 @@ inline cfss::resilience::CircuitBreaker& coinpaprika_breaker() {
     static cfss::resilience::CircuitBreaker breaker(3U, std::chrono::seconds(60));
     return breaker;
 }
+inline cfss::resilience::CircuitBreaker& cryptorank_breaker() {
+    static cfss::resilience::CircuitBreaker breaker(3U, std::chrono::seconds(60));
+    return breaker;
+}
 
 inline std::optional<double> numeric_value(const json& value) {
     try {
@@ -290,12 +294,15 @@ struct AssetIdentity {
     std::string coinmarketcap_id;
     std::string coingecko_id;
     std::string coinpaprika_id;
+    std::string canonical_name;
 };
 
 inline const MarketTicker* find_by_provider_id(const ProviderSnapshot& snapshot,
                                                 std::string_view provider_asset_id);
 inline const MarketTicker* find_by_external_id(const ProviderSnapshot& snapshot,
                                                 std::string_view external_asset_id);
+inline const MarketTicker* find_cryptorank_ticker(const ProviderSnapshot& snapshot,
+                                                   const AssetIdentity& identity);
 
 inline std::optional<std::int64_t> parse_utc_iso_ms(const std::string& value) {
     if (value.size() < 19U) return std::nullopt;
@@ -330,6 +337,25 @@ inline void evaluate_snapshot_freshness(ProviderSnapshot& snapshot,
         if (snapshot.provider_id == "coinmarketcap") provider_id = &identity.coinmarketcap_id;
         else if (snapshot.provider_id == "coingecko") provider_id = &identity.coingecko_id;
         else if (snapshot.provider_id == "coinpaprika") provider_id = &identity.coinpaprika_id;
+        else if (snapshot.provider_id == "cryptorank") {
+            const auto* ticker = find_cryptorank_ticker(snapshot, identity);
+            if (!ticker) {
+                snapshot.freshness_status = "PARTIAL_COVERAGE";
+                return;
+            }
+            const auto timestamp = parse_utc_iso_ms(ticker->provider_timestamp_utc);
+            if (!timestamp) {
+                snapshot.freshness_status = "TIMESTAMP_UNAVAILABLE";
+                return;
+            }
+            const auto age = now_ms - *timestamp;
+            if (age < -300'000LL || age > max_age_ms) {
+                snapshot.freshness_status = "STALE";
+                return;
+            }
+            ++checked;
+            continue;
+        }
         if (snapshot.provider_id == "coinranking") {
             const auto* ticker = find_by_external_id(snapshot, identity.coinmarketcap_id);
             if (!ticker || ticker->symbol != identity.canonical_symbol) {
@@ -376,15 +402,15 @@ inline void evaluate_snapshot_freshness(ProviderSnapshot& snapshot,
 // This is a discovery seed only. Membership is not a production-universe decision.
 inline const std::vector<AssetIdentity>& candidate_identity_seed() {
     static const std::vector<AssetIdentity> seed{
-        {"cfss:asset:BTC", "BTC", "1", "bitcoin", "btc-bitcoin"},
-        {"cfss:asset:ETH", "ETH", "1027", "ethereum", "eth-ethereum"},
-        {"cfss:asset:SOL", "SOL", "5426", "solana", "sol-solana"},
-        {"cfss:asset:BNB", "BNB", "1839", "binancecoin", "bnb-binance-coin"},
-        {"cfss:asset:XRP", "XRP", "52", "ripple", "xrp-xrp"},
-        {"cfss:asset:DOGE", "DOGE", "74", "dogecoin", "doge-dogecoin"},
-        {"cfss:asset:ADA", "ADA", "2010", "cardano", "ada-cardano"},
-        {"cfss:asset:LINK", "LINK", "1975", "chainlink", "link-chainlink"},
-        {"cfss:asset:AVAX", "AVAX", "5805", "avalanche-2", "avax-avalanche"}
+        {"cfss:asset:BTC", "BTC", "1", "bitcoin", "btc-bitcoin", "Bitcoin"},
+        {"cfss:asset:ETH", "ETH", "1027", "ethereum", "eth-ethereum", "Ethereum"},
+        {"cfss:asset:SOL", "SOL", "5426", "solana", "sol-solana", "Solana"},
+        {"cfss:asset:BNB", "BNB", "1839", "binancecoin", "bnb-binance-coin", "BNB"},
+        {"cfss:asset:XRP", "XRP", "52", "ripple", "xrp-xrp", "XRP"},
+        {"cfss:asset:DOGE", "DOGE", "74", "dogecoin", "doge-dogecoin", "Dogecoin"},
+        {"cfss:asset:ADA", "ADA", "2010", "cardano", "ada-cardano", "Cardano"},
+        {"cfss:asset:LINK", "LINK", "1975", "chainlink", "link-chainlink", "Chainlink"},
+        {"cfss:asset:AVAX", "AVAX", "5805", "avalanche-2", "avax-avalanche", "Avalanche"}
     };
     return seed;
 }
@@ -658,6 +684,92 @@ inline json coinranking_quota_budget() {
     };
 }
 
+
+inline std::vector<MarketTicker> parse_cryptorank(const json& payload) {
+    if (!payload.is_object() || !payload.contains("data") || !payload.at("data").is_array())
+        throw std::invalid_argument("cryptorank_response_shape_invalid");
+    std::vector<MarketTicker> output;
+    for (const auto& row : payload.at("data")) {
+        if (!row.is_object()) continue;
+        const auto id = string_value(row.value("id", json{}));
+        auto symbol = string_value(row.value("symbol", json{}));
+        const auto name = string_value(row.value("name", json{}));
+        const auto price = numeric_value(row.value("price", json{}));
+        const auto market_cap = numeric_value(row.value("marketCap", json{}));
+        const auto volume = numeric_value(row.value("volume24h", json{}));
+        if (id.empty() || symbol.empty() || name.empty() || !price || !market_cap || !volume ||
+            *price <= 0.0 || *market_cap < 0.0 || *volume < 0.0) continue;
+        std::transform(symbol.begin(), symbol.end(), symbol.begin(),
+            [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
+        std::string timestamp;
+        const auto raw_time = numeric_value(row.value("lastUpdated", json{}));
+        if (raw_time && *raw_time > 1'000'000'000.0) {
+            const auto seconds = static_cast<std::int64_t>(*raw_time > 1'000'000'000'000.0
+                ? *raw_time / 1000.0 : *raw_time);
+            timestamp = epoch_seconds_to_utc_iso(seconds);
+        } else {
+            timestamp = string_value(row.value("lastUpdated", json{}));
+        }
+        if (timestamp.empty()) continue;
+        output.push_back({"cryptorank", id, symbol, name, timestamp,
+            *price, *market_cap, *volume, row.value("rank", std::int64_t{0}), ""});
+    }
+    return output;
+}
+
+inline ProviderSnapshot fetch_cryptorank(const std::string& api_key) {
+    ProviderSnapshot snapshot;
+    snapshot.provider_id = "cryptorank";
+    snapshot.license_status = "CC_BY_NC_SA_4_0_NONCOMMERCIAL";
+    snapshot.endpoint_used = "v2_currencies_symbol_filter";
+    snapshot.retrieved_at_utc = utc_now_iso();
+    snapshot.regional_eligibility_status = "NOT_VERIFIED";
+    snapshot.eligibility_scope = "NONCOMMERCIAL_PRIVATE_USE_ONLY_PENDING_REVIEW";
+    if (api_key.empty()) {
+        snapshot.status = "NOT_CONFIGURED";
+        snapshot.error = "cryptorank_api_key_missing";
+        return snapshot;
+    }
+    auto& breaker = cryptorank_breaker();
+    if (!breaker.allow_request()) {
+        snapshot.status = "PROVIDER_CIRCUIT_OPEN";
+        snapshot.error = "cryptorank_circuit_open";
+        return snapshot;
+    }
+    const std::vector<std::string> headers{"X-Api-Key: " + api_key};
+    const auto response = http_get(
+        "https://api.cryptorank.io/v2/currencies?symbol=BTC,ETH,SOL,BNB,XRP,DOGE,ADA,LINK,AVAX&fiat=USD&limit=100",
+        20L, 2, headers);
+    snapshot.http_status = response.status;
+    snapshot.request_attempts = response.attempts;
+    if (response.transport != CURLE_OK || response.status != 200L) {
+        snapshot.status = response.status == 401L ? "PROVIDER_AUTH_FAILED" :
+            (response.status == 403L ? "PROVIDER_BLOCKED" :
+            (response.status == 429L ? "PROVIDER_RATE_LIMITED" : "UNAVAILABLE"));
+        snapshot.error = "cryptorank_transport_or_http_error:" + std::to_string(response.status);
+        breaker.record_failure();
+        return snapshot;
+    }
+    try {
+        snapshot.tickers = parse_cryptorank(json::parse(response.body));
+        snapshot.status = snapshot.tickers.empty() ? "FAILED" : "LIVE_RESPONSE_PARSED";
+        if (snapshot.tickers.empty()) {
+            snapshot.error = "cryptorank_no_valid_tickers";
+            breaker.record_failure();
+        } else breaker.record_success();
+    } catch (const std::exception& error) {
+        snapshot.status = "FAILED";
+        snapshot.error = std::string{"cryptorank_parse_failed:"} + error.what();
+        breaker.record_failure();
+    }
+    return snapshot;
+}
+
+inline ProviderSnapshot fetch_cryptorank() {
+    const char* key = std::getenv("CRYPTORANK_API_KEY");
+    return fetch_cryptorank(key ? std::string{key} : std::string{});
+}
+
 inline ProviderSnapshot fetch_coinranking(
     const std::vector<AssetIdentity>& identities = candidate_identity_seed()) {
     ProviderSnapshot snapshot;
@@ -756,6 +868,20 @@ inline const MarketTicker* find_by_external_id(const ProviderSnapshot& snapshot,
     return found == snapshot.tickers.end() ? nullptr : &*found;
 }
 
+
+inline const MarketTicker* find_cryptorank_ticker(const ProviderSnapshot& snapshot,
+                                                   const AssetIdentity& identity) {
+    if (identity.canonical_name.empty()) return nullptr;
+    const MarketTicker* match = nullptr;
+    for (const auto& ticker : snapshot.tickers) {
+        if (ticker.symbol != identity.canonical_symbol || ticker.name != identity.canonical_name)
+            continue;
+        if (match) return nullptr; // ambiguous duplicate identity: fail closed
+        match = &ticker;
+    }
+    return match;
+}
+
 struct CrossProviderReference {
     std::string canonical_asset_id;
     std::string canonical_symbol;
@@ -773,6 +899,9 @@ struct CrossProviderReference {
     double coingecko_volume_24h_usd{0.0};
     double coinpaprika_volume_24h_usd{0.0};
     double coinranking_volume_24h_usd{0.0};
+    double cryptorank_price_usd{0.0};
+    double cryptorank_market_cap_usd{0.0};
+    double cryptorank_volume_24h_usd{0.0};
 };
 
 inline std::vector<CrossProviderReference> compare_candidate_references(
@@ -1060,6 +1189,8 @@ inline const MarketTicker* ticker_for_identity(
         return find_by_external_id(snapshot, identity.coinmarketcap_id);
     if (snapshot.provider_id == "coinpaprika")
         return find_by_provider_id(snapshot, identity.coinpaprika_id);
+    if (snapshot.provider_id == "cryptorank")
+        return find_cryptorank_ticker(snapshot, identity);
     return nullptr;
 }
 
