@@ -104,3 +104,36 @@ Descriptive spot-minus-perpetual differences:
 - No V4 strategy version is created.
 - No production signals, account access, exchange keys, or order execution.
 - Handoff: Innovation Protocol 6 — Honest Stop assessment. Do not relax thresholds or infer a PBO pass. Preserve the research/data infrastructure and the 4H long-only candidate as research-only pending a valid, preregistered statistical overfitting analysis and complete cost model.
+
+## Superseding CSCV PBO revalidation — 2026-11-30T11:24:13Z
+
+This section supersedes the earlier statement above that PBO was unavailable. The prior report was produced before the corrected PBO registration/data lock was replayed. The experiment was rerun against the immutable, quality-validated source artifacts without refetching or changing strategy rules.
+
+- Workflow run: `46408777030`
+- Artifact: `15372718509` (`research-only-okx-spot-alternative-market`)
+- Downloaded artifact ZIP SHA-256: `0025b6e9887f9105f2429fe1ed55b5f8ec1c7e0ba204adca5bcbf1d8d275028f`
+- PBO registration: `pbo-cscv-v1.1`
+- Exact window: `1732950000000` to `1796022000000`
+- Perpetual market-data SHA-256: `c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5`
+- Spot market-data SHA-256: `4fcfcce3af45910205612b6c5d99c789339e97c1bdf63cea354c65668b8717d5`
+- Hashes matched the preregistered PBO source lock; PBO was computed after quality checks and before strategy evaluation.
+
+### Corrected PBO and gate results
+
+| Market | OOS trades | Win rate | PF | Mean net/trade | MaxDD | Sharpe | PBO | Research gate |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| OKX perpetual, long-only | 331 | 42.60% | 1.2432 | +0.3242% | -8.09% | 0.8363 | 0.1548 | PASS_RESEARCH_ONLY |
+| OKX spot, long-only | 329 | 43.16% | 1.2678 | +0.3543% | -7.11% | 0.9164 | 0.1310 | PASS_RESEARCH_ONLY |
+
+Both PBO calculations used 12 equal contiguous blocks, all 924 six-of-twelve CSCV splits, and the six candidates explicitly listed in `pbo-cscv-v1.1.json`. The PBO gate is `PBO < 0.50`; both results pass. The deterministic PBO implementation and tests are included in the successful workflow run.
+
+### Interpretation and boundaries
+
+- The registered Innovation 5 performance gate now **PASSes for both market types as RESEARCH_ONLY**: minimum trade count, PF, positive mean net return, MaxDD and PBO all passed.
+- DSR remains `UNAVAILABLE_NOT_COMPUTED`; Brier remains `UNAVAILABLE_NOT_CALIBRATED`.
+- The candidate family is limited to the six pre-registered 4H long-only strategies. The PBO estimate does not cover all prior 1H, short, regime or other exploratory trials; it must not be presented as a global project-wide PBO.
+- The 0.12% round-trip cost remains a fixed proxy; actual spot execution costs and perpetual funding are not included.
+- Spot and perpetual data both originate from OKX. This result **does not** prove independent provider/venue robustness and does not satisfy Stage 2's two-market-wide-provider requirement.
+- No production signal is enabled, no strategy is promoted, and no order is placed.
+
+**Updated decision:** Innovation Protocol 5 has a complete, passing registered research result with bounded limitations. Stage 2 provider federation remains FAIL/unchanged. The next research decision must incorporate the pending V3 BTC-regime run and the Honest Stop assessment; no V4 strategy or parameter sweep is authorized.
