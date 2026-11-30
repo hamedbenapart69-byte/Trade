@@ -42,7 +42,9 @@ Diagnosis: D3 — implementation/contract validator was stale relative to the pr
 
 v2 correction implemented: validator now expects three provider records, requires the DefiLlama section and nine market-wide comparison rows, checks exact canonical uniqueness, validates REAL/PROXY/UNAVAILABLE semantics, timestamps and confidence, and validates the market-wide comparison rows. Standalone and embedded L1 schemas were both moved to market-reference schema 1.1.0.
 
-v2 status: CODED; fresh full C++ build and CTest are pending. No PASS claim until the new run completes.
+Second-run evidence: C++ build PASS, CTest 14/15 PASS; cfss_unit_tests still threw market_reference_contract_invalid. Inspection of the exact tested branch revision showed that the provider-set comparison had been expanded, but the original guard providers.size() != 2U remained unchanged. This is a second D3 implementation defect, not a provider-data failure.
+
+v2 correction: the remaining exact-count guard is now changed to 3U in commit 3127d13c1a5b08e234919bd9b101fae8b5498af4. A fresh full C++ build and CTest are still required. No PASS claim until the new run completes.
 
 ## v3 reserve
 
