@@ -94,6 +94,49 @@ inline HttpResult http_get(std::string_view url, long timeout_seconds = 20L, int
     return last;
 }
 
+
+inline HttpResult http_post_json(std::string_view url, const std::string& body,
+                                 const std::vector<std::string>& extra_headers = {},
+                                 long timeout_seconds = 20L, int max_attempts = 2) {
+    HttpResult last;
+    const std::string url_text{url};
+    for (int attempt = 0; attempt < std::max(1, max_attempts); ++attempt) {
+        HttpResult result;
+        result.attempts = attempt + 1;
+        CURL* handle = curl_easy_init();
+        if (!handle) throw std::runtime_error("federation_curl_init_failed");
+        curl_easy_setopt(handle, CURLOPT_URL, url_text.c_str());
+        curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, write_body);
+        curl_easy_setopt(handle, CURLOPT_WRITEDATA, &result.body);
+        curl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT, 8L);
+        curl_easy_setopt(handle, CURLOPT_TIMEOUT, timeout_seconds);
+        curl_easy_setopt(handle, CURLOPT_FOLLOWLOCATION, 0L);
+        curl_easy_setopt(handle, CURLOPT_SSL_VERIFYPEER, 1L);
+        curl_easy_setopt(handle, CURLOPT_SSL_VERIFYHOST, 2L);
+        curl_easy_setopt(handle, CURLOPT_NOSIGNAL, 1L);
+        curl_easy_setopt(handle, CURLOPT_USERAGENT, "CFSS-provider-federation/21.1");
+        curl_easy_setopt(handle, CURLOPT_POST, 1L);
+        curl_easy_setopt(handle, CURLOPT_POSTFIELDS, body.c_str());
+        curl_easy_setopt(handle, CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size()));
+        curl_slist* headers = nullptr;
+        headers = curl_slist_append(headers, "Accept: application/json");
+        headers = curl_slist_append(headers, "Content-Type: application/json");
+        for (const auto& header : extra_headers) headers = curl_slist_append(headers, header.c_str());
+        curl_easy_setopt(handle, CURLOPT_HTTPHEADER, headers);
+        result.transport = curl_easy_perform(handle);
+        curl_slist_free_all(headers);
+        if (result.transport == CURLE_OK) curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &result.status);
+        curl_easy_cleanup(handle);
+        last = result;
+        const bool success = result.transport == CURLE_OK && result.status == 200L;
+        const bool retryable = result.transport != CURLE_OK || result.status == 408L ||
+            (result.status >= 500L && result.status <= 599L);
+        if (success || !retryable || attempt + 1 >= std::max(1, max_attempts)) return result;
+        std::this_thread::sleep_for(std::chrono::milliseconds(250 * (1 << std::min(attempt, 3))));
+    }
+    return last;
+}
+
 inline cfss::resilience::CircuitBreaker& coinmarketcap_breaker() {
     static cfss::resilience::CircuitBreaker breaker(3U, std::chrono::seconds(60));
     return breaker;
@@ -108,6 +151,12 @@ inline cfss::resilience::CircuitBreaker& coinmetrics_community_breaker() {
     static cfss::resilience::CircuitBreaker breaker(3U, std::chrono::seconds(60));
     return breaker;
 }
+
+inline cfss::resilience::CircuitBreaker& livecoinwatch_breaker() {
+    static cfss::resilience::CircuitBreaker breaker(3U, std::chrono::seconds(60));
+    return breaker;
+}
+
 inline cfss::resilience::CircuitBreaker& cryptorank_breaker() {
     static cfss::resilience::CircuitBreaker breaker(3U, std::chrono::seconds(60));
     return breaker;
@@ -588,6 +637,112 @@ inline std::vector<MarketTicker> parse_coinpaprika(const json& payload) {
         });
     }
     return output;
+}
+
+
+inline std::optional<MarketTicker> parse_livecoinwatch_history(
+    const json& payload, const std::string& expected_code) {
+    if (!payload.is_object() || !payload.contains("history") || !payload.at("history").is_array() ||
+        payload.at("history").empty()) return std::nullopt;
+    const auto name = string_value(payload.value("name", json{}));
+    const auto code = string_value(payload.value("code", json{}));
+    const auto rank = payload.value("rank", std::int64_t{0});
+    const auto& history = payload.at("history");
+    const json* latest = nullptr;
+    std::int64_t latest_ms = 0;
+    for (const auto& row : history) {
+        if (!row.is_object()) continue;
+        const auto date = numeric_value(row.value("date", json{}));
+        if (!date || *date <= 0.0) continue;
+        const auto timestamp = static_cast<std::int64_t>(*date);
+        if (timestamp > latest_ms) { latest_ms = timestamp; latest = &row; }
+    }
+    if (!latest || name.empty() || code.empty() || code != expected_code) return std::nullopt;
+    const auto price = numeric_value(latest->value("rate", json{}));
+    const auto market_cap = numeric_value(latest->value("cap", json{}));
+    const auto volume = numeric_value(latest->value("volume", json{}));
+    if (!price || !market_cap || !volume || *price <= 0.0 || *market_cap < 0.0 || *volume < 0.0)
+        return std::nullopt;
+    const auto timestamp_utc = epoch_seconds_to_utc_iso(latest_ms / 1000LL);
+    if (timestamp_utc.empty()) return std::nullopt;
+    return MarketTicker{"livecoinwatch", code, code, name, timestamp_utc,
+        *price, *market_cap, *volume, rank, ""};
+}
+
+inline ProviderSnapshot fetch_livecoinwatch(const std::string& api_key) {
+    ProviderSnapshot snapshot;
+    snapshot.provider_id = "livecoinwatch";
+    snapshot.license_status = "API_ATTRIBUTION_REQUIRED";
+    snapshot.endpoint_used = "coins_single_history";
+    snapshot.retrieved_at_utc = utc_now_iso();
+    snapshot.regional_eligibility_status = "UNVERIFIED";
+    snapshot.eligibility_scope = "PRIVATE_SIGNAL_COMPUTATION_ONLY_PENDING_REGIONAL_REVIEW";
+    if (api_key.empty()) {
+        snapshot.status = "NOT_CONFIGURED";
+        snapshot.error = "livecoinwatch_api_key_missing";
+        return snapshot;
+    }
+    auto& breaker = livecoinwatch_breaker();
+    if (!breaker.allow_request()) {
+        snapshot.status = "PROVIDER_CIRCUIT_OPEN";
+        snapshot.error = "livecoinwatch_circuit_open";
+        return snapshot;
+    }
+    const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    const auto start_ms = now_ms - 60LL * 60LL * 1000LL;
+    const std::vector<std::string> headers{"x-api-key: " + api_key};
+    const std::vector<std::string> codes{"BTC","ETH","SOL","BNB","XRP","DOGE","ADA","LINK","AVAX"};
+    std::size_t valid = 0U;
+    for (const auto& code : codes) {
+        const json request = {
+            {"currency","USD"},{"code",code},{"start",start_ms},{"end",now_ms},{"meta",true}
+        };
+        const auto response = http_post_json(
+            "https://api.livecoinwatch.com/coins/single/history", request.dump(), headers, 20L, 2);
+        snapshot.http_status = response.status;
+        snapshot.request_attempts += response.attempts;
+        if (response.transport != CURLE_OK || response.status != 200L) {
+            snapshot.error = "livecoinwatch_transport_or_http_error:" + std::to_string(response.status);
+            if (response.status == 401L || response.status == 403L) snapshot.status = "PROVIDER_AUTH_OR_ACCESS_FAILED";
+            else if (response.status == 429L) snapshot.status = "PROVIDER_RATE_LIMITED";
+            else snapshot.status = "UNAVAILABLE";
+            breaker.record_failure();
+            return snapshot;
+        }
+        try {
+            const auto payload = json::parse(response.body);
+            const auto ticker = parse_livecoinwatch_history(payload, code);
+            if (!ticker) {
+                snapshot.status = "FAILED";
+                snapshot.error = "livecoinwatch_history_payload_invalid:" + code;
+                breaker.record_failure();
+                return snapshot;
+            }
+            const auto source_ms = parse_utc_iso_ms(ticker->provider_timestamp_utc);
+            if (!source_ms || now_ms - *source_ms < -300'000LL || now_ms - *source_ms > 15LL * 60LL * 1000LL) {
+                snapshot.status = "STALE";
+                snapshot.freshness_status = "STALE";
+                snapshot.error = "livecoinwatch_history_point_outside_15m_freshness_window:" + code;
+                breaker.record_failure();
+                return snapshot;
+            }
+            snapshot.tickers.push_back(*ticker);
+            ++valid;
+        } catch (const std::exception& error) {
+            snapshot.status = "FAILED";
+            snapshot.error = std::string{"livecoinwatch_parse_failed:"} + error.what();
+            breaker.record_failure();
+            return snapshot;
+        }
+        // Free tier is documented at 1 request per second; honor that ceiling.
+        if (code != codes.back()) std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+    }
+    snapshot.status = valid == codes.size() ? "LIVE_RESPONSE_PARSED" : "PARTIAL";
+    snapshot.freshness_status = valid == codes.size() ? "FRESH" : "DEGRADED";
+    if (valid == codes.size()) breaker.record_success();
+    else breaker.record_failure();
+    return snapshot;
 }
 
 inline ProviderSnapshot fetch_coinmarketcap() {
