@@ -1,7 +1,7 @@
 import json, tempfile, unittest
 from pathlib import Path
 import pandas as pd
-from research.lab.preregistration import create_registration, load_registration
+from research.lab.preregistration import create_registration, load_registration, load_alternative_market_registration
 from research.lab.data import quality_report, fetch_instrument, _parse
 from research.lab.alternative_market import SPOT_INSTRUMENTS
 from unittest.mock import patch
@@ -34,6 +34,14 @@ class ResearchLabTests(unittest.TestCase):
    self.assertEqual(v2["comparison_reference_dataset"]["raw_payload_sha256"],"9aa10dcd0a77d356bfb8a3ac9ff6fc8180a1e48198db6e07399837b938598fbd")
    self.assertIn("Freeze both the raw artifact SHA256",v2["dataset_lock_policy"])
    self.assertEqual(load_registration(p)["spec_sha256"],v2["spec_sha256"])
+ def test_innovation5_registration_is_frozen_long_only_spot_comparison(self):
+  registration=load_alternative_market_registration("research/evidence/innovation-alternative-market-v1.json")
+  self.assertEqual(registration["registration_id"],"innovation-alternative-market-v1")
+  self.assertEqual(registration["exposure"]["direction"],"LONG_ONLY")
+  self.assertEqual(registration["timeframe"]["base_hours"],4)
+  self.assertEqual(registration["source_dataset"]["assets"],__import__("research.lab.preregistration",fromlist=["UNIVERSE"]).UNIVERSE)
+  self.assertEqual(len(registration["registration_sha256"]),64)
+
  def test_v3_preregistration_locks_regime_assumption_and_v2_failure_evidence(self):
   with tempfile.TemporaryDirectory() as td:
    p=Path(td)/"pre-v3.json"; v3=create_registration(p,"v3")
