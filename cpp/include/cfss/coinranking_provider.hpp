@@ -14,6 +14,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <utility>
@@ -287,14 +288,15 @@ inline json parse_coin_list_response(const json& payload, const json& canonical_
 inline json unavailable_asset(const json& asset, std::int64_t retrieved_at_ms,
                               const std::string& mapping_status,
                               const std::string& error_code,
-                              long http_status = 0L) {
+                              long http_status = 0L,
+                              const std::string& provider_asset_id = {}) {
     const auto* expected = mapping_for(asset);
     return {
         {"canonical_id", asset.value("canonical_id", std::string{})},
         {"symbol", asset.value("symbol", std::string{})},
         {"provider_id", "coinranking_market_aggregator"},
         {"coinmarketcap_id", expected ? json(expected->coinmarketcap_id) : json(nullptr)},
-        {"provider_asset_id", nullptr},
+        {"provider_asset_id", provider_asset_id.empty() ? json(nullptr) : json(provider_asset_id)},
         {"source_timestamp_ms", nullptr},
         {"retrieved_at_ms", retrieved_at_ms},
         {"source_age_ms", nullptr},
@@ -326,11 +328,16 @@ inline json parse_coin_detail_response(const json& payload, const json& asset,
         return unavailable_asset(asset, retrieved_at_ms, mapping_status, "COINRANKING_MAPPING_NOT_MATCHED", http_status);
     }
 
+    if (http_status != 200L) {
+        return unavailable_asset(asset, retrieved_at_ms, "MATCHED", "COINRANKING_DETAIL_HTTP_ERROR",
+                                 http_status, uuid);
+    }
     const auto coin = payload.is_object() && payload.value("status", std::string{}) == "success" &&
         payload.contains("data") && payload.at("data").is_object()
         ? payload.at("data").value("coin", json::object()) : json::object();
     if (!coin.is_object() || coin.empty()) {
-        return unavailable_asset(asset, retrieved_at_ms, "DETAIL_NOT_FOUND", "COINRANKING_DETAIL_MISSING", http_status);
+        return unavailable_asset(asset, retrieved_at_ms, "MATCHED", "COINRANKING_DETAIL_MISSING",
+                                 http_status, uuid);
     }
 
     const auto provider_uuid = coin.value("uuid", std::string{});
@@ -341,7 +348,7 @@ inline json parse_coin_detail_response(const json& payload, const json& asset,
         provider_name != expected->name ||
         provider_cmc_id != std::to_string(expected->coinmarketcap_id)) {
         return unavailable_asset(asset, retrieved_at_ms, "DETAIL_IDENTITY_MISMATCH",
-                                 "COINRANKING_DETAIL_IDENTITY_MISMATCH", http_status);
+                                 "COINRANKING_DETAIL_IDENTITY_MISMATCH", http_status, uuid);
     }
 
     const auto price = finite_number(coin.value("price", json{}));
