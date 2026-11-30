@@ -34,7 +34,7 @@ class ResearchLabTests(unittest.TestCase):
   ts=[start+i*3600000 for i in range(n)]
   signal=[1 if i%2==0 else -1 for i in range(n)]
   close=[101.0 if i%2==0 else 99.0 for i in range(n)]
-  d=pd.DataFrame({"timestamp_ms":ts,"open":[100.0]*n,"close":close,"signal":signal})
+  d=pd.DataFrame({"timestamp_ms":ts,"open":[100.0]*n,"high":[102.0]*n,"low":[98.0]*n,"close":close,"signal":signal,"atr14":[1.0]*n})
   result=evaluate({"BTC-USDT-SWAP":d})
   self.assertEqual(result["classification"],"RESEARCH_ONLY")
   self.assertGreater(result["trade_count"],0)
@@ -42,4 +42,5 @@ class ResearchLabTests(unittest.TestCase):
   self.assertFalse(result["parameter_tuning_on_test"])
   self.assertEqual(result["funding_status"],"UNAVAILABLE_NOT_INCLUDED")
   self.assertEqual(result["costs"]["round_trip_pct"],0.12)
+  self.assertEqual(result["risk_model"]["nominal_reward_risk"],1.5)
 if __name__=="__main__": unittest.main()
