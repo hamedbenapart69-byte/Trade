@@ -20,3 +20,5 @@ jobs:
       - run: python -m pip install -r research/requirements.txt
       - name: Run deterministic RESEARCH_ONLY unit tests
         run: python -m unittest discover -s tests -p test_research_lab.py -v
+      - name: Validate provider-independent partial federation schema
+        run: python -m unittest discover -s tests -p test_market_reference_schema.py -v
