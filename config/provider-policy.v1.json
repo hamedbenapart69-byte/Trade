@@ -187,7 +187,7 @@
     },
     "defillama": {
       "enabled": true,
-      "role": "optional_market_wide_spot_reference",
+      "role": "research_only_price_cross_check",
       "access": "official_public_api_no_key",
       "plan_cost_usd": 0,
       "endpoint": "https://coins.llama.fi/prices/current/{coins}",
@@ -199,13 +199,15 @@
       "market_scope": "SPOT_REFERENCE",
       "license_status": "PERSONAL_NONCOMMERCIAL_OFFICIAL_PUBLIC_API",
       "data_redistribution": "NO_REPUBLICATION; PRIVATE_INTERNAL_ANALYSIS_ONLY",
-      "production_eligible": true,
+      "production_eligible": false,
       "regional_eligibility_status": "NO_EXPLICIT_COUNTRY_EXCLUSION_FOUND_LOCAL_COMPLIANCE_UNVERIFIED_NOT_LEGAL_CERTIFICATION",
       "eligibility_scope": "PRIVATE_PERSONAL_NONCOMMERCIAL_ANALYSIS_ONLY_NO_RAW_DATA_REPUBLICATION",
-      "operational_status": "IMPLEMENTED_PENDING_LIVE_NINE_ASSET_VALIDATION",
-      "reason": "The official DefiLlama public API is keyless. Published terms grant access for personal, non-commercial use and prohibit republishing data. The project uses only private internal price cross-checks; raw DefiLlama prices are not emitted to public artifacts or Telegram. No explicit country exclusion was found in the reviewed terms; local compliance is not certified and remains unverified.",
+      "operational_status": "LIVE_RESEARCH_CROSS_CHECK_ONLY_UPSTREAM_PROVENANCE_UNVERIFIED",
+      "reason": "The official DefiLlama public API is keyless and its terms permit personal, non-commercial use with no raw-data republication. However, DefiLlama methodology states almost all token prices are sourced from CoinGecko API, while the public price response does not expose per-asset upstream provenance. Therefore independence from the separately excluded CoinGecko source is unverified for this nine-asset universe. Keep this adapter as a private research cross-check only; do not count it toward the production federation gate. No explicit country exclusion was found in reviewed terms; local compliance is not certified.",
       "official_api_docs": "https://api-docs.defillama.com/",
-      "official_api_terms": "https://defillama.com/terms"
+      "official_api_terms": "https://defillama.com/terms",
+      "upstream_independence_status": "NOT_VERIFIED",
+      "upstream_dependency_note": "DefiLlama methodology states almost all token prices are sourced from CoinGecko API; its public price response does not expose per-asset upstream provenance. Do not count this adapter as an independent provider for the nine-asset gate until non-CoinGecko upstream sources are verified for every asset."
     }
   },
   "operational_rule": "CoinMarketCap, Coinranking and CryptoRank are optional, independently enabled candidates. Disabled, unconfigured, ineligible, stale, or unmatched providers are excluded without blocking the separate RESEARCH_ONLY OKX OHLCV laboratory. Production Stage 2 federation acceptance still requires two independent fresh eligible market-wide providers across all nine assets; no personal attestation or keyless diagnostic can satisfy eligibility.",
