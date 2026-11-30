@@ -76,7 +76,6 @@ int main() {
         {"coinpaprika", {{"enabled", true}}},
         {"cryptorank", {{"enabled", false}}},
         {"defillama", {{"enabled", false}, {"production_eligible", false}}},
-        {"coinmetrics_community", {{"enabled", false}, {"production_eligible", false}}},
         {"coinmetrics_community", {{"enabled", true}, {"production_eligible", false}}}
     }}};
     if (cfss::federation::provider_is_enabled(optional_policy, "coinmarketcap") ||
