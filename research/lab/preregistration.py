@@ -96,21 +96,21 @@ SPEC_V3.update({
  "registration_id":"ichimoku-mtf-v3-btc-regime",
  "version":"v3",
  "diagnosis_of_v2_failure":{
-  "source_workflow_run_id":46381825323,
-  "source_artifact_id":15359945851,
+  "source_workflow_run_id":46405721184,
+  "source_artifact_id":15372381210,
   "diagnosis_codes":["D2_ASSUMPTION","D5_REGIME","D4_THRESHOLD"],
   "evidence":{
-   "ichimoku_mtf_stateful":{"oos_trades":1859,"win_rate":0.3910704679935449,"profit_factor":0.9360288464226652,"mean_net_return":-0.0005452974023443896,"max_drawdown":-0.21323844697515393,"sharpe":-0.3980057508964349},
-   "ichimoku_mtf_volume_gate":{"oos_trades":1410,"win_rate":0.3943262411347518,"profit_factor":0.8882370394362414,"mean_net_return":-0.0010248803610196499,"max_drawdown":-0.22253939221046393,"sharpe":-0.7391639934001829},
-   "cross_sectional_rs":{"profit_factor":0.7655190491229861,"max_drawdown":-0.577454729559902},
-   "ema_50_200":{"profit_factor":0.7757160916807848,"max_drawdown":-0.3157393643439774},
-   "donchian_20":{"profit_factor":0.8642726908723821,"max_drawdown":-0.5298401867001166},
-   "buy_and_hold":{"profit_factor":0.7775803936979662,"max_drawdown":-0.7102599855281986},
-   "walk_forward":{"folds":17,"ichimoku_pf_below_1_in_folds":11,"ichimoku_positive_mean_return_folds":7},
+   "ichimoku_mtf_stateful":{"oos_trades":1858,"win_rate":0.3939720129171152,"profit_factor":0.9492853496454562,"mean_net_return":-0.00042726814332564607,"max_drawdown":-0.21585460637307996,"sharpe":-0.41311910213202485},
+   "ichimoku_mtf_volume_gate":{"oos_trades":1407,"win_rate":0.39658848614072495,"profit_factor":0.8986421442657678,"mean_net_return":-0.0009214018734958674,"max_drawdown":-0.22378199858569725,"sharpe":-0.7473313000393941},
+   "cross_sectional_rs":{"profit_factor":0.7660108066192689,"max_drawdown":-0.5790857381597411},
+   "ema_50_200":{"profit_factor":0.7638848937094305,"max_drawdown":-0.31792692253844046},
+   "donchian_20":{"profit_factor":0.8638482179677861,"max_drawdown":-0.5320302729309009},
+   "buy_and_hold":{"profit_factor":0.6944251521158348,"max_drawdown":-0.7147639960314571},
+   "walk_forward":{"folds":17,"ichimoku_pf_below_1_in_folds":12,"ichimoku_positive_mean_return_folds":5},
    "data_quality":{"status":"PASS","assets":9,"bars_per_asset":17520,"coverage_pct":100.0},
    "dataset_comparison":{"status":"PASS_EXACT_REFERENCE","market_data_sha256":"c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5"}
   },
-  "why_v2_failed":"The stateful MTF trend model produced 1,859 OOS trades but PF 0.936 and negative mean net return (-0.0545%/trade), below the preregistered PF >=1.2 gate. The volume entry gate was worse (PF 0.888). The unfiltered Ichimoku model had PF below 1.0 in 11 of 17 overlapping walk-forward test folds, with only 7 folds showing positive mean trade return. DSR, PBO and Brier remain unavailable; funding was not included. The observed variation is consistent with regime sensitivity, but does not prove a causal regime effect."
+  "why_v2_failed":"The corrected stateful MTF trend model produced 1,858 OOS trades but PF 0.949 and negative mean net return (-0.0427%/trade), below the preregistered PF >=1.2 gate. The volume entry gate was worse (PF 0.899). Under unique latest-fold OOS ownership, Ichimoku PF was below 1.0 in 12 of 17 walk-forward folds, with only 5 folds showing positive mean trade return. DSR, PBO and Brier remain unavailable; funding was not included. The observed variation is consistent with regime sensitivity, but does not prove a causal regime effect."
  },
  "hypotheses":[
   {"id":"H1","statement":"Restricting persistent 1H/4H/1D Ichimoku positions to the direction of the contemporaneously closed BTC 1H EMA50/EMA200 regime improves net OOS expectancy and PF versus the identical unfiltered V2 state.","falsification":"V3 PF <= V2 PF, V3 mean net return <= 0, or fewer than 100 OOS trades."},
