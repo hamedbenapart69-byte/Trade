@@ -1,0 +1,96 @@
+{
+  "registration_id": "innovation-alternative-market-v1",
+  "classification": "RESEARCH_ONLY",
+  "protocol": "INNOVATION_PROTOCOL_5_ALTERNATIVE_MARKET",
+  "created_at_utc": "2026-11-30T11:00:00Z",
+  "hypothesis": "Test whether the exact fixed 4H Ichimoku MTF rule has positive out-of-sample expectancy on OKX spot when compared with the same long-only exposure on OKX USDT perpetuals.",
+  "source_dataset": {
+    "perpetual_provider": "OKX_PUBLIC_MARKET_DATA",
+    "spot_provider": "OKX_PUBLIC_SPOT_MARKET_DATA",
+    "start_ms": 1732950000000,
+    "end_ms": 1796022000000,
+    "bars_per_asset": 17520,
+    "assets": [
+      "BTC-USDT-SWAP",
+      "ETH-USDT-SWAP",
+      "SOL-USDT-SWAP",
+      "BNB-USDT-SWAP",
+      "XRP-USDT-SWAP",
+      "DOGE-USDT-SWAP",
+      "ADA-USDT-SWAP",
+      "LINK-USDT-SWAP",
+      "AVAX-USDT-SWAP"
+    ],
+    "perpetual_market_data_sha256": "c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5",
+    "spot_hash_policy": "Freeze spot content hash after data-quality validation and before strategy evaluation."
+  },
+  "fixed_indicator_constants": {
+    "tenkan": 9,
+    "kijun": 26,
+    "senkou_b": 52,
+    "atr_period": 14,
+    "stop_atr_multiple": 1.5,
+    "target_atr_multiple": 2.25
+  },
+  "timeframe": {
+    "base_hours": 4,
+    "higher_context_hours": 24,
+    "aggregation": "UTC epoch-aligned 4H bars; drop incomplete aggregates",
+    "higher_timeframe_availability": "Only after the 1D candle has fully closed"
+  },
+  "exposure": {
+    "direction": "LONG_ONLY",
+    "perpetual_short_signals": "EXCLUDED_FOR_COMPARABILITY",
+    "spot_short_signals": "EXCLUDED_NO_BORROW_OR_MARGIN_MODEL",
+    "portfolio": "Fixed 1/9 notional per asset slot; no leverage"
+  },
+  "execution": {
+    "entry": "Next 4H bar open after prior fully closed 4H state and prior fully closed 1D context confirm bullish Ichimoku state",
+    "exits": "Neutral state, ATR stop 1.5x, ATR target 2.25x, or forced test-window close",
+    "same_bar_stop_and_target": "STOP_FIRST_CONSERVATIVE",
+    "round_trip_cost_pct": 0.12,
+    "cost_status": "PROXY_SAME_FIXED_COST_FOR_BOTH_MARKET_TYPES_NOT_VERIFIED_SPOT_FEES",
+    "funding": "UNAVAILABLE_NOT_INCLUDED_FOR_PERPETUAL",
+    "leverage": "NONE"
+  },
+  "validation": {
+    "walk_forward": "6m context / 2m test / 1m step",
+    "overlap_rule": "LATEST_FOLD_WINS",
+    "no_parameter_tuning_on_test": true,
+    "minimum_trade_count_for_performance_gate": 100,
+    "acceptance": {
+      "minimum_oos_trades": 100,
+      "profit_factor_min": 1.2,
+      "mean_net_return_min_exclusive": 0,
+      "max_drawdown_abs_max": 0.25,
+      "pbo_max": 0.5
+    },
+    "pbo": "Required; unavailable means no full PASS",
+    "dsr": "Report UNAVAILABLE unless independently implemented and validated",
+    "brier": "UNAVAILABLE_NOT_CALIBRATED"
+  },
+  "hypotheses": [
+    {
+      "id": "H1",
+      "statement": "OKX spot 4H long-only MTF Ichimoku yields >=100 OOS trades, PF >=1.2, positive mean net return, MaxDD <=25%, and PBO <0.5.",
+      "falsification": "Any fixed acceptance criterion fails or PBO remains unavailable."
+    },
+    {
+      "id": "H2",
+      "statement": "Spot long-only performance is not materially worse than perpetual long-only under the identical rule and exact window.",
+      "falsification": "Spot PF or mean net return is materially below perpetual under the same cost proxy; this is descriptive and not a separate acceptance override."
+    },
+    {
+      "id": "H3",
+      "statement": "Spot resampling and 1D context use only completed candles.",
+      "falsification": "Any feature at time t changes when source candles after the relevant completed close are mutated."
+    }
+  ],
+  "limitations": [
+    "Same OKX provider, so this does not count as an independent second provider or satisfy Stage 2 federation.",
+    "Spot is long-only; no borrowing, margin, or shorting assumptions.",
+    "Same 0.12% round-trip cost is a proxy and is not verified spot execution cost.",
+    "No funding or open-interest data are included in this comparison.",
+    "No production promotion, production signal, or order execution."
+  ]
+}
