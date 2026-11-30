@@ -136,3 +136,11 @@ The KuCoin rejection is architectural as well as contractual: this project canno
 - Stage 2 gate: FAIL, correctly. No threshold was relaxed.
 
 The current live probe confirms that the architecture is no longer hard-locked to CMC/Coinranking, but no second qualifying provider has emerged. The failure is narrowly evidenced as a missing second independent, fresh, license-eligible provider across the exact nine assets—not a build, schema, or provider-configuration defect.
+
+
+## Derivatives aggregator candidates — not qualifying Stage 2 price references
+
+- **Marketlight** — public keyless API, CC BY 4.0 with attribution. Official API documentation: https://marketlight.ai/developers ; licence: https://creativecommons.org/licenses/by/4.0/ . It supplies OI and funding fields, not OHLCV, futures close price or futures volume. Observed coverage: 9/9 assets technically reachable; daily OI 90 days; hourly OI 6.9583 days; funding 29.3333 days, below the 30-day requirement. Regional eligibility remains unverified. Therefore it is useful as a research/engineering derivatives reference only; it cannot be counted as a second spot-price provider or promoted to production.
+- **OptimistFi** — public keyless current aggregated perpetual snapshots were technically reachable for 9/9 assets. Fields include current aggregated perpetual price, rolling 24h volume, current OI, hourly funding and venue count. It has no historical OHLCV, daily close or historical volume series. No public data licence/terms were verified and regional eligibility is unverified. Therefore it remains RESEARCH_AND_ENGINEERING_ONLY; do not redistribute its data or count it in the production provider gate.
+
+These two candidates are not interchangeable: Marketlight is a documented derivatives OI/funding source with insufficient funding/hourly-OI history; OptimistFi is a current snapshot source with unresolved terms and no historical OHLCV. Neither cures the missing second eligible market-wide reference provider.
