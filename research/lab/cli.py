@@ -14,6 +14,10 @@ from .signals import add_context
 from .backtest import evaluate, evaluate_stateful
 from .derivatives import fetch_derivatives_universe, derivatives_quality_report, save_derivatives_dataset
 from .timeframes import resample_complete_bars, add_timeframe_context
+from .alternative_market import (
+    fetch_spot_universe, spot_quality_report, save_spot_dataset,
+    load_spot_dataset, evaluate_spot_alternative,
+)
 
 
 def _dataset_comparison(dataset: dict, quality: dict, reference: dict | None) -> dict:
@@ -154,6 +158,17 @@ def main() -> int:
     derivatives.add_argument("--days", type=int, default=30)
     derivatives.add_argument("--output", default="research/data/okx-nine-asset-derivatives-30d.json")
 
+    spot_fetch = sub.add_parser("fetch-spot")
+    spot_fetch.add_argument("--start-ms", type=int, required=True)
+    spot_fetch.add_argument("--end-ms", type=int, required=True)
+    spot_fetch.add_argument("--output", default="research/data/okx-nine-asset-spot-1h.json")
+
+    alternative_run = sub.add_parser("run-alternative-market")
+    alternative_run.add_argument("--perp-data", default="research/data/okx-nine-asset-1h.json")
+    alternative_run.add_argument("--spot-data", default="research/data/okx-nine-asset-spot-1h.json")
+    alternative_run.add_argument("--registration", default="research/evidence/innovation-alternative-market-v1.json")
+    alternative_run.add_argument("--output", default="research/evidence/innovation-alternative-market-v1-report.json")
+
     timeframe_run = sub.add_parser("run-timeframe-shift")
     timeframe_run.add_argument("--data", default="research/data/okx-nine-asset-1h.json")
     timeframe_run.add_argument("--registration", default="research/evidence/innovation-timeframe-shift-v1.json")
@@ -223,6 +238,72 @@ def main() -> int:
         save_derivatives_dataset(dataset, args.output)
         print(json.dumps({"data_path": args.output, "quality": quality}, indent=2, allow_nan=False))
         return 0 if quality["status"] == "PASS" else 2
+
+    if args.command == "fetch-spot":
+        if args.start_ms >= args.end_ms or args.start_ms % 3_600_000 or args.end_ms % 3_600_000:
+            raise SystemExit("invalid_hour_aligned_spot_time_range")
+        dataset = fetch_spot_universe(args.start_ms, args.end_ms)
+        quality = spot_quality_report(dataset, now_ms=dataset["end_ms"])
+        save_spot_dataset(dataset, args.output)
+        print(json.dumps({"data_path": args.output, "quality": quality}, indent=2, allow_nan=False))
+        return 0 if quality["status"] == "PASS" else 2
+
+    if args.command == "run-alternative-market":
+        registration_path = Path(args.registration)
+        registration = json.loads(registration_path.read_text(encoding="utf-8"))
+        if registration.get("registration_id") != "innovation-alternative-market-v1":
+            raise SystemExit("invalid_alternative_market_registration")
+        perpetual_dataset = load_dataset(args.perp_data)
+        spot_dataset = load_spot_dataset(args.spot_data)
+        perp_quality = quality_report(perpetual_dataset, now_ms=perpetual_dataset["end_ms"])
+        spot_retrieved = datetime.fromisoformat(
+            spot_dataset["retrieved_at_utc"].replace("Z", "+00:00")
+        )
+        spot_quality = spot_quality_report(
+            spot_dataset,
+            now_ms=int(spot_retrieved.astimezone(timezone.utc).timestamp() * 1000),
+        )
+        if perp_quality["status"] != "PASS" or spot_quality["status"] != "PASS":
+            raise SystemExit("alternative_market_source_data_quality_failed")
+        reference = registration["comparison_reference_dataset"]
+        perp_comparison = _dataset_comparison(perpetual_dataset, perp_quality, reference)
+        if perp_comparison["dataset_comparison_status"] != "PASS_EXACT_REFERENCE":
+            raise SystemExit("alternative_market_perpetual_reference_mismatch")
+        if (
+            spot_dataset["start_ms"] != registration["comparison_reference_dataset"]["start_ms"]
+            or spot_dataset["end_ms"] != registration["comparison_reference_dataset"]["end_ms"]
+        ):
+            raise SystemExit("alternative_market_spot_window_mismatch")
+        report = evaluate_spot_alternative(perpetual_dataset, spot_dataset, registration)
+        report.update({
+            "registration_sha256": __import__("hashlib").sha256(
+                registration_path.read_bytes()
+            ).hexdigest(),
+            "perpetual_dataset_quality": perp_quality,
+            "spot_dataset_quality": spot_quality,
+            "perpetual_dataset_comparison": perp_comparison,
+            "dataset_locks": {
+                "perpetual_market_data_sha256": perp_quality["market_data_sha256"],
+                "spot_market_data_sha256": spot_quality["market_data_sha256"],
+                "spot_hash_locked_after_quality_before_evaluation": True,
+                "spot_raw_payload_sha256": spot_quality["raw_payload_sha256"],
+            },
+            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        })
+        output = Path(args.output)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        print(json.dumps({
+            "classification": report["classification"],
+            "registration_id": report["registration_id"],
+            "perpetual_quality": perp_quality["status"],
+            "spot_quality": spot_quality["status"],
+            "perpetual_gate": report["performance_gates"]["perpetual_long_only"]["status"],
+            "spot_gate": report["performance_gates"]["spot_long_only"]["status"],
+            "promotion_status": report["promotion_status"],
+            "independent_provider": False,
+        }, indent=2, allow_nan=False))
+        return 0
 
     if args.command == "run-timeframe-shift":
         registration_path = Path(args.registration)
