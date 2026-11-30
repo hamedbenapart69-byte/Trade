@@ -2,6 +2,7 @@
 #include "cfss/hash.hpp"
 #include "cfss/atomic_file.hpp"
 #include "cfss/okx_provider.hpp"
+#include "cfss/universe_selection.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -243,6 +244,13 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         }
         if (!freeze_common_valid || (!freeze_pending && !freeze_accepted))
             throw std::runtime_error("owner_universe_selection_freeze_metadata_invalid");
+        if (freeze_accepted) {
+            const auto evidence_verification =
+                cfss::universe::verify_owner_approved_fixed_nine(universe_json);
+            if (!evidence_verification.verified)
+                throw std::runtime_error(
+                    "owner_universe_selection_evidence_invalid:" + evidence_verification.reason);
+        }
         if (required_symbols.size() != 9U || !required_symbols.contains("BTC"))
             throw std::runtime_error("owner_universe_manifest_not_exactly_nine_assets");
         const std::string universe_manifest_sha256 = cfss::sha256_hex(universe_manifest_input_raw);
