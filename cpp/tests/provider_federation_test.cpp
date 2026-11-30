@@ -76,6 +76,7 @@ int main() {
         {"coinpaprika", {{"enabled", true}}},
         {"cryptorank", {{"enabled", false}}},
         {"defillama", {{"enabled", false}, {"production_eligible", false}}},
+        {"coinmetrics_community", {{"enabled", false}, {"production_eligible", false}}},
         {"coinmetrics_community", {{"enabled", true}, {"production_eligible", false}}}
     }}};
     if (cfss::federation::provider_is_enabled(optional_policy, "coinmarketcap") ||
@@ -89,10 +90,14 @@ int main() {
     }
     const auto disabled = cfss::federation::disabled_provider_snapshot("coinranking", optional_policy);
     const auto disabled_defillama = cfss::federation::disabled_provider_snapshot("defillama", optional_policy);
+    const auto disabled_coinmetrics = cfss::federation::disabled_provider_snapshot("coinmetrics_community", optional_policy);
     if (disabled.status != "DISABLED_BY_POLICY" || disabled.endpoint_used != "no_request_issued" ||
         disabled_defillama.status != "DISABLED_BY_POLICY" ||
         disabled_defillama.endpoint_used != "no_request_issued" ||
-        disabled_defillama.http_status != 0 || disabled_defillama.request_attempts != 0) {
+        disabled_defillama.http_status != 0 || disabled_defillama.request_attempts != 0 ||
+        disabled_coinmetrics.status != "DISABLED_BY_POLICY" ||
+        disabled_coinmetrics.endpoint_used != "no_request_issued" ||
+        disabled_coinmetrics.http_status != 0 || disabled_coinmetrics.request_attempts != 0) {
         std::cerr << "Disabled providers must not issue requests\\n";
         return EXIT_FAILURE;
     }
