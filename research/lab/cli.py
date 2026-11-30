@@ -168,7 +168,7 @@ def main() -> int:
     alternative_run.add_argument("--perp-data", default="research/data/okx-nine-asset-1h.json")
     alternative_run.add_argument("--spot-data", default="research/data/okx-nine-asset-spot-1h.json")
     alternative_run.add_argument("--registration", default="research/evidence/innovation-alternative-market-v1.json")
-    alternative_run.add_argument("--pbo-registration", default="research/evidence/pbo-cscv-v1.json")
+    alternative_run.add_argument("--pbo-registration", default="research/evidence/pbo-cscv-v1.1.json")
     alternative_run.add_argument("--output", default="research/evidence/innovation-alternative-market-v1-report.json")
 
     timeframe_run = sub.add_parser("run-timeframe-shift")
