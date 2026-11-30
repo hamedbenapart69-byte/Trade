@@ -52,12 +52,14 @@ class DsrTests(unittest.TestCase):
         result = compute_dsr(family, "A", CANDIDATES, REGISTRATION, periods_per_year=2190.0)
         self.assertEqual(result["status"], "UNAVAILABLE_INVALID_RETURN_SERIES")
 
-    def test_more_trials_increases_expected_max_threshold(self):
+    def test_expected_max_threshold_increases_with_trial_count(self):
         family = self._family()
         six = compute_dsr(family, "A", CANDIDATES, REGISTRATION, periods_per_year=2190.0)
-        reg_more = {**REGISTRATION, "method": {**REGISTRATION["method"], "candidate_count": 6}}
-        six_again = compute_dsr(family, "A", CANDIDATES, reg_more, periods_per_year=2190.0)
-        self.assertAlmostEqual(six["expected_max_sharpe_per_period"], six_again["expected_max_sharpe_per_period"])
+        names12 = [f"C{index}" for index in range(12)]
+        family12 = {f"C{index}": family[CANDIDATES[index % 6]] for index in range(12)}
+        reg12 = {**REGISTRATION, "method": {**REGISTRATION["method"], "candidate_count": 12}}
+        twelve = compute_dsr(family12, "C0", names12, reg12, periods_per_year=2190.0)
+        self.assertGreater(twelve["expected_max_sharpe_per_period"], six["expected_max_sharpe_per_period"])
 
     def test_non_excess_kurtosis_is_reported(self):
         family = self._family()
