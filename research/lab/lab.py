@@ -177,7 +177,7 @@ def main(d,out):
     D=load(d,"4h"); print("bars/asset",{s:len(D[s]) for s in SYMS}); split=pd.Timestamp("2025-11-10")
     R={}; 
     for i,cfg in enumerate(CFG):
-        dr,T=run_cfg(D,cfg); R[i]=(dr.resample("1D").sum(),T)
+        dr,T=run_cfg(D,cfg); R[i]=((1+dr).resample("1D").prod()-1,T)
     M=pd.DataFrame({i:R[i][0] for i in R}); 
     IS=M[M.index<split]; OOS=M[M.index>=split]; N=len(CFG)
     var_sr=float(np.var([sharpe(OOS[i])/math.sqrt(365) for i in OOS.columns]))
