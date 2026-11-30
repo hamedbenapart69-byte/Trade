@@ -2,18 +2,14 @@ name: RESEARCH_ONLY V2 Stateful Walk-Forward Lab
 on:
   push:
     branches: ["v21.1/stage2-architecture-and-federation-v2"]
-    paths:
-      - "docs/evidence/trigger-research-lab-v2.txt"
-      - "research/lab/**"
-      - "tests/test_research_lab.py"
-      - ".github/workflows/research-lab-v2.yml"
+    paths: ["docs/evidence/trigger-research-lab-v2.txt"]
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
 concurrency:
   group: research-only-stateful-v2-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   stateful-v2-research:
     runs-on: ubuntu-24.04
