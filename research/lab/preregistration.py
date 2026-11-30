@@ -57,7 +57,7 @@ SPEC_V2.update({
   "funding":"UNAVAILABLE_NOT_INCLUDED",
   "data_scope":"LOCKED_OKX_PUBLIC_USDT_PERPETUAL_OHLCV"
  },
- "dataset_lock":{
+ "comparison_reference_dataset":{
   "source_workflow_run_id":46374974086,
   "source_artifact_id":15355634732,
   "raw_payload_sha256":"9aa10dcd0a77d356bfb8a3ac9ff6fc8180a1e48198db6e07399837b938598fbd",
@@ -65,6 +65,7 @@ SPEC_V2.update({
   "assets":9,
   "timeframe":"1H"
  },
+ "dataset_lock_policy":"Freeze the raw payload SHA256 in the report immediately after fetching and quality validation, before any strategy evaluation. Use the same exact 730-day start_ms/end_ms as the V1 reference; report whether the new payload hash matches the V1 reference. Do not silently substitute data."
  "validation":{
   "walk_forward":"6m_train_2m_test_1m_step",
   "minimum_coverage_pct":95.0,
