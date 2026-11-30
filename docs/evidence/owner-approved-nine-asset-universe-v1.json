@@ -5,7 +5,7 @@
   "selection_basis": "OWNER_SELECTED_FIXED_LIST",
   "ranking_claim": "NONE",
   "owner_approval_reference": "OWNER_INSTRUCTION_2026-11-28",
-  "frozen_at_utc": "2026-11-30T08:14:52.406Z",
+  "frozen_at_utc": "2026-11-30T08:14:52Z",
   "assets": [
     {"canonical_id":"cfss:asset:BTC","canonical_name":"Bitcoin","base_symbol":"BTC","symbol":"BTCUSDT","quote_symbol":"USDT"},
     {"canonical_id":"cfss:asset:ETH","canonical_name":"Ethereum","base_symbol":"ETH","symbol":"ETHUSDT","quote_symbol":"USDT"},
