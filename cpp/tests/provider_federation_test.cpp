@@ -11,12 +11,14 @@ int main() {
         {"coinmarketcap", {{"enabled", false}}},
         {"coinranking", {{"enabled", false}}},
         {"coinpaprika", {{"enabled", true}}},
-        {"cryptorank", {{"enabled", false}}}
+        {"cryptorank", {{"enabled", false}}},
+        {"defillama", {{"enabled", true}}}
     }}};
     if (cfss::federation::provider_is_enabled(optional_policy, "coinmarketcap") ||
         cfss::federation::provider_is_enabled(optional_policy, "coinranking") ||
         cfss::federation::provider_is_enabled(optional_policy, "cryptorank") ||
-        !cfss::federation::provider_is_enabled(optional_policy, "coinpaprika")) {
+        !cfss::federation::provider_is_enabled(optional_policy, "coinpaprika") ||
+        !cfss::federation::provider_is_enabled(optional_policy, "defillama")) {
         std::cerr << "Optional provider enablement policy is not independent/fail-closed\\n";
         return EXIT_FAILURE;
     }
@@ -80,6 +82,15 @@ int main() {
     });
 
 
+    const json defillama_fixture = {
+        {"coins", {
+            {"coingecko:bitcoin", {{"price", 100040.0}, {"timestamp", 1795737601},
+                                  {"symbol", "BTC"}, {"confidence", 0.99}}},
+            {"coingecko:ethereum", {{"price", "3004.0"}, {"timestamp", 1795737601},
+                                   {"symbol", "ETH"}, {"confidence", 0.98}}}
+        }}
+    };
+
     const json cryptorank_fixture = {
         {"status", {{"success", true}, {"usedCredits", 1}}},
         {"data", json::array({
@@ -141,9 +152,16 @@ int main() {
         return EXIT_FAILURE;
     }
     const auto paprika = cfss::federation::parse_coinpaprika(paprika_fixture);
+    const auto defillama = cfss::federation::parse_defillama(
+        defillama_fixture,
+        {
+            {"bitcoin", "BTC", "1", "bitcoin", "btc-bitcoin", "Bitcoin"},
+            {"ethereum", "ETH", "1027", "ethereum", "eth-ethereum", "Ethereum"}
+        });
     const auto cryptorank = cfss::federation::parse_cryptorank(cryptorank_fixture);
     const auto gecko = cfss::federation::parse_coingecko(gecko_fixture);
-    if (cmc.size() != 2U || paprika.size() != 2U || cryptorank.size() != 2U || gecko.size() != 2U) {
+    if (cmc.size() != 2U || paprika.size() != 2U || defillama.size() != 2U ||
+        cryptorank.size() != 2U || gecko.size() != 2U) {
         std::cerr << "provider fixture parsing count failed\n";
         return EXIT_FAILURE;
     }
@@ -155,6 +173,14 @@ int main() {
     if (paprika[0].provider_id != "coinpaprika" || paprika[0].provider_asset_id != "btc-bitcoin" ||
         paprika[0].symbol != "BTC" || std::abs(paprika[1].volume_24h_usd - 12100000000.0) > 1e-3) {
         std::cerr << "CoinPaprika normalization failed\n";
+        return EXIT_FAILURE;
+    }
+    if (defillama[0].provider_id != "defillama" ||
+        defillama[0].provider_asset_id != "coingecko:bitcoin" ||
+        defillama[0].symbol != "BTC" ||
+        defillama[0].provider_timestamp_utc != "2026-11-27T00:00:01Z" ||
+        std::abs(defillama[1].price_usd - 3004.0) > 1e-9) {
+        std::cerr << "DefiLlama public-price normalization failed\n";
         return EXIT_FAILURE;
     }
     if (cryptorank[0].provider_id != "cryptorank" || cryptorank[0].provider_asset_id != "1" ||
@@ -347,7 +373,13 @@ int main() {
     } catch (const std::invalid_argument&) {
         invalid_paprika_rejected = true;
     }
-    if (!invalid_cmc_rejected || !invalid_paprika_rejected) {
+    bool invalid_defillama_rejected = false;
+    try {
+        (void)cfss::federation::parse_defillama(json::array());
+    } catch (const std::invalid_argument&) {
+        invalid_defillama_rejected = true;
+    }
+    if (!invalid_cmc_rejected || !invalid_paprika_rejected || !invalid_defillama_rejected) {
         std::cerr << "invalid provider response shape was not rejected\n";
         return EXIT_FAILURE;
     }
@@ -410,6 +442,33 @@ int main() {
         std::cerr << "single-source route was not distinguished from multi-source consensus\n";
         return EXIT_FAILURE;
     }
+    cfss::federation::ProviderSnapshot defillama_live;
+    defillama_live.provider_id = "defillama";
+    defillama_live.status = "LIVE_RESPONSE_PARSED";
+    defillama_live.freshness_status = "FRESH";
+    defillama_live.license_status = "PERSONAL_NONCOMMERCIAL_OFFICIAL_PUBLIC_API";
+    defillama_live.production_eligible = true; // personal-use scope only; raw prices are never republished.
+    defillama_live.regional_eligibility_status = "NO_EXPLICIT_COUNTRY_EXCLUSION_FOUND_LOCAL_COMPLIANCE_UNVERIFIED";
+    defillama_live.eligibility_scope = "PRIVATE_PERSONAL_NONCOMMERCIAL_ANALYSIS_ONLY";
+    defillama_live.tickers = defillama;
+    const auto defillama_routes = cfss::federation::build_spot_price_capability_routes(
+        one_asset, {{&defillama_live, true}, {&paprika_live, true}});
+    if (defillama_routes.at("routes").at(0).value("route_status", std::string{}) != "REAL_MULTI_SOURCE" ||
+        defillama_routes.at("routes").at(0).value("eligible_provider_count", std::size_t{0}) != 2U) {
+        std::cerr << "DefiLlama/CoinPaprika independent price route failed\n";
+        return EXIT_FAILURE;
+    }
+    auto defillama_freshness = defillama_live;
+    cfss::federation::evaluate_snapshot_freshness(
+        defillama_freshness,
+        {{"bitcoin", "BTC", "1", "bitcoin", "btc-bitcoin", "Bitcoin"},
+         {"ethereum", "ETH", "1027", "ethereum", "eth-ethereum", "Ethereum"}},
+        1795737603000LL, 900000LL);
+    if (defillama_freshness.freshness_status != "FRESH") {
+        std::cerr << "DefiLlama timestamp freshness validation failed\n";
+        return EXIT_FAILURE;
+    }
+
     cfss::federation::ProviderSnapshot cryptorank_live;
     cryptorank_live.provider_id = "cryptorank";
     cryptorank_live.status = "LIVE_RESPONSE_PARSED";
