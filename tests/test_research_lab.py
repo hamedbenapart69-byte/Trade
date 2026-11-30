@@ -32,6 +32,15 @@ class ResearchLabTests(unittest.TestCase):
    self.assertEqual(v2["comparison_reference_dataset"]["raw_payload_sha256"],"9aa10dcd0a77d356bfb8a3ac9ff6fc8180a1e48198db6e07399837b938598fbd")
    self.assertIn("Freeze both the raw artifact SHA256",v2["dataset_lock_policy"])
    self.assertEqual(load_registration(p)["spec_sha256"],v2["spec_sha256"])
+ def test_v3_preregistration_locks_regime_assumption_and_v2_failure_evidence(self):
+  with tempfile.TemporaryDirectory() as td:
+   p=Path(td)/"pre-v3.json"; v3=create_registration(p,"v3")
+   self.assertEqual(v3["registration_id"],"ichimoku-mtf-v3-btc-regime")
+   self.assertEqual(v3["diagnosis_of_v2_failure"]["evidence"]["ichimoku_mtf_stateful"]["profit_factor"],0.9360288464226652)
+   self.assertEqual(v3["regime_filter"]["reference_asset"],"BTC-USDT-SWAP")
+   self.assertEqual(v3["regime_filter"]["parameters_added"],0)
+   self.assertEqual(load_registration(p)["spec_sha256"],v3["spec_sha256"])
+
  def test_quality_requires_all_nine_assets_and_rejects_duplicates(self):
   rows=[]
   for i in range(24*100):
@@ -133,6 +142,27 @@ class ResearchLabTests(unittest.TestCase):
    mutated["BTC-USDT-SWAP"].loc[170,"cross_sectional_rs_rank"],
   )
 
+
+ def test_v3_btc_regime_filter_is_closed_bar_and_future_independent(self):
+  n=220
+  ts=[i*3600000 for i in range(n)]
+  btc_close=pd.Series([100.0+i*0.2 for i in range(n)])
+  eth_close=pd.Series([100.0+i*0.1 for i in range(n)])
+  def frame(close):
+   return pd.DataFrame({"timestamp_ms":ts,"open":close,"high":close+1,"low":close-1,"close":close,"volume_quote_usdt":1000.0})
+  baseline=add_context({"BTC-USDT-SWAP":frame(btc_close),"ETH-USDT-SWAP":frame(eth_close)})
+  mutated_btc=btc_close.copy()
+  mutated_btc.iloc[171:]=mutated_btc.iloc[171:]*0.25
+  mutated=add_context({"BTC-USDT-SWAP":frame(mutated_btc),"ETH-USDT-SWAP":frame(eth_close)})
+  self.assertIn("ichimoku_mtf_regime_state",baseline["ETH-USDT-SWAP"].columns)
+  self.assertEqual(
+   baseline["ETH-USDT-SWAP"].loc[170,"btc_regime"],
+   mutated["ETH-USDT-SWAP"].loc[170,"btc_regime"],
+  )
+  self.assertEqual(
+   baseline["ETH-USDT-SWAP"].loc[170,"ichimoku_mtf_regime_state"],
+   mutated["ETH-USDT-SWAP"].loc[170,"ichimoku_mtf_regime_state"],
+  )
 
  def test_stateful_backtest_holds_until_state_exit_and_respects_walk_forward(self):
   n=24*31*8
