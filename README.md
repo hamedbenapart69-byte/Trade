@@ -34,7 +34,7 @@ The production path is designed for free-tier infrastructure and public APIs. It
 |---|---|---|
 | 0 | V21 architecture and source acceptance | **PASS** — owner accepted V21.0 and Architecture Design V1 on 2026-11-23; source register updated on the V21 branch |
 | 1 | C++ L1/L2/L3 vertical slice for the exact nine assets, fail-closed C10 reporting and Telegram outbound | **PASS** — immutable acceptance records #654 and #677 verify the latest two main runs (2026-11-29/30): exact 9/9 C10, same production source hash `2469fe21f1415d9085bd8eb13abf84fe08554b3a6680ee4e6aeab2006e70773a`, Telegram outbound delivered, no strategy/actionable signal or order execution |
-| 2 | V21.1 provider federation, field-level routing, freshness, fallback and recovery | **IN PROGRESS — NOT ACCEPTED** — PR #196 contains the candidate federation adapter and evidence-led corrections; two independent market-wide providers, eligibility, fallback equivalence and Stage 2 L1/L2/L3 acceptance remain unproven |
+| 2 | V21.1 provider federation, field-level routing, freshness, fallback and recovery | **IN PROGRESS — NOT ACCEPTED** — PR #196: Stage 2 contract CI PASS (15/15 CTest + standalone/embedded schema compile); PR live L1/L2 PASS (exact 9/9 and all schemas). Two independent eligible market-wide providers, provider-level routing/fallback, and main-branch L1/L2/L3 evidence remain unproven |
 | 3 | Market-regime classification and independent short-squeeze safety | **NOT STARTED / GATED** — requires Stage 2 PASS |
 | 4+ | Independent research hypotheses, falsification, OOS validation, calibration and risk | **NOT STARTED / GATED** — no strategy engine is approved or calibrated |
 
