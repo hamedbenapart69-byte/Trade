@@ -2,8 +2,11 @@ name: RESEARCH_ONLY OKX Nine-Asset Historical Lab
 on:
   push:
     branches: ["v21.1/stage2-architecture-and-federation-v2"]
-    paths: ["docs/evidence/trigger-research-lab-live.txt", ".github/workflows/research-lab-live.yml", "research/lab/**"]
+    paths: ["docs/evidence/trigger-research-lab-live.txt"]
   workflow_dispatch:
+concurrency:
+  group: research-only-historical-lab-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
