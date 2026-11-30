@@ -3,15 +3,31 @@ from __future__ import annotations
 import json, time, urllib.parse, urllib.request, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+import threading
 from .preregistration import UNIVERSE
 
 BASE="https://www.okx.com"
 BAR_MS=3_600_000
 USER_AGENT="CFSS-Research-Lab/1.0 (public market data; read-only)"
+_REQUEST_INTERVAL_SECONDS=0.12
+_REQUEST_LOCK=threading.Lock()
+_NEXT_REQUEST_START=0.0
+
+def _throttle_request_start() -> None:
+ global _NEXT_REQUEST_START
+ with _REQUEST_LOCK:
+  now=time.monotonic()
+  scheduled=max(now,_NEXT_REQUEST_START)
+  _NEXT_REQUEST_START=scheduled+_REQUEST_INTERVAL_SECONDS
+  delay=scheduled-now
+ if delay>0:
+  time.sleep(delay)
 
 def _get(path: str, params: dict[str,str], timeout: int=20) -> dict:
  url=BASE+path+"?"+urllib.parse.urlencode(params)
  req=urllib.request.Request(url,headers={"User-Agent":USER_AGENT,"Accept":"application/json"})
+ _throttle_request_start()
  with urllib.request.urlopen(req,timeout=timeout) as response:
   if response.status!=200: raise RuntimeError(f"okx_http_status:{response.status}")
   payload=json.loads(response.read().decode("utf-8"))
@@ -46,13 +62,15 @@ def fetch_instrument(inst_id: str, start_ms: int, end_ms: int, sleep_seconds: fl
   cursor=oldest; pages+=1
   if pages>250: raise RuntimeError(f"okx_pagination_page_limit:{inst_id}")
   if oldest<=start_ms: break
-  time.sleep(sleep_seconds)
  return [rows_by_ts[k] for k in sorted(rows_by_ts)]
 
 def fetch_universe(start_ms: int, end_ms: int, symbols: list[str]) -> dict:
  if len(symbols)!=9 or set(symbols)!=set(UNIVERSE): raise ValueError("exact_preregistered_nine_asset_universe_required")
- instruments={}
- for inst_id in symbols: instruments[inst_id]=fetch_instrument(inst_id,start_ms,end_ms)
+ # Bounded parallelism overlaps network latency while the shared scheduler
+ # keeps all instruments below the public endpoint request-rate ceiling.
+ with ThreadPoolExecutor(max_workers=min(8,len(symbols))) as executor:
+  futures={inst_id:executor.submit(fetch_instrument,inst_id,start_ms,end_ms) for inst_id in symbols}
+  instruments={inst_id:futures[inst_id].result() for inst_id in symbols}
  return {"artifact_type":"cfss_research_ohlcv_v1","classification":"RESEARCH_ONLY","provider":"OKX_PUBLIC_MARKET_DATA","bar":"1H","start_ms":start_ms,"end_ms":end_ms,"retrieved_at_utc":datetime.now(timezone.utc).isoformat(),"instruments":instruments}
 
 def quality_report(dataset: dict, now_ms: int|None=None) -> dict:
