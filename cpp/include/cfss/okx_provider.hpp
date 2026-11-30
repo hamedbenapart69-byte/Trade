@@ -17,6 +17,7 @@
 #include <limits>
 #include <iostream>
 #include <iomanip>
+#include <initializer_list>
 #include <sstream>
 #include <filesystem>
 #include <functional>
@@ -291,6 +292,45 @@ inline std::optional<std::int64_t> parse_iso_utc_ms(const std::string& value) {
     const auto seconds = timegm(&parsed);
     if (seconds < 0) return std::nullopt;
     return static_cast<std::int64_t>(seconds) * 1000LL;
+}
+
+inline json sanitize_market_reference_for_publication(const json& source) {
+    if (!source.is_object()) throw std::invalid_argument("market_reference_publication_input_invalid");
+    json published = source;
+    published["publication_status"] = "SANITIZED_PUBLIC_SUMMARY";
+    published["publication_note"] =
+        "Raw prices, volumes, market capitalization, confidence values, and derived price deviations are withheld from the public signals branch pending provider redistribution review.";
+
+    const auto redact_asset_fields = [&](const char* section, std::initializer_list<const char*> fields) {
+        if (!published.contains(section) || !published[section].is_object() ||
+            !published[section].contains("assets") || !published[section]["assets"].is_array()) return;
+        for (auto& row : published[section]["assets"]) {
+            if (!row.is_object()) continue;
+            for (const auto* field : fields)
+                if (row.contains(field)) row[field] = nullptr;
+        }
+    };
+    redact_asset_fields("coinpaprika", {"price_usd", "spot_volume_24h_usd", "market_cap_usd"});
+    redact_asset_fields("okx_index", {"price_usd"});
+    redact_asset_fields("defillama", {"price_usd", "confidence"});
+
+    if (published.contains("cross_source_comparisons") && published["cross_source_comparisons"].is_array()) {
+        for (auto& row : published["cross_source_comparisons"]) {
+            if (!row.is_object()) continue;
+            for (const auto* field : {"coinpaprika_price_usd", "okx_index_price_usd", "price_deviation_pct"})
+                if (row.contains(field)) row[field] = nullptr;
+        }
+    }
+    if (published.contains("market_wide_cross_source_comparisons") &&
+        published["market_wide_cross_source_comparisons"].is_array()) {
+        for (auto& row : published["market_wide_cross_source_comparisons"]) {
+            if (!row.is_object()) continue;
+            for (const auto* field : {"coinpaprika_price_usd", "defillama_price_usd", "price_deviation_pct"})
+                if (row.contains(field)) row[field] = nullptr;
+            if (row.contains("comparison_status")) row["comparison_status"] = "REDACTED_FOR_PUBLICATION";
+        }
+    }
+    return published;
 }
 
 inline json fetch_market_reference(const json& canonical_assets) {
