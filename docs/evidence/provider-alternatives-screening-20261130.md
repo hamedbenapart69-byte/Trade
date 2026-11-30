@@ -38,6 +38,25 @@ Official sources:
 
 The current Free plan is documented as 10,000 credits/month at 1 RPS and production access requires a free API key. Asset details expose priceUSD and marketCapUSD, with token-level volume fields. The documented volume scope is not yet established as a comparable global CEX+DEX total. No current official API terms page or Iran-specific eligibility determination was verified. It is disabled and does not count toward the market-wide gate.
 
+## CoinLore — technically attractive, terms conflict unresolved
+
+Official sources:
+- API documentation: https://www.coinlore.com/cryptocurrency-data-api/terms
+- Terms of Use: https://dev.coinlore.com/terms-of-use
+- Methodology: https://coinlore.com/methodology
+
+Technical evidence:
+- Keyless public API; documented tickers, individual ticker, market lists, exchange markets, and 365-day daily OHLCV.
+- Ticker response includes a server generation timestamp in `info.time`; per-asset exchange-market records expose a last-update timestamp.
+- Methodology says prices and 24-hour volume are aggregated from included markets and describes normalization and data-quality filtering.
+
+Eligibility finding:
+- The API documentation describes use by developers, traders, researchers and businesses, but the official Terms of Use prohibit automated bots/data mining/scraping and prohibit copying, redistribution or commercial use without express written consent.
+- The API documentation does not clearly publish a separate API data licence that overrides those restrictions. This is a material scope ambiguity, not a grant of permission.
+- No Iran-specific eligibility determination was found in the reviewed official material.
+
+Decision: `DISABLED_TERMS_SCOPE_UNRESOLVED`. Do not issue automated API requests or count CoinLore toward Stage 2 until the provider confirms in writing that scheduled server-side API polling for private derived signals is permitted for this use and jurisdiction. Keyless HTTP reachability, if later observed, would not resolve the licence question.
+
 ## Other screened providers
 
 - CoinGecko: disabled under its published excluded-country terms.
