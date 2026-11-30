@@ -25,7 +25,8 @@ V1 was preregistered as ichimoku-mtf-v1, with fixed Ichimoku constants (9/26/52)
 Source evidence:
 - Workflow run: 46374974086
 - Artifact: 15355634732
-- Dataset SHA256: 9aa10dcd0a77d356bfb8a3ac9ff6fc8180a1e48198db6e07399837b938598fbd
+- Raw artifact SHA256: 9aa10dcd0a77d356bfb8a3ac9ff6fc8180a1e48198db6e07399837b938598fbd
+- Market-data content SHA256 (excludes retrieval timestamp): c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5
 - 17,520 1H candles per instrument × 9 instruments; 19 walk-forward folds.
 
 V1 diagnosis — FAIL:
@@ -58,7 +59,7 @@ V2 was created only after the V1 failure evidence. Indicator parameters are unch
 - Fixed portfolio sizing: 1/9 notional per asset slot; unused slots remain cash; no leverage.
 - Fees + slippage: 0.12% round trip. Funding remains UNAVAILABLE_NOT_INCLUDED.
 - Walk-forward: 6m context / 2m test / 1m step. Overlapping timestamps use the latest fold. Sharpe is computed only when the complete hourly OOS grid exists.
-- V2 fetches the exact same start_ms/end_ms window as V1, then freezes the raw payload SHA256 after quality validation and before strategy evaluation. The report states whether the new payload hash exactly matches the V1 reference hash; any difference remains visible and is not silently substituted.
+- V2 fetches the exact same start_ms/end_ms window as V1, then freezes both the raw artifact hash and the market-data content hash after quality validation and before strategy evaluation. The content hash excludes retrieval-time metadata and covers provider, bar, date range and all instrument candles. The report states whether it exactly matches the V1 reference hash; any difference remains visible and is not silently substituted.
 
 V2 performance gate remains strict: at least 100 OOS trades, PF ≥ 1.2, MaxDD ≤ 25%, PBO < 0.5. DSR, PBO and Brier remain explicitly UNAVAILABLE until independently implemented and validated; therefore no performance gate can pass by omission.
 
