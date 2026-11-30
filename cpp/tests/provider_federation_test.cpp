@@ -116,7 +116,7 @@ int main() {
         diagnostic_snapshot.production_eligible ||
         cfss::federation::provider_is_diagnostic_enabled(blocked_diagnostic_policy, "coinranking") ||
         cfss::federation::provider_should_probe(optional_policy, "coinranking")) {
-        std::cerr << "Diagnostic probing must remain separate from production eligibility and fail closed on explicit blocks\\n";
+        std::cerr << "Diagnostic probing must remain separate from production eligibility and fail closed on explicit blocks\n";
         return EXIT_FAILURE;
     }
     const auto disabled = cfss::federation::disabled_provider_snapshot("coinranking", optional_policy);
