@@ -559,7 +559,11 @@ def evaluate_stateful(
                         position,
                         exit_price,
                         int(last_row.timestamp_ms),
-                        "OOS_OWNERSHIP_WINDOW_END",
+                        (
+                            "TEST_WINDOW_END"
+                            if hold_to_test_end
+                            else "OOS_OWNERSHIP_WINDOW_END"
+                        ),
                         fold_index,
                     )
                 )
