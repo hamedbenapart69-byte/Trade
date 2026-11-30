@@ -3,6 +3,7 @@ from __future__ import annotations
 import json, time, urllib.parse, urllib.request, hashlib
 from datetime import datetime, timezone
 from pathlib import Path
+from .preregistration import UNIVERSE
 
 BASE="https://www.okx.com"
 BAR_MS=3_600_000
@@ -49,7 +50,7 @@ def fetch_instrument(inst_id: str, start_ms: int, end_ms: int, sleep_seconds: fl
  return [rows_by_ts[k] for k in sorted(rows_by_ts)]
 
 def fetch_universe(start_ms: int, end_ms: int, symbols: list[str]) -> dict:
- if len(symbols)!=9 or len(set(symbols))!=9: raise ValueError("exact_nine_asset_universe_required")
+ if len(symbols)!=9 or set(symbols)!=set(UNIVERSE): raise ValueError("exact_preregistered_nine_asset_universe_required")
  instruments={}
  for inst_id in symbols: instruments[inst_id]=fetch_instrument(inst_id,start_ms,end_ms)
  return {"artifact_type":"cfss_research_ohlcv_v1","classification":"RESEARCH_ONLY","provider":"OKX_PUBLIC_MARKET_DATA","bar":"1H","start_ms":start_ms,"end_ms":end_ms,"retrieved_at_utc":datetime.now(timezone.utc).isoformat(),"instruments":instruments}
@@ -57,7 +58,13 @@ def fetch_universe(start_ms: int, end_ms: int, symbols: list[str]) -> dict:
 def quality_report(dataset: dict, now_ms: int|None=None) -> dict:
  now_ms=now_ms or int(datetime.now(timezone.utc).timestamp()*1000)
  results={}; all_valid=True
- for inst_id,rows in dataset.get("instruments",{}).items():
+ instruments=dataset.get("instruments",{})
+ actual_symbols=set(instruments)
+ expected_symbols=set(UNIVERSE)
+ missing_symbols=sorted(expected_symbols-actual_symbols)
+ unexpected_symbols=sorted(actual_symbols-expected_symbols)
+ all_valid=not missing_symbols and not unexpected_symbols
+ for inst_id,rows in instruments.items():
   ts=[int(r["timestamp_ms"]) for r in rows]; unique=len(set(ts)); ordered=ts==sorted(ts)
   invalid=sum(1 for r in rows if not (0<r["low"]<=min(r["open"],r["close"])<=max(r["open"],r["close"])<=r["high"] and r["volume_quote_usdt"]>=0 and r["confirmed"]))
   ordered_unique=sorted(set(ts)); gaps=sum(1 for a,b in zip(ordered_unique,ordered_unique[1:]) if b-a!=BAR_MS)
@@ -68,7 +75,7 @@ def quality_report(dataset: dict, now_ms: int|None=None) -> dict:
   ok=bool(rows) and unique==len(rows) and ordered and aligned and invalid==0 and coverage>=95.0 and age_hours is not None and age_hours<=3.0
   all_valid=all_valid and ok
   results[inst_id]={"rows":len(rows),"unique_timestamps":unique,"ordered":ordered,"hourly_grid_aligned":aligned,"invalid_ohlc_or_volume_rows":invalid,"hourly_gaps":gaps,"expected_rows":expected,"coverage_pct":round(coverage,4),"latest_timestamp_ms":latest,"latest_age_hours":round(age_hours,3) if age_hours is not None else None,"status":"PASS" if ok else "DEGRADED"}
- return {"classification":"RESEARCH_ONLY","status":"PASS" if all_valid and len(results)==9 else "DEGRADED","provider":"OKX_PUBLIC_MARKET_DATA","instruments":results,"raw_payload_sha256":hashlib.sha256(json.dumps(dataset,sort_keys=True,separators=(",",":")).encode()).hexdigest(),"limitations":["OHLCV only; funding and OI are not included in this artifact.","Single venue; not a provider-federation or production-eligibility assertion."]}
+ return {"classification":"RESEARCH_ONLY","status":"PASS" if all_valid and len(results)==9 else "DEGRADED","provider":"OKX_PUBLIC_MARKET_DATA","expected_instruments":list(UNIVERSE),"missing_instruments":missing_symbols,"unexpected_instruments":unexpected_symbols,"instruments":results,"raw_payload_sha256":hashlib.sha256(json.dumps(dataset,sort_keys=True,separators=(",",":")).encode()).hexdigest(),"limitations":["OHLCV only; funding and OI are not included in this artifact.","Single venue; not a provider-federation or production-eligibility assertion."]}
 
 def save_dataset(dataset: dict,path: str|Path) -> None:
  p=Path(path); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(json.dumps(dataset,allow_nan=False,separators=(",",":"))+"\n",encoding="utf-8")
