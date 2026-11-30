@@ -8,7 +8,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: research-only-stateful-v2-\${{ github.ref }}
+  group: research-only-stateful-v2-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   stateful-v2-research:
