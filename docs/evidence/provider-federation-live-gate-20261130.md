@@ -34,3 +34,16 @@ All nine assets had only one eligible source identity match. Every field route w
 This is a provider-federation-specific Stage 2 failure, not a blocker to the independent RESEARCH_ONLY lab. The production gate remains unchanged: no second eligible independent provider, no matched price routes, no Stage 2 PASS. The correct response is to keep optional sources disabled until their own eligibility and data-quality checks pass, while continuing unrelated research and C++ contract work.
 
 No personal eligibility attestation was made. No exchange trading account, trading key or order endpoint was used.
+
+## Controlling V21 source requirement
+
+The two-provider requirement is not an accidental implementation preference. The controlling V21.0 master source, section **“2. MULTI-CLASS DATA PROVIDER FEDERATION”**, separates:
+
+- **Class A — Market-Wide Aggregators:** CoinMarketCap, CoinGecko, CoinPaprika and other independently verified free market-wide aggregators. These supply aggregated price, volume, ranking and market metadata.
+- **Class B — Public Market-Data Endpoints:** OKX, Binance, Bybit, Kraken, Coinbase, KuCoin, MEXC, Bitget and other venues. The source explicitly requires venue identity to be retained and says venue-specific records must never be silently relabelled as market-wide aggregates.
+
+The same controlling source's L1 acceptance requires at least two independent market-wide reference sources live-tested for overlapping fields and at least one non-exchange market-wide provider tested end-to-end. Its L2 acceptance separately requires integration tests covering at least two independent market-wide providers. The V21.1 Stage 2 numeric acceptance repeats the minimum of two independent live-tested market-wide references.
+
+Therefore KuCoin cannot be counted as the second Class A provider merely because its public exchange endpoints are reachable. The Stage 1 live manifest records KuCoin as `AVAILABLE_PARTIAL` with venue-specific OHLCV/funding and only 6.5 days of hourly OI coverage; it remains Class B and does not satisfy the market-wide reference requirement.
+
+**Decision:** preserve the Stage 2 two-provider gate. Do not weaken it to make the current implementation pass. Keep the RESEARCH_ONLY lab independent and active; the missing second Class A provider blocks only the production federation stage.
