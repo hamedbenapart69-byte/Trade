@@ -1,0 +1,1 @@
+Bounded retry of CoinMarketCap Keyless Public API evaluation using the documented market-wide Listings Latest endpoint with default USD quote. No account, no API key, no raw payload persistence, no production eligibility, no Stage 2 credit. One diagnostic retry only.
