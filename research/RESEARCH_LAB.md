@@ -138,7 +138,7 @@ The fixed-parameter 4H/1D experiment completed successfully on the immutable V2 
 
 OOS: 4H MTF+1D context — 995 trades, 40.50% win, PF 1.1457, mean net +0.2225%/trade, MaxDD -23.85%, Sharpe +0.6802; positive mean in 11/17 folds. 1D MTF+168H context — 165 trades, 36.97% win, PF 0.8967, mean net -0.4000%, MaxDD -24.60%, Sharpe +0.1213. 1H V2 reference remained PF 0.9360 and negative mean. 4H is the strongest research candidate, but it fails the fixed PF >=1.2 gate and PBO remains UNAVAILABLE. 1D fails PF and mean-return gates. Overall Innovation Protocol 2: COMPLETE, no pass, no V4. Full evidence: docs/evidence/innovation-2-timeframe-shift-20261130.md.
 
-Next: Innovation Protocol 5 — Alternative Market, but only if an independently eligible, timestamped public market is found. If no eligible second venue/spot source is available, do not force an invalid sample; proceed to Honest Stop assessment.
+Innovation Protocol 5 was subsequently completed using the preregistered OKX spot reference. It is same-venue market-type robustness only; it does not count as a second independent provider. Proceed to Honest Stop for this Ichimoku family, then start any materially different strategy only under a separate preregistration.
 
 
 ## Innovation Protocol 5 — Alternative Market (RESEARCH_ONLY)
