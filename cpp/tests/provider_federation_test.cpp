@@ -447,7 +447,7 @@ int main() {
     defillama_live.status = "LIVE_RESPONSE_PARSED";
     defillama_live.freshness_status = "FRESH";
     defillama_live.license_status = "PERSONAL_NONCOMMERCIAL_OFFICIAL_PUBLIC_API";
-    defillama_live.production_eligible = true; // personal-use scope only; raw prices are never republished.
+    defillama_live.production_eligible = false; // upstream source provenance is not verified; research-only cross-check.
     defillama_live.regional_eligibility_status = "NO_EXPLICIT_COUNTRY_EXCLUSION_FOUND_LOCAL_COMPLIANCE_UNVERIFIED";
     defillama_live.eligibility_scope = "PRIVATE_PERSONAL_NONCOMMERCIAL_ANALYSIS_ONLY";
     defillama_live.tickers = defillama;
