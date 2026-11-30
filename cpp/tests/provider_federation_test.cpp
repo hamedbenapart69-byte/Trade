@@ -12,13 +12,15 @@ int main() {
         {"coinranking", {{"enabled", false}}},
         {"coinpaprika", {{"enabled", true}}},
         {"cryptorank", {{"enabled", false}}},
-        {"defillama", {{"enabled", false}, {"production_eligible", false}}}
+        {"defillama", {{"enabled", false}, {"production_eligible", false}}},
+        {"coinmetrics_community", {{"enabled", true}, {"production_eligible", false}}}
     }}};
     if (cfss::federation::provider_is_enabled(optional_policy, "coinmarketcap") ||
         cfss::federation::provider_is_enabled(optional_policy, "coinranking") ||
         cfss::federation::provider_is_enabled(optional_policy, "cryptorank") ||
         !cfss::federation::provider_is_enabled(optional_policy, "coinpaprika") ||
-        cfss::federation::provider_is_enabled(optional_policy, "defillama")) {
+        cfss::federation::provider_is_enabled(optional_policy, "defillama") ||
+        !cfss::federation::provider_is_enabled(optional_policy, "coinmetrics_community")) {
         std::cerr << "Optional provider enablement policy is not independent/fail-closed\\n";
         return EXIT_FAILURE;
     }
@@ -378,6 +380,45 @@ int main() {
         {"bitcoin", "BTC", "1", "bitcoin", "btc-bitcoin", "Bitcoin"}
     };
     const auto fresh_timestamp = cfss::federation::utc_now_iso();
+    const json coinmetrics_fixture = {{"data", json::array({
+        {{"asset", "btc"}, {"time", fresh_timestamp}, {"ReferenceRateUSD", "100000.0"}},
+        {{"asset", "eth"}, {"time", fresh_timestamp}, {"ReferenceRateUSD", "3000.0"}},
+        {{"asset", "sol"}, {"time", fresh_timestamp}, {"ReferenceRateUSD", "150.0"}},
+        {{"asset", "bnb"}, {"time", fresh_timestamp}, {"ReferenceRateUSD", "600.0"}},
+        {{"asset", "xrp"}, {"time", fresh_timestamp}, {"ReferenceRateUSD", "2.0"}},
+        {{"asset", "doge"}, {"time", fresh_timestamp}, {"ReferenceRateUSD", "0.2"}},
+        {{"asset", "ada"}, {"time", fresh_timestamp}, {"ReferenceRateUSD", "0.8"}},
+        {{"asset", "link"}, {"time", fresh_timestamp}, {"ReferenceRateUSD", "15.0"}},
+        {{"asset", "avax"}, {"time", fresh_timestamp}, {"ReferenceRateUSD", "30.0"}}
+    })}};
+    const auto coinmetrics = cfss::federation::parse_coinmetrics_community(coinmetrics_fixture);
+    if (coinmetrics.size() != 9U || coinmetrics.front().provider_id != "coinmetrics_community" ||
+        coinmetrics.front().symbol != "BTC" || coinmetrics.front().price_usd != 100000.0) {
+        std::cerr << "Coin Metrics Community ReferenceRateUSD parsing failed\\n";
+        return EXIT_FAILURE;
+    }
+    cfss::federation::ProviderSnapshot coinmetrics_live;
+    coinmetrics_live.provider_id = "coinmetrics_community";
+    coinmetrics_live.status = "LIVE_RESPONSE_PARSED";
+    coinmetrics_live.license_status = "CC_BY_NC_4_0_NONCOMMERCIAL";
+    coinmetrics_live.production_eligible = false;
+    coinmetrics_live.tickers = coinmetrics;
+    const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    cfss::federation::evaluate_snapshot_freshness(
+        coinmetrics_live, cfss::federation::candidate_identity_seed(), now_ms, 900000LL);
+    if (coinmetrics_live.freshness_status != "FRESH") {
+        std::cerr << "Coin Metrics Community nine-asset freshness check failed\\n";
+        return EXIT_FAILURE;
+    }
+    auto partial_coinmetrics = coinmetrics_live;
+    partial_coinmetrics.tickers.pop_back();
+    cfss::federation::evaluate_snapshot_freshness(
+        partial_coinmetrics, cfss::federation::candidate_identity_seed(), now_ms, 900000LL);
+    if (partial_coinmetrics.freshness_status != "PARTIAL_COVERAGE") {
+        std::cerr << "Coin Metrics Community partial asset coverage was not rejected\\n";
+        return EXIT_FAILURE;
+    }
     cfss::federation::ProviderSnapshot cmc_live;
     cmc_live.provider_id = "coinmarketcap";
     cmc_live.status = "LIVE_RESPONSE_PARSED";
