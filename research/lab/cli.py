@@ -167,7 +167,7 @@ def main() -> int:
         }
         out = Path(output)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(report, indent=2, allow_nan=False) + "\\n", encoding="utf-8")
+        out.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         print(json.dumps(_summary(report), indent=2, allow_nan=False))
         return 3
 
