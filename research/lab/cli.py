@@ -19,7 +19,9 @@ def main() -> int:
  if args.command=="preregister":
   doc=create_registration(args.output); print(json.dumps({"status":"REGISTERED","classification":"RESEARCH_ONLY","spec_sha256":doc["spec_sha256"]})); return 0
  if args.command=="fetch":
-  end=int(datetime.now(timezone.utc).timestamp()*1000); start=end-args.days*24*60*60*1000
+  now_ms=int(datetime.now(timezone.utc).timestamp()*1000)
+  end=(now_ms//3_600_000)*3_600_000
+  start=end-args.days*24*60*60*1000
   dataset=fetch_universe(start,end,UNIVERSE); quality=quality_report(dataset); save_dataset(dataset,args.output)
   print(json.dumps({"data_path":args.output,"quality":quality},indent=2)); return 0 if quality["status"]=="PASS" else 2
  registration=load_registration(args.registration); dataset=load_dataset(args.data); quality=quality_report(dataset)
