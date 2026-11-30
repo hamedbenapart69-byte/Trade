@@ -1,22 +1,77 @@
 # CFSS Quant Research Lab — RESEARCH_ONLY
 
-This lane is deliberately independent of the Stage 2 market-wide provider-federation gate. It uses only public OKX perpetual OHLCV for the owner-pinned nine symbols and cannot mark Stage 2 PASS, enable a production engine, or send trading signals.
+This lane is independent of the Stage 2 market-wide provider-federation gate. It uses public OKX perpetual OHLCV for the exact nine preregistered instruments. It cannot mark Stage 2 PASS, enable production engines, or send production trading signals.
 
 ## Separation of gates
 
-- Stage 2 production/data-federation gate remains unchanged. It still requires two independent, fresh, eligible market-wide reference providers, exact nine-asset matching, field-level provenance, and L1/L2/L3 acceptance. CoinMarketCap and Coinranking are optional candidates, not indispensable dependencies; they are not counted without real authenticated access and verified eligibility.
-- Research gate is independent. It requires immutable preregistration, live OKX public OHLCV, data-quality PASS for all nine instruments, and research-only backtest artifacts. It does not assert user eligibility for OKX or any other provider; production eligibility remains a separate policy decision.
+- **Stage 2 production/data federation:** unchanged. It requires at least two independent, fresh, eligible market-wide reference providers, exact nine-asset matching, field-level provenance, and L1/L2/L3 acceptance.
+- **Research lane:** immutable preregistration, real OKX public OHLCV, exact-universe data-quality PASS, and versioned research artifacts. OKX research access does not imply production eligibility or user-jurisdiction eligibility.
+- No exchange trading account, trading API key, or order endpoint is used. All trading decisions remain manual.
+
+## Data contract
+
+- Universe: BTC, ETH, SOL, BNB, XRP, DOGE, ADA, LINK, AVAX — all -USDT-SWAP.
+- Timeframe: 1H; 730 calendar days.
+- OKX candle timestamps are OPEN timestamps. Feature decisions are indexed at candle CLOSE.
+- 4H and 1D context is forward-filled only after the higher-timeframe candle has fully closed.
+- Data quality requires the exact nine assets, unique ordered hourly timestamps, valid OHLC/quote-volume, at least 95% coverage, and recent data. The V1 source artifact achieved 100% coverage, zero gaps, and zero invalid rows for all nine assets.
+
+The fetcher uses OKX public /api/v5/market/candles and /api/v5/market/history-candles. Official documentation: https://www.okx.com/docs-v5/en/.
+
+## V1 — one-bar breakout/forward-return proxy
+
+V1 was preregistered as ichimoku-mtf-v1, with fixed Ichimoku constants (9/26/52), ATR 14, stop 1.5 ATR, target 2.25 ATR, and three tunable parameters (168-bar relative strength, 20-bar volume lookback, 1.2 volume ratio). It entered at the next bar open and forced every observation to a one-bar maximum hold. Round-trip costs were 0.12%; funding was unavailable.
+
+Source evidence:
+- Workflow run: 46374974086
+- Artifact: 15355634732
+- Dataset SHA256: 9aa10dcd0a77d356bfb8a3ac9ff6fc8180a1e48198db6e07399837b938598fbd
+- 17,520 1H candles per instrument × 9 instruments; 19 walk-forward folds.
+
+V1 diagnosis — FAIL:
+- **D2 Assumption:** one-bar holding does not represent the intended holding horizon of trend/state strategies.
+- **D3 Implementation:** 4H/1D confirmation used crossover events rather than persistent trend states; only one OOS Ichimoku trade resulted.
+- **D3 Implementation:** the purported Buy & Hold baseline was actually repeated one-hour long entries, not a true buy-and-hold lifecycle.
+- **D4 Threshold:** the volume-filtered MTF variant produced zero OOS trades.
+
+Observed one-bar proxy metrics (not production or strategy-performance claims):
+| V1 variant | OOS observations/trades | Win rate | Profit factor | Mean net return |
+|---|---:|---:|---:|---:|
+| Ichimoku MTF breakout | 1 | 0.00% | 0.000 | -0.6048% |
+| Ichimoku MTF + volume | 0 | UNAVAILABLE | UNAVAILABLE | UNAVAILABLE |
+| Cross-sectional RS | 65,880 | 41.20% | 0.762 | -0.0645% |
+| EMA 50/200 | 118,584 | 38.19% | 0.594 | -0.1207% |
+| Donchian 20 | 10,416 | 38.05% | 0.723 | -0.1030% |
+| Hourly long-only proxy | 118,584 | 38.28% | 0.580 | -0.1260% |
+
+V1's drawdown and Sharpe calculations were not considered Gate-grade: the one-bar execution model repeatedly re-entered persistent states and did not model true holding lifecycles. The hourly long-only proxy is explicitly not a Buy & Hold baseline.
+
+## V2 — stateful positions and horizon-correct baselines
+
+V2 was created only after the V1 failure evidence. Indicator parameters are unchanged; the assumptions and execution model change.
+
+- Ichimoku MTF state is persistent across 1H/4H/1D. Entry is at the next 1H open after the prior closed bar confirms the state.
+- The volume ratio is an entry gate; it does not force an existing position to exit when volume contracts.
+- EMA 50/200 and cross-sectional RS are stateful; Donchian state persists until an opposite breakout.
+- Buy & Hold is a true long-only state held through the OOS test window.
+- Exit on neutral/opposite state, ATR stop (1.5×), ATR target (2.25×), or forced test-window end. Gap-aware fills; if stop and target are both touched within one candle, stop is assumed first.
+- Fixed portfolio sizing: 1/9 notional per asset slot; unused slots remain cash; no leverage.
+- Fees + slippage: 0.12% round trip. Funding remains UNAVAILABLE_NOT_INCLUDED.
+- Walk-forward: 6m context / 2m test / 1m step. Overlapping timestamps use the latest fold. Sharpe is computed only when the complete hourly OOS grid exists.
+- The V2 registration locks to the exact V1 dataset SHA256 above; no refreshed data is mixed into the comparison.
+
+V2 performance gate remains strict: at least 100 OOS trades, PF ≥ 1.2, MaxDD ≤ 25%, PBO < 0.5. DSR, PBO and Brier remain explicitly UNAVAILABLE until independently implemented and validated; therefore no performance gate can pass by omission.
 
 ## Commands
 
-1. python -m research.lab.cli preregister
+V1:
+1. python -m research.lab.cli preregister --version v1
 2. python -m research.lab.cli fetch --days 730
 3. python -m research.lab.cli run
 
-The fetch command uses OKX public /api/v5/market/candles and /api/v5/market/history-candles endpoints. Official OKX documentation states public market-data endpoints do not require authentication and describes history-candle pagination and candle-completion flags. Source: https://www.okx.com/docs-v5/en/.
+V2:
+1. python -m research.lab.cli preregister --version v2
+2. Download the locked source dataset artifact (the dedicated V2 GitHub Actions workflow does this).
+3. python -m research.lab.cli run --data research/data/okx-nine-asset-1h.json --registration research/evidence/preregistration-ichimoku-v2.json
 
-## Current model
-
-Ichimoku Tenkan/Kijun and cloud alignment, 4H/1D confirmation, 7-day cross-sectional relative-strength ranking, quote-volume expansion, and BTC EMA50/EMA200 regime context. The current research execution proxy enters at the next bar open and exits at that bar close. It deducts 0.12% round-trip cost (0.04% fee + 0.02% slippage per side). Funding is explicitly UNAVAILABLE and not included; no fully net perpetual PnL claim is permitted.
-
-All artifacts carry RESEARCH_ONLY. No result can be promoted into production without a separate stage and validation gate.
+All artifacts are RESEARCH_ONLY. No research result can promote Stage 2 or production engines.
