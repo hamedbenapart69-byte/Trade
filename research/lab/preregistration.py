@@ -62,6 +62,8 @@ SPEC_V2.update({
   "source_artifact_id":15355634732,
   "raw_payload_sha256":"9aa10dcd0a77d356bfb8a3ac9ff6fc8180a1e48198db6e07399837b938598fbd",
   "market_data_sha256":"c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5",
+  "start_ms":1732950000000,
+  "end_ms":1796022000000,
   "bars_per_asset":17520,
   "assets":9,
   "timeframe":"1H"
