@@ -88,14 +88,73 @@ SPEC_V2.update({
  ]
 })
 
+
+# V3 is preregistered only after V2 failed its OOS expectancy/PF gate.
+# V3 changes the regime assumption, not the Ichimoku or ATR parameters.
+SPEC_V3 = json.loads(json.dumps(SPEC_V2))
+SPEC_V3.update({
+ "registration_id":"ichimoku-mtf-v3-btc-regime",
+ "version":"v3",
+ "diagnosis_of_v2_failure":{
+  "source_workflow_run_id":46381825323,
+  "source_artifact_id":15359945851,
+  "diagnosis_codes":["D2_ASSUMPTION","D5_REGIME","D4_THRESHOLD"],
+  "evidence":{
+   "ichimoku_mtf_stateful":{"oos_trades":1859,"win_rate":0.3910704679935449,"profit_factor":0.9360288464226652,"mean_net_return":-0.0005452974023443896,"max_drawdown":-0.21323844697515393,"sharpe":-0.3980057508964349},
+   "ichimoku_mtf_volume_gate":{"oos_trades":1410,"win_rate":0.3943262411347518,"profit_factor":0.8882370394362414,"mean_net_return":-0.0010248803610196499,"max_drawdown":-0.22253939221046393,"sharpe":-0.7391639934001829},
+   "cross_sectional_rs":{"profit_factor":0.7655190491229861,"max_drawdown":-0.577454729559902},
+   "ema_50_200":{"profit_factor":0.7757,"max_drawdown":-0.3157},
+   "donchian_20":{"profit_factor":0.8642726908723821,"max_drawdown":-0.5298401867001166},
+   "buy_and_hold":{"profit_factor":0.7775803936979662,"max_drawdown":-0.7102599855281986},
+   "walk_forward":{"folds":17,"ichimoku_pf_below_1_in_folds":11,"ichimoku_positive_mean_return_folds":7},
+   "data_quality":{"status":"PASS","assets":9,"bars_per_asset":17520,"coverage_pct":100.0},
+   "dataset_comparison":{"status":"PASS_EXACT_REFERENCE","market_data_sha256":"c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5"}
+  },
+  "why_v2_failed":"The stateful MTF trend model produced 1,859 OOS trades but PF 0.936 and negative mean net return (-0.0545%/trade), below the preregistered PF >=1.2 gate. The volume entry gate was worse (PF 0.888). The unfiltered Ichimoku model had PF below 1.0 in 11 of 17 overlapping walk-forward test folds, with only 7 folds showing positive mean trade return. DSR, PBO and Brier remain unavailable; funding was not included. The observed variation is consistent with regime sensitivity, but does not prove a causal regime effect."
+ },
+ "hypotheses":[
+  {"id":"H1","statement":"Restricting persistent 1H/4H/1D Ichimoku positions to the direction of the contemporaneously closed BTC 1H EMA50/EMA200 regime improves net OOS expectancy and PF versus the identical unfiltered V2 state.","falsification":"V3 PF <= V2 PF, V3 mean net return <= 0, or fewer than 100 OOS trades."},
+  {"id":"H2","statement":"The BTC regime filter reduces adverse trend exposure without breaching the 25% max drawdown threshold.","falsification":"V3 max drawdown exceeds 25% or regime alignment does not reduce adverse exposure."},
+  {"id":"H3","statement":"The BTC regime feature is timestamp-safe and uses only fully closed BTC hourly bars.","falsification":"Any signal at timestamp t changes when BTC candles after t are mutated, or any unclosed candle is used."}
+ ],
+ "regime_filter":{
+  "reference_asset":"BTC-USDT-SWAP",
+  "regime_definition":"BULL when closed BTC EMA50 > EMA200; BEAR when closed BTC EMA50 < EMA200; otherwise TRANSITION",
+  "long_permission":"asset Ichimoku MTF state is bullish AND BTC regime is BULL",
+  "short_permission":"asset Ichimoku MTF state is bearish AND BTC regime is BEAR",
+  "transition_permission":"NO_POSITION",
+  "timestamp_rule":"BTC EMA state is computed on closed 1H candles and forward-filled only from the actual close timestamp",
+  "parameters_added":0
+ },
+ "validation":{
+  "walk_forward":"6m_train_2m_test_1m_step",
+  "minimum_coverage_pct":95.0,
+  "require_complete_hourly_oos_grid_for_sharpe":True,
+  "overlapping_test_timestamps":"LATEST_FOLD_WINS",
+  "no_parameter_tuning_on_test":True,
+  "minimum_trade_count_for_performance_gate":100,
+  "performance_gate":{"profit_factor_min":1.2,"max_drawdown_max":0.25,"pbo_max":0.5},
+  "comparative_gate":{"v3_profit_factor_must_exceed_v2":True,"mean_net_return_must_be_positive":True}
+ },
+ "metrics":["trade_count","win_rate","profit_factor","mean_net_return","mean_holding_hours","max_drawdown","sharpe","brier_status","dsr_status","pbo_status"],
+ "limitations":[
+  "V3 remains RESEARCH_ONLY and cannot promote Stage 2 or production signals.",
+  "Funding remains UNAVAILABLE_NOT_INCLUDED.",
+  "No bid/ask replay or market-impact replay; slippage is a fixed proxy.",
+  "DSR, PBO and Brier remain UNAVAILABLE; no performance gate may pass by omission.",
+  "BTC regime filter is a preregistered hypothesis, not a proven edge.",
+  "Single venue, nine fixed assets; results are not evidence of production provider independence."
+ ]
+})
+
 def canonical_bytes(value: dict) -> bytes:
  return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode()
 def digest(value: dict) -> str: return hashlib.sha256(canonical_bytes(value)).hexdigest()
 def create_registration(path: str|Path, version: str="v1") -> dict:
  p=Path(path)
  if p.exists(): raise FileExistsError(f"pre_registration_already_exists:{p}")
- if version not in {"v1","v2"}: raise ValueError("unsupported_research_registration_version")
- spec=SPEC if version=="v1" else SPEC_V2
+ if version not in {"v1","v2","v3"}: raise ValueError("unsupported_research_registration_version")
+ spec=SPEC if version=="v1" else (SPEC_V2 if version=="v2" else SPEC_V3)
  doc=json.loads(json.dumps(spec)); doc["registered_at_utc"]=datetime.now(timezone.utc).isoformat(); doc["spec_sha256"]=digest(doc)
  p.parent.mkdir(parents=True,exist_ok=True); p.write_text(json.dumps(doc,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
  return doc
@@ -103,7 +162,7 @@ def load_registration(path: str|Path) -> dict:
  doc=json.loads(Path(path).read_text(encoding="utf-8")); expected=doc.pop("spec_sha256",None)
  if not expected or digest(doc)!=expected: raise ValueError("pre_registration_hash_mismatch")
  if doc.get("classification")!="RESEARCH_ONLY": raise ValueError("research_classification_missing")
- if doc.get("registration_id") not in {"ichimoku-mtf-v1","ichimoku-mtf-v2-stateful"}: raise ValueError("unknown_research_registration_id")
+ if doc.get("registration_id") not in {"ichimoku-mtf-v1","ichimoku-mtf-v2-stateful","ichimoku-mtf-v3-btc-regime"}: raise ValueError("unknown_research_registration_id")
  if doc.get("universe")!=UNIVERSE: raise ValueError("research_universe_mismatch")
  doc["spec_sha256"]=expected
  return doc
