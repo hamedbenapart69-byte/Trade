@@ -156,3 +156,16 @@ These two candidates are not interchangeable: Marketlight is a documented deriva
 - The probe code now separates diagnostic access from production eligibility. Explicit provider/legal blocks prevent even diagnostic probing; diagnostic-only sources cannot enter production routes.
 - CoinMarketCap remains disabled. Its account key is present, but the reviewed CMC Pro API agreement contains OFAC-related prohibited-use language and the Keyless Public API is limited to prototype/evaluation/one-off use. Owner authorization cannot override provider terms or sanctions restrictions. The one-off keyless endpoint diagnostic returned HTTP 500 and is not counted as a source.
 - CoinPaprika remains the only production-eligible market-wide source until Coinranking completes live identity/freshness/coverage checks and is explicitly promoted. Stage 2 remains unpassed.
+## Superseding live result — Coinranking promoted after 9/9 validation
+
+- Stage 2 provider-federation workflow: `46427491210` — PASS.
+- Artifact: `15383160905`; ZIP SHA-256 `c77b0e78cf089bfcc77737d78de39de0ae0749dc885abeedf3d3b99c1592c42e`.
+- Coinranking: HTTP 200, `LIVE_RESPONSE_PARSED`, `FRESH`, 9/9 canonical assets, 10 requests, no errors.
+- CoinPaprika: HTTP 200, `LIVE_RESPONSE_PARSED`, `FRESH`, 2,000 tickers.
+- Cross-provider identity matches: 9/9; production-eligible fresh providers: 2; multi-source routes: 9/9.
+- Observed price differences: 9.82–20.89 bps across the nine assets. Each remains `OBSERVED_NOT_CALIBRATED`; no unregistered tolerance is claimed.
+- Coinranking quota: 5,000 free requests/month; worst-case scheduled budget 3,720 per 31 days including two attempts/request; 1,280 headroom. The live run used 10 requests.
+- Coinranking policy is now `enabled=true`, `production_eligible=true`, `diagnostic_enabled=false`, with private internal-use scope, no raw-data redistribution and attribution required.
+- Web application footer and provider-federation evidence now attribute CoinPaprika and Coinranking.
+- Stage 2 provider-federation acceptance is PASS. This is a provider/data-reference gate only; it is not a trading-performance result.
+- CoinMarketCap remains disabled and is not needed. Its configured key was not used; no personal eligibility declaration was made. CoinGecko remains disabled under its excluded-country terms.
