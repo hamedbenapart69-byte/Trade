@@ -1,1 +1,3 @@
 Innovation Protocol 2 — Timeframe Shift. Use the immutable V2-validated 1H OHLCV artifact for the exact nine assets and exact locked two-year window. Run fixed 4H and 1D Ichimoku MTF tests, no parameter tuning, only complete bars and fully closed higher-timeframe context. 2026-11-30T08:57:38.116Z. RESEARCH_ONLY; no V4 and no Stage 2 promotion.
+
+Rerun after interval-aware Sharpe and incomplete-grid status compatibility repairs. 2026-11-30T09:00:46.744Z.
