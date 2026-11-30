@@ -1,2 +1,1 @@
-Stage 2 live gate trigger. 2026-11-30T06:50:14Z
-Run #4 after policy schema fix for marketlight/optimistfi.
+Re-run provider-independent Stage 2 federation probe after CryptoRank adapter, generic routing, schema extension and policy update. 2026-11-30T07:42:19.219Z. CryptoRank remains disabled unless CRYPTORANK_API_KEY and explicit policy eligibility are configured.
