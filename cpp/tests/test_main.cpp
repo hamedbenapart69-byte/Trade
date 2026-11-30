@@ -242,6 +242,94 @@ int main() {
         std::cerr << "DefiLlama unverified-provider default-off guard failed\\n"; return EXIT_FAILURE;
     }
 
+    // Coinranking spot-reference adapter: exact CMC-ID mapping, priceAt freshness and fail-closed behavior.
+    nlohmann::json coinranking_list{{"status","success"},{"data",{{"coins",nlohmann::json::array()}}}};
+    std::map<std::string, nlohmann::json> coinranking_details;
+    std::map<std::string, long> coinranking_http_statuses;
+    for (const auto& asset : reference_assets) {
+        const auto* mapping = cfss::coinranking::mapping_for(asset);
+        if (mapping == nullptr) {
+            std::cerr << "Coinranking canonical mapping fixture invalid\n"; return EXIT_FAILURE;
+        }
+        const auto id = asset.at("canonical_id").get<std::string>();
+        const auto uuid = "fixture-uuid-" + mapping->symbol;
+        coinranking_list["data"]["coins"].push_back({
+            {"uuid",uuid},{"symbol",mapping->symbol},{"name",mapping->name},
+            {"coinMarketCapId",mapping->coinmarketcap_id}
+        });
+        coinranking_details[id] = {
+            {"status","success"},
+            {"data",{{"coin",{
+                {"uuid",uuid},{"symbol",mapping->symbol},{"name",mapping->name},
+                {"coinMarketCapId",mapping->coinmarketcap_id},{"price","100.25"},
+                {"priceAt",reference_now / 1000LL},{"numberOfMarkets",250},
+                {"numberOfExchanges",18},{"lowVolume",false}
+            }}}}
+        };
+        coinranking_http_statuses[id] = 200L;
+    }
+    const auto coinranking_live = cfss::coinranking::parse_response_payloads(
+        coinranking_list, coinranking_details, reference_assets, reference_now,
+        200L, coinranking_http_statuses);
+    if (coinranking_live.at("provider").value("status", std::string{}) != "LIVE" ||
+        coinranking_live.at("assets").size() != 9U ||
+        coinranking_live.at("assets").at(0).value("data_quality", std::string{}) != "REAL" ||
+        coinranking_live.at("assets").at(0).value("confidence_status", std::string{}) != "NOT_PROVIDED") {
+        std::cerr << "Coinranking live parser or confidence honesty failed\n"; return EXIT_FAILURE;
+    }
+
+    auto coinranking_stale_details = coinranking_details;
+    coinranking_stale_details["cfss:asset:BTC"]["data"]["coin"]["priceAt"] =
+        reference_now / 1000LL - 3600LL;
+    const auto coinranking_stale = cfss::coinranking::parse_response_payloads(
+        coinranking_list, coinranking_stale_details, reference_assets, reference_now,
+        200L, coinranking_http_statuses);
+    if (coinranking_stale.at("assets").at(0).value("freshness_status", std::string{}) != "STALE" ||
+        coinranking_stale.at("assets").at(0).value("data_quality", std::string{}) != "PROXY" ||
+        coinranking_stale.at("provider").value("status", std::string{}) != "DEGRADED") {
+        std::cerr << "Coinranking stale price was not downgraded\n"; return EXIT_FAILURE;
+    }
+
+    auto coinranking_low_volume_details = coinranking_details;
+    coinranking_low_volume_details["cfss:asset:BTC"]["data"]["coin"]["lowVolume"] = true;
+    const auto coinranking_low_volume = cfss::coinranking::parse_response_payloads(
+        coinranking_list, coinranking_low_volume_details, reference_assets, reference_now,
+        200L, coinranking_http_statuses);
+    if (coinranking_low_volume.at("assets").at(0).value("data_quality", std::string{}) != "PROXY" ||
+        !coinranking_low_volume.at("assets").at(0).value("low_volume", false)) {
+        std::cerr << "Coinranking low-volume flag was not downgraded\n"; return EXIT_FAILURE;
+    }
+
+    auto coinranking_bad_mapping = coinranking_list;
+    coinranking_bad_mapping["data"]["coins"][0]["symbol"] = "WRONG";
+    const auto coinranking_mapping_mismatch = cfss::coinranking::parse_response_payloads(
+        coinranking_bad_mapping, coinranking_details, reference_assets, reference_now,
+        200L, coinranking_http_statuses);
+    if (coinranking_mapping_mismatch.at("assets").at(0).value("mapping_status", std::string{}) !=
+            "CMC_ID_SYMBOL_MISMATCH" ||
+        coinranking_mapping_mismatch.at("assets").at(0).value("data_quality", std::string{}) != "UNAVAILABLE") {
+        std::cerr << "Coinranking CMC-ID/symbol mismatch was accepted\n"; return EXIT_FAILURE;
+    }
+
+    auto coinranking_bad_detail = coinranking_details;
+    coinranking_bad_detail["cfss:asset:BTC"]["data"]["coin"]["coinMarketCapId"] = 999;
+    const auto coinranking_detail_mismatch = cfss::coinranking::parse_response_payloads(
+        coinranking_list, coinranking_bad_detail, reference_assets, reference_now,
+        200L, coinranking_http_statuses);
+    if (coinranking_detail_mismatch.at("assets").at(0).value("data_quality", std::string{}) != "UNAVAILABLE" ||
+        coinranking_detail_mismatch.at("assets").at(0).value("error_code", std::string{}) !=
+            "COINRANKING_DETAIL_IDENTITY_MISMATCH") {
+        std::cerr << "Coinranking detail identity mismatch was accepted\n"; return EXIT_FAILURE;
+    }
+
+    const auto coinranking_no_key = cfss::coinranking::unavailable_bundle(
+        reference_assets, reference_now, "MISSING_API_KEY");
+    if (coinranking_no_key.at("provider").value("status", std::string{}) != "UNAVAILABLE" ||
+        coinranking_no_key.at("provider").value("error_code", std::string{}) != "MISSING_API_KEY" ||
+        coinranking_no_key.at("assets").at(0).value("mapping_status", std::string{}) != "NOT_TESTED") {
+        std::cerr << "Coinranking missing-key default-off guard failed\n"; return EXIT_FAILURE;
+    }
+
     // Public signals artifacts must not republish provider market data.
     auto private_reference = sample_contract(reference_now).at("market_reference");
     private_reference["coinpaprika"]["assets"][0]["price_usd"] = 123.45;
