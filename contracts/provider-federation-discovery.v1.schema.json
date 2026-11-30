@@ -63,8 +63,8 @@
     },
     "providers": {
       "type": "array",
-      "minItems": 4,
-      "maxItems": 4,
+      "minItems": 5,
+      "maxItems": 5,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -176,6 +176,52 @@
                     "type": "integer"
                   },
                   "within_free_quota": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "monthly_free_credits",
+                  "daily_free_credits",
+                  "rate_limit_calls_per_minute",
+                  "expected_monthly_calls_at_four_hour_cron",
+                  "max_attempts_per_request",
+                  "worst_case_monthly_calls",
+                  "within_daily_free_quota",
+                  "within_monthly_free_quota"
+                ],
+                "properties": {
+                  "monthly_free_credits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "daily_free_credits": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "rate_limit_calls_per_minute": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "expected_monthly_calls_at_four_hour_cron": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "max_attempts_per_request": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "worst_case_monthly_calls": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "within_daily_free_quota": {
+                    "type": "boolean"
+                  },
+                  "within_monthly_free_quota": {
                     "type": "boolean"
                   }
                 }
