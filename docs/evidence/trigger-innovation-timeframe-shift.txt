@@ -2,3 +2,4 @@ Innovation Protocol 2 — Timeframe Shift. Use the immutable V2-validated 1H OHL
 
 Rerun after interval-aware Sharpe and incomplete-grid status compatibility repairs. 2026-11-30T09:00:46.744Z.
 Revalidate frozen OHLCV freshness as-of artifact retrieved_at_utc, not current wall-clock time; exact content hash remains locked. 2026-11-30T09:02:17.030Z.
+Repair preregistration gate path (validation.acceptance); rerun locked timeframe experiment. 2026-11-30T09:04:59.807Z.
