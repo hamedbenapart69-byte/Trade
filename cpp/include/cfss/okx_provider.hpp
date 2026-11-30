@@ -502,7 +502,13 @@ inline json fetch_market_reference(const json& canonical_assets) {
     std::map<std::string, json> okx_by_id;
     for (const auto& row : coinpaprika_rows) coinpaprika_by_id[row.value("canonical_id", std::string{})] = row;
     for (const auto& row : okx_rows) okx_by_id[row.value("canonical_id", std::string{})] = row;
-    const auto defillama_bundle = cfss::defillama::fetch_prices(canonical_assets, retrieved_at);
+    // اجرای زنده تا زمان تأیید شرایط استفاده، محدودهٔ جغرافیایی و مجوز بازنشر غیرفعال است.
+    const char* defillama_opt_in = std::getenv("CFSS_ENABLE_DEFILLAMA_EVALUATION");
+    const auto defillama_bundle =
+        (defillama_opt_in != nullptr && std::string(defillama_opt_in) == "1")
+            ? cfss::defillama::fetch_prices(canonical_assets, retrieved_at)
+            : cfss::defillama::unavailable_bundle(
+                  canonical_assets, retrieved_at, "DISABLED_PENDING_TERMS_AND_TERRITORIAL_REVIEW");
     const auto defillama_provider = defillama_bundle.value("provider", json::object());
     const auto defillama_rows = defillama_bundle.value("assets", json::array());
 
