@@ -122,6 +122,10 @@ def evaluate(
             "reason": "no_walk_forward_test_windows",
             "available_start": start.isoformat(),
             "available_end": end.isoformat(),
+            "dsr_status": "UNAVAILABLE_NOT_COMPUTED",
+            "pbo_status": "UNAVAILABLE_NOT_COMPUTED",
+            "brier_status": "UNAVAILABLE_NOT_CALIBRATED",
+            "funding_status": "UNAVAILABLE_NOT_INCLUDED",
         }
 
     oos = (
@@ -146,6 +150,7 @@ def evaluate(
             "walk_forward_folds": folds,
             "funding_status": "UNAVAILABLE_NOT_INCLUDED",
             "brier_score": "UNAVAILABLE_NOT_CALIBRATED",
+            "brier_status": "UNAVAILABLE_NOT_CALIBRATED",
             "dsr_status": "UNAVAILABLE_NOT_COMPUTED",
             "pbo_status": "UNAVAILABLE_NOT_COMPUTED",
         }
@@ -185,6 +190,7 @@ def evaluate(
             "walk_forward_folds": folds,
             "funding_status": "UNAVAILABLE_NOT_INCLUDED",
             "brier_score": "UNAVAILABLE_NOT_CALIBRATED",
+            "brier_status": "UNAVAILABLE_NOT_CALIBRATED",
             "dsr_status": "UNAVAILABLE_NOT_COMPUTED",
             "pbo_status": "UNAVAILABLE_NOT_COMPUTED",
         }
@@ -215,6 +221,7 @@ def evaluate(
         "trade_count": int(len(trades)),
         "win_rate": float(np.mean(returns > 0)),
         "profit_factor": profit_factor,
+        "mean_net_return": float(np.mean(returns)),
         "mean_net_return_per_trade": float(np.mean(returns)),
         "max_drawdown": max_drawdown,
         "max_drawdown_status": (
@@ -238,6 +245,7 @@ def evaluate(
         ),
         "parameter_tuning_on_test": False,
         "brier_score": "UNAVAILABLE_NOT_CALIBRATED",
+        "brier_status": "UNAVAILABLE_NOT_CALIBRATED",
         "dsr_status": "UNAVAILABLE_NOT_COMPUTED",
         "pbo_status": "UNAVAILABLE_NOT_COMPUTED",
         "risk_model": {
