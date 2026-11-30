@@ -23,8 +23,9 @@ def h4(D4,D1,e,lb,fund=False,start_idx=1,end_idx=None,close_at_end=True):
         updates=pd.Series(pos1,index=daily.index+pd.Timedelta(hours=20))
         pos4=updates.reindex(bars.index).ffill().fillna(0).values
         o,h,l,c=[bars[x].values for x in ("open","high","low","close")]
+        local_start,local_end=lab.bar_bounds(bars.index,start_idx,end_idx)
         br,tr=lab.run_pos(o,h,l,c,pos4,atr(h,l,c),None,None,
-            bars["fund"].values if fund else None,start_idx,end_idx,close_at_end)
+            bars["fund"].values if fund else None,local_start,local_end,close_at_end)
         BR[sym]=pd.Series(br,bars.index)
         T += [(bars.index[a],bars.index[b],sg,r_) for a,b,sg,r_ in tr]
     idx=D4["BTC"].index
@@ -36,7 +37,8 @@ def h5(D4,N,stp,comp,fund=False,start_idx=1,end_idx=None,close_at_end=True):
         hi=pd.Series(h).rolling(N).max().shift(1).values; lo=pd.Series(l).rolling(N).min().shift(1).values
         v=pd.Series(a/c); cp=(v.rolling(20).min()<0.8*v.rolling(180).median()).shift(1).fillna(False).values if comp else np.ones(len(c),bool)
         sig=np.where((c>hi)&cp,1.0,np.where((c<lo)&cp,-1.0,np.nan)); pos=pd.Series(sig).ffill().fillna(0).values
-        br,tr=lab.run_pos(o,h,l,c,pos,a,stp,None,df['fund'].values if fund else None,start_idx,end_idx,close_at_end); BR[s]=pd.Series(br,df.index); T+=[(df.index[a_],df.index[b_],sg,r) for a_,b_,sg,r in tr]
+        local_start,local_end=lab.bar_bounds(df.index,start_idx,end_idx)
+        br,tr=lab.run_pos(o,h,l,c,pos,a,stp,None,df['fund'].values if fund else None,local_start,local_end,close_at_end); BR[s]=pd.Series(br,df.index); T+=[(df.index[a_],df.index[b_],sg,r) for a_,b_,sg,r in tr]
     return pd.DataFrame(BR).fillna(0).sum(axis=1)/len(SYMS),T
 def main(d,out):
     D4=lab.load(d,"4h"); D1=lab.load(d,"1d"); split=pd.Timestamp("2025-11-10"); R={}; names=[]
