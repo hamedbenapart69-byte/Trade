@@ -14,9 +14,6 @@
     "underlying_constituent_overlap_status",
     "price_deviation_calibration_status",
     "providers",
-    "coinpaprika",
-    "okx_index",
-    "cross_source_comparisons",
     "provider_federation",
     "futures_venue_eligibility"
   ],
@@ -48,7 +45,9 @@
         "INCOMPLETE",
         "PASS",
         "DEGRADED",
-        "UNAVAILABLE"
+        "UNAVAILABLE",
+        "PROVIDER_DISCOVERY_PARTIAL",
+        "TWO_FRESH_LICENSE_ELIGIBLE_PROVIDERS_FULL_NINE_ASSET_MATCH"
       ]
     },
     "eligibility_status": {
@@ -73,8 +72,8 @@
     },
     "providers": {
       "type": "array",
-      "minItems": 2,
-      "maxItems": 2,
+      "minItems": 0,
+      "maxItems": 16,
       "items": {
         "type": "object",
         "required": [
@@ -93,10 +92,8 @@
         ],
         "properties": {
           "provider_id": {
-            "enum": [
-              "coinpaprika",
-              "okx_index"
-            ]
+            "type": "string",
+            "minLength": 1
           },
           "source_class": {
             "type": "string",
@@ -184,7 +181,7 @@
     },
     "cross_source_comparisons": {
       "type": "array",
-      "minItems": 9,
+      "minItems": 0,
       "maxItems": 9,
       "items": {
         "$ref": "#/$defs/comparison"
@@ -577,8 +574,8 @@
         },
         "providers": {
           "type": "array",
-          "minItems": 4,
-          "maxItems": 4,
+          "minItems": 0,
+          "maxItems": 16,
           "items": {
             "type": "object",
             "additionalProperties": false,
