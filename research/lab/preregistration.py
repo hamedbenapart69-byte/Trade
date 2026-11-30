@@ -65,7 +65,7 @@ SPEC_V2.update({
   "assets":9,
   "timeframe":"1H"
  },
- "dataset_lock_policy":"Freeze the raw payload SHA256 in the report immediately after fetching and quality validation, before any strategy evaluation. Use the same exact 730-day start_ms/end_ms as the V1 reference; report whether the new payload hash matches the V1 reference. Do not silently substitute data."
+ "dataset_lock_policy":"Freeze the raw payload SHA256 in the report immediately after fetching and quality validation, before any strategy evaluation. Use the same exact 730-day start_ms/end_ms as the V1 reference; report whether the new payload hash matches the V1 reference. Do not silently substitute data.",
  "validation":{
   "walk_forward":"6m_train_2m_test_1m_step",
   "minimum_coverage_pct":95.0,
