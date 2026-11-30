@@ -368,6 +368,8 @@ inline const MarketTicker* find_by_provider_id(const ProviderSnapshot& snapshot,
                                                 std::string_view provider_asset_id);
 inline const MarketTicker* find_by_external_id(const ProviderSnapshot& snapshot,
                                                 std::string_view external_asset_id);
+inline const MarketTicker* find_by_canonical_identity(const ProviderSnapshot& snapshot,
+                                                       const AssetIdentity& identity);
 inline const MarketTicker* find_cryptorank_ticker(const ProviderSnapshot& snapshot,
                                                    const AssetIdentity& identity);
 
@@ -446,8 +448,8 @@ inline void evaluate_snapshot_freshness(ProviderSnapshot& snapshot,
             continue;
         }
         if (snapshot.provider_id == "coinranking") {
-            const auto* ticker = find_by_external_id(snapshot, identity.coinmarketcap_id);
-            if (!ticker || ticker->symbol != identity.canonical_symbol) {
+            const auto* ticker = find_by_canonical_identity(snapshot, identity);
+            if (!ticker) {
                 snapshot.freshness_status = "PARTIAL_COVERAGE";
                 return;
             }
@@ -606,14 +608,13 @@ inline std::optional<MarketTicker> parse_coinranking_coin_detail(const json& pay
         !payload.at("data").at("coin").is_object()) return std::nullopt;
     const auto& coin = payload.at("data").at("coin");
     const auto uuid = string_value(coin.value("uuid", json{}));
-    const auto external_id = string_value(coin.value("coinMarketCapId", json{}));
     const auto symbol = string_value(coin.value("symbol", json{}));
     const auto name = string_value(coin.value("name", json{}));
     const auto price = numeric_value(coin.value("price", json{}));
     const auto market_cap = numeric_value(coin.value("marketCap", json{}));
     const auto volume = numeric_value(coin.value("24hVolume", json{}));
     const auto price_at = numeric_value(coin.value("priceAt", json{}));
-    if (uuid.empty() || external_id.empty() || symbol.empty() || name.empty() ||
+    if (uuid.empty() || symbol.empty() || name.empty() ||
         !price || !market_cap || !volume || !price_at ||
         *price <= 0.0 || *market_cap < 0.0 || *volume < 0.0 || *price_at <= 0.0) {
         return std::nullopt;
@@ -622,7 +623,7 @@ inline std::optional<MarketTicker> parse_coinranking_coin_detail(const json& pay
     if (timestamp.empty()) return std::nullopt;
     return MarketTicker{
         "coinranking", uuid, symbol, name, timestamp, *price, *market_cap, *volume,
-        coin.value("rank", std::int64_t{0}), external_id
+        coin.value("rank", std::int64_t{0}), ""
     };
 }
 
@@ -1119,12 +1120,21 @@ inline ProviderSnapshot fetch_coinranking(
         const auto& coins = payload.at("data").at("coins");
         std::size_t missing = 0U;
         for (const auto& identity : identities) {
-            const auto found = std::find_if(coins.begin(), coins.end(), [&](const json& coin) {
-                return coin.is_object() &&
-                    string_value(coin.value("coinMarketCapId", json{})) == identity.coinmarketcap_id &&
-                    string_value(coin.value("symbol", json{})) == identity.canonical_symbol;
-            });
-            if (found == coins.end()) {
+            const json* found = nullptr;
+            bool ambiguous = false;
+            for (const auto& coin : coins) {
+                if (!coin.is_object() ||
+                    string_value(coin.value("symbol", json{})) != identity.canonical_symbol ||
+                    string_value(coin.value("name", json{})) != identity.canonical_name) {
+                    continue;
+                }
+                if (found) {
+                    ambiguous = true;
+                    break;
+                }
+                found = &coin;
+            }
+            if (!found || ambiguous) {
                 ++missing;
                 continue;
             }
@@ -1144,7 +1154,7 @@ inline ProviderSnapshot fetch_coinranking(
             }
             const auto parsed = parse_coinranking_coin_detail(json::parse(detail.body));
             if (!parsed || parsed->symbol != identity.canonical_symbol ||
-                parsed->external_asset_id != identity.coinmarketcap_id) {
+                parsed->name != identity.canonical_name) {
                 ++missing;
                 continue;
             }
@@ -1178,8 +1188,8 @@ inline const MarketTicker* find_by_external_id(const ProviderSnapshot& snapshot,
 }
 
 
-inline const MarketTicker* find_cryptorank_ticker(const ProviderSnapshot& snapshot,
-                                                   const AssetIdentity& identity) {
+inline const MarketTicker* find_by_canonical_identity(const ProviderSnapshot& snapshot,
+                                                       const AssetIdentity& identity) {
     if (identity.canonical_name.empty()) return nullptr;
     const MarketTicker* match = nullptr;
     for (const auto& ticker : snapshot.tickers) {
@@ -1189,6 +1199,11 @@ inline const MarketTicker* find_cryptorank_ticker(const ProviderSnapshot& snapsh
         match = &ticker;
     }
     return match;
+}
+
+inline const MarketTicker* find_cryptorank_ticker(const ProviderSnapshot& snapshot,
+                                                   const AssetIdentity& identity) {
+    return find_by_canonical_identity(snapshot, identity);
 }
 
 struct CrossProviderReference {
@@ -1339,7 +1354,7 @@ inline std::vector<CrossProviderReference> compare_cmc_coinranking_references(
         row.canonical_asset_id = identity.canonical_asset_id;
         row.canonical_symbol = identity.canonical_symbol;
         const auto* a = find_by_provider_id(cmc, identity.coinmarketcap_id);
-        const auto* b = find_by_external_id(ranking, identity.coinmarketcap_id);
+        const auto* b = find_by_canonical_identity(ranking, identity);
         if (a && b && a->symbol == identity.canonical_symbol && b->symbol == identity.canonical_symbol) {
             row.classification = "TWO_SOURCE_IDENTITY_MATCHED";
             row.coinmarketcap_price_usd = a->price_usd;
@@ -1416,7 +1431,7 @@ inline std::vector<CrossProviderReference> compare_coinranking_coinpaprika_refer
         CrossProviderReference row;
         row.canonical_asset_id = identity.canonical_asset_id;
         row.canonical_symbol = identity.canonical_symbol;
-        const auto* a = find_by_external_id(ranking, identity.coinmarketcap_id);
+        const auto* a = find_by_canonical_identity(ranking, identity);
         const auto* b = find_by_provider_id(paprika, identity.coinpaprika_id);
         if (a && b && a->symbol == identity.canonical_symbol && b->symbol == identity.canonical_symbol) {
             row.classification = "TWO_SOURCE_IDENTITY_MATCHED";
