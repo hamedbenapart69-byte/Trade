@@ -232,6 +232,25 @@ inline bool provider_is_enabled(const json& provider_policy, const std::string& 
            !contains_unresolved(region);
 }
 
+inline bool provider_is_diagnostic_enabled(const json& provider_policy, const std::string& provider_id) {
+    const auto policy = provider_policy.value("providers", json::object())
+        .value(provider_id, json::object());
+    const auto is_blocked = [](const std::string& value) {
+        return value.find("BLOCKED") != std::string::npos ||
+               value.find("PROHIBITED") != std::string::npos ||
+               value.find("EXCLUDED_BY_PROVIDER") != std::string::npos;
+    };
+    const auto license = policy.value("license_status", std::string{});
+    const auto region = policy.value("regional_eligibility_status", std::string{});
+    return policy.value("diagnostic_enabled", false) &&
+           !is_blocked(license) && !is_blocked(region);
+}
+
+inline bool provider_should_probe(const json& provider_policy, const std::string& provider_id) {
+    return provider_is_enabled(provider_policy, provider_id) ||
+           provider_is_diagnostic_enabled(provider_policy, provider_id);
+}
+
 inline ProviderSnapshot disabled_provider_snapshot(
     const std::string& provider_id, const json& provider_policy) {
     ProviderSnapshot snapshot;
@@ -1627,20 +1646,20 @@ inline json build_spot_price_capability_routes(
 inline json collect_market_wide_provider_federation(
     bool frozen_production_universe, const json& provider_policy) {
     // Provider adapters are independently opt-in; disabled providers receive no HTTP request.
-    auto cmc = provider_is_enabled(provider_policy, "coinmarketcap")
+    auto cmc = provider_should_probe(provider_policy, "coinmarketcap")
         ? fetch_coinmarketcap() : disabled_provider_snapshot("coinmarketcap", provider_policy);
     auto gecko = fetch_coingecko(); // hard-disabled by published provider terms.
-    auto ranking = provider_is_enabled(provider_policy, "coinranking")
+    auto ranking = provider_should_probe(provider_policy, "coinranking")
         ? fetch_coinranking() : disabled_provider_snapshot("coinranking", provider_policy);
-    auto paprika = provider_is_enabled(provider_policy, "coinpaprika")
+    auto paprika = provider_should_probe(provider_policy, "coinpaprika")
         ? fetch_coinpaprika() : disabled_provider_snapshot("coinpaprika", provider_policy);
-    auto cryptorank = provider_is_enabled(provider_policy, "cryptorank")
+    auto cryptorank = provider_should_probe(provider_policy, "cryptorank")
         ? fetch_cryptorank() : disabled_provider_snapshot("cryptorank", provider_policy);
-    auto coinmetrics = provider_is_enabled(provider_policy, "coinmetrics_community")
+    auto coinmetrics = provider_should_probe(provider_policy, "coinmetrics_community")
         ? fetch_coinmetrics_community() : disabled_provider_snapshot("coinmetrics_community", provider_policy);
     const char* livecoinwatch_key_value = std::getenv("LIVECOINWATCH_API_KEY");
     const std::string livecoinwatch_key = livecoinwatch_key_value ? livecoinwatch_key_value : "";
-    auto livecoinwatch = provider_is_enabled(provider_policy, "livecoinwatch")
+    auto livecoinwatch = provider_should_probe(provider_policy, "livecoinwatch")
         ? fetch_livecoinwatch(livecoinwatch_key) : disabled_provider_snapshot("livecoinwatch", provider_policy);
     apply_provider_policy(cmc, provider_policy);
     apply_provider_policy(gecko, provider_policy);
