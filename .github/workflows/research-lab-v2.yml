@@ -28,24 +28,19 @@ jobs:
         run: python -m unittest discover -s tests -p test_research_lab.py -v
       - name: Freeze V2 preregistration
         run: python -m research.lab.cli preregister --version v2 --output research/evidence/preregistration-ichimoku-v2.json
-      - name: Download the exact V1-validated OKX dataset artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: research-only-okx-nine-asset
-          path: source-artifact
-          run-id: 46374974086
-          github-token: \${{ secrets.GITHUB_TOKEN }}
-      - name: Reuse the immutable source dataset
+      - name: Fetch the exact V1 comparison window from OKX
         run: |
-          mkdir -p research/data
-          cp source-artifact/data/okx-nine-asset-1h.json research/data/okx-nine-asset-1h.json
-      - name: Verify dataset lock and run V2 stateful walk-forward evaluation
+          python -m research.lab.cli fetch \
+            --start-ms 1732950000000 \
+            --end-ms 1796022000000 \
+            --output research/data/okx-nine-asset-1h.json
+      - name: Verify post-fetch dataset lock and run V2 stateful walk-forward evaluation
         run: |
           python -m research.lab.cli run \
             --data research/data/okx-nine-asset-1h.json \
             --registration research/evidence/preregistration-ichimoku-v2.json \
             --output research/evidence/ichimoku-v2-report.json
-      - name: Persist V2 preregistration, report and source dataset
+      - name: Persist V2 preregistration, data lock, report and source dataset
         if: always()
         uses: actions/upload-artifact@v4
         with:
