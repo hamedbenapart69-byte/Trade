@@ -116,7 +116,11 @@ def stats(trades):
     w=r[r>0].sum(); ls=-r[r<=0].sum()
     return dict(n=len(r),wr=float((r>0).mean()),pf=float(w/ls) if ls>0 else float("inf"),exp=float(r.mean()))
 def sharpe(d): return float(d.mean()/d.std()*math.sqrt(365)) if d.std()>0 else 0.0
-def mdd(d): e=(1+d).cumprod(); return float((e/e.cummax()-1).min())
+def mdd(d):
+    """Maximum drawdown measured from initial equity of 1.0, including day one."""
+    e=np.r_[1.0,(1+np.asarray(d,dtype=float)).cumprod()]
+    peak=np.maximum.accumulate(e)
+    return float(np.min(e/peak-1.0))
 def dsr_z(sr_d, T, N, var_sr, skew, kurt):
     """Bailey & Lopez de Prado Deflated Sharpe: z-score of PSR against expected-max SR of N trials. sr_d: daily SR."""
     g=0.5772156649; sr0=math.sqrt(var_sr)*((1-g)*norm.ppf(1-1/N)+g*norm.ppf(1-1/(N*math.e)))
