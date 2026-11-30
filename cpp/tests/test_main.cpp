@@ -328,8 +328,16 @@ int main() {
         std::cerr << "Coinranking missing-key default-off guard failed\n"; return EXIT_FAILURE;
     }
 
+    // Disabled providers must not be credited as if their data had been used.
+    const auto disabled_public_reference = cfss::okx::sanitize_market_reference_for_publication(
+        sample_contract(reference_now).at("market_reference"));
+    if (disabled_public_reference["attribution"].size() != 1U) {
+        std::cerr << "Disabled Coinranking provider was incorrectly attributed\n"; return EXIT_FAILURE;
+    }
+
     // Public signals artifacts must not republish provider market data.
     auto private_reference = sample_contract(reference_now).at("market_reference");
+    private_reference["providers"][3]["status"] = "LIVE";
     private_reference["coinpaprika"]["assets"][0]["price_usd"] = 123.45;
     private_reference["coinpaprika"]["assets"][0]["spot_volume_24h_usd"] = 987654.0;
     private_reference["coinpaprika"]["assets"][0]["market_cap_usd"] = 456789.0;
@@ -356,7 +364,8 @@ int main() {
         !public_reference["defillama"]["assets"][0]["confidence"].is_null() ||
         !public_reference["coinranking"]["assets"][0]["price_usd"].is_null() ||
         !public_reference["market_wide_cross_source_comparisons"][0]["coinranking_price_usd"].is_null() ||
-        public_reference["attribution"].size() < 2U ||
+        public_reference["attribution"].size() != 2U ||
+        public_reference["attribution"].at(1).value("credit", std::string{}) != "Data by Coinranking" ||
         !public_reference["cross_source_comparisons"][0]["price_deviation_pct"].is_null() ||
         public_reference["market_wide_cross_source_comparisons"][0].value("comparison_status", std::string{}) != "REDACTED_FOR_PUBLICATION" ||
         !public_reference["market_wide_cross_source_comparisons"][0]["price_deviation_pct"].is_null() ||
