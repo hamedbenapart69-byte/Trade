@@ -101,7 +101,7 @@ def evaluate(
 
     # Only score complete two-month OOS windows. Timestamps are candle opens,
     # so the exclusive data boundary is one bar after the final available candle.
-    data_end_exclusive = end + pd.Timedelta(milliseconds=BAR_MS)
+    data_end_exclusive = end + pd.Timedelta(milliseconds=bar_interval_ms)
     while test_start + pd.DateOffset(months=2) <= data_end_exclusive:
         test_end = test_start + pd.DateOffset(months=2)
         times = pd.to_datetime(all_data.timestamp_ms, unit="ms", utc=True)
@@ -209,18 +209,19 @@ def evaluate(
     losses = -returns[returns < 0]
     profit_factor = float(wins.sum() / losses.sum()) if losses.sum() > 0 else None
     hourly_std = float(portfolio_returns.std(ddof=1)) if len(portfolio_returns) > 1 else 0.0
+    periods_per_year = (365.25 * 24.0 * 3_600_000.0) / bar_interval_ms
     sharpe = (
-        float(portfolio_returns.mean() / hourly_std * np.sqrt(HOURS_PER_YEAR))
-        if complete_hourly_grid and hourly_std > 0
+        float(portfolio_returns.mean() / hourly_std * np.sqrt(periods_per_year))
+        if complete_bar_grid and hourly_std > 0
         else None
     )
     sharpe_status = (
-        "COMPUTED_COMPLETE_HOURLY_GRID"
+        ("COMPUTED_COMPLETE_HOURLY_GRID" if complete_hourly_grid else "COMPUTED_COMPLETE_BAR_GRID")
         if sharpe is not None
         else (
             "UNDEFINED_ZERO_VARIANCE"
-            if complete_hourly_grid and hourly_std == 0
-            else "UNAVAILABLE_INCOMPLETE_HOURLY_GRID"
+            if complete_bar_grid and hourly_std == 0
+            else "UNAVAILABLE_INCOMPLETE_BAR_GRID"
         )
     )
 
@@ -332,6 +333,28 @@ def evaluate_stateful(
                 "reason": f"missing_entry_gate:{symbol}:{entry_gate_col}",
             }
 
+    interval_candidates = set()
+    for symbol, frame in frames.items():
+        timestamps_for_symbol = np.sort(frame.timestamp_ms.astype("int64").unique())
+        differences = np.diff(timestamps_for_symbol)
+        if len(differences) == 0:
+            continue
+        values, counts = np.unique(differences, return_counts=True)
+        inferred_interval = int(values[int(np.argmax(counts))])
+        if np.any(differences != inferred_interval):
+            return {
+                "status": "UNAVAILABLE",
+                "classification": "RESEARCH_ONLY",
+                "reason": f"irregular_bar_interval:{symbol}",
+            }
+        interval_candidates.add(inferred_interval)
+    if len(interval_candidates) != 1:
+        return {
+            "status": "UNAVAILABLE",
+            "classification": "RESEARCH_ONLY",
+            "reason": "cross_asset_bar_interval_mismatch",
+        }
+    bar_interval_ms = int(next(iter(interval_candidates)))
     all_timestamps = [
         int(ts)
         for frame in frames.values()
@@ -614,10 +637,11 @@ def evaluate_stateful(
     bars = bars[bars.timestamp_ms.astype("int64").isin(common_timestamps)].copy()
     portfolio_returns = bars.groupby("timestamp_ms").bar_return.mean().sort_index()
     timestamps = portfolio_returns.index.astype("int64").tolist()
-    expected_hours = (timestamps[-1] - timestamps[0]) // BAR_MS + 1
-    complete_hourly_grid = len(timestamps) == expected_hours and all(
-        b - a == BAR_MS for a, b in zip(timestamps, timestamps[1:])
+    expected_bars = (timestamps[-1] - timestamps[0]) // bar_interval_ms + 1
+    complete_bar_grid = len(timestamps) == expected_bars and all(
+        b - a == bar_interval_ms for a, b in zip(timestamps, timestamps[1:])
     )
+    complete_hourly_grid = complete_bar_grid and bar_interval_ms == BAR_MS
     common_timestamp_coverage_pct = (
         100.0 * len(common_timestamps) / len(union_timestamps)
         if union_timestamps else 0.0
@@ -674,12 +698,15 @@ def evaluate_stateful(
         "mean_holding_hours": mean_holding_hours,
         "max_drawdown": max_drawdown,
         "max_drawdown_status": (
-            "COMPLETE_HOURLY_GRID"
-            if complete_hourly_grid
-            else "OBSERVED_HOURLY_GRID_PROXY"
+            ("COMPLETE_HOURLY_GRID" if complete_hourly_grid else "COMPLETE_BAR_GRID")
+            if complete_bar_grid
+            else "OBSERVED_BAR_GRID_PROXY"
         ),
         "sharpe": sharpe,
         "sharpe_status": sharpe_status,
+        "bar_interval_ms": bar_interval_ms,
+        "bar_interval_hours": bar_interval_ms / 3_600_000.0,
+        "complete_bar_grid": complete_bar_grid,
         "complete_hourly_grid": complete_hourly_grid,
         "oos_timestamp_count": int(len(portfolio_returns)),
         "oos_common_timestamp_coverage_pct": round(common_timestamp_coverage_pct, 4),
