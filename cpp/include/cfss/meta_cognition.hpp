@@ -28,10 +28,15 @@ inline CandidateEvaluation evaluate_calibration_continuously(
     CandidateEvaluation result{};
     result.candidate_status = candidate.value("status", std::string{"INSUFFICIENT_DATA"});
     const auto path = candidate.value("path", std::string{"UNKNOWN"});
-    const auto score_model_version = candidate.value(
-        "score_model_version",
-        path == "PLAN_A_LRT" ? std::string{"LFS_V2_PROXY"} :
-        (path == "PLAN_A_NMT" ? std::string{"NSS_V2_PROXY"} : std::string{"UNAVAILABLE"}));
+    const auto score_model_version = candidate.value("score_model_version", std::string{});
+    const auto profile = candidate.value("profile", std::string{});
+    if (path.empty() || path == "UNKNOWN" || score_model_version.empty() || profile.empty()) {
+        result.candidate_status = "INSUFFICIENT_DATA";
+        result.reason = "PATH_SCORE_MODEL_VERSION_OR_PROFILE_UNAVAILABLE";
+        result.calibration.reason = result.reason;
+        result.calibration.score_model_version = score_model_version.empty() ? "UNAVAILABLE" : score_model_version;
+        return result;
+    }
     result.calibration.score_model_version = score_model_version;
 
     bool has_score = false;
@@ -70,7 +75,7 @@ inline CandidateEvaluation evaluate_calibration_continuously(
     result.calibration = calibrate(
         outcomes, path, regime, score_value, decision_time_ms,
         candidate.value("data_class", std::string{"UNAVAILABLE"}),
-        "DAILY_SWING", score_model_version);
+        profile, score_model_version);
 
     if (!is_candidate) {
         result.reason = "NO_QUALIFIED_CANDIDATE";
