@@ -7,6 +7,8 @@ on:
       - "cpp/**"
       - "contracts/market-reference.v1.schema.json"
       - "contracts/l1-market-data.v1.schema.json"
+      - "contracts/coinranking-provider-mapping.v1.schema.json"
+      - "config/provider-mappings/coinranking.v1.json"
       - ".github/workflows/cpp-stage2-provider-federation.yml"
   workflow_dispatch:
 
@@ -40,6 +42,8 @@ jobs:
         run: |
           ./node_modules/.bin/ajv compile --spec=draft2020 -c ajv-formats -s contracts/market-reference.v1.schema.json
           ./node_modules/.bin/ajv compile --spec=draft2020 -c ajv-formats -s contracts/l1-market-data.v1.schema.json
+          ./node_modules/.bin/ajv compile --spec=draft2020 -c ajv-formats -s contracts/coinranking-provider-mapping.v1.schema.json
+          ./node_modules/.bin/ajv validate --spec=draft2020 -c ajv-formats -s contracts/coinranking-provider-mapping.v1.schema.json -d config/provider-mappings/coinranking.v1.json --all-errors
       - name: Validate market-reference JSON Schema contract
         run: |
           python3 - <<'PY'
@@ -58,5 +62,14 @@ jobs:
           assert embedded["properties"]["providers"]["maxItems"] == 4
           assert "coinranking_market_aggregator" in schema["properties"]["providers"]["items"]["properties"]["provider_id"]["enum"]
           assert "coinranking_market_aggregator" in embedded["properties"]["providers"]["items"]["properties"]["provider_id"]["enum"]
-          print("standalone and embedded market-reference schema v1.2.0: structural checks PASS")
+          mapping = json.loads(Path("config/provider-mappings/coinranking.v1.json").read_text())
+          universe = json.loads(Path("config/universe.json").read_text())
+          assets = mapping["assets"]
+          assert mapping["provider_id"] == "coinranking_market_aggregator"
+          assert len(assets) == 9
+          assert len({x["canonical_id"] for x in assets}) == 9
+          assert len({x["base_symbol"] for x in assets}) == 9
+          assert len({x["coinmarketcap_id"] for x in assets}) == 9
+          assert {(x["canonical_id"], x["base_symbol"], x["canonical_name"]) for x in assets} == {(x["canonical_id"], x["base_symbol"], x["canonical_name"]) for x in universe["assets"]}
+          print("market-reference v1.2.0 and Coinranking exact-nine mapping: structural checks PASS")
           PY
