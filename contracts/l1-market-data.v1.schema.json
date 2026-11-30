@@ -1241,6 +1241,15 @@
           "items": {
             "$ref": "#/$defs/marketWideComparison"
           }
+        },
+        "publication_status": {
+          "enum": [
+            "SANITIZED_PUBLIC_SUMMARY"
+          ]
+        },
+        "publication_note": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "$defs": {
@@ -1616,7 +1625,8 @@
             "comparison_status": {
               "enum": [
                 "UNAVAILABLE",
-                "LIVE_OVERLAP_UNCALIBRATED"
+                "LIVE_OVERLAP_UNCALIBRATED",
+                "REDACTED_FOR_PUBLICATION"
               ]
             },
             "deviation_status": {
