@@ -257,7 +257,8 @@ def evaluate_spot_alternative(
                 current_rsi = rsi.iloc[index]
                 if pd.notna(previous_rsi) and pd.notna(current_rsi):
                     if active == 0 and float(previous_rsi) < 30.0 <= float(current_rsi):
-                        active = 1
+                        # A single bar that jumps through both thresholds is not an entry.
+                        active = 1 if float(current_rsi) < 70.0 else 0
                     elif active == 1 and float(previous_rsi) < 70.0 <= float(current_rsi):
                         active = 0
                 rsi_state[index] = active
