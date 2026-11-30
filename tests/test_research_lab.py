@@ -58,6 +58,23 @@ class ResearchLabTests(unittest.TestCase):
   self.assertEqual(result["funding_status"],"UNAVAILABLE_NOT_INCLUDED")
   self.assertEqual(result["costs"]["round_trip_pct"],0.12)
   self.assertEqual(result["risk_model"]["nominal_reward_risk"],1.5)
+  self.assertTrue(result["complete_hourly_grid"])
+  self.assertIn(result["sharpe_status"],["COMPUTED_COMPLETE_HOURLY_GRID","UNDEFINED_ZERO_VARIANCE"])
+  self.assertEqual(result["dsr_status"],"UNAVAILABLE_NOT_COMPUTED")
+  self.assertEqual(result["pbo_status"],"UNAVAILABLE_NOT_COMPUTED")
+  self.assertEqual(result["brier_score"],"UNAVAILABLE_NOT_CALIBRATED")
+ def test_sharpe_is_not_reported_as_annualized_when_hourly_grid_has_gaps(self):
+  n=24*30*8
+  start=pd.Timestamp("2024-01-01T00:00:00Z").value//1_000_000
+  ts=[start+i*3600000 for i in range(n)]
+  signal=[1 if i%2==0 else -1 for i in range(n)]
+  close=[101.0 if i%2==0 else 99.0 for i in range(n)]
+  d=pd.DataFrame({"timestamp_ms":ts,"open":[100.0]*n,"high":[102.0]*n,"low":[98.0]*n,"close":close,"signal":signal,"atr14":[1.0]*n})
+  d=d.drop(index=[24*30*7+5]).reset_index(drop=True)
+  result=evaluate({"BTC-USDT-SWAP":d})
+  self.assertFalse(result["complete_hourly_grid"])
+  self.assertIsNone(result["sharpe"])
+  self.assertEqual(result["sharpe_status"],"UNAVAILABLE_INCOMPLETE_HOURLY_GRID")
 
  def test_ichimoku_exposes_persistent_trend_state_separately_from_breakout(self):
   n=220
