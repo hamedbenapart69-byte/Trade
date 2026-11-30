@@ -7,7 +7,7 @@ Gates (unchanged): OOS WR>50%, PF>1.40, PBO<0.40 (CSCV), DSR_Z>1.00.
 """
 import sys, json, itertools, math
 import numpy as np, pandas as pd
-from scipy.stats import norm
+from scipy.stats import norm, rankdata
 SYMS = ["BTC","ETH","SOL","BNB","XRP","DOGE","ADA","LINK","AVAX"]
 COST = 0.0006   # per side
 def load(d, tf="4h"):
@@ -168,7 +168,10 @@ def pbo_cscv(M, S=16):
     for comb in itertools.combinations(range(S),S//2):
         tr=np.vstack([blocks[i] for i in comb]); te=np.vstack([blocks[i] for i in range(S) if i not in comb])
         sr=lambda X: X.mean(0)/(X.std(0)+1e-12)
-        best=np.argmax(sr(tr)); rk=(sr(te).argsort().argsort()[best]+1)/(N+1); lam.append(math.log(rk/(1-rk)))
+        best=np.argmax(sr(tr))
+        # Average ranks handle tied OOS Sharpe values deterministically.
+        rk=float(rankdata(sr(te),method="average")[best])/(N+1)
+        lam.append(math.log(rk/(1-rk)))
     return float((np.array(lam)<=0).mean())
 def main(d,out):
     D=load(d,"4h"); print("bars/asset",{s:len(D[s]) for s in SYMS}); split=pd.Timestamp("2025-11-10")
