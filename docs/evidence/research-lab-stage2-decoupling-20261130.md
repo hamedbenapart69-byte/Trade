@@ -66,3 +66,19 @@ STAGE RESEARCH — OKX NINE-ASSET QUANT LAB
 ├── Active: v1 candidate; awaiting CI and live data evidence
 └── Handoff: continue research validation; no Stage 2 promotion
 
+
+
+## Optional market-wide alternative: CryptoRank
+
+- Official Sandbox plan: $0, no card, 10,000 credits/month, 400 credits/day and 10 requests/minute.
+- The documented v2 `/currencies` endpoint is available in Sandbox and returns symbol, name, price, market cap, 24h volume and `lastUpdated`.
+- Adapter: `fetch_cryptorank`; required secret: `CRYPTORANK_API_KEY`.
+- The adapter is disabled by default. Missing key returns `NOT_CONFIGURED` without an HTTP request.
+- License: Sandbox is marked CC BY-NC-SA. Attribution and share-alike obligations apply; commercial use is not assumed.
+- Iran/account eligibility is **NOT_VERIFIED**. The published restricted-country list located does not explicitly name Iran, but the terms contain a catch-all for jurisdictions where crypto content may be unlawful or restricted. Omission is not proof of eligibility.
+- It is not counted toward Stage 2 until the key is issued, nine-asset identity/coverage and 15-minute freshness are live-tested, and the target-user/license eligibility checks are independently satisfied.
+
+Official sources:
+- https://cryptorank.io/public-api/pricing
+- https://cryptorank.io/terms-and-conditions
+- https://api.cryptorank.io/v2/documentation/
