@@ -130,10 +130,41 @@ Both PBO calculations used 12 equal contiguous blocks, all 924 six-of-twelve CSC
 ### Interpretation and boundaries
 
 - The registered Innovation 5 performance gate now **PASSes for both market types as RESEARCH_ONLY**: minimum trade count, PF, positive mean net return, MaxDD and PBO all passed.
-- DSR remains `UNAVAILABLE_NOT_COMPUTED`; Brier remains `UNAVAILABLE_NOT_CALIBRATED`.
+- In this PBO-only replay, DSR had not yet been computed. It was subsequently computed under `dsr-cscv-v1.0` in workflow `46424764101`; see the superseding DSR section below. Brier remains `UNAVAILABLE_NOT_CALIBRATED`.
 - The candidate family is limited to the six pre-registered 4H long-only strategies. The PBO estimate does not cover all prior 1H, short, regime or other exploratory trials; it must not be presented as a global project-wide PBO.
 - The 0.12% round-trip cost remains a fixed proxy; actual spot execution costs and perpetual funding are not included.
 - Spot and perpetual data both originate from OKX. This result **does not** prove independent provider/venue robustness and does not satisfy Stage 2's two-market-wide-provider requirement.
 - No production signal is enabled, no strategy is promoted, and no order is placed.
 
-**Updated decision:** Innovation Protocol 5 has a complete, passing registered research result with bounded limitations. Stage 2 provider federation remains FAIL/unchanged. The next research decision must incorporate the pending V3 BTC-regime run and the Honest Stop assessment; no V4 strategy or parameter sweep is authorized.
+**Updated decision at PBO-only replay:** The registered Innovation 5 performance gate passed for both markets, but this was not yet a full statistical assessment. The subsequent DSR diagnostic below materially qualifies the candidate. Stage 2 provider federation remains FAIL/unchanged.
+## Superseding DSR diagnostic — 2026-11-30T13:05:53Z
+
+The preregistered family-local DSR was computed on the same immutable spot/perpetual source artifacts and six-candidate Innovation 5 family. No strategy or parameter changes were made. The DSR is a supplementary statistical diagnostic and was explicitly registered not to alter the existing Innovation 5 performance gate.
+
+- Workflow run: `46424764101`
+- Artifact: `15381535038` (`research-only-okx-spot-alternative-market`)
+- Downloaded ZIP SHA-256: `f3bd1c541c7c11f69dcbb34dc7763d16fa34dbe3de8a875c45cd7e03a57ac3d9`
+- DSR registration: `dsr-cscv-v1.0`
+- DSR registration file SHA-256: `6198a3408b09ca1b35aae1f8edb8880c81140ba4c5f59de7850ffbcd375a91b7`
+
+| Market | DSR Z | DSR probability | 95% diagnostic threshold | Result |
+|---|---:|---:|---:|---|
+| OKX perpetual, long-only | -0.3526 | 0.3622 | 0.95 | BELOW_95PCT |
+| OKX spot, long-only | -0.3106 | 0.3781 | 0.95 | BELOW_95PCT |
+
+Additional diagnostics:
+- OOS sample size: 3,282 aligned 4H portfolio-return observations for each market.
+- Expected maximum annualized Sharpe under the registered six-trial approximation: 1.1277 perpetual; 1.1732 spot.
+- Observed annualized Sharpe: 0.8363 perpetual; 0.9164 spot.
+- Non-excess return kurtosis: 80.83 perpetual; 78.46 spot, indicating highly heavy-tailed return distributions under the chosen moment estimator.
+- Mean pairwise candidate-return correlation: 0.3630 perpetual; 0.3560 spot. No correlation adjustment was applied; N=6 was treated as independent trials exactly as preregistered.
+
+### Interpretation
+
+- The earlier Innovation 5 acceptance gate still **PASSes as registered** for PF, positive mean net return, MaxDD, minimum trade count and PBO.
+- The supplementary DSR diagnostic is **below the preregistered 95% significance threshold in both markets**. The observed Sharpe does not exceed the estimated family-local expected-maximum Sharpe with 95% confidence.
+- This DSR is family-local to six Innovation 5 candidates; it excludes earlier V1/V2/V3 and other exploratory trials. It is not a project-global DSR.
+- The positive mean and PF do not establish a statistically significant edge after the registered deflation adjustment. The very high kurtosis and limited candidate family are material limitations.
+- Brier remains `UNAVAILABLE_NOT_CALIBRATED`; funding remains `UNAVAILABLE_NOT_INCLUDED`; round-trip cost remains a fixed proxy.
+
+**Final Innovation 5 decision:** retain the 4H long-only candidate as `RESEARCH_ONLY` for audit and possible future study, but do not promote it to production, shadow trading or an active signal generator. The registered performance gate pass is not a production acceptance. V3 failed, Innovation 5 has a weak family-local DSR, and Stage 2 provider federation is still independently pending.
