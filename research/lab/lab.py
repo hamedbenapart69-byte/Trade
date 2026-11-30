@@ -28,32 +28,48 @@ def rsi(c,n=14):
     return (100-100/(1+up/dn.replace(0,np.nan))).values
 def ema(c,n): return pd.Series(c).ewm(span=n, adjust=False).mean().values
 def run_pos(o,h,l,c,pos,a,stop_mult,maxhold=None,fund=None):
-    """pos[i] = desired position decided at close of bar i (-1/0/1). Returns bar returns (len n) and trades."""
+    """pos[i] is decided at bar i close; fills occur at next bar open.
+
+    Funding settles at bar open and applies only to the position held before
+    that timestamp. A position opened at the same open does not pay/receive
+    the settlement that has just occurred.
+    """
     n=len(c); br=np.zeros(n); trades=[]; cur=0; ent=0.0; ei=0; stop=np.nan; blocked=0; fc=0.0
-    f=(lambda i: float(fund[i])) if fund is not None else (lambda i: 0.0)   # OBSERVED funding paid per bar held (long pays when >0)
+    f=(lambda i: float(fund[i])) if fund is not None else (lambda i: 0.0)
     for i in range(1,n):
-        want = pos[i-1]
+        want=pos[i-1]
         if cur!=0:
-            # intrabar stop on current bar
+            funding_cashflow=cur*f(i)
+            fc+=funding_cashflow
+            br[i]-=funding_cashflow
             hit=False
             if stop_mult and not np.isnan(stop):
-                if cur==1 and l[i]<=stop:  px=min(o[i],stop); hit=True
+                if cur==1 and l[i]<=stop: px=min(o[i],stop); hit=True
                 if cur==-1 and h[i]>=stop: px=max(o[i],stop); hit=True
             if hit:
-                fc+=cur*f(i); r = cur*(px/ref-1) - COST - cur*f(i); br[i]+=r; trades.append((ei,i,cur,(px/ent-1)*cur-2*COST-fc)); cur=0; blocked=want if want!=0 else 0
+                br[i]+=cur*(px/ref-1)-COST
+                trades.append((ei,i,cur,(px/ent-1)*cur-2*COST-fc))
+                cur=0; blocked=want if want!=0 else 0
                 continue
             if want!=cur or (maxhold and i-ei>=maxhold):
-                r = cur*(o[i]/ref-1) - COST; br[i]+=r; trades.append((ei,i,cur,(o[i]/ent-1)*cur-2*COST-fc)); cur=0
-                if want!=0 and not (maxhold and want==trades[-1][2] and False): pass
+                br[i]+=cur*(o[i]/ref-1)-COST
+                trades.append((ei,i,cur,(o[i]/ent-1)*cur-2*COST-fc))
+                cur=0
             else:
-                fc+=cur*f(i); br[i]+=cur*(c[i]/ref-1)-cur*f(i); ref=c[i]; continue
+                br[i]+=cur*(c[i]/ref-1)
+                ref=c[i]
+                continue
         if cur==0 and want!=0 and want!=blocked:
-            cur=want; ent=o[i]; ref=ent; ei=i; stop=(ent-cur*stop_mult*a[i-1]) if stop_mult else np.nan
-            fc=cur*f(i); br[i]+= -COST + cur*(c[i]/ref-1) - cur*f(i); ref=c[i]
+            cur=want; ent=o[i]; ref=ent; ei=i
+            stop=(ent-cur*stop_mult*a[i-1]) if stop_mult else np.nan
+            fc=0.0
+            br[i]+=-COST+cur*(c[i]/ref-1)
+            ref=c[i]
         if want==0 or (blocked and want!=blocked): blocked=0
-    if cur!=0:  # mark-to-market, close at last close w/ cost
-        br[-1]-=COST; trades.append((ei,n-1,cur,(c[-1]/ent-1)*cur-2*COST-fc))
-    return br, trades
+    if cur!=0:
+        br[-1]-=COST
+        trades.append((ei,n-1,cur,(c[-1]/ent-1)*cur-2*COST-fc))
+    return br,trades
 def sig_ichimoku(df, p):
     t,k,sb,mtf,_ = p; h,l,c = df.high.values, df.low.values, df.close.values
     hh=lambda n: pd.Series(h).rolling(n).max().values; ll=lambda n: pd.Series(l).rolling(n).min().values
