@@ -6,6 +6,7 @@ on:
     paths:
       - "cpp/**"
       - "contracts/market-reference.v1.schema.json"
+      - "contracts/l1-market-data.v1.schema.json"
       - ".github/workflows/cpp-stage2-provider-federation.yml"
   workflow_dispatch:
 
@@ -47,12 +48,15 @@ jobs:
           schema = json.loads(Path("contracts/market-reference.v1.schema.json").read_text())
           l1_schema = json.loads(Path("contracts/l1-market-data.v1.schema.json").read_text())
           embedded = l1_schema["$defs"]["marketReference"]
-          assert schema["properties"]["schema_version"]["const"] == "1.1.0"
-          assert embedded["properties"]["schema_version"]["const"] == "1.1.0"
+          assert schema["properties"]["schema_version"]["const"] == "1.2.0"
+          assert embedded["properties"]["schema_version"]["const"] == "1.2.0"
           assert "defillama" in schema["required"] and "defillama" in embedded["required"]
+          assert "coinranking" in schema["required"] and "coinranking" in embedded["required"]
           assert "market_wide_cross_source_comparisons" in schema["required"]
           assert "market_wide_cross_source_comparisons" in embedded["required"]
-          assert schema["properties"]["providers"]["maxItems"] == 3
-          assert embedded["properties"]["providers"]["maxItems"] == 3
-          print("standalone and embedded market-reference schema v1.1.0: structural checks PASS")
+          assert schema["properties"]["providers"]["maxItems"] == 4
+          assert embedded["properties"]["providers"]["maxItems"] == 4
+          assert "coinranking_market_aggregator" in schema["properties"]["providers"]["items"]["properties"]["provider_id"]["enum"]
+          assert "coinranking_market_aggregator" in embedded["properties"]["providers"]["items"]["properties"]["provider_id"]["enum"]
+          print("standalone and embedded market-reference schema v1.2.0: structural checks PASS")
           PY
