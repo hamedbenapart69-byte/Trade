@@ -14,7 +14,7 @@ This roadmap records the V21 reset. V18.2 implementation records remain historic
 |---|---|---|---|
 | 0 | Architecture and source authority | **PASS — OWNER ACCEPTED** | Architecture Design V1; Source Register update on V21 branch |
 | 1 | Exact-nine C++ L1/L2/L3 vertical slice, safe C10 reporting and Telegram outbound | **PASS — MAIN ACCEPTANCE VERIFIED** | Signals-branch acceptance record: `cpp_runtime/stage1-acceptance-654-attempt-1.json`; main runs 649 and 654, same production source hash, exact 9 assets, Telegram message_ids 123 and 124 |
-| 2 | V21.1 provider independence, field-level federation, freshness, fallback equivalence and recovery | **IN PROGRESS — v1 CANDIDATE / NOT ACCEPTED** | Draft PR #196 adds a guarded DefiLlama candidate adapter, schema v1.1.0, parser tests and terms evidence; provider terms, Iran eligibility and constituent independence remain NOT_VERIFIED |
+| 2 | V21.1 provider independence, field-level federation, freshness, fallback equivalence and recovery | **IN PROGRESS — v1 CANDIDATE / NOT ACCEPTED** | Draft PR #196 adds a guarded DefiLlama candidate adapter, schema v1.1.0, parser tests, public-artifact redaction and terms evidence; provider terms, Iran eligibility and constituent independence remain NOT_VERIFIED. See `evidence/stage2-provider-federation-slrp-20261130.md` |
 | 3 | Market-regime classification and independent short-squeeze safety | NOT STARTED | Gated by Stage 2 PASS |
 | 4 | Independent research hypotheses, pre-registration and falsification | NOT STARTED | Gated by Stage 3 PASS |
 | 5 | Walk-forward and OOS validation | NOT STARTED | Gated by Stage 4 |
