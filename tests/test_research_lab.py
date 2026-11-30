@@ -2,7 +2,8 @@ import json, tempfile, unittest
 from pathlib import Path
 import pandas as pd
 from research.lab.preregistration import create_registration, load_registration
-from research.lab.data import quality_report, fetch_instrument
+from research.lab.data import quality_report, fetch_instrument, _parse
+from research.lab.alternative_market import SPOT_INSTRUMENTS
 from unittest.mock import patch
 from research.lab.signals import ichimoku, add_context
 from research.lab.backtest import evaluate, evaluate_stateful
@@ -41,6 +42,27 @@ class ResearchLabTests(unittest.TestCase):
    self.assertEqual(v3["regime_filter"]["reference_asset"],"BTC-USDT-SWAP")
    self.assertEqual(v3["regime_filter"]["parameters_added"],0)
    self.assertEqual(load_registration(p)["spec_sha256"],v3["spec_sha256"])
+
+ def test_spot_mapping_is_exactly_the_frozen_nine_and_parser_uses_spot_units(self):
+  from research.lab.preregistration import UNIVERSE
+  self.assertEqual(set(SPOT_INSTRUMENTS),set(UNIVERSE))
+  self.assertEqual(SPOT_INSTRUMENTS["BTC-USDT-SWAP"],"BTC-USDT")
+  row=["0","100","101","99","100.5","2","200","200","1"]
+  parsed=_parse([row],"BTC-USDT","SPOT")[0]
+  self.assertEqual(parsed["market_type"],"SPOT")
+  self.assertIsNone(parsed["volume_contracts"])
+  self.assertEqual(parsed["volume_base"],2.0)
+  self.assertEqual(parsed["volume_quote_currency"],200.0)
+  self.assertEqual(parsed["volume_quote_usdt"],200.0)
+
+ def test_quality_gate_fails_closed_on_per_asset_fetch_error(self):
+  from research.lab.preregistration import UNIVERSE
+  rows=[]
+  for i in range(24*100):
+   px=100+i*.01; rows.append({"timestamp_ms":i*3600000,"open":px,"high":px+1,"low":px-1,"close":px+.1,"volume_quote_usdt":1000,"confirmed":True})
+  doc={"classification":"RESEARCH_ONLY","provider":"OKX_PUBLIC_SPOT_MARKET_DATA","market_type":"SPOT","bar":"1H","start_ms":0,"end_ms":24*100*3600000,"retrieved_at_utc":"2026-11-30T00:00:00Z","instruments":{s:[dict(x) for x in rows] for s in UNIVERSE},"fetch_errors":{"BNB-USDT-SWAP":"instrument_not_available"}}
+  self.assertEqual(quality_report(doc,now_ms=doc["end_ms"])["status"],"DEGRADED")
+  self.assertIn("BNB-USDT-SWAP",quality_report(doc,now_ms=doc["end_ms"])["fetch_errors"])
 
  def test_okx_history_fetch_uses_documented_maximum_page_size(self):
   candle=["0","100","101","99","100.5","10","10","1005","1"]
