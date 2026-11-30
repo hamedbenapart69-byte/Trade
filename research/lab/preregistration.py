@@ -103,7 +103,7 @@ SPEC_V3.update({
    "ichimoku_mtf_stateful":{"oos_trades":1859,"win_rate":0.3910704679935449,"profit_factor":0.9360288464226652,"mean_net_return":-0.0005452974023443896,"max_drawdown":-0.21323844697515393,"sharpe":-0.3980057508964349},
    "ichimoku_mtf_volume_gate":{"oos_trades":1410,"win_rate":0.3943262411347518,"profit_factor":0.8882370394362414,"mean_net_return":-0.0010248803610196499,"max_drawdown":-0.22253939221046393,"sharpe":-0.7391639934001829},
    "cross_sectional_rs":{"profit_factor":0.7655190491229861,"max_drawdown":-0.577454729559902},
-   "ema_50_200":{"profit_factor":0.7757,"max_drawdown":-0.3157},
+   "ema_50_200":{"profit_factor":0.7757160916807848,"max_drawdown":-0.3157393643439774},
    "donchian_20":{"profit_factor":0.8642726908723821,"max_drawdown":-0.5298401867001166},
    "buy_and_hold":{"profit_factor":0.7775803936979662,"max_drawdown":-0.7102599855281986},
    "walk_forward":{"folds":17,"ichimoku_pf_below_1_in_folds":11,"ichimoku_positive_mean_return_folds":7},
