@@ -58,4 +58,29 @@ class ResearchLabTests(unittest.TestCase):
   self.assertEqual(result["funding_status"],"UNAVAILABLE_NOT_INCLUDED")
   self.assertEqual(result["costs"]["round_trip_pct"],0.12)
   self.assertEqual(result["risk_model"]["nominal_reward_risk"],1.5)
+
+ def test_ichimoku_exposes_persistent_trend_state_separately_from_breakout(self):
+  n=220
+  close=pd.Series([100.0+i*0.2 for i in range(n)])
+  frame=pd.DataFrame({"timestamp_ms":[i*3600000 for i in range(n)],"open":close,"high":close+1,"low":close-1,"close":close,"volume_quote_usdt":1000.0})
+  out=ichimoku(frame)
+  self.assertTrue(bool(out.ichi_bull_state.iloc[-1]))
+  self.assertGreater(int(out.ichi_bull_state.sum()),int(out.ichi_long.sum()))
+ def test_cross_sectional_relative_strength_has_no_future_bar_dependency(self):
+  n=190
+  ts=[i*3600000 for i in range(n)]
+  a=pd.Series([100.0+i*0.5 for i in range(n)])
+  b=pd.Series([100.0+i*0.1 for i in range(n)])
+  def frame(close):
+   return pd.DataFrame({"timestamp_ms":ts,"open":close,"high":close+1,"low":close-1,"close":close,"volume_quote_usdt":1000.0})
+  baseline=add_context({"BTC-USDT-SWAP":frame(a),"ETH-USDT-SWAP":frame(b)})
+  changed=b.copy()
+  changed.iloc[171:]=changed.iloc[171:]*4.0
+  mutated=add_context({"BTC-USDT-SWAP":frame(a),"ETH-USDT-SWAP":frame(changed)})
+  # Row 170's decision uses the close of that candle, not any later candle.
+  self.assertEqual(
+   baseline["BTC-USDT-SWAP"].loc[170,"cross_sectional_rs_rank"],
+   mutated["BTC-USDT-SWAP"].loc[170,"cross_sectional_rs_rank"],
+  )
+
 if __name__=="__main__": unittest.main()
