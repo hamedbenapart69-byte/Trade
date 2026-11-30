@@ -9,7 +9,7 @@ from .preregistration import UNIVERSE
 
 BASE="https://www.okx.com"
 BAR_MS=3_600_000
-HISTORY_PAGE_LIMIT=300  # OKX documented maximum for /market/history-candles
+HISTORY_PAGE_LIMIT=100  # OKX documented maximum for /market/history-candles
 USER_AGENT="CFSS-Research-Lab/1.0 (public market data; read-only)"
 _REQUEST_INTERVAL_SECONDS=0.12
 _REQUEST_LOCK=threading.Lock()
