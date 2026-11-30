@@ -376,9 +376,10 @@ def evaluate_stateful(
             "exit_price": float(exit_price),
             "gross_return": float(gross),
             "net_return": float(gross - ROUND_TRIP_COST),
+            # Timestamp deltas are milliseconds; divide by one hour, not bar width.
             "holding_hours": max(
                 1.0,
-                (int(exit_ts) - int(position["entry_timestamp_ms"])) / bar_interval_ms,
+                (int(exit_ts) - int(position["entry_timestamp_ms"])) / BAR_MS,
             ),
             "exit_reason": reason,
             "fold_index": int(current_fold),
