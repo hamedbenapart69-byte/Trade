@@ -294,7 +294,7 @@ struct AssetIdentity {
     std::string coinmarketcap_id;
     std::string coingecko_id;
     std::string coinpaprika_id;
-    std::string canonical_name;
+    std::string canonical_name{};
 };
 
 inline const MarketTicker* find_by_provider_id(const ProviderSnapshot& snapshot,
