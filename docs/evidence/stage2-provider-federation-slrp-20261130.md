@@ -82,7 +82,7 @@ A read-only CoinMarketCap connector snapshot resolved and returned all nine cano
 
 This connector snapshot is a mapping/field-availability observation only. It is not a GitHub Actions API integration test and does not count toward Stage 2 acceptance.
 
-CoinMarketCap's official documentation lists a free Basic authenticated tier and a keyless public subset. The keyless route is explicitly for prototyping/evaluation; production use should use an authenticated API plan. The official pricing page currently lists Basic at 15,000 monthly credits and 50 requests/minute. A production CMC adapter is therefore a possible v2 alternative only if a legitimate free Basic key is available and the exact terms/territorial access are verified. No CMC key is present in this branch, and no key has been created or stored.
+CoinMarketCap's official pricing page currently lists Basic as FREE, with 15,000 monthly API credits, 50 requests/minute, 60-second update frequency, one API key, and a Commercial use license. The keyless public subset is explicitly positioned for prototyping/evaluation; production use should use the authenticated Basic endpoint and API-key header. A production CMC adapter is therefore a strong possible v2 alternative if a legitimate free Basic key is available and the exact terms/territorial access are verified. No CMC key is present in this branch, no CMC secret was read, and no key/account has been created.
 
 Official sources:
 - https://coinmarketcap.com/api/pricing/
