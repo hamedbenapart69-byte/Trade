@@ -103,6 +103,10 @@ inline cfss::resilience::CircuitBreaker& coinpaprika_breaker() {
     static cfss::resilience::CircuitBreaker breaker(3U, std::chrono::seconds(60));
     return breaker;
 }
+inline cfss::resilience::CircuitBreaker& defillama_breaker() {
+    static cfss::resilience::CircuitBreaker breaker(3U, std::chrono::seconds(60));
+    return breaker;
+}
 inline cfss::resilience::CircuitBreaker& cryptorank_breaker() {
     static cfss::resilience::CircuitBreaker breaker(3U, std::chrono::seconds(60));
     return breaker;
@@ -337,6 +341,26 @@ inline void evaluate_snapshot_freshness(ProviderSnapshot& snapshot,
         if (snapshot.provider_id == "coinmarketcap") provider_id = &identity.coinmarketcap_id;
         else if (snapshot.provider_id == "coingecko") provider_id = &identity.coingecko_id;
         else if (snapshot.provider_id == "coinpaprika") provider_id = &identity.coinpaprika_id;
+        else if (snapshot.provider_id == "defillama") {
+            const auto* ticker = find_by_provider_id(
+                snapshot, std::string{"coingecko:"} + identity.coingecko_id);
+            if (!ticker || ticker->symbol != identity.canonical_symbol) {
+                snapshot.freshness_status = "PARTIAL_COVERAGE";
+                return;
+            }
+            const auto timestamp = parse_utc_iso_ms(ticker->provider_timestamp_utc);
+            if (!timestamp) {
+                snapshot.freshness_status = "TIMESTAMP_UNAVAILABLE";
+                return;
+            }
+            const auto age = now_ms - *timestamp;
+            if (age < -300'000LL || age > max_age_ms) {
+                snapshot.freshness_status = "STALE";
+                return;
+            }
+            ++checked;
+            continue;
+        }
         else if (snapshot.provider_id == "cryptorank") {
             const auto* ticker = find_cryptorank_ticker(snapshot, identity);
             if (!ticker) {
@@ -525,6 +549,38 @@ inline std::vector<MarketTicker> parse_coinpaprika(const json& payload) {
     return output;
 }
 
+inline std::vector<MarketTicker> parse_defillama(
+    const json& payload,
+    const std::vector<AssetIdentity>& identities = candidate_identity_seed()) {
+    if (!payload.is_object() || !payload.contains("coins") || !payload.at("coins").is_object())
+        throw std::invalid_argument("defillama_response_shape_invalid");
+    std::vector<MarketTicker> output;
+    const auto& coins = payload.at("coins");
+    for (const auto& identity : identities) {
+        const std::string source_id = "coingecko:" + identity.coingecko_id;
+        if (!coins.contains(source_id) || !coins.at(source_id).is_object()) continue;
+        const auto& row = coins.at(source_id);
+        const auto price = numeric_value(row.value("price", json{}));
+        const auto timestamp_value = numeric_value(row.value("timestamp", json{}));
+        auto symbol = string_value(row.value("symbol", json{}));
+        if (!price || !timestamp_value || *price <= 0.0 || *timestamp_value <= 0.0)
+            continue;
+        std::transform(symbol.begin(), symbol.end(), symbol.begin(),
+            [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
+        if (symbol != identity.canonical_symbol) continue;
+        const auto raw_timestamp = static_cast<std::int64_t>(*timestamp_value);
+        const auto timestamp_seconds = raw_timestamp > 1'000'000'000'000LL
+            ? raw_timestamp / 1000LL : raw_timestamp;
+        const auto timestamp = epoch_seconds_to_utc_iso(timestamp_seconds);
+        if (timestamp.empty()) continue;
+        output.push_back({
+            "defillama", source_id, symbol, identity.canonical_name, timestamp,
+            *price, 0.0, 0.0, 0, ""
+        });
+    }
+    return output;
+}
+
 inline ProviderSnapshot fetch_coinmarketcap() {
     ProviderSnapshot snapshot;
     snapshot.provider_id = "coinmarketcap";
@@ -655,6 +711,56 @@ inline ProviderSnapshot fetch_coinpaprika() {
     } catch (const std::exception& error) {
         snapshot.status = "FAILED";
         snapshot.error = std::string{"coinpaprika_parse_failed:"} + error.what();
+        breaker.record_failure();
+    }
+    return snapshot;
+}
+
+inline ProviderSnapshot fetch_defillama(
+    const std::vector<AssetIdentity>& identities = candidate_identity_seed()) {
+    ProviderSnapshot snapshot;
+    snapshot.provider_id = "defillama";
+    snapshot.license_status = "PERSONAL_NONCOMMERCIAL_OFFICIAL_PUBLIC_API";
+    snapshot.endpoint_used = "coins_prices_current";
+    snapshot.retrieved_at_utc = utc_now_iso();
+    snapshot.regional_eligibility_status =
+        "NO_EXPLICIT_COUNTRY_EXCLUSION_FOUND_LOCAL_COMPLIANCE_UNVERIFIED_NOT_LEGAL_CERTIFICATION";
+    snapshot.eligibility_scope =
+        "PRIVATE_PERSONAL_NONCOMMERCIAL_ANALYSIS_ONLY_NO_RAW_DATA_REPUBLICATION";
+    auto& breaker = defillama_breaker();
+    if (!breaker.allow_request()) {
+        snapshot.status = "PROVIDER_CIRCUIT_OPEN";
+        snapshot.error = "defillama_circuit_open";
+        return snapshot;
+    }
+    std::string url = "https://coins.llama.fi/prices/current/";
+    for (std::size_t i = 0; i < identities.size(); ++i) {
+        if (i != 0U) url += ",";
+        url += "coingecko:" + identities[i].coingecko_id;
+    }
+    const auto response = http_get(url, 20L, 2);
+    snapshot.http_status = response.status;
+    snapshot.request_attempts = response.attempts;
+    if (response.transport != CURLE_OK || response.status != 200L) {
+        snapshot.status = response.status == 429L ? "PROVIDER_RATE_LIMITED" :
+            (response.status == 403L ? "PROVIDER_BLOCKED" : "UNAVAILABLE");
+        snapshot.error = "defillama_transport_or_http_error:" +
+            std::to_string(response.status) + ":" + curl_easy_strerror(response.transport);
+        breaker.record_failure();
+        return snapshot;
+    }
+    try {
+        snapshot.tickers = parse_defillama(json::parse(response.body), identities);
+        snapshot.status = snapshot.tickers.empty() ? "FAILED" : "LIVE_RESPONSE_PARSED";
+        if (snapshot.tickers.empty()) {
+            snapshot.error = "defillama_no_valid_prices_for_registered_assets";
+            breaker.record_failure();
+        } else {
+            breaker.record_success();
+        }
+    } catch (const std::exception& error) {
+        snapshot.status = "FAILED";
+        snapshot.error = std::string{"defillama_parse_failed:"} + error.what();
         breaker.record_failure();
     }
     return snapshot;
@@ -1208,6 +1314,8 @@ inline const MarketTicker* ticker_for_identity(
         return find_by_external_id(snapshot, identity.coinmarketcap_id);
     if (snapshot.provider_id == "coinpaprika")
         return find_by_provider_id(snapshot, identity.coinpaprika_id);
+    if (snapshot.provider_id == "defillama")
+        return find_by_provider_id(snapshot, std::string{"coingecko:"} + identity.coingecko_id);
     if (snapshot.provider_id == "cryptorank")
         return find_cryptorank_ticker(snapshot, identity);
     return nullptr;
@@ -1306,12 +1414,15 @@ inline json collect_market_wide_provider_federation(
         ? fetch_coinpaprika() : disabled_provider_snapshot("coinpaprika", provider_policy);
     auto cryptorank = provider_is_enabled(provider_policy, "cryptorank")
         ? fetch_cryptorank() : disabled_provider_snapshot("cryptorank", provider_policy);
+    auto defillama = provider_is_enabled(provider_policy, "defillama")
+        ? fetch_defillama() : disabled_provider_snapshot("defillama", provider_policy);
 
     apply_provider_policy(cmc, provider_policy);
     apply_provider_policy(gecko, provider_policy);
     apply_provider_policy(ranking, provider_policy);
     apply_provider_policy(paprika, provider_policy);
     apply_provider_policy(cryptorank, provider_policy);
+    apply_provider_policy(defillama, provider_policy);
 
     const auto& identities = candidate_identity_seed();
     const auto now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -1321,6 +1432,7 @@ inline json collect_market_wide_provider_federation(
     evaluate_snapshot_freshness(ranking, identities, now_ms, max_age_ms);
     evaluate_snapshot_freshness(paprika, identities, now_ms, max_age_ms);
     evaluate_snapshot_freshness(cryptorank, identities, now_ms, max_age_ms);
+    evaluate_snapshot_freshness(defillama, identities, now_ms, max_age_ms);
 
     const bool cmc_eligible = cmc.production_eligible && cmc.freshness_status == "FRESH" &&
         cmc.license_status == "PERSONAL_FREE_BASIC_API_KEY";
@@ -1331,10 +1443,14 @@ inline json collect_market_wide_provider_federation(
     const bool cryptorank_eligible = cryptorank.production_eligible &&
         cryptorank.freshness_status == "FRESH" &&
         cryptorank.license_status == "CC_BY_NC_SA_4_0_NONCOMMERCIAL";
+    const bool defillama_eligible = defillama.production_eligible &&
+        defillama.freshness_status == "FRESH" &&
+        defillama.license_status == "PERSONAL_NONCOMMERCIAL_OFFICIAL_PUBLIC_API";
 
     const std::vector<std::pair<const ProviderSnapshot*, bool>> providers{
         {&cmc, cmc_eligible}, {&gecko, false}, {&ranking, ranking_eligible},
-        {&paprika, paprika_eligible}, {&cryptorank, cryptorank_eligible}
+        {&paprika, paprika_eligible}, {&cryptorank, cryptorank_eligible},
+        {&defillama, defillama_eligible}
     };
     const auto spot_price_routing = build_spot_price_capability_routes(identities, providers);
 
@@ -1429,11 +1545,12 @@ inline json collect_market_wide_provider_federation(
         {"candidate_seed", candidate_rows},
         {"capability_registry", spot_price_routing.at("capabilities")},
         {"field_routes", spot_price_routing.at("routes")},
-        {"attribution", "Powered by CoinPaprika. CryptoRank is an optional CC BY-NC-SA candidate and remains excluded until its key, data scope, attribution, account and jurisdiction eligibility are verified. CoinGecko is disabled under its published excluded-country terms."},
+        {"attribution", "Powered by CoinPaprika. DefiLlama prices are used only for private non-commercial internal comparison; no raw DefiLlama data is republished. CryptoRank remains optional and disabled until its key, license and eligibility checks pass. CoinGecko remains disabled under its published excluded-country terms."},
         {"limitations", json::array({
             "CoinGecko is disabled under its published excluded-country terms; HTTP reachability does not override contractual eligibility.",
             "CoinMarketCap and Coinranking remain optional and disabled by default; neither is required for the independent research lane.",
             "CoinPaprika free API is personal-use only; no raw ticker payload is redistributed.",
+            "DefiLlama official public price API is used only for private non-commercial analysis; its terms prohibit republishing data, and no raw DefiLlama price is emitted in artifacts or Telegram.",
             "CryptoRank Sandbox is CC BY-NC-SA, requires an API key, and is limited to non-commercial use with attribution and share-alike obligations; it is not production-eligible until account, jurisdiction and downstream-use checks pass.",
             "Provider account and target-user jurisdiction eligibility are explicit production gates; backend HTTP reachability is not eligibility.",
             "Raw provider ticker payloads and absolute market metrics are not emitted to public workflow artifacts.",
