@@ -35,6 +35,28 @@ jobs:
           cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build --target market_pipeline cfss_unit_tests provider_federation_probe provider_federation_tests --parallel 2
           ctest --test-dir build -R "cfss_unit_tests|provider_federation_tests" --output-on-failure
+      - name: Report configured provider-key presence only (never print secret values)
+        env:
+          COINRANKING_KEY: ${{ secrets.COINRANKING_API_KEY }}
+          CMC_KEY: ${{ secrets.CMC_PRO_API_KEY }}
+          CRYPTORANK_KEY: ${{ secrets.CRYPTORANK_API_KEY }}
+          LIVECOINWATCH_KEY: ${{ secrets.LIVECOINWATCH_API_KEY }}
+          MOBULA_KEY: ${{ secrets.MOBULA_API_KEY }}
+        run: |
+          for pair in \
+            "COINRANKING_API_KEY:$COINRANKING_KEY" \
+            "CMC_PRO_API_KEY:$CMC_KEY" \
+            "CRYPTORANK_API_KEY:$CRYPTORANK_KEY" \
+            "LIVECOINWATCH_API_KEY:$LIVECOINWATCH_KEY" \
+            "MOBULA_API_KEY:$MOBULA_KEY"; do
+            name="${pair%%:*}"
+            value="${pair#*:}"
+            if [[ -n "$value" ]]; then
+              echo "${name}_PRESENT=true"
+            else
+              echo "${name}_PRESENT=false"
+            fi
+          done
       - name: Probe authenticated and public market-wide providers
         continue-on-error: true
         env:
