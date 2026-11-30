@@ -5,3 +5,5 @@ Re-run after CSCV PBO implementation and deterministic unit tests PASS. Use the 
 Replay the registered CSCV PBO on the already quality-validated immutable source artifacts from run 46405712868. No refetch, no parameter changes, no Stage 2 promotion. RSI state-machine regression fix included. 2026-11-30T11:20:00Z.
 
 Re-run after correcting the PBO source-hash preflight and spot artifact contract: use immutable artifact from run 46407641335, PBO registration v1.1, no network refetch. Earlier attempts 46407641335 and 46408339904 stopped before strategy evaluation; no PBO or strategy metrics were produced by those failed attempts. 2026-11-30T11:23:00Z.
+
+Re-run the immutable Innovation 5 source artifacts with preregistered family-local DSR and existing CSCV PBO. No strategy/parameter changes; DSR is diagnostic only and does not alter the registered performance gate. 2026-11-30T13:04:41.740Z.
