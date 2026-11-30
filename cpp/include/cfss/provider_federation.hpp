@@ -155,6 +155,26 @@ struct ProviderSnapshot {
     std::string eligibility_scope{"NOT_ESTABLISHED"};
 };
 
+inline bool provider_is_enabled(const json& provider_policy, const std::string& provider_id) {
+    const auto providers = provider_policy.value("providers", json::object());
+    const auto policy = providers.value(provider_id, json::object());
+    return policy.value("enabled", false);
+}
+
+inline ProviderSnapshot disabled_provider_snapshot(
+    const std::string& provider_id, const json& provider_policy) {
+    ProviderSnapshot snapshot;
+    snapshot.provider_id = provider_id;
+    snapshot.status = "DISABLED_BY_POLICY";
+    snapshot.endpoint_used = "no_request_issued";
+    snapshot.error = "provider_disabled_by_configuration";
+    snapshot.retrieved_at_utc = utc_now_iso();
+    const auto policy = provider_policy.value("providers", json::object())
+        .value(provider_id, json::object());
+    snapshot.license_status = policy.value("license_status", std::string{"NOT_VERIFIED"});
+    return snapshot;
+}
+
 inline void apply_provider_policy(ProviderSnapshot& snapshot, const json& provider_policy) {
     const auto providers = provider_policy.value("providers", json::object());
     const auto policy = providers.value(snapshot.provider_id, json::object());
@@ -1131,10 +1151,14 @@ inline json build_spot_price_capability_routes(
 
 inline json collect_market_wide_provider_federation(
     bool frozen_production_universe, const json& provider_policy) {
-    auto cmc = fetch_coinmarketcap();
-    auto gecko = fetch_coingecko();
-    auto ranking = fetch_coinranking();
-    auto paprika = fetch_coinpaprika();
+    // Optional market-wide adapters are opt-in. A disabled provider is never contacted.
+    auto cmc = provider_is_enabled(provider_policy, "coinmarketcap")
+        ? fetch_coinmarketcap() : disabled_provider_snapshot("coinmarketcap", provider_policy);
+    auto gecko = fetch_coingecko(); // hard-disabled by provider terms; no network request.
+    auto ranking = provider_is_enabled(provider_policy, "coinranking")
+        ? fetch_coinranking() : disabled_provider_snapshot("coinranking", provider_policy);
+    auto paprika = provider_is_enabled(provider_policy, "coinpaprika")
+        ? fetch_coinpaprika() : disabled_provider_snapshot("coinpaprika", provider_policy);
     apply_provider_policy(cmc, provider_policy);
     apply_provider_policy(gecko, provider_policy);
     apply_provider_policy(ranking, provider_policy);
