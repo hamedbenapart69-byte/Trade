@@ -101,7 +101,7 @@ def evaluate(
 
     # Only score complete two-month OOS windows. Timestamps are candle opens,
     # so the exclusive data boundary is one bar after the final available candle.
-    data_end_exclusive = end + pd.Timedelta(milliseconds=bar_interval_ms)
+    data_end_exclusive = end + pd.Timedelta(milliseconds=BAR_MS)
     while test_start + pd.DateOffset(months=2) <= data_end_exclusive:
         test_end = test_start + pd.DateOffset(months=2)
         times = pd.to_datetime(all_data.timestamp_ms, unit="ms", utc=True)
@@ -209,19 +209,18 @@ def evaluate(
     losses = -returns[returns < 0]
     profit_factor = float(wins.sum() / losses.sum()) if losses.sum() > 0 else None
     hourly_std = float(portfolio_returns.std(ddof=1)) if len(portfolio_returns) > 1 else 0.0
-    periods_per_year = (HOURS_PER_YEAR * BAR_MS) / bar_interval_ms
     sharpe = (
-        float(portfolio_returns.mean() / hourly_std * np.sqrt(periods_per_year))
-        if complete_bar_grid and hourly_std > 0
+        float(portfolio_returns.mean() / hourly_std * np.sqrt(HOURS_PER_YEAR))
+        if complete_hourly_grid and hourly_std > 0
         else None
     )
     sharpe_status = (
-        ("COMPUTED_COMPLETE_HOURLY_GRID" if complete_hourly_grid else "COMPUTED_COMPLETE_BAR_GRID")
+        "COMPUTED_COMPLETE_HOURLY_GRID"
         if sharpe is not None
         else (
             "UNDEFINED_ZERO_VARIANCE"
-            if complete_bar_grid and hourly_std == 0
-            else "UNAVAILABLE_INCOMPLETE_BAR_GRID"
+            if complete_hourly_grid and hourly_std == 0
+            else "UNAVAILABLE_INCOMPLETE_HOURLY_GRID"
         )
     )
 
@@ -389,7 +388,7 @@ def evaluate_stateful(
         }
 
     # Reject partial trailing test windows; candle timestamps mark interval opens.
-    data_end_exclusive = end + pd.Timedelta(milliseconds=BAR_MS)
+    data_end_exclusive = end + pd.Timedelta(milliseconds=bar_interval_ms)
     while test_start + pd.DateOffset(months=2) <= data_end_exclusive:
         test_end = test_start + pd.DateOffset(months=2)
         fold_trade_count = 0
