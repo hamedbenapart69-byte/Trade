@@ -26,7 +26,7 @@ def main() -> int:
  if quality["status"]!="PASS": raise SystemExit("research_data_quality_gate_failed")
  frames={k:pd.DataFrame(v) for k,v in dataset["instruments"].items()}
  features=add_context(frames)
- strategies={"ICHIMOKU_MTF":evaluate(features,"signal"),"ICHIMOKU_MTF_VOLUME_FILTER":evaluate(features,"ichimoku_mtf_volume_signal"),"EMA_50_200_BASELINE":evaluate(features,"ema_cross_signal"),"DONCHIAN_20_BASELINE":evaluate(features,"donchian_signal"),"BUY_AND_HOLD_BASELINE":evaluate(features,"buy_hold_signal")}
+ strategies={"ICHIMOKU_MTF":evaluate(features,"signal"),"ICHIMOKU_MTF_VOLUME_FILTER":evaluate(features,"ichimoku_mtf_volume_signal"),"CROSS_SECTIONAL_RS":evaluate(features,"rs_rank_signal"),"EMA_50_200_BASELINE":evaluate(features,"ema_cross_signal"),"DONCHIAN_20_BASELINE":evaluate(features,"donchian_signal"),"BUY_AND_HOLD_BASELINE":evaluate(features,"buy_hold_signal")}
  report={"classification":"RESEARCH_ONLY","registration_sha256":registration["spec_sha256"],"dataset_quality":quality,"strategies":strategies,"generated_at_utc":datetime.now(timezone.utc).isoformat(),"promotion_status":"NOT_ELIGIBLE_STAGE2_UNCHANGED"}
  out=Path(args.output); out.parent.mkdir(parents=True,exist_ok=True); out.write_text(json.dumps(report,indent=2,allow_nan=False)+"\n",encoding="utf-8")
  print(json.dumps(report,indent=2,allow_nan=False)); return 0
