@@ -153,3 +153,19 @@ Official sources:
 - Evidence SHA256: \`7b07ad3b4f5ad11bcde1c5d75a2cfce7209164cc7a88c1cd104fda98c72cbd5f\`.
 - Both the C++ production market pipeline and provider-federation probe now verify the evidence file hash, exact asset list, owner approval reference, rule version, timestamp and exclusions before accepting \`FROZEN\`.
 - The selection record explicitly states that no dynamic ranking is asserted and future additions/removals require a new owner-approved version.
+
+## Later research checkpoint — V3, PBO and DSR
+
+- V3 BTC-regime restriction completed in workflow `46422564564` and failed: 1,721 OOS trades, PF 0.9666, mean net return -0.0280%/trade, MaxDD -18.73%, Sharpe -0.2608. PF and drawdown improved relative to V2, but expectancy remained negative. See `innovation-4-regime-restriction-20261130.md`.
+- Innovation 5 CSCV PBO rerun completed in workflow `46408777030`: PBO 0.1548 perpetual and 0.1310 spot, both below 0.50; both registered market-specific research gates passed. This did not establish provider independence because both markets use OKX.
+- Family-local DSR completed in workflow `46424764101`: DSR probability 0.3622 perpetual and 0.3781 spot, both below the preregistered 0.95 diagnostic threshold. Observed Sharpe does not clear the expected-maximum Sharpe threshold with 95% confidence. DSR scope is six Innovation 5 candidates only, not project-global.
+- Brier remains `UNAVAILABLE_NOT_CALIBRATED`; 2-year funding and market-impact replay remain unavailable. No strategy promotion or production signals are enabled.
+
+## Coinranking provider diagnostic preparation
+
+- GitHub Actions secret-presence check confirmed `COINRANKING_API_KEY_PRESENT=true`; the secret value was never read or printed. CMC, CryptoRank, LiveCoinWatch and Mobula key presence were also checked as booleans only.
+- Coinranking API terms and current Free plan were reviewed: private internal analysis/internal applications are permitted subject to attribution and no resale/raw-data redistribution; Free tier documents 5,000 requests/month and 5 requests/second. No explicit Iran/country exclusion text was found in the reviewed Coinranking terms; this is not a legal certification.
+- Owner authorization for private internal-use provider diagnostics was received on 2026-11-30. Coinranking is configured as `diagnostic_enabled=true`, `enabled=false`, `production_eligible=false`. The API key will be used only for a live technical/quality probe; it is not yet counted toward Stage 2.
+- Coinranking identity matching was decoupled from CoinMarketCap IDs: the adapter now resolves exact canonical symbol + canonical name and fails closed on ambiguous matches. CoinMarketCap remains disabled.
+- Provider probing now separates diagnostic access from production eligibility. A diagnostic-only provider can be queried and quality-validated without being counted as a production-eligible reference.
+- The next live provider gate run `46425774323` is in progress at this checkpoint. Stage 2 remains unpassed until the live probe proves fresh 9/9 coverage, independent agreement with CoinPaprika, quota compliance and production eligibility.
