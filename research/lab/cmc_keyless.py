@@ -150,7 +150,7 @@ def evaluate_payload(payload: dict, *, retrieved_at_ms: int) -> dict:
 
 
 def fetch_live(timeout_seconds: int = 15) -> tuple[dict, int, int]:
-    params = {"start": "1", "limit": "100", "convert": "USD"}
+    params = {"start": "1", "limit": "100"}
     url = BASE_URL + ENDPOINT + "?" + urllib.parse.urlencode(params)
     request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": USER_AGENT})
     attempts = 0
