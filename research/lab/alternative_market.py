@@ -155,16 +155,20 @@ def evaluate_spot_alternative(
     spot_dataset: dict,
     registration: dict,
     pbo_registration: dict,
+    dsr_registration: dict | None = None,
 ) -> dict:
     """Evaluate the fixed 4H long-only rule and its registered CSCV selection family."""
     from .backtest import evaluate_stateful
     from .pbo import compute_pbo_cscv
+    from .dsr import compute_dsr
     from .timeframes import add_timeframe_context, resample_complete_bars
 
     if registration.get("registration_id") != "innovation-alternative-market-v1":
         raise ValueError("invalid_alternative_market_registration")
     if pbo_registration.get("registration_id") != "pbo-cscv-v1.1":
         raise ValueError("invalid_pbo_registration")
+    if dsr_registration is not None and dsr_registration.get("registration_id") != "dsr-cscv-v1.0":
+        raise ValueError("invalid_dsr_registration")
     if spot_dataset.get("market_type") != "SPOT":
         raise ValueError("alternative_market_requires_spot_dataset")
     if (
@@ -212,6 +216,18 @@ def evaluate_spot_alternative(
     ]
     if pbo_registration.get("candidate_universe", {}).get("candidates") != expected_candidates:
         raise ValueError("pbo_candidate_universe_mismatch")
+    if dsr_registration is not None:
+        dsr_method = dsr_registration.get("method", {})
+        dsr_source = dsr_registration.get("source_window", {})
+        if (
+            dsr_method.get("candidate_count") != len(expected_candidates)
+            or dsr_method.get("target_candidate") != "ICHIMOKU_MTF_LONG_ONLY"
+            or dsr_source.get("start_ms") != pbo_source.get("start_ms")
+            or dsr_source.get("end_ms") != pbo_source.get("end_ms")
+            or dsr_source.get("perpetual_market_data_sha256") != pbo_source.get("perpetual_market_data_sha256")
+            or dsr_source.get("spot_market_data_sha256") != pbo_source.get("spot_market_data_sha256")
+        ):
+            raise ValueError("dsr_registration_source_or_candidate_mismatch")
     method = pbo_registration.get("method", {})
     if method.get("name") != "CSCV_HALF_SPLITS_LOGIT_RELATIVE_OOS_RANK":
         raise ValueError("unsupported_pbo_method")
@@ -313,10 +329,23 @@ def evaluate_spot_alternative(
             periods_per_year=float(method["annualization_periods_per_year"]),
             minimum_observations_per_block=int(method["minimum_observations_per_block"]),
         )
+        dsr = (
+            compute_dsr(
+                return_series,
+                "ICHIMOKU_MTF_LONG_ONLY",
+                expected_candidates,
+                dsr_registration,
+                periods_per_year=float(method["annualization_periods_per_year"]),
+            )
+            if dsr_registration is not None
+            else {"status": "UNAVAILABLE_NOT_REGISTERED", "dsr_probability": None}
+        )
         target_metrics = candidate_results["ICHIMOKU_MTF_LONG_ONLY"]
         target_metrics["pbo_status"] = pbo.get("status", "UNAVAILABLE")
         target_metrics["pbo_value"] = pbo.get("pbo")
         target_metrics["pbo_gate_status"] = pbo.get("gate_status", "UNAVAILABLE")
+        target_metrics["dsr_status"] = dsr.get("status", "UNAVAILABLE")
+        target_metrics["dsr_value"] = dsr.get("dsr_probability")
         candidate_summary = {
             candidate: {
                 key: candidate_results[candidate].get(key)
@@ -333,6 +362,7 @@ def evaluate_spot_alternative(
             "provider": dataset["provider"],
             "metrics": target_metrics,
             "pbo_diagnostics": pbo,
+            "dsr_diagnostics": dsr,
             "candidate_summary": candidate_summary,
         }
 
@@ -388,6 +418,7 @@ def evaluate_spot_alternative(
         "classification": "RESEARCH_ONLY",
         "registration_id": registration["registration_id"],
         "pbo_registration_id": pbo_registration["registration_id"],
+        "dsr_registration_id": dsr_registration.get("registration_id") if dsr_registration else None,
         "pbo_candidate_universe": pbo_registration["candidate_universe"],
         "source_window": {
             "start_ms": perpetual_dataset["start_ms"],
@@ -419,7 +450,7 @@ def evaluate_spot_alternative(
             "The preregistered 0.12% round-trip cost is a fixed proxy, not verified spot fee/slippage.",
             "Perpetual funding is unavailable and not included.",
             "PBO is a retrospective diagnostic over the registered six-strategy 4H long-only family only; it does not cover all prior 1H/short/regime trials.",
-            "DSR remains unavailable; Brier is unavailable until probabilities are calibrated.",
+            "DSR is a family-local diagnostic over the six registered candidates only; it does not cover all prior research trials. Brier is unavailable until probabilities are calibrated.",
             "Higher-timeframe state is available only after the actual higher-timeframe close.",
         ],
         "promotion_status": "NOT_ELIGIBLE_STAGE2_UNCHANGED",
