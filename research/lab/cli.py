@@ -167,6 +167,7 @@ def main() -> int:
     alternative_run.add_argument("--perp-data", default="research/data/okx-nine-asset-1h.json")
     alternative_run.add_argument("--spot-data", default="research/data/okx-nine-asset-spot-1h.json")
     alternative_run.add_argument("--registration", default="research/evidence/innovation-alternative-market-v1.json")
+    alternative_run.add_argument("--pbo-registration", default="research/evidence/pbo-cscv-v1.json")
     alternative_run.add_argument("--output", default="research/evidence/innovation-alternative-market-v1-report.json")
 
     timeframe_run = sub.add_parser("run-timeframe-shift")
@@ -271,7 +272,10 @@ def main() -> int:
             or spot_dataset["end_ms"] != registration["source_dataset"]["end_ms"]
         ):
             raise SystemExit("alternative_market_spot_window_mismatch")
-        report = evaluate_spot_alternative(perpetual_dataset, spot_dataset, registration)
+        report = evaluate_spot_alternative(
+            perpetual_dataset, spot_dataset, registration, pbo_registration
+        )
+        report["pbo_registration_sha256"] = pbo_registration_sha256
         report.update({
             "registration_sha256": registration["registration_sha256"],
             "perpetual_dataset_quality": perp_quality,
