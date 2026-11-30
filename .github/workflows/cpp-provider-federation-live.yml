@@ -41,6 +41,7 @@ jobs:
           COINRANKING_API_KEY: ${{ secrets.COINRANKING_API_KEY }}
           CMC_PRO_API_KEY: ${{ secrets.CMC_PRO_API_KEY }}
           CRYPTORANK_API_KEY: ${{ secrets.CRYPTORANK_API_KEY }}
+          LIVECOINWATCH_API_KEY: ${{ secrets.LIVECOINWATCH_API_KEY }}
         run: |
           mkdir -p artifacts
           ./build/provider_federation_probe artifacts/provider-federation-discovery.v1.json
