@@ -1660,7 +1660,8 @@
             }
           }
         }
-      }
+      },
+      "$id": "https://example.invalid/cfss/market-reference.v1.schema.json"
     }
   }
 }
