@@ -181,7 +181,7 @@
     },
     "cross_source_comparisons": {
       "type": "array",
-      "minItems": 0,
+      "minItems": 9,
       "maxItems": 9,
       "items": {
         "$ref": "#/$defs/comparison"
