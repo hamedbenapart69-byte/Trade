@@ -163,7 +163,7 @@ def evaluate_spot_alternative(
 
     if registration.get("registration_id") != "innovation-alternative-market-v1":
         raise ValueError("invalid_alternative_market_registration")
-    if pbo_registration.get("registration_id") != "pbo-cscv-v1":
+    if pbo_registration.get("registration_id") != "pbo-cscv-v1.1":
         raise ValueError("invalid_pbo_registration")
     if spot_dataset.get("market_type") != "SPOT":
         raise ValueError("alternative_market_requires_spot_dataset")
