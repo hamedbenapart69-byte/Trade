@@ -33,6 +33,7 @@ jobs:
       - name: Generate and persist derivatives quality report
         if: always()
         run: |
+          mkdir -p research/evidence
           python - <<'PY'
           import json
           from research.lab.derivatives import load_derivatives_dataset, derivatives_quality_report
