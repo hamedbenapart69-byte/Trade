@@ -96,7 +96,7 @@ def run_cfg(D, cfg, fund=False,start_idx=1,end_idx=None,close_at_end=True):
         per=lb*6; reb=42; w=np.zeros((len(idx),len(SYMS))); mom=C.pct_change(per).values
         cur=np.zeros(len(SYMS))
         stop_at=len(idx) if end_idx is None else min(len(idx),int(end_idx))
-        for i in range(max(per+1,int(start_idx)),stop_at):
+        for i in range(per+1,stop_at):
             if (i-per)%reb==0:
                 m=mom[i-1]; ok=np.isfinite(m); new=np.zeros(len(SYMS))
                 if ok.sum()>=2*k:   # only assets with history participate (no fabricated pre-listing data)
