@@ -452,6 +452,13 @@ int main() {
         std::cerr << "two-source field-level spot price routing failed\n";
         return EXIT_FAILURE;
     }
+    const auto coinmetrics_research_only_routes = cfss::federation::build_spot_price_capability_routes(
+        one_asset, {{&paprika_live, true}, {&coinmetrics_live, coinmetrics_live.production_eligible}});
+    if (coinmetrics_research_only_routes.at("routes").at(0).value("route_status", std::string{}) != "REAL_SINGLE_SOURCE" ||
+        coinmetrics_research_only_routes.at("routes").at(0).value("eligible_provider_count", std::size_t{0}) != 1U) {
+        std::cerr << "Coin Metrics research-only provider was incorrectly counted in production route\\n";
+        return EXIT_FAILURE;
+    }
     const auto single_source_routes = cfss::federation::build_spot_price_capability_routes(
         one_asset, {{&cmc_live, true}, {&ranking_unavailable, false}, {&paprika_live, false}});
     if (single_source_routes.at("routes").at(0).value("route_status", std::string{}) != "REAL_SINGLE_SOURCE") {
