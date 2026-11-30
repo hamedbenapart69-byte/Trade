@@ -422,7 +422,10 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         cfss::write_file_atomic(history_path, history_raw, true);
 
         const char* event_name = std::getenv("GITHUB_EVENT_NAME");
-        const bool persist_signals = event_name && std::string{event_name} != "pull_request";
+        const char* github_ref = std::getenv("GITHUB_REF");
+        const bool persist_signals =
+            event_name && std::string{event_name} != "pull_request" &&
+            github_ref && std::string{github_ref} == "refs/heads/main";
         const bool retain_full_evidence = false;
         const bool retain_non_l1_workflow = false;
         const int full_retention_days = 0;
