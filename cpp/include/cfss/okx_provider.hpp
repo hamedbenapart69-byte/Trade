@@ -1479,6 +1479,9 @@ inline json collect(int symbol_count, int years,
                              &eligible_count, &declared_count, &excluded_non_crypto_count,
                              allow_okx, allow_kucoin);
     if (selected.empty()) {
+        // Marketlight is a derivatives data aggregator, not an exchange venue.
+        // It cannot supply tradable contract metadata or OHLCV discovery.
+        // Keep every missing instrument explicitly UNAVAILABLE until a real venue responds.
         declared_count = crypto_universe.symbols.size();
         eligible_count = 0U;
         for (const auto& base : crypto_universe.symbols) {
@@ -1826,6 +1829,7 @@ inline json collect(int symbol_count, int years,
                       {"display_name", allow_okx ? "OKX primary" :
                           (allow_kucoin ? "KuCoin policy-approved fallback" : "No production-eligible futures provider; policy blocked")},
                       {"provider_policy_status", (allow_okx || allow_kucoin) ? "ELIGIBLE_PROVIDER_AVAILABLE" : "NO_PRODUCTION_ELIGIBLE_FUTURES_PROVIDER"},
+                      // No derivatives-aggregator fetch is wired into this L1 run yet.
                       {"derivatives_aggregator_id", "none"},
                       {"fallback_used", fallback_used_any},
                       {"fallback_provider_ids", json(std::vector<std::string>(fallback_provider_ids.begin(), fallback_provider_ids.end()))}}},
