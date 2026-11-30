@@ -210,8 +210,8 @@
   },
   "operational_rule": "CoinMarketCap, Coinranking and CryptoRank are optional, independently enabled candidates. Disabled, unconfigured, ineligible, stale, or unmatched providers are excluded without blocking the separate RESEARCH_ONLY OKX OHLCV laboratory. Production Stage 2 federation acceptance still requires two independent fresh eligible market-wide providers across all nine assets; no personal attestation or keyless diagnostic can satisfy eligibility.",
   "jurisdiction_handling": "Do not store the owner's residence in public repository configuration. Evaluate provider-published eligibility and applicable-law restrictions separately from backend network reachability; an HTTP 200 is not contractual authorization.",
-  "market_wide_provider_gate_status": "BLOCKED_ONE_QUALIFIED_PROVIDER_ONLY",
-  "market_wide_provider_gate_evidence": "CoinPaprika is the only currently configured market-wide candidate marked production_eligible. CryptoRank has been implemented as an optional adapter but remains disabled pending a genuine free Sandbox API key, live nine-asset coverage/freshness testing, and account/jurisdiction/license review. CoinMarketCap and Coinranking remain disabled. The RESEARCH_ONLY lab is independent of this gate.",
+  "market_wide_provider_gate_status": "BLOCKED_SECOND_SOURCE_LIVE_VALIDATION_AND_PRODUCTION_UNIVERSE_FREEZE",
+  "market_wide_provider_gate_evidence": "CoinPaprika and DefiLlama are enabled as independent optional spot-reference candidates for private personal-use analysis. CoinPaprika previously passed a live HTTP 200/freshness/9-asset identity parse; DefiLlama has been added using its official keyless public price endpoint and remains pending live 9-asset validation. Neither CMC nor Coinranking is required; both remain disabled. CryptoRank remains disabled pending API-key/account/jurisdiction/license review. Production Stage 2 remains blocked until two fresh eligible sources match all nine assets and the owner-approved production universe freeze has complete source evidence. RESEARCH_ONLY OKX OHLCV work is independent.",
   "futures_venues": {
     "okx": {
       "role": "primary_perpetual_market_data",
