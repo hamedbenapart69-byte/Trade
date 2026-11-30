@@ -249,7 +249,7 @@ inline ProviderSnapshot disabled_provider_snapshot(
 inline void apply_provider_policy(ProviderSnapshot& snapshot, const json& provider_policy) {
     const auto providers = provider_policy.value("providers", json::object());
     const auto policy = providers.value(snapshot.provider_id, json::object());
-    snapshot.production_eligible = policy.value("production_eligible", false);
+    snapshot.production_eligible = provider_is_enabled(provider_policy, snapshot.provider_id);
     snapshot.regional_eligibility_status =
         policy.value("regional_eligibility_status", std::string{"UNVERIFIED"});
     snapshot.eligibility_scope =
