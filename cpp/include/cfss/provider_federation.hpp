@@ -1796,21 +1796,21 @@ inline json collect_market_wide_provider_federation(
         {"candidate_seed", candidate_rows},
         {"capability_registry", spot_price_routing.at("capabilities")},
         {"field_routes", spot_price_routing.at("routes")},
-        {"attribution", "Market-wide reference diagnostics: CoinPaprika and Coinranking. Coinranking attribution is required; raw Coinranking data is not redistributed. CoinPaprika attribution is required. Coin Metrics Community remains research-only and is not counted in production routes."},
+        {"attribution", "Market-wide reference data providers: CoinPaprika and Coinranking. Coinranking attribution is required; raw Coinranking data is not redistributed. CoinPaprika attribution is required."},
         {"limitations", json::array({
             "CoinGecko is disabled under its published excluded-country terms; HTTP reachability does not override contractual eligibility.",
             "CoinMarketCap remains disabled; its API-key presence does not resolve OFAC-related prohibited-use language or target-jurisdiction applicability. No CMC request is issued.",
-            "Coinranking is queried in diagnostic-only mode until its fresh 9-asset coverage, identity and cross-provider price-agreement checks are reviewed; diagnostic data is not counted as a production route.",
+            "Coinranking is an optional market-wide reference; it enters production routes only when provider policy marks it eligible and live identity/freshness checks pass. Attribution is required; raw data redistribution is not permitted.",
             "Coinranking private internal use only; attribution is required and raw data resale or redistribution is not permitted under the reviewed API terms.",
             "CoinPaprika free API is personal-use only; no raw ticker payload is redistributed.",
-            "Coin Metrics Community ReferenceRateUSD is probed as a research-only second-source candidate; CC BY-NC 4.0 attribution is required and production eligibility remains false until target-jurisdiction terms, nine-asset coverage and <=15-minute freshness are verified.",
+            "Coin Metrics Community is disabled by policy; CC BY-NC 4.0 and master-terms/jurisdiction scope remain unresolved, so no request is issued and it is not counted in production routes.",
             "DefiLlama is disabled because the /prices/current endpoint does not disclose per-asset upstream provenance; the separate TVL methodology statement does not establish this endpoint's source.",
             "CryptoRank Sandbox is CC BY-NC-SA, requires an API key, and is limited to non-commercial use with attribution and share-alike obligations; it is not production-eligible until account, jurisdiction and downstream-use checks pass.",
             "Provider account and target-user jurisdiction eligibility are explicit production gates; backend HTTP reachability is not eligibility.",
             "Raw provider ticker payloads and absolute market metrics are not emitted to public workflow artifacts.",
             "Market-wide spot references are not perpetual contract prices.",
             "This reference federation does not provide futures OHLCV, funding, open interest or order-book depth.",
-            "The configured nine-asset universe is frozen separately; provider-to-asset identity matches remain provisional until two eligible providers independently confirm every asset.",
+            "The nine-asset universe is frozen separately from provider discovery; provider identity matches and price-difference observations document the current reference check and do not re-select the universe.",
             "Provider overlap by itself is not evidence of executable liquidity or a trading edge."
         })}
     };
