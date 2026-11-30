@@ -1,0 +1,1 @@
+V2 stateful research trigger. Source V1 run=46374974086; source artifact=15355634732; dataset SHA256=9aa10dcd0a77d356bfb8a3ac9ff6fc8180a1e48198db6e07399837b938598fbd. 2026-11-30T07:50:48.243Z. RESEARCH_ONLY; no Stage 2 promotion.
