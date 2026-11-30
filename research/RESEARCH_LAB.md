@@ -139,3 +139,21 @@ The fixed-parameter 4H/1D experiment completed successfully on the immutable V2 
 OOS: 4H MTF+1D context — 995 trades, 40.50% win, PF 1.1457, mean net +0.2225%/trade, MaxDD -23.85%, Sharpe +0.6802; positive mean in 11/17 folds. 1D MTF+168H context — 165 trades, 36.97% win, PF 0.8967, mean net -0.4000%, MaxDD -24.60%, Sharpe +0.1213. 1H V2 reference remained PF 0.9360 and negative mean. 4H is the strongest research candidate, but it fails the fixed PF >=1.2 gate and PBO remains UNAVAILABLE. 1D fails PF and mean-return gates. Overall Innovation Protocol 2: COMPLETE, no pass, no V4. Full evidence: docs/evidence/innovation-2-timeframe-shift-20261130.md.
 
 Next: Innovation Protocol 5 — Alternative Market, but only if an independently eligible, timestamped public market is found. If no eligible second venue/spot source is available, do not force an invalid sample; proceed to Honest Stop assessment.
+
+
+## Innovation Protocol 5 — Alternative Market (RESEARCH_ONLY)
+
+Workflow 46405712868; artifact 15372131073. The exact nine-asset, 730-day spot sample passed quality for all nine instruments: 17,520 rows/asset, 100% coverage, zero gaps, zero invalid rows. The perpetual sample matched the locked V1/V2/V3 market-data content hash. Spot content hash: \`08a8942d82cc1ab9cf8b58adacc8adf45af6192798f5a7cb18031bac8cf26b79\`.
+
+The preregistered 4H Ichimoku MTF + 1D context long-only rule was evaluated with unchanged 9/26/52, ATR14, 1.5 ATR stop, 2.25 ATR target, 1/9 notional slots, and 0.12% round-trip cost proxy.
+
+| Metric | OKX perpetual long-only | OKX spot long-only |
+|---|---:|---:|
+| OOS trades | 331 | 329 |
+| Win rate | 42.60% | 43.16% |
+| PF | 1.2432 | 1.2678 |
+| Mean net return/trade | +0.3242% | +0.3543% |
+| MaxDD | -8.09% | -7.11% |
+| Sharpe | 0.8363 | 0.9164 |
+
+All core count/PF/mean-return/MaxDD checks passed for both. PBO is \`UNAVAILABLE_NOT_COMPUTED\`; DSR and Brier are also unavailable. The full gate therefore did not pass. No funding was included, and the spot fee/slippage is a proxy. Both datasets come from OKX; this is market-type robustness, not independent provider evidence and does not satisfy Stage 2. See \`docs/evidence/innovation-5-alternative-market-20261130.md\` for the full SLRP record. No V4 strategy or production signal is created.
