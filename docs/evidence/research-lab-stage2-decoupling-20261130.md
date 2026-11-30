@@ -144,3 +144,10 @@ Official evidence:
 - Terms: https://defillama.com/terms
 - Methodology: https://docs.llama.fi/
 - Price-source requirements: https://docs.llama.fi/list-your-project/how-to-request-token-pricing
+
+
+## L1/L2 contract bottleneck found and corrected
+
+The Stage1 live run on the PR branch produced the exact failure `market_wide_provider_federation_contract_invalid`. The C++ L1/L2 contract had hard-coded exactly four market-wide provider IDs (CoinMarketCap, CoinGecko, Coinranking, CoinPaprika), while the actual provider discovery artifact emitted six adapters (adding CryptoRank and DefiLlama). It also required an OKX futures-venue eligibility row and a fixed two-provider reference set. This was an implementation defect, not evidence that the underlying data or research work was impossible.
+
+The contract is now provider-count agnostic (bounded at 16), validates provider IDs for uniqueness and route membership rather than a hard-coded allowlist, no longer requires OKX as a futures venue, and accepts optional legacy CoinPaprika/OKX reference snapshots. The top-level federation status now mirrors the nested discovery result. A partial federation remains BLOCKED for production admission, but it no longer prevents L2 from emitting the nine C10 states as MARKET_DATA_DEGRADED. The full production gate remains unchanged: two fresh, license-eligible independent providers, all nine asset matches/routes, and a frozen production universe.
