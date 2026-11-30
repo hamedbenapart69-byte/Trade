@@ -2,6 +2,7 @@
 #include "cfss/hash.hpp"
 #include "cfss/atomic_file.hpp"
 #include "cfss/kucoin_provider.hpp"
+#include "cfss/defillama_provider.hpp"
 #include "cfss/provider_resilience.hpp"
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
@@ -501,6 +502,10 @@ inline json fetch_market_reference(const json& canonical_assets) {
     std::map<std::string, json> okx_by_id;
     for (const auto& row : coinpaprika_rows) coinpaprika_by_id[row.value("canonical_id", std::string{})] = row;
     for (const auto& row : okx_rows) okx_by_id[row.value("canonical_id", std::string{})] = row;
+    const auto defillama_bundle = cfss::defillama::fetch_prices(canonical_assets, retrieved_at);
+    const auto defillama_provider = defillama_bundle.value("provider", json::object());
+    const auto defillama_rows = defillama_bundle.value("assets", json::array());
+
     json comparisons = json::array();
     for (const auto& asset : canonical_assets) {
         const auto id = asset.value("canonical_id", std::string{});
@@ -526,9 +531,47 @@ inline json fetch_market_reference(const json& canonical_assets) {
         comparisons.push_back(std::move(comparison));
     }
 
+    std::map<std::string, json> defillama_by_id;
+    for (const auto& row : defillama_rows)
+        defillama_by_id[row.value("canonical_id", std::string{})] = row;
+    json market_wide_comparisons = json::array();
+    for (const auto& asset : canonical_assets) {
+        const auto id = asset.value("canonical_id", std::string{});
+        const auto cp = coinpaprika_by_id.find(id);
+        const auto dl = defillama_by_id.find(id);
+        json comparison{
+            {"canonical_id", id},
+            {"symbol", asset.value("symbol", std::string{})},
+            {"coinpaprika_price_usd", nullptr},
+            {"defillama_price_usd", nullptr},
+            {"coinpaprika_age_ms", nullptr},
+            {"defillama_age_ms", nullptr},
+            {"price_deviation_pct", nullptr},
+            {"comparison_status", "UNAVAILABLE"},
+            {"deviation_status", "NOT_CALIBRATED"}
+        };
+        if (cp != coinpaprika_by_id.end() && dl != defillama_by_id.end()) {
+            const auto cp_price = number(cp->second.value("price_usd", json{}));
+            const auto dl_price = number(dl->second.value("price_usd", json{}));
+            const auto cp_age = number(cp->second.value("source_age_ms", json{}));
+            const auto dl_age = number(dl->second.value("source_age_ms", json{}));
+            if (cp_price && dl_price && *cp_price > 0.0 && *dl_price > 0.0 &&
+                cp->second.value("freshness_status", std::string{}) == "LIVE" &&
+                dl->second.value("freshness_status", std::string{}) == "LIVE") {
+                comparison["coinpaprika_price_usd"] = *cp_price;
+                comparison["defillama_price_usd"] = *dl_price;
+                comparison["price_deviation_pct"] = std::abs(*cp_price - *dl_price) / *cp_price * 100.0;
+                if (cp_age) comparison["coinpaprika_age_ms"] = *cp_age;
+                if (dl_age) comparison["defillama_age_ms"] = *dl_age;
+                comparison["comparison_status"] = "LIVE_OVERLAP_UNCALIBRATED";
+            }
+        }
+        market_wide_comparisons.push_back(std::move(comparison));
+    }
+
     const bool technical_pass =
         coinpaprika_provider.value("status", std::string{}) == "LIVE" &&
-        okx_provider.value("status", std::string{}) == "LIVE";
+        defillama_provider.value("status", std::string{}) == "LIVE";
     return {
         {"schema_version", "1.0.0"},
         {"artifact_type", "cfss_market_reference_v1"},
@@ -539,10 +582,12 @@ inline json fetch_market_reference(const json& canonical_assets) {
         {"eligibility_status", "NOT_VERIFIED"},
         {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
         {"price_deviation_calibration_status", "NOT_CALIBRATED"},
-        {"providers", json::array({coinpaprika_provider, okx_provider})},
+        {"providers", json::array({coinpaprika_provider, okx_provider, defillama_provider})},
         {"coinpaprika", {{"assets", coinpaprika_rows}}},
         {"okx_index", {{"assets", okx_rows}}},
-        {"cross_source_comparisons", comparisons}
+        {"defillama", {{"assets", defillama_rows}}},
+        {"cross_source_comparisons", comparisons},
+        {"market_wide_cross_source_comparisons", market_wide_comparisons}
     };
 }
 
