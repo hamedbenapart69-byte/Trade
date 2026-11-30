@@ -84,7 +84,7 @@ class AlternativeMarketTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "spot_perpetual_window_mismatch"):
             evaluate_spot_alternative(
                 perpetual, spot, registration,
-                {"registration_id": "pbo-cscv-v1"},
+                {"registration_id": "pbo-cscv-v1.1"},
             )
 
 
