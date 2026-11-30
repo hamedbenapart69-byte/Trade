@@ -10,7 +10,6 @@ import pandas as pd
 
 from .preregistration import create_registration, load_registration, load_alternative_market_registration, UNIVERSE
 from .data import fetch_universe, quality_report, save_dataset, load_dataset
-from .alternative_market import fetch_spot_universe, SPOT_INSTRUMENTS
 from .signals import add_context
 from .backtest import evaluate, evaluate_stateful
 from .derivatives import fetch_derivatives_universe, derivatives_quality_report, save_derivatives_dataset
@@ -155,17 +154,6 @@ def main() -> int:
     fetch.add_argument("--end-ms", type=int, default=None)
     fetch.add_argument("--output", default="research/data/okx-nine-asset-1h.json")
 
-    spot_fetch = sub.add_parser("fetch-spot")
-    spot_fetch.add_argument("--start-ms", type=int, required=True)
-    spot_fetch.add_argument("--end-ms", type=int, required=True)
-    spot_fetch.add_argument("--output", default="research/data/okx-nine-asset-spot-1h.json")
-
-    alternative_run = sub.add_parser("run-alternative-market")
-    alternative_run.add_argument("--perp-data", default="research/reference-v1/data/okx-nine-asset-1h.json")
-    alternative_run.add_argument("--spot-data", default="research/data/okx-nine-asset-spot-1h.json")
-    alternative_run.add_argument("--registration", default="research/evidence/innovation-alternative-market-v1.json")
-    alternative_run.add_argument("--output", default="research/evidence/innovation-alternative-market-v1-report.json")
-
     derivatives = sub.add_parser("fetch-derivatives")
     derivatives.add_argument("--days", type=int, default=30)
     derivatives.add_argument("--output", default="research/data/okx-nine-asset-derivatives-30d.json")
@@ -239,160 +227,6 @@ def main() -> int:
         )
         return 0 if quality["status"] == "PASS" else 2
 
-    if args.command == "fetch-spot":
-        if args.start_ms >= args.end_ms or args.start_ms % 3_600_000 or args.end_ms % 3_600_000:
-            raise SystemExit("invalid_hour_aligned_spot_range")
-        dataset = fetch_spot_universe(args.start_ms, args.end_ms)
-        quality = quality_report(dataset, now_ms=dataset["end_ms"])
-        save_dataset(dataset, args.output)
-        print(json.dumps({"data_path": args.output, "quality": quality}, indent=2, allow_nan=False))
-        return 0 if quality["status"] == "PASS" else 2
-
-    if args.command == "run-alternative-market":
-        registration = load_alternative_market_registration(args.registration)
-        perp_dataset = load_dataset(args.perp_data)
-        spot_dataset = load_dataset(args.spot_data)
-        source = registration["source_dataset"]
-        expected_start, expected_end = source["start_ms"], source["end_ms"]
-        perp_quality = quality_report(perp_dataset, now_ms=perp_dataset["end_ms"])
-        spot_quality = quality_report(spot_dataset, now_ms=spot_dataset["end_ms"])
-        perp_hash_matches = perp_quality["market_data_sha256"] == source["perpetual_market_data_sha256"]
-        exact_window = (
-            perp_dataset["start_ms"] == expected_start == spot_dataset["start_ms"]
-            and perp_dataset["end_ms"] == expected_end == spot_dataset["end_ms"]
-        )
-        spot_mapping_matches = spot_dataset.get("instrument_mapping") == SPOT_INSTRUMENTS
-        spot_scope_valid = (
-            spot_dataset.get("provider") == source["spot_provider"]
-            and spot_dataset.get("market_type") == "SPOT"
-            and spot_dataset.get("venue") == "OKX"
-        )
-        perp_scope_valid = (
-            perp_dataset.get("provider") == source["perpetual_provider"]
-            and all(
-                str(rows[0].get("instrument_id", "")).endswith("-SWAP")
-                for rows in perp_dataset.get("instruments", {}).values() if rows
-            )
-        )
-        data_status = (
-            "PASS" if perp_quality["status"] == "PASS" and spot_quality["status"] == "PASS"
-            and perp_hash_matches and exact_window and spot_mapping_matches and spot_scope_valid and perp_scope_valid
-            else "FAIL_DATA_OR_SCOPE"
-        )
-        if data_status != "PASS":
-            report = {
-                "classification": "RESEARCH_ONLY",
-                "registration_id": registration["registration_id"],
-                "registration_sha256": registration["registration_sha256"],
-                "data_status": data_status,
-                "perpetual_quality": perp_quality,
-                "spot_quality": spot_quality,
-                "perpetual_reference_hash_matches": perp_hash_matches,
-                "exact_window_matches": exact_window,
-                "spot_mapping_matches": spot_mapping_matches,
-                "spot_scope_valid": spot_scope_valid,
-                "perpetual_scope_valid": perp_scope_valid,
-                "promotion_status": "NOT_ELIGIBLE_STAGE2_OR_FUTURES_PRODUCTION",
-            }
-            out = Path(args.output); out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(json.dumps(report, indent=2, allow_nan=False) + "\\n", encoding="utf-8")
-            print(json.dumps(report, indent=2, allow_nan=False))
-            return 2
-
-        constants = registration["fixed_indicator_constants"]
-        risk_config = {
-            "stop_atr_multiple": constants["stop_atr_multiple"],
-            "target_atr_multiple": constants["target_atr_multiple"],
-        }
-        def evaluate_market(dataset: dict, market_label: str) -> dict:
-            frames = {symbol: pd.DataFrame(rows) for symbol, rows in dataset["instruments"].items()}
-            base_frames = resample_complete_bars(frames, 1, 4)
-            features = add_timeframe_context(base_frames, 4, 24, constants)
-            for frame in features.values():
-                frame["ichimoku_mtf_state_long_only"] = (pd.to_numeric(frame["ichimoku_mtf_state"], errors="coerce").fillna(0) > 0).astype(int)
-            metrics = evaluate_stateful(
-                features, "ichimoku_mtf_state_long_only", risk_config=risk_config
-            )
-            metrics["market_type"] = market_label
-            metrics["funding_status"] = "NOT_APPLICABLE_SPOT" if market_label == "SPOT" else "UNAVAILABLE_NOT_INCLUDED"
-            resampling = {}
-            for symbol, frame in base_frames.items():
-                ts = frame.timestamp_ms.astype("int64").to_numpy()
-                diffs = pd.Series(ts).diff().dropna()
-                resampling[symbol] = {
-                    "bars": int(len(frame)),
-                    "duplicate_timestamps": int(frame.timestamp_ms.duplicated().sum()),
-                    "gaps": int((diffs != 4 * 3_600_000).sum()),
-                    "status": "PASS" if len(frame) > 0 and not frame.timestamp_ms.duplicated().any() and (diffs == 4 * 3_600_000).all() else "DEGRADED",
-                }
-            return {"metrics": metrics, "resampling_quality": resampling}
-
-        perp_result = evaluate_market(perp_dataset, "USDT_PERPETUAL")
-        spot_result = evaluate_market(spot_dataset, "SPOT")
-        acceptance = registration["validation"]["acceptance"]
-        def gate(metrics: dict) -> dict:
-            checks = {
-                "minimum_oos_trades": int(metrics.get("trade_count") or 0) >= acceptance["minimum_oos_trades"],
-                "profit_factor": metrics.get("profit_factor") is not None and float(metrics["profit_factor"]) >= acceptance["profit_factor_min"],
-                "positive_mean_net_return": metrics.get("mean_net_return") is not None and float(metrics["mean_net_return"]) > acceptance["mean_net_return_min_exclusive"],
-                "maximum_drawdown": metrics.get("max_drawdown") is not None and abs(float(metrics["max_drawdown"])) <= acceptance["max_drawdown_abs_max"],
-            }
-            core_pass = all(checks.values())
-            pbo_status = metrics.get("pbo_status", "UNAVAILABLE_NOT_COMPUTED")
-            return {
-                "status": "PASS" if core_pass and pbo_status == "PASS" else ("FAIL_CORE" if not core_pass else "UNAVAILABLE_PBO"),
-                "core_checks": checks,
-                "core_metrics_pass": core_pass,
-                "pbo_status": pbo_status,
-                "pbo_required": True,
-            }
-        spot_metrics, perp_metrics = spot_result["metrics"], perp_result["metrics"]
-        comparative = {
-            "spot_vs_perpetual_profit_factor_delta": (
-                float(spot_metrics["profit_factor"]) - float(perp_metrics["profit_factor"])
-                if spot_metrics.get("profit_factor") is not None and perp_metrics.get("profit_factor") is not None else None
-            ),
-            "spot_vs_perpetual_mean_net_return_delta": (
-                float(spot_metrics["mean_net_return"]) - float(perp_metrics["mean_net_return"])
-                if spot_metrics.get("mean_net_return") is not None and perp_metrics.get("mean_net_return") is not None else None
-            ),
-            "H2_status": "DESCRIPTIVE_ONLY_NO_NUMERIC_MATERIALITY_THRESHOLD_PREREGISTERED",
-            "venue_independence": False,
-            "market_type_separation": "SPOT_AND_USDT_PERPETUAL_REPORTED_SEPARATELY",
-        }
-        report = {
-            "classification": "RESEARCH_ONLY",
-            "registration_id": registration["registration_id"],
-            "registration_sha256": registration["registration_sha256"],
-            "data_status": data_status,
-            "perpetual_dataset_quality": perp_quality,
-            "spot_dataset_quality": spot_quality,
-            "perpetual_reference_hash_matches": perp_hash_matches,
-            "spot_market_data_sha256": spot_quality["market_data_sha256"],
-            "perpetual_market_data_sha256": perp_quality["market_data_sha256"],
-            "time_window": {"start_ms": expected_start, "end_ms": expected_end},
-            "strategies": {
-                "OKX_SPOT_4H_MTF_1D_LONG_ONLY": spot_metrics,
-                "OKX_PERPETUAL_4H_MTF_1D_LONG_ONLY": perp_metrics,
-            },
-            "resampling_quality": {
-                "spot": spot_result["resampling_quality"],
-                "perpetual": perp_result["resampling_quality"],
-            },
-            "performance_gates": {
-                "spot": gate(spot_metrics),
-                "perpetual_reference": gate(perp_metrics),
-            },
-            "comparative_analysis": comparative,
-            "promotion_status": "NOT_ELIGIBLE_STAGE2_OR_FUTURES_PRODUCTION",
-            "limitations": registration["limitations"],
-            "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        }
-        out = Path(args.output); out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(report, indent=2, allow_nan=False) + "\\n", encoding="utf-8")
-        print(json.dumps(_summary(report), indent=2, allow_nan=False))
-        return 0
-
     if args.command == "fetch-derivatives":
         if args.days < 1 or args.days > 31:
             raise SystemExit("derivatives_days_must_be_1_to_31")
@@ -416,35 +250,30 @@ def main() -> int:
 
     if args.command == "run-alternative-market":
         registration_path = Path(args.registration)
-        registration = json.loads(registration_path.read_text(encoding="utf-8"))
-        if registration.get("registration_id") != "innovation-alternative-market-v1":
-            raise SystemExit("invalid_alternative_market_registration")
+        registration = load_alternative_market_registration(registration_path)
         perpetual_dataset = load_dataset(args.perp_data)
         spot_dataset = load_spot_dataset(args.spot_data)
         perp_quality = quality_report(perpetual_dataset, now_ms=perpetual_dataset["end_ms"])
-        # The spot artifact is a deliberately frozen historical window.
-        # Validate candle freshness as-of its exclusive data boundary, matching
-        # the perpetual comparison, rather than against the later retrieval clock.
-        spot_quality = spot_quality_report(
-            spot_dataset,
-            now_ms=spot_dataset["end_ms"],
-        )
+        spot_quality = spot_quality_report(spot_dataset, now_ms=spot_dataset["end_ms"])
         if perp_quality["status"] != "PASS" or spot_quality["status"] != "PASS":
             raise SystemExit("alternative_market_source_data_quality_failed")
-        reference = registration["comparison_reference_dataset"]
+        source_reference = registration["source_dataset"]
+        reference = {
+            "start_ms": source_reference["start_ms"],
+            "end_ms": source_reference["end_ms"],
+            "market_data_sha256": source_reference["perpetual_market_data_sha256"],
+        }
         perp_comparison = _dataset_comparison(perpetual_dataset, perp_quality, reference)
         if perp_comparison["dataset_comparison_status"] != "PASS_EXACT_REFERENCE":
             raise SystemExit("alternative_market_perpetual_reference_mismatch")
         if (
-            spot_dataset["start_ms"] != registration["comparison_reference_dataset"]["start_ms"]
-            or spot_dataset["end_ms"] != registration["comparison_reference_dataset"]["end_ms"]
+            spot_dataset["start_ms"] != registration["source_dataset"]["start_ms"]
+            or spot_dataset["end_ms"] != registration["source_dataset"]["end_ms"]
         ):
             raise SystemExit("alternative_market_spot_window_mismatch")
         report = evaluate_spot_alternative(perpetual_dataset, spot_dataset, registration)
         report.update({
-            "registration_sha256": __import__("hashlib").sha256(
-                registration_path.read_bytes()
-            ).hexdigest(),
+            "registration_sha256": registration["registration_sha256"],
             "perpetual_dataset_quality": perp_quality,
             "spot_dataset_quality": spot_quality,
             "perpetual_dataset_comparison": perp_comparison,
