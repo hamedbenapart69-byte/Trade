@@ -30,9 +30,9 @@ jobs:
         run: python -m research.lab.cli preregister --version v3 --output research/evidence/preregistration-ichimoku-v3.json
       - name: Fetch the exact V1 comparison window from OKX
         run: |
-          python -m research.lab.cli fetch \\
-            --start-ms 1732950000000 \\
-            --end-ms 1796022000000 \\
+          python -m research.lab.cli fetch \
+            --start-ms 1732950000000 \
+            --end-ms 1796022000000 \
             --output research/data/okx-nine-asset-1h.json
       - name: Run BTC regime-restricted V3 and fixed V2 baseline
         run: |
