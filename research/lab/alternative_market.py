@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -59,8 +60,49 @@ def spot_quality_report(dataset: dict, now_ms: int | None = None) -> dict:
     ):
         raise ValueError("spot_dataset_contract_mismatch")
     report = quality_report(dataset, now_ms=now_ms)
+    wrong_instrument_rows = 0
+    out_of_window_rows = 0
+    for canonical in UNIVERSE:
+        rows = dataset.get("instruments", {}).get(canonical, [])
+        wrong = sum(
+            1 for row in rows
+            if row.get("instrument_id") != SPOT_INSTRUMENTS[canonical]
+        )
+        outside = sum(
+            1 for row in rows
+            if not (dataset["start_ms"] <= int(row["timestamp_ms"]) < dataset["end_ms"])
+        )
+        wrong_instrument_rows += wrong
+        out_of_window_rows += outside
+        report["instruments"][canonical]["wrong_instrument_rows"] = wrong
+        report["instruments"][canonical]["out_of_window_rows"] = outside
+        if wrong or outside:
+            report["instruments"][canonical]["status"] = "DEGRADED"
+
+    if (
+        wrong_instrument_rows
+        or out_of_window_rows
+        or dataset.get("fetch_errors")
+    ):
+        report["status"] = "DEGRADED"
+
+    # Include market type and explicit spot-pair mapping in the stable content hash.
+    content_payload = {
+        "provider": dataset["provider"],
+        "market_type": dataset["market_type"],
+        "bar": dataset["bar"],
+        "start_ms": dataset["start_ms"],
+        "end_ms": dataset["end_ms"],
+        "instrument_mapping": dataset["instrument_mapping"],
+        "instruments": dataset["instruments"],
+    }
+    report["market_data_sha256"] = hashlib.sha256(
+        json.dumps(content_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
     report["provider"] = "OKX_PUBLIC_SPOT_MARKET_DATA"
     report["market_type"] = "SPOT"
+    report["wrong_instrument_rows"] = wrong_instrument_rows
+    report["out_of_window_rows"] = out_of_window_rows
     report["limitations"] = [
         "Spot market data from OKX only; not an independent second provider.",
         "Spot volume is quote volume; no perpetual funding or open interest is included.",
@@ -107,6 +149,18 @@ def evaluate_spot_alternative(
         or perpetual_dataset.get("end_ms") != spot_dataset.get("end_ms")
     ):
         raise ValueError("spot_perpetual_window_mismatch")
+    reference = registration.get("source_dataset", {})
+    if (
+        perpetual_dataset.get("provider") != "OKX_PUBLIC_MARKET_DATA"
+        or perpetual_dataset.get("bar") != "1H"
+        or spot_dataset.get("provider") != "OKX_PUBLIC_SPOT_MARKET_DATA"
+        or spot_dataset.get("artifact_type") != SPOT_ARTIFACT_TYPE
+        or spot_dataset.get("bar") != "1H"
+        or spot_dataset.get("instrument_mapping") != SPOT_INSTRUMENTS
+        or perpetual_dataset.get("start_ms") != reference.get("start_ms")
+        or perpetual_dataset.get("end_ms") != reference.get("end_ms")
+    ):
+        raise ValueError("alternative_market_source_contract_mismatch")
     if set(perpetual_dataset.get("instruments", {})) != set(UNIVERSE):
         raise ValueError("perpetual_universe_mismatch")
     if set(spot_dataset.get("instruments", {})) != set(UNIVERSE):
