@@ -94,7 +94,11 @@ def main() -> int:
     raw=verify_raw_manifest(out,Path(args.historical_manifest))
     processed=verify_processed_hashes(out)
     corrected=json.loads(Path(args.corrected_result).read_text(encoding="utf-8"))
-    report={
+    quality=json.loads((out/"quality.json").read_text(encoding="utf-8"))
+    output_path=Path(args.output)
+    base=json.loads(output_path.read_text(encoding="utf-8")) if output_path.is_file() else {}
+    report=dict(base)
+    report.update({
         "audit_version":"1.0.0",
         "target_commit":"0469bfd48571c3ba113a6a3244a7e58ca03612dc",
         "holdout":{"start":"2026-04-01","end_inclusive":"2026-10-31",
@@ -102,17 +106,25 @@ def main() -> int:
             "used_for_new_audit_replay":False},
         "raw_manifest_verification":raw,
         "processed_dataset_hash_verification":processed,
+        "data_quality_pre_holdout":quality["symbols"],
         "corrected_walk_forward":{
             "protocol":corrected["protocol"],
             "registry_count":len(corrected["registry"]),
             "families":{k:v["stitched"] for k,v in corrected["primary_with_funding"].items()},
+            "by_regime":{k:v["by_regime"] for k,v in corrected["primary_with_funding"].items()},
             "windows":{k:v["windows"] for k,v in corrected["primary_with_funding"].items()}
         },
         "historical_vs_corrected_metrics":compare_results(Path(args.historical_result),Path(args.corrected_result)),
-        "overall_status":"FAILED" if (not raw["pass"] or not processed["pass"] or
-            report_holdout_compromised()) else "VERIFIED"
-    }
-    Path(args.output).write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
+        "verification":dict(base.get("verification",{}),
+            raw_manifest_pre_holdout="VERIFIED" if raw["pass"] else "FAILED",
+            processed_parquet_hashes="VERIFIED" if processed["pass"] else "FAILED",
+            corrected_walk_forward="VERIFIED" if len(corrected["registry"])==38 and corrected["protocol"]["n_windows"]==17 else "FAILED",
+            historical_results_independent_reproduction="NOT_VERIFIED",
+            holdout_status="COMPROMISED"),
+        "overall_status":"FAILED"
+    })
+    output_path.parent.mkdir(parents=True,exist_ok=True)
+    output_path.write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
     print(json.dumps({"raw_manifest_pass":raw["pass"],"processed_hashes_pass":processed["pass"],
         "holdout_status":report["holdout"]["status"],"corrected_registry_count":len(corrected["registry"]),
         "overall_status":report["overall_status"]},ensure_ascii=False))
