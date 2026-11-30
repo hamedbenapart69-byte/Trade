@@ -1516,10 +1516,9 @@ inline json collect_market_wide_provider_federation(
         if (identity.canonical_symbol == "BTC" &&
             classification == "TWO_SOURCE_IDENTITY_MATCHED") btc_two_source_match = true;
         const bool two_source_match = classification == "TWO_SOURCE_IDENTITY_MATCHED";
-        const bool deviation_reportable = two_source_match &&
-            pair.find("defillama") == std::string::npos;
-        const std::string deviation_status = !two_source_match ? "UNAVAILABLE" :
-            (deviation_reportable ? "OBSERVED_NOT_CALIBRATED" : "NOT_REPORTED_SOURCE_TERMS");
+        const bool deviation_reportable = two_source_match;
+        const std::string deviation_status = !two_source_match
+            ? "UNAVAILABLE" : "OBSERVED_NOT_CALIBRATED";
         candidate_rows.push_back({
             {"canonical_asset_id", identity.canonical_asset_id},
             {"canonical_symbol", identity.canonical_symbol},
@@ -1567,13 +1566,13 @@ inline json collect_market_wide_provider_federation(
         {"candidate_seed", candidate_rows},
         {"capability_registry", spot_price_routing.at("capabilities")},
         {"field_routes", spot_price_routing.at("routes")},
-        {"attribution", "Powered by CoinPaprika. DefiLlama is excluded as an independent production source because its official methodology reports that almost all token prices are sourced from CoinGecko. CryptoRank remains optional and disabled until its key, license and eligibility checks pass. CoinGecko remains disabled under its published excluded-country terms."},
+        {"attribution", "Powered by CoinPaprika. Coin Metrics Community is currently a research-only CC BY-NC 4.0 source; attribution is required and it is not counted in production routes. CoinGecko remains disabled under its published excluded-country terms."},
         {"limitations", json::array({
             "CoinGecko is disabled under its published excluded-country terms; HTTP reachability does not override contractual eligibility.",
             "CoinMarketCap and Coinranking remain optional and disabled by default; neither is required for the independent research lane.",
             "CoinPaprika free API is personal-use only; no raw ticker payload is redistributed.",
             "Coin Metrics Community ReferenceRateUSD is probed as a research-only second-source candidate; CC BY-NC 4.0 attribution is required and production eligibility remains false until target-jurisdiction terms, nine-asset coverage and <=15-minute freshness are verified.",
-            "DefiLlama is disabled by policy: its official methodology says almost all tokens are priced using CoinGecko's API, so it is not independent of the excluded CoinGecko source for this nine-asset universe.",
+            "DefiLlama is disabled because the /prices/current endpoint does not disclose per-asset upstream provenance; the separate TVL methodology statement does not establish this endpoint's source.",
             "CryptoRank Sandbox is CC BY-NC-SA, requires an API key, and is limited to non-commercial use with attribution and share-alike obligations; it is not production-eligible until account, jurisdiction and downstream-use checks pass.",
             "Provider account and target-user jurisdiction eligibility are explicit production gates; backend HTTP reachability is not eligibility.",
             "Raw provider ticker payloads and absolute market metrics are not emitted to public workflow artifacts.",
