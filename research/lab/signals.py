@@ -17,10 +17,12 @@ def ichimoku(frame: pd.DataFrame, tenkan: int=9, kijun: int=26, senkou_b: int=52
  d["ichi_short"]=(d.close<d.cloud_bottom)&(d.tenkan<d.kijun)&(d.close.shift(1)>=d.cloud_bottom.shift(1))
  return d
 
-def add_context(frames: dict[str,pd.DataFrame]) -> dict[str,pd.DataFrame]:
+def add_context(frames: dict[str,pd.DataFrame], parameters: dict|None=None, constants: dict|None=None) -> dict[str,pd.DataFrame]:
+ parameters=parameters or {"rs_lookback_bars":168,"volume_lookback":20,"volume_ratio_min":1.2}
+ constants=constants or {"tenkan":9,"kijun":26,"senkou_b":52,"atr_period":14}
  out={}; daily_returns={}
  for symbol,raw in frames.items():
-  d=ichimoku(raw)
+  d=ichimoku(raw,tenkan=int(constants["tenkan"]),kijun=int(constants["kijun"]),senkou_b=int(constants["senkou_b"]))
   # OKX timestamps mark candle OPEN. All features are indexed at candle CLOSE
   # so a 4H/1D bar is unavailable until every constituent 1H candle has closed.
   close_index=pd.to_datetime(d.timestamp_ms+3_600_000,unit="ms",utc=True)
@@ -30,14 +32,20 @@ def add_context(frames: dict[str,pd.DataFrame]) -> dict[str,pd.DataFrame]:
   d["realized_vol_24"]=d.close.pct_change().rolling(24,min_periods=24).std(ddof=0)
   previous_close=d.close.shift(1)
   true_range=pd.concat([(d.high-d.low),(d.high-previous_close).abs(),(d.low-previous_close).abs()],axis=1).max(axis=1)
-  d["atr14"]=true_range.rolling(14,min_periods=14).mean()
-  d["volume_sma20"]=d.volume_quote_usdt.rolling(20,min_periods=20).mean()
+  atr_period=int(constants["atr_period"])
+  volume_lookback=int(parameters["volume_lookback"])
+  rs_lookback=int(parameters["rs_lookback_bars"])
+  d["atr14"]=true_range.rolling(atr_period,min_periods=atr_period).mean()
+  d["volume_sma20"]=d.volume_quote_usdt.rolling(volume_lookback,min_periods=volume_lookback).mean()
   d["volume_ratio20"]=d.volume_quote_usdt/d.volume_sma20.replace(0,np.nan)
-  d["rs_7d"]=d.close/d.close.shift(168)-1.0
+  d["rs_7d"]=d.close/d.close.shift(rs_lookback)-1.0
   h4=d[["open","high","low","close","volume_quote_usdt"]].resample("4h",label="right",closed="right").agg({"open":"first","high":"max","low":"min","close":"last","volume_quote_usdt":"sum"}).dropna()
   h4=ichimoku(h4.reset_index(names="time")); h4=h4.set_index("time")
   d1=d[["open","high","low","close","volume_quote_usdt"]].resample("1D",label="right",closed="right").agg({"open":"first","high":"max","low":"min","close":"last","volume_quote_usdt":"sum"}).dropna()
   d1=ichimoku(d1.reset_index(names="time")); d1=d1.set_index("time")
+  h4_available_at=h4.index.to_series().reindex(d.index,method="ffill")
+  d["mtf_4h_context_close_time"]=h4_available_at.to_numpy()
+  d["mtf_1d_context_close_time"]=d1.index.to_series().reindex(d.index,method="ffill").to_numpy()
   d["mtf_4h_bull"]=h4.ichi_long.reindex(d.index,method="ffill").fillna(False)
   d["mtf_4h_bear"]=h4.ichi_short.reindex(d.index,method="ffill").fillna(False)
   d["mtf_1d_bull"]=d1.ichi_long.reindex(d.index,method="ffill").fillna(False)
@@ -47,7 +55,7 @@ def add_context(frames: dict[str,pd.DataFrame]) -> dict[str,pd.DataFrame]:
   prior_high=d.high.shift(1).rolling(20,min_periods=20).max()
   prior_low=d.low.shift(1).rolling(20,min_periods=20).min()
   d["donchian_signal"]=np.select([d.close>prior_high,d.close<prior_low],[1,-1],default=0)
-  d["ichimoku_mtf_volume_signal"]=np.where((d.signal!=0)&(d.volume_ratio20>=1.2),d.signal,0)
+  d["ichimoku_mtf_volume_signal"]=np.where((d.signal!=0)&(d.volume_ratio20>=float(parameters["volume_ratio_min"])),d.signal,0)
   d["buy_hold_signal"]=1
   out[symbol]=d.reset_index(drop=True)
   daily_returns[symbol]=d.close.resample("1D").last().pct_change()
