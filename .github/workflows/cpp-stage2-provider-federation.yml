@@ -46,9 +46,14 @@ jobs:
           import json
           from pathlib import Path
           schema = json.loads(Path("contracts/market-reference.v1.schema.json").read_text())
+          l1_schema = json.loads(Path("contracts/l1-market-data.v1.schema.json").read_text())
+          embedded = l1_schema["$defs"]["marketReference"]
           assert schema["properties"]["schema_version"]["const"] == "1.1.0"
-          assert "defillama" in schema["required"]
+          assert embedded["properties"]["schema_version"]["const"] == "1.1.0"
+          assert "defillama" in schema["required"] and "defillama" in embedded["required"]
           assert "market_wide_cross_source_comparisons" in schema["required"]
+          assert "market_wide_cross_source_comparisons" in embedded["required"]
           assert schema["properties"]["providers"]["maxItems"] == 3
-          print("market-reference schema v1.1.0: structural checks PASS")
+          assert embedded["properties"]["providers"]["maxItems"] == 3
+          print("standalone and embedded market-reference schema v1.1.0: structural checks PASS")
           PY
