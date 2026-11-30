@@ -27,7 +27,11 @@ class AuditRegression(unittest.TestCase):
     def test_prior_single_split_oos_overlapped_final_holdout(self):
         v1=(ROOT/"docs/evidence/research-lab-v1.md").read_text(encoding="utf-8")
         v2=(ROOT/"docs/evidence/research-lab-v2.md").read_text(encoding="utf-8")
-        self.assertIn("2025-11-10..2026-11-09",v1)
+        lab_source=(ROOT/"research/lab/lab.py").read_text(encoding="utf-8")
+        lab2_source=(ROOT/"research/lab/lab2.py").read_text(encoding="utf-8")
+        self.assertIn("2026-11-09",v1)
+        self.assertIn('split=pd.Timestamp("2025-11-10")',lab_source)
+        self.assertIn('split=pd.Timestamp("2025-11-10")',lab2_source)
         self.assertIn("Same real data, split",v2)
         # The published OOS interval crosses the entire final holdout.
         self.assertLess("2025-11-10","2026-04-01")
@@ -44,7 +48,7 @@ class AuditRegression(unittest.TestCase):
 
     def test_training_windows_overlap_but_test_windows_do_not(self):
         w=wf.windows()
-        self.assertGreater(w[0]["train_start"],w[1]["train_start"])
+        self.assertLess(w[0]["train_start"],w[1]["train_start"])
         self.assertLess(w[1]["train_start"],w[0]["train_end"])
         self.assertEqual(w[0]["test_end"],w[1]["test_start"])
 
