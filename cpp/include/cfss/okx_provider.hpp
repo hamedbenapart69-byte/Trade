@@ -556,8 +556,10 @@ inline json fetch_market_reference(const json& canonical_assets) {
     const auto defillama_provider = defillama_bundle.value("provider", json::object());
     const auto defillama_rows = defillama_bundle.value("assets", json::array());
 
-    // Coinranking فقط با کلید رایگان داده‌خوانیِ ذخیره‌شده در Secret فعال می‌شود.
-    const auto coinranking_bundle = cfss::coinranking::fetch_prices(canonical_assets, retrieved_at);
+    // Coinranking تا دریافت تأیید رسمی ارائه‌دهنده و احراز محدودهٔ جغرافیایی در مسیر تولید غیرفعال است.
+    // آداپتور و تست‌های محلی آماده‌اند، اما وجود کلید به‌تنهایی مجوز استفاده محسوب نمی‌شود.
+    const auto coinranking_bundle = cfss::coinranking::unavailable_bundle(
+        canonical_assets, retrieved_at, "DISABLED_PENDING_PROVIDER_APPROVAL_AND_TERRITORIAL_REVIEW");
     const auto coinranking_provider = coinranking_bundle.value("provider", json::object());
     const auto coinranking_rows = coinranking_bundle.value("assets", json::array());
 
