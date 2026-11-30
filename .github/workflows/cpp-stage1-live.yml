@@ -9,8 +9,6 @@ on:
       - "config/**"
       - "cmake/**"
       - "scripts/**"
-      - "research/**"
-      - "tests/**"
       - ".github/scripts/**"
       - "CMakeLists.txt"
       - "CMakePresets.json"
@@ -19,18 +17,6 @@ on:
       - "docs/evidence/stage1-replay-trigger.md"
   schedule:
     - cron: "0 */4 * * *"
-  pull_request:
-    branches: [main]
-    paths:
-      - "cpp/**"
-      - "contracts/**"
-      - "config/**"
-      - "cmake/**"
-      - "scripts/**"
-      - ".github/scripts/**"
-      - "CMakeLists.txt"
-      - "CMakePresets.json"
-      - ".github/workflows/cpp-stage1-live.yml"
   workflow_dispatch:
     inputs:
       run_inbound_test:
