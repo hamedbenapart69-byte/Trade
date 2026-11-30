@@ -1,1 +1,3 @@
 Re-run the live provider federation probe after correcting the quota_budget schema to support LiveCoinWatch daily-credit budgets. No CMC or Coinranking account eligibility is asserted. 2026-11-30T10:49:34.531Z.
+
+Re-run after latest provider-policy, C++ federation, and alternative-provider review. CMC/Coinranking remain disabled; no personal account or legal attestation is asserted. The run must preserve Stage 2's two-independent-source gate and may fail without blocking RESEARCH_ONLY work. 2026-11-30T11:04:30Z.
