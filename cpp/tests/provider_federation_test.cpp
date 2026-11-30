@@ -83,7 +83,7 @@ int main() {
         cfss::federation::provider_is_enabled(optional_policy, "cryptorank") ||
         !cfss::federation::provider_is_enabled(optional_policy, "coinpaprika") ||
         cfss::federation::provider_is_enabled(optional_policy, "defillama") ||
-        !cfss::federation::provider_is_enabled(optional_policy, "coinmetrics_community")) {
+        cfss::federation::provider_is_enabled(optional_policy, "coinmetrics_community")) {
         std::cerr << "Optional provider enablement policy is not independent/fail-closed\\n";
         return EXIT_FAILURE;
     }
