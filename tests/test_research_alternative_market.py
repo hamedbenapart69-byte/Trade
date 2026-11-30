@@ -37,6 +37,7 @@ class AlternativeMarketTests(unittest.TestCase):
             "classification": "RESEARCH_ONLY",
             "provider": "OKX_PUBLIC_SPOT_MARKET_DATA",
             "market_type": "SPOT",
+            "venue": "OKX",
             "bar": "1H",
             "start_ms": start,
             "end_ms": end,
