@@ -209,7 +209,7 @@ def evaluate(
     losses = -returns[returns < 0]
     profit_factor = float(wins.sum() / losses.sum()) if losses.sum() > 0 else None
     hourly_std = float(portfolio_returns.std(ddof=1)) if len(portfolio_returns) > 1 else 0.0
-    periods_per_year = (365.25 * 24.0 * 3_600_000.0) / bar_interval_ms
+    periods_per_year = (HOURS_PER_YEAR * BAR_MS) / bar_interval_ms
     sharpe = (
         float(portfolio_returns.mean() / hourly_std * np.sqrt(periods_per_year))
         if complete_bar_grid and hourly_std > 0
