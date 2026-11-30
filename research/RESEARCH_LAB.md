@@ -58,7 +58,7 @@ V2 was created only after the V1 failure evidence. Indicator parameters are unch
 - Exit on neutral/opposite state, ATR stop (1.5×), ATR target (2.25×), or forced test-window end. Gap-aware fills; if stop and target are both touched within one candle, stop is assumed first.
 - Fixed portfolio sizing: 1/9 notional per asset slot; unused slots remain cash; no leverage.
 - Fees + slippage: 0.12% round trip. Funding remains UNAVAILABLE_NOT_INCLUDED.
-- Walk-forward: 6m context / 2m test / 1m step. Overlapping timestamps use the latest fold. Sharpe is computed only when the complete hourly OOS grid exists.
+- Walk-forward: 6m context / 2m test / 1m step. Each fold scores only its unique OOS ownership interval up to the next fold's test start; the final fold scores its full 2m window. This implements LATEST_FOLD_WINS without duplicate OOS bars or trade lifecycles. Sharpe is computed only when the complete hourly OOS grid exists.
 - V2 fetches the exact same start_ms/end_ms window as V1, then freezes both the raw artifact hash and the market-data content hash after quality validation and before strategy evaluation. The content hash excludes retrieval-time metadata and covers provider, bar, date range and all instrument candles. The report states whether it exactly matches the V1 reference hash; any difference remains visible and is not silently substituted.
 
 V2 performance gate remains strict: at least 100 OOS trades, PF ≥ 1.2, MaxDD ≤ 25%, PBO < 0.5. DSR, PBO and Brier remain explicitly UNAVAILABLE until independently implemented and validated; therefore no performance gate can pass by omission.
@@ -82,7 +82,7 @@ All artifacts are RESEARCH_ONLY. No research result can promote Stage 2 or produ
 
 - V1 is a measured FAIL, not a Stage 2 result. Diagnosis: D2 one-bar holding assumption; D3 event-only 4H/1D confirmation and incorrect Buy & Hold lifecycle; D4 volume filter eliminated all OOS entries.
 - V2 changes the holding/signal-state assumptions without tuning the indicator parameters. Deterministic tests cover persistent state, next-bar execution, ATR stop/target, state exits, volume entry gating, OOS-only evaluation, full cross-sectional timestamps and immutable registration.
-- The original V2 live workflow run 46377737817 used the earlier sequential fetcher and is not accepted as final evidence. The fetcher now uses bounded parallel asset requests with a shared rate limiter. A new run must be triggered on the latest branch head.
+- Corrected V2 workflow run 46405721184 / artifact 15372381210 completed on the exact V1 comparison window. The data content hash matches V1 exactly; the run uses the 100-row documented history-candles limit and unique latest-fold OOS ownership. Its corrected SLRP is docs/evidence/research-lab-v2-slpr-20261130.md.
 - The V2 comparison lock is exact: start_ms=1732950000000, end_ms=1796022000000, 17,520 hourly candles per asset, 9 assets. The market-data content hash excludes retrieved_at_utc; the raw artifact hash still includes metadata and is recorded separately.
 - The current research lane remains RESEARCH_ONLY and cannot change Stage 2, Stage 1 or production strategy admission.
 
@@ -92,22 +92,22 @@ All artifacts are RESEARCH_ONLY. No research result can promote Stage 2 or produ
 The first completed stateful V2 report (workflow 46379032971) showed \`BUY_AND_HOLD_TRUE\` with mean holding time of only 7.8 hours. Inspection of \`evaluate_stateful\` showed the baseline was still subject to ATR stop/target exits, so it was not Buy & Hold. This is a D3 implementation defect. The baseline now uses \`hold_to_test_end=True\`: it enters at the next 1H open, ignores ATR brackets and signal-state exits, and closes only at the 2m OOS test-window end. A deterministic regression test uses wide intrabar highs/lows that would trigger ATR brackets in ordinary strategies and asserts all baseline trades exit only at \`TEST_WINDOW_END\`.
 
 
-## Verified V2 outcome and V3 handoff (2026-11-30)
+## Verified V2 outcome and V3 handoff — corrected run (2026-11-30)
 
-V2 workflow 46381825323 completed successfully and produced artifact 15359945851. Data quality PASS: nine instruments, 17,520 hourly bars each, 100% coverage, zero gaps/duplicates/invalid rows. Its market-data content SHA256 exactly matched the V1 reference: c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5.
+Corrected V2 workflow 46405721184 completed successfully; artifact 15372381210. Data quality PASS: nine instruments, 17,520 hourly bars each, 100% coverage, zero gaps/duplicates/invalid rows. The market-data content SHA256 exactly matched the V1 reference: c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5.
 
-The main V2 Ichimoku stateful strategy failed the preregistered PF >=1.2 gate: 1,859 OOS trades, 39.11% win rate, PF 0.9360, mean net return -0.0545% per trade, MaxDD -21.32%, Sharpe -0.398. The volume-gated variant was worse (1,410 trades, PF 0.8882, mean net return -0.1025%, MaxDD -22.25%). PBO, DSR and Brier are UNAVAILABLE; funding was not included. No promotion is permitted.
+The corrected main V2 Ichimoku stateful strategy failed the preregistered PF >=1.2 gate: 1,858 OOS trades, 39.40% win rate, PF 0.9493, mean net return -0.0427% per trade, MaxDD -21.59%, Sharpe -0.4131. The volume-gated variant was worse (1,407 trades, PF 0.8986, mean net return -0.0921%, MaxDD -22.38%). Cross-sectional RS, EMA50/200, Donchian20 and true Buy & Hold also failed core gates. PBO, DSR and Brier are UNAVAILABLE; funding was not included.
 
-V2 diagnosis: D2_ASSUMPTION (trend alignment alone was not a sufficient edge hypothesis) and D5_REGIME (main Ichimoku PF below 1.0 in 11/17 overlapping test folds; positive mean trade return in 7/17). This does not establish that a regime filter will succeed.
+Corrected V2 diagnosis: D2_ASSUMPTION (trend alignment alone was not a sufficient edge hypothesis) and D5_REGIME (main Ichimoku PF below 1.0 in 12/17 unique OOS folds; positive mean trade return in 5/17). The earlier overlapping-fold accounting and Buy & Hold lifecycle defects were repaired before this accepted V2 run. This does not prove that a BTC regime filter will succeed.
 
-V3 is preregistered as ichimoku-mtf-v3-btc-regime. It changes the assumption by allowing long MTF Ichimoku state only when closed BTC 1H EMA50 > EMA200, and short only when EMA50 < EMA200; TRANSITION means no position. No new tunable parameters are added. It must use the same exact V1/V2 data range and compare directly to the unfiltered V2 stateful strategy. Workflow: .github/workflows/research-lab-v3.yml. Results remain RESEARCH_ONLY and cannot promote Stage 2.
+V3 is preregistered as ichimoku-mtf-v3-btc-regime and its evidence has been refreshed to use corrected V2 run 46405721184 / artifact 15372381210. It allows long MTF Ichimoku state only when closed BTC 1H EMA50 > EMA200, and short only when EMA50 < EMA200; TRANSITION means no position. No new tunable parameters are added. The corrected V3 workflow is queued/running; results remain RESEARCH_ONLY and cannot promote Stage 2.
 
-Full V2 SLRP evidence: docs/evidence/research-lab-v2-slpr-20261130.md.
+Full corrected V2 SLRP evidence: docs/evidence/research-lab-v2-slpr-20261130.md.
 
 
-## Verified V3 outcome and Innovation Protocol (2026-11-30)
+## Prior V3 outcome — superseded baseline (2026-11-30)
 
-V3 workflow 46383887184 completed successfully; artifact 15360267096. Exact market-data content hash matched V1/V2: c2cfaa9282069345f561d02d6041c5583394e8dc1da32969b0fbd1d22b1740a5. All nine instruments had 17,520 bars, 100% coverage, zero gaps and zero invalid rows.
+Prior V3 workflow 46383887184 / artifact 15360267096 used the earlier V2 baseline and is retained only for provenance. Its V2 baseline metrics are superseded by corrected V2 run 46405721184. A new V3 run is registered and queued against the corrected diagnosis; do not use the prior V3 comparison for final acceptance. The prior run did verify the exact market-data content hash against V1. All nine instruments had 17,520 bars, 100% coverage, zero gaps and zero invalid rows.
 
 BTC-regime-restricted Ichimoku MTF: 1,721 OOS trades, 38.99% win rate, PF 0.9522, mean net return -0.0406%/trade, MaxDD -18.47%, Sharpe -0.2461. The unfiltered V2 baseline on the same exact data: 1,859 trades, 39.11% win rate, PF 0.9360, mean net return -0.0545%/trade, MaxDD -21.32%, Sharpe -0.3980. V3 improved relative metrics but remains negative expectancy and below PF 1.2. DSR/PBO/Brier remain unavailable; funding is not included. V3 therefore FAILS its preregistered performance gate.
 
@@ -129,7 +129,7 @@ Next: Innovation Protocol 2 — Timeframe Shift (4H and 1D) with no parameter tu
 
 ## Innovation Protocol 3 — Simplicity Audit (2026-11-30)
 
-The V2 locked OOS baselines were reviewed without retuning: EMA50/200 PF 0.7757, Donchian20 PF 0.8643, cross-sectional RS PF 0.7655, and true Buy & Hold PF 0.7776. All had negative mean net return and none reached PF 1.0. RSI was not present in the verified V2 artifact and is therefore UNAVAILABLE, not inferred. The simplicity audit is complete with no viable simpler strategy candidate. Full evidence: docs/evidence/innovation-3-simplicity-audit-20261130.md.
+The corrected V2 locked OOS baselines were reviewed without retuning: EMA50/200 PF 0.7639, Donchian20 PF 0.8638, cross-sectional RS PF 0.7660, and true Buy & Hold PF 0.6944. All had negative mean net return and none reached PF 1.0. RSI was not present in the verified V2 artifact and is therefore UNAVAILABLE, not inferred. The simplicity audit is complete with no viable simpler strategy candidate. Full evidence: docs/evidence/innovation-3-simplicity-audit-20261130.md.
 
 
 ## Innovation Protocol 2 — Timeframe Shift (2026-11-30)
