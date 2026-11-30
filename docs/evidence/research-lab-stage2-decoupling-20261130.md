@@ -16,7 +16,7 @@ The provider-federation gate and the quantitative research lane are separate acc
 | CoinMarketCap API key/account eligibility | Optional provider-specific prerequisite | Disabled by default; does not block research |
 | Coinranking API key/account eligibility | Optional provider-specific prerequisite | Disabled by default; does not block research |
 | CoinPaprika personal-use scope | Provider-specific license constraint | Enabled; private internal use only, no raw data redistribution, attribution required |
-| DefiLlama public-price API | Provider-specific license constraint | New optional keyless adapter; private non-commercial use only, no raw or derived price-deviation output; live nine-asset validation pending |
+| DefiLlama public-price API | Upstream independence failure | Rejected for production: official methodology says almost all tokens are priced using CoinGecko's API; adapter disabled and cannot count as an independent source |
 | CoinGecko excluded-country terms | Provider-specific eligibility | Hard-disabled; no request |
 | CoinCap jurisdiction restriction | Provider-specific eligibility | Disabled |
 | CoinLore automated-use terms ambiguity | Provider-specific eligibility | Disabled pending written permission |
@@ -57,7 +57,7 @@ Files:
 - RESEARCH_ONLY deterministic CI passed at commit eb16a528ece17391520d25b1b19e0681ca59bb37. A later CI pass at commit 966fe5a94ca81855d34a5619371b9b2a5a65b298 also completed successfully.
 - The V2 stateful workflow 46377737817 remained in its OKX historical fetch step for an extended period; it used the earlier implementation and is not accepted as final evidence. The fetcher has since been changed to bounded parallel acquisition with a shared global rate limiter. A new V2 run is required on the latest commit.
 - The live provider run 46378080964 completed with PROVIDER_DISCOVERY_PARTIAL: CoinPaprika was fresh and parsed; CMC, Coinranking and CryptoRank were disabled; no second eligible provider existed; production universe selection_freeze remained NOT_VERIFIED.
-- DefiLlama has been implemented as an optional public-price adapter and is undergoing C++ contract and live validation. No Stage 2 PASS is claimed.
+- DefiLlama's parser/adapter exists but is disabled by policy after upstream-source review; C++ tests assert it receives no request and no independent-provider credit. No Stage 2 PASS is claimed.
 
 ## SLRP — Research lane (not Stage 2 acceptance)
 
@@ -92,7 +92,7 @@ Official sources:
 - **CryptoRank Sandbox:** Implemented as an optional C++ adapter. It is disabled by default and does not count toward Stage 2 until a real API key is available, live nine-asset identity/coverage and 15-minute freshness pass, and account/jurisdiction/license checks pass. The Sandbox license is CC BY-NC-SA, so non-commercial scope, attribution and share-alike obligations must be preserved.
 - **Coin Metrics Community:** Retained as research-only. Its official Community Data documentation says granular Reference Rates are limited to the latest seven data points and Atlas Community has limited asset/30-day history. That does not establish the nine-asset market-wide price/market-cap/volume coverage and freshness required by Stage 2.
 - **CoinCap / CoinLore:** Remain disabled under their current provider-policy restrictions; no HTTP reachability workaround is used.
-- **Stage 2 remains blocked honestly:** the 2026-11-30 live evidence run 46378080964 had one fresh provider (CoinPaprika), one-source identity matches for all nine candidate assets, zero two-source matches, and the production universe was not frozen. DefiLlama has since been implemented as a second optional keyless spot-price candidate; it is not counted until the new live run validates all nine timestamps and identity matches. The production universe freeze remains NOT_VERIFIED. This is a local production-federation gate, not a dependency of the independent RESEARCH_ONLY OKX candle lab.
+- **Stage 2 remains blocked honestly:** the 2026-11-30 live evidence run 46378080964 had one fresh provider (CoinPaprika), one-source identity matches for all nine candidate assets, zero two-source matches, and the production universe was not frozen. DefiLlama was evaluated and rejected as an independent production source: its official methodology says almost all tokens are priced using CoinGecko's API. The adapter is disabled; no production request is issued. The production universe freeze remains NOT_VERIFIED. This is a local production-federation gate, not a dependency of the independent RESEARCH_ONLY OKX candle lab.
 
 Official evidence: https://cryptorank.io/public-api/pricing ; https://cryptorank.io/terms-and-conditions ; https://github.com/coinmetrics/product-docs/blob/master/docs/packages/coin-metrics-community-data.md
 
@@ -117,37 +117,14 @@ Official sources: https://coinpaprika.com/terms-api ; https://coinpaprika.com/ap
 Official sources: https://www.diadata.org/free-crypto-api/ ; https://www.diadata.org/terms-conditions/ ; https://openapi.coinstats.app/terms ; https://docs.pyth.network/api-reference ; https://www.redstone.finance/terms-of-use
 
 
-## DefiLlama optional adapter — 2026-11-30
+## DefiLlama provider screening — 2026-11-30
 
-- Added \`defillama\` as an independently configurable provider in \`config/provider-policy.v1.json\`.
-- Adapter uses the official keyless endpoint \`https://coins.llama.fi/prices/current/{coins}\` for the nine registered canonical asset IDs. This is a DefiLlama provider endpoint; CoinGecko itself remains hard-disabled and receives no request.
-- Parsed fields are price, source timestamp and symbol identity. Each asset must match its expected symbol and be no older than 15 minutes.
-- The provider is scoped to private, personal, non-commercial internal analysis. No raw DefiLlama prices or derived price-difference values are emitted in provider artifacts. Live evidence records only provider status, asset identity coverage, pair identity and route status.
-- The reviewed DefiLlama terms grant a revocable, non-transferable license for personal non-commercial use and prohibit republishing data without permission. No explicit country exclusion was found in the reviewed terms; local compliance is not certified.
-- DefiLlama is a candidate, not yet a Stage 2 PASS. It must pass live 9/9 identity and freshness validation alongside CoinPaprika. The production-universe selection freeze is still NOT_VERIFIED.
+- The official keyless price endpoint and terms were reviewed, but the source was rejected for Stage 2 provider independence.
+- DefiLlama's official methodology states that almost all tokens are priced using CoinGecko's API. Since CoinGecko is excluded for the target jurisdiction, DefiLlama cannot be used as a workaround or counted as an independent second source for this nine-asset universe.
+- The C++ parser remains isolated for deterministic schema/freshness tests. Runtime policy sets \`enabled=false\` and \`production_eligible=false\`; the live pipeline must return \`DISABLED_BY_POLICY\` with zero requests.
+- The test suite verifies that a DefiLlama fixture cannot upgrade CoinPaprika's single-source route to \`REAL_MULTI_SOURCE\`.
 
 Official sources:
+- https://docs.llama.fi/ (DefiLlama methodology)
 - https://api-docs.defillama.com/
 - https://defillama.com/terms
-- https://github.com/DefiLlama/api-docs/blob/main/llms-free.txt
-
-
-## DefiLlama upstream-independence review (2026-11-30)
-
-- DefiLlama's official public price API is keyless, and its published terms limit use to personal/non-commercial purposes and prohibit raw-data republication. The project keeps the adapter private and does not emit raw DefiLlama prices to Telegram or public artifacts.
-- DefiLlama's general methodology says almost all tokens are priced using CoinGecko API in the context of TVL valuation; that statement does not establish the upstream source for the separate `/prices/current` endpoint. The API docs for that endpoint do not disclose per-asset upstream provenance. Since CoinGecko is separately excluded by this project's provider policy, independence for the nine-asset universe remains unverified.
-- Therefore DefiLlama remains enabled for private research cross-checks but production_eligible=false. It must not count toward the second independent-provider requirement unless per-asset upstream provenance is verified for all nine assets and is demonstrably independent of excluded sources.
-- This is a source-independence restriction, not a claim that DefiLlama's API is unavailable or that its terms prohibit private non-commercial use.
-
-Official evidence:
-- API docs: https://api-docs.defillama.com/
-- Terms: https://defillama.com/terms
-- Methodology: https://docs.llama.fi/
-- Price-source requirements: https://docs.llama.fi/list-your-project/how-to-request-token-pricing
-
-
-## L1/L2 contract bottleneck found and corrected
-
-The Stage1 live run on the PR branch produced the exact failure `market_wide_provider_federation_contract_invalid`. The C++ L1/L2 contract had hard-coded exactly four market-wide provider IDs (CoinMarketCap, CoinGecko, Coinranking, CoinPaprika), while the actual provider discovery artifact emitted six adapters (adding CryptoRank and DefiLlama). It also required an OKX futures-venue eligibility row and a fixed two-provider reference set. This was an implementation defect, not evidence that the underlying data or research work was impossible.
-
-The contract is now provider-count agnostic (bounded at 16), validates provider IDs for uniqueness and route membership rather than a hard-coded allowlist, no longer requires OKX as a futures venue, and accepts optional legacy CoinPaprika/OKX reference snapshots. The top-level federation status now mirrors the nested discovery result. A partial federation remains BLOCKED for production admission, but it no longer prevents L2 from emitting the nine C10 states as MARKET_DATA_DEGRADED. The full production gate remains unchanged: two fresh, license-eligible independent providers, all nine asset matches/routes, and a frozen production universe.
