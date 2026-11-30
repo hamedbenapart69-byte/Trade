@@ -116,12 +116,12 @@
     },
     "coinmetrics_community": {
       "enabled": false,
-      "role": "candidate_market_wide_reference_research_only",
+      "role": "limited_community_reference_rate_research_only",
       "access": "public_keyless_community_api",
       "plan_cost_usd": 0,
       "license_status": "CC_BY_NC_4_0_NONCOMMERCIAL",
       "data_redistribution": "ATTRIBUTION_REQUIRED_NONCOMMERCIAL_ONLY",
-      "operational_status": "DISCOVERED_NOT_PROBED",
+      "operational_status": "OFFICIAL_COMMUNITY_LIMITS_REVIEWED_NOT_PROBED",
       "production_eligibility": "NOT_VERIFIED_ASSET_COVERAGE_FRESHNESS_AND_ACCOUNT_JURISDICTION",
       "production_eligible": false,
       "regional_eligibility_status": "NOT_VERIFIED",
@@ -129,7 +129,8 @@
       "official_api_source": "https://community-api.coinmetrics.io/v4",
       "official_documentation": "https://docs.coinmetrics.io/",
       "official_community_terms": "https://creativecommons.org/licenses/by-nc/4.0/",
-      "reason": "Official documentation describes a no-key Community API with a subset of Network Data Pro and Market Data Pro under a Creative Commons license; the linked license is CC BY-NC 4.0. Exact nine-asset coverage, intraday freshness, metric availability, and target-user jurisdiction eligibility have not been independently verified. It is not counted toward production federation and remains disabled."
+      "reason": "Coin Metrics official Community Data documentation confirms keyless access, but the free Community offering is a limited subset: granular Reference Rates are restricted to the last 7 data points, and Atlas Community has limited assets/30-day history. Exact nine-asset market-wide price/market-cap/volume coverage and <=15-minute freshness have not been established. Do not count it as a production market-wide reference provider; retain only as a limited research candidate.",
+      "official_community_data_source": "https://github.com/coinmetrics/product-docs/blob/master/docs/packages/coin-metrics-community-data.md"
     },
     "cryptorank": {
       "enabled": false,
