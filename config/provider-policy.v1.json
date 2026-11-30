@@ -29,7 +29,7 @@
       "reason": "The official API licensing page limits Keyless access to personal use, side projects, learning and prototypes; commercial products require a paid plan and redistribution requires Enterprise. The API terms require attribution and prohibit raw-data resale/bulk redistribution. The reviewed API terms do not explicitly list Iran, but this is not a legal certification; the system uses the feed only for internal signal computation and does not publish raw ticker payloads."
     },
     "coinranking": {
-      "enabled": false,
+      "enabled": true,
       "role": "market_wide_reference",
       "access": "free_api_key_required",
       "plan_cost_usd": 0,
@@ -38,9 +38,9 @@
       "data_redistribution": "PROHIBITED_WITHOUT_PERMISSION",
       "expected_calls_per_4h_run": 10,
       "required_secret": "COINRANKING_API_KEY",
-      "operational_status": "DIAGNOSTIC_ONLY_KEY_PRESENT_LIVE_AUTH_VALIDATION_PENDING",
-      "production_eligibility": "PENDING_LIVE_VALIDATION; NOT_COUNTED_IN_STAGE2",
-      "jurisdiction_status": "Reviewed Coinranking API and general Terms (updated 2026-05-05): no explicit Iran/country exclusion text found. User owner authorization for private internal use was given 2026-11-30. COINRANKING_API_KEY presence was confirmed in GitHub Actions without exposing its value. Live authentication and provider response validation are still pending. This is not a legal certification; applicable-law compliance remains with the account holder.",
+      "operational_status": "LIVE_VALIDATED_9_OF_9_FRESH; PRIVATE_INTERNAL_USE_PRODUCTION_ELIGIBLE; STAGE2_PRICE_AGREEMENT_GATE_PENDING",
+      "production_eligibility": "ELIGIBLE_PRIVATE_INTERNAL_USE_OWNER_AUTHORIZED_TERMS_REVIEWED_LIVE_9_OF_9_FRESH; STAGE2_CROSS_PROVIDER_PRICE_AGREEMENT_STILL_REQUIRED",
+      "jurisdiction_status": "Owner authorization for private internal use recorded 2026-11-30. COINRANKING_API_KEY presence confirmed without exposing its value. Live Coinranking API response returned HTTP 200 with 9/9 exact canonical asset matches and FRESH status; quota budget within Free plan. Reviewed API terms contain no explicit Iran/country exclusion text; this is not a legal certification and applicable-law compliance remains with the account holder.",
       "free_plan_positioning": "Official Free plan: 5,000 calls/month, 5 requests/second, one API key, up to 100 results/request, one year of price history, no credit card. Free key is required for reliable use; account eligibility remains unverified until key issuance.",
       "official_pricing_source": "https://coinranking.com/api/pricing",
       "official_terms_source": "https://support.coinranking.com/article/131-api-terms-conditions",
@@ -49,13 +49,14 @@
       "worst_case_calls_per_scan": 20,
       "worst_case_monthly_calls_31d": 3720,
       "remaining_free_monthly_headroom": 1280,
-      "quota_budget_status": "WITHIN_FREE_TIER_WITH_TWO_ATTEMPTS_PER_REQUEST",
-      "production_eligible": false,
+      "quota_budget_status": "WITHIN_5000_FREE_MONTHLY_CALLS_WORST_CASE_3720",
+      "production_eligible": true,
       "regional_eligibility_status": "NO_EXPLICIT_COUNTRY_EXCLUSION_FOUND_IN_REVIEWED_API_TERMS_NOT_LEGAL_CERTIFICATION",
-      "eligibility_scope": "DIAGNOSTIC_ONLY_PRIVATE_INTERNAL_USE; INTERNAL_ANALYSIS_AND_INTERNAL_APPLICATIONS_ONLY; NO_RESALE_OR_RAW_DATA_REDISTRIBUTION; COINRANKING_ATTRIBUTION_REQUIRED",
-      "diagnostic_enabled": true,
+      "eligibility_scope": "PRIVATE_INTERNAL_USE_ONLY; INTERNAL_ANALYSIS_AND_INTERNAL_APPLICATIONS_ONLY; NO_RESALE_OR_RAW_DATA_REDISTRIBUTION; COINRANKING_ATTRIBUTION_REQUIRED",
+      "diagnostic_enabled": false,
       "owner_authorization_status": "GRANTED",
-      "owner_authorization_reference": "OWNER_INSTRUCTION_2026-11-30"
+      "owner_authorization_reference": "OWNER_INSTRUCTION_2026-11-30",
+      "remaining_monthly_headroom": 1280
     },
     "coinmarketcap": {
       "enabled": false,
