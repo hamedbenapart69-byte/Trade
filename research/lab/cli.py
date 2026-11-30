@@ -116,6 +116,7 @@ def main() -> int:
 
     dataset_lock = {
         "raw_payload_sha256": quality["raw_payload_sha256"],
+        "market_data_sha256": quality["market_data_sha256"],
         "start_ms": dataset["start_ms"],
         "end_ms": dataset["end_ms"],
         "locked_after_fetch_before_strategy_evaluation": True,
@@ -123,9 +124,9 @@ def main() -> int:
     comparison_reference = registration.get("comparison_reference_dataset")
     if comparison_reference:
         dataset_lock["matches_v1_reference_dataset"] = (
-            quality["raw_payload_sha256"] == comparison_reference["raw_payload_sha256"]
+            quality["market_data_sha256"] == comparison_reference["market_data_sha256"]
         )
-        dataset_lock["v1_reference_raw_payload_sha256"] = comparison_reference["raw_payload_sha256"]
+        dataset_lock["v1_reference_market_data_sha256"] = comparison_reference["market_data_sha256"]
 
     frames = {
         symbol: pd.DataFrame(rows)
