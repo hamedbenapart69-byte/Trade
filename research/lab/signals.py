@@ -186,4 +186,13 @@ def add_context(
                     "BULL",
                     np.where(aligned < aligned200, "BEAR", "TRANSITION"),
                 )
+            # V3 research lane: only permit asset trends aligned with the closed BTC regime.
+            d["ichimoku_mtf_regime_state"] = np.select(
+                [
+                    (d["ichimoku_mtf_state"] > 0) & (d["btc_regime"] == "BULL"),
+                    (d["ichimoku_mtf_state"] < 0) & (d["btc_regime"] == "BEAR"),
+                ],
+                [1, -1],
+                default=0,
+            )
     return out
