@@ -180,7 +180,7 @@ def main() -> int:
             "stop_atr_multiple": constants["stop_atr_multiple"],
             "target_atr_multiple": constants["target_atr_multiple"],
         }
-        baseline_features = add_context(frames)
+        baseline_features = add_context(frames, registration["tunable_parameters"], constants)
         baseline = evaluate_stateful(baseline_features, "ichimoku_mtf_state", risk_config=risk_config)
         strategies = {"ICHIMOKU_1H_V2_REFERENCE": baseline}
         resampling_quality = {}
