@@ -23,7 +23,7 @@ BASE = "https://api.cryptohftdata.com/v1"
 EXCHANGE = "binance_futures"
 MIN_INTERVAL_SECONDS = 1.05
 MAX_FILE_BYTES = 128 * 1024 * 1024
-USER_AGENT = "Trade-CFSS-Provider-Research-Probe/1.1"
+USER_AGENT = "Trade-CFSS-Provider-Research-Probe/2.0"
 
 SCHEMAS = {
     "mark_price": {
@@ -211,12 +211,12 @@ def main() -> int:
     targets = [str(x).upper() for x in universe["symbols"]]
     latest = latest_complete_hour()
     hours = [latest - timedelta(hours=i) for i in reversed(range(24))]
-    trade_history_symbols = ["BTCUSDT", "ETHUSDT"]
+    trade_history_symbols = targets
     client = Client()
 
     report: dict[str, Any] = {
-        "schema_version": "1.1.0",
-        "artifact_type": "cryptohftdata_provider_live_probe_v1",
+        "schema_version": "1.2.0",
+        "artifact_type": "cryptohftdata_provider_live_probe_v2",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "provider_id": "cryptohftdata",
         "access_mode": "ANONYMOUS_PUBLIC_REST_NO_KEY",
@@ -225,7 +225,7 @@ def main() -> int:
         "target_symbols": targets,
         "latest_complete_hour_utc": latest.isoformat(),
         "historical_window_hours": 24,
-        "trade_continuity_sample_symbols": trade_history_symbols,
+        "trade_continuity_scope": "ALL_NINE_PRODUCTION_ASSETS",
         "history_start_published": "2025-06-28",
         "license_status": "PERSONAL_INTERNAL_USE_DOCUMENTED; PRIVATE_TELEGRAM_DERIVED_SIGNAL_SCOPE_UNRESOLVED",
         "geography_status": "NO_EXPLICIT_COUNTRY_RESTRICTION_FOUND_IN_REVIEWED_TERMS; NOT_PROVIDER_CONFIRMED",
