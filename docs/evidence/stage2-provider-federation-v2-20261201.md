@@ -119,3 +119,48 @@ The provider field router is integrated for the market-reference price fields th
 - `signals_enabled=false`; `order_execution_enabled=false`.
 
 **Stage 2 remains BLOCKED / NOT_ACCEPTED until the latest C++ run passes, the production field router is integrated and tested, and provider eligibility/independence requirements are resolved.**
+
+
+## Live bundle verification — 2026-12-01
+
+**Workflow:** [C++ Stage 2 provider federation V2](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46705230483)  
+**Commit:** `8a49858805ee320cb41266761d6ea16ea2465af9`  
+**Artifact:** `stage2-provider-federation-v2-46705230483.zip` (artifact ID `15519165540`)
+
+### Automated verification
+
+- C++20 build: **PASS**
+- C++ regression/contract suite: **17/17 PASS**
+- Fail-closed L1/L2 run with no qualified production provider: **PASS**
+- Market-reference provider probe: **PASS as diagnostic only; no provider promoted**
+- KuCoin daily OI probe: **PASS, 9/9 symbols**
+- KuCoin required bundle fields: **PASS, 9/9 symbols**
+- Bundle field errors: **0**
+
+### Live data coverage observed
+
+| Field | Per-symbol observations | Observed coverage | Result |
+|---|---:|---:|---|
+| 1h OHLCV | 168 | 6.9583 days | PASS |
+| Funding | 90 | 29.6667 days | PASS |
+| 1d Open Interest — standalone probe | 31 | 30 days | PASS |
+| 1d Open Interest — normalized bundle | 30 | 29 days | PASS |
+| 1h Open Interest | 145 | 6.0 days | PARTIAL |
+
+The 7-day hourly OI acceptance check remains **FAIL / INSUFFICIENT_COVERAGE**. The observed 6-day hourly series is separately classified as PARTIAL; it is not promoted to a 7-day history. The 30-day daily OI series is the required historical OI input for this technical probe.
+
+### Production disposition
+
+The workflow's SUCCESS means that the code, tests, fail-closed behavior, and required live technical probes passed. It does **not** mean that KuCoin is production-qualified.
+
+- `production_eligible=false`
+- `license_status=NOT_VERIFIED`
+- `geography_status=GITHUB_ACTIONS_LIVE_ONLY_NOT_PROVIDER_CONFIRMED`
+- USD notional for OI and quote turnover remains `UNAVAILABLE` pending aligned, qualified price conversion
+- No provider was promoted
+- No actionable signals were enabled
+- No trade execution capability was added
+
+The production L1/L2 output therefore remains `MARKET_DATA_DEGRADED` for all nine symbols. The current field router is still integrated for market-reference prices only; production OHLCV, funding, and OI field-level routing remains unfinished.
+
+**Stage 2 disposition: TECHNICAL PROBE PASS / PRODUCTION FEDERATION NOT ACCEPTED.** Provider eligibility and production field routing remain blocking requirements.
