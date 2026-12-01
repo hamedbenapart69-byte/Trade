@@ -108,6 +108,24 @@ class T(unittest.TestCase):
         self.assertTrue(np.isnan(value))
         self.assertAlmostEqual(lab.weighted_funding_cashflow(np.array([0.5,0.0]),np.array([0.001,np.nan])),0.0005)
 
+    def test_causal_indicators_are_prefix_invariant_under_truncation(self):
+        n=500; cut=420; x=np.arange(n,dtype=float)
+        close=100.0+0.015*x+2.0*np.sin(x/11.0)
+        df=pd.DataFrame({"open":close,"high":close+0.6+0.1*np.sin(x/7.0),
+            "low":close-0.6-0.1*np.cos(x/9.0),"close":close,
+            "volume":np.ones(n),"taker_buy_base":np.ones(n),
+            "fund":np.zeros(n)},index=pd.date_range("2023-01-01",periods=n,freq="4h"))
+        short=df.iloc[:cut]
+        np.testing.assert_array_equal(
+            lab.sig_ichimoku(df,(9,26,52,1,2.5))[:cut],
+            lab.sig_ichimoku(short,(9,26,52,1,2.5)))
+        np.testing.assert_array_equal(
+            lab.sig_pullback(df,(40,3.0))[:cut],
+            lab.sig_pullback(short,(40,3.0)))
+        np.testing.assert_array_equal(
+            lab2.h5_signal(df,20,1)[:cut],
+            lab2.h5_signal(short,20,1))
+
     def test_h5_does_not_zero_fill_a_missing_asset_bar(self):
         idx=pd.date_range("2024-01-01",periods=8,freq="4h")
         D={}
