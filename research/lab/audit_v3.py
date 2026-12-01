@@ -157,13 +157,16 @@ def summarize_data_quality(symbols: dict[str,Any]) -> list[dict[str,Any]]:
 
 def verify_regression_log(path: Path) -> dict[str,Any]:
     if not path.is_file():
-        return {"status":"MISSING","tests_run":0}
+        return {"status":"MISSING","tests_run":0,"suite_count":0}
     content=path.read_text(encoding="utf-8",errors="replace")
     import re
-    match=re.search(r"Ran (\d+) tests?",content)
-    tests=int(match.group(1)) if match else 0
-    passed=tests>0 and re.search(r"^OK\s*$",content,re.MULTILINE) is not None
+    counts=[int(x) for x in re.findall(r"^Ran (\d+) tests?$",content,re.MULTILINE)]
+    ok_count=len(re.findall(r"^OK\s*$",content,re.MULTILINE))
+    failed=bool(re.search(r"^(FAILED|ERROR):",content,re.MULTILINE))
+    tests=sum(counts)
+    passed=len(counts)==4 and ok_count==4 and tests>0 and not failed
     return {"status":"PASS" if passed else "FAIL","tests_run":tests,
+        "suite_count":len(counts),"successful_suites":ok_count,
         "log_sha256":sha256_file(path),"log_bytes":path.stat().st_size}
 
 def compare_results(old_path: Path, new_path: Path) -> dict[str,Any]:
