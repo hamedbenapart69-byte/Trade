@@ -43,21 +43,37 @@
       "provider_id": "kucoin",
       "source_class": "EXCHANGE_VENUE",
       "priority": 20,
-      "runtime_status": "LIVE_PARTIAL_PROBE_2026-11-30",
+      "runtime_status": "LIVE_DAILY_OI_30D_9_OF_9_2026-12-01",
       "free_tier_status": "PUBLIC_ENDPOINT_NO_KEY",
       "license_status": "NOT_VERIFIED",
-      "geography_status": "GITHUB_RUNNER_LIVE_ONLY_IRAN_NOT_TESTED",
+      "geography_status": "GITHUB_ACTIONS_LIVE_ONLY_NOT_PROVIDER_CONFIRMED",
       "production_eligible": false,
-      "probe_enabled": false,
+      "probe_enabled": true,
       "limitations": [
-        "hourly_open_interest_retention_7_days",
-        "30_day_oi_requirement_not_met"
+        "1h OI retention remains approximately 7 days",
+        "UTA 1d OI endpoint live-tested: 31 unique daily observations and 30-day span for all 9 production assets",
+        "Daily OI endpoint does not expose USD notional in the tested response; aligned-price derivation is not implemented",
+        "Terms/license and provider confirmation of geographic eligibility remain unresolved",
+        "Production routing remains disabled until all provider qualification requirements pass"
       ],
       "fields": [
         "perpetual_ohlcv",
         "funding_rate",
-        "open_interest_7d"
-      ]
+        "open_interest_1d_30d",
+        "open_interest_1h_7d"
+      ],
+      "evidence": {
+        "workflow_run_id": 46676682358,
+        "commit": "2c7d6fc9363d611a9307235c9cbe292dee63211d",
+        "artifact_id": 15505085001,
+        "artifact": "kucoin-daily-oi-probe.json",
+        "passed_symbols": 9,
+        "rows_per_symbol": 31,
+        "coverage_days": 30,
+        "duplicate_timestamps": 0,
+        "gaps_gt_36h": 0,
+        "usd_notional": "UNAVAILABLE"
+      }
     },
     {
       "provider_id": "coinpaprika",
