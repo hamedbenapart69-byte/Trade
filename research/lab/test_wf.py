@@ -8,7 +8,9 @@ class T(unittest.TestCase):
             self.assertLess(x["train_end"],x["test_start"]); self.assertEqual((x["test_start"]-x["train_end"]).days,wf.EMBARGO_D)
             self.assertLessEqual(x["test_end"],wf.WF_END)
         for a,b in zip(w,w[1:]): self.assertEqual(a["test_end"],b["test_start"])   # contiguous, non-overlapping test windows
-    def test_holdout_after_all_tests(self): self.assertTrue(all(x["test_end"]<=wf.KNOWN_CONTAMINATION_START for x in wf.windows()))
+    def test_holdout_after_all_tests(self):
+        w=wf.windows()
+        self.assertTrue(all(x["test_end"]<=wf.KNOWN_CONTAMINATION_START for x in w))
         self.assertEqual(w[-1]["test_end"],wf.WF_END)
         self.assertTrue(all(x["train_end"]<wf.KNOWN_CONTAMINATION_START for x in w))
     def test_funding_not_charged_on_entry_bar(self):
