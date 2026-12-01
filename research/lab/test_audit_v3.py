@@ -20,6 +20,22 @@ class AuditRegression(unittest.TestCase):
         self.assertIn("VERIFIED",approved["F-009"])
         self.assertIn("OWNER_APPROVED_PROXY",approved["F-012"])
 
+    def test_regression_log_requires_all_four_suites_and_sums_test_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"regression.log"
+            path.write_text(
+                "Ran 3 tests in 0.1s\\n\\nOK\\n"
+                "Ran 4 tests in 0.1s\\n\\nOK\\n"
+                "Ran 5 tests in 0.1s\\n\\nOK\\n"
+                "Ran 6 tests in 0.1s\\n\\nOK\\n",
+                encoding="utf-8")
+            result=audit_v3.verify_regression_log(path)
+            self.assertEqual(result["status"],"PASS")
+            self.assertEqual(result["tests_run"],18)
+            self.assertEqual(result["suite_count"],4)
+            path.write_text("Ran 3 tests in 0.1s\\n\\nOK\\n",encoding="utf-8")
+            self.assertEqual(audit_v3.verify_regression_log(path)["status"],"FAIL")
+
     def test_fixed_matrix_and_trade_ledger_hashes_are_verified(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
