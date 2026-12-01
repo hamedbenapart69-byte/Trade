@@ -1993,8 +1993,17 @@ inline json collect(int symbol_count, int years,
                   << " errors=" << errors.size() << std::endl;
         if (market_cache_path &&
             (instrument_index % 25U == 0U || instrument_index == selected.size())) {
-            const auto snapshot = make_market_cache_snapshot(cached_market_data, instruments,
-                                                          start_ms, end_ms);
+            const json snapshot = provider_pair_qualified
+                ? make_market_cache_snapshot(cached_market_data, instruments, start_ms, end_ms)
+                : json{
+                    {"schema_version", "1.0.0"},
+                    {"cache_contract_version", "1.0.0"},
+                    {"provider", {{"primary_provider_id", "NONE_QUALIFIED"}}},
+                    {"cache_policy", {{"venue", "NONE_QUALIFIED"},
+                                      {"window_policy", "NO_CACHE_WITHOUT_QUALIFIED_PROVIDER"}}},
+                    {"cache_entries", json::object()},
+                    {"instruments", json::array()}
+                };
             cfss::write_file_atomic(*market_cache_path, snapshot.dump(2) + "\n", false);
             std::cout << "L1_CACHE_CHECKPOINT instruments="
                       << snapshot.at("instruments").size() << std::endl;
@@ -2045,9 +2054,11 @@ inline json collect(int symbol_count, int years,
                       {"eligible_count", eligible_count},
                       {"selected_count", selected.size()}, {"target_count", symbol_count},
                       {"liquidity_threshold_usd", 10000000.0},
-                      {"selection_method", discovery_fallback_used
-                          ? "owner_manifest_exact_nine_assets_with_kucoin_fallback"
-                          : "owner_manifest_exact_nine_assets_with_okx_primary"},
+                      {"selection_method", !provider_pair_qualified
+                          ? "owner_manifest_exact_nine_assets_no_qualified_provider"
+                          : (discovery_fallback_used
+                              ? "owner_manifest_exact_nine_assets_with_kucoin_fallback"
+                              : "owner_manifest_exact_nine_assets_with_okx_primary")},
                       {"selection_timestamp_utc", acquired_text},
                       {"selected_instrument_ids", selected_ids}}},
         {"instruments", instruments}
