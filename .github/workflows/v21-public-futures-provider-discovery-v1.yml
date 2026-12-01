@@ -53,5 +53,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: v21-public-futures-provider-discovery-v2-${{ github.run_id }}
-          path: provider-discovery-v1.json
+          path: provider-discovery-v2.json
           retention-days: 14
