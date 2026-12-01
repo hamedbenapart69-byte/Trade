@@ -11,8 +11,14 @@ from datetime import datetime, timezone
 
 NOW_MS = int(time.time() * 1000)
 START_MS = NOW_MS - 30 * 24 * 60 * 60 * 1000
-HEADERS = {"Accept": "application/json", "User-Agent": "CFSS-V21-public-provider-discovery/1.0"}
+HEADERS = {"Accept": "application/json", "User-Agent": "CFSS-V21-public-provider-discovery/2.0"}
 SENSITIVE_KEYS = {"api_key", "apikey", "secret", "token", "signature", "sign"}
+FRESHNESS_LIMIT_HOURS = {
+    "candles": 2.5,
+    "funding": 12.0,
+    "open_interest": 2.5,
+    "contract_stats": 2.5,
+}
 
 
 def request_json(name: str, url: str, method: str = "GET", body: dict | None = None) -> dict:
@@ -51,73 +57,130 @@ def request_json(name: str, url: str, method: str = "GET", body: dict | None = N
         }
 
 
-def rows_from(payload):
-    if isinstance(payload, list):
-        return payload
-    if not isinstance(payload, dict):
+def _dict_rows(value) -> list[dict]:
+    if not isinstance(value, list):
         return []
-    for key in ("data", "result", "list", "resultList", "rows"):
-        value = payload.get(key)
-        if isinstance(value, list):
-            return value
+    return [row for row in value if isinstance(row, dict)]
+
+
+def rows_from(provider: str, endpoint: str, payload) -> list[dict]:
+    """Normalize provider payloads into named records without inventing values."""
+    if provider == "hyperliquid" and endpoint == "meta_and_asset_contexts":
+        if not isinstance(payload, list) or len(payload) != 2:
+            return []
+        meta, contexts = payload
+        if not isinstance(meta, dict) or not isinstance(meta.get("universe"), list):
+            return []
+        if not isinstance(contexts, list):
+            return []
+        normalized = []
+        for instrument, context in zip(meta["universe"], contexts):
+            if isinstance(instrument, dict) and isinstance(context, dict):
+                normalized.append({**instrument, **context})
+        return normalized
+
+    value = payload
+    if isinstance(payload, dict):
+        for key in ("data", "result", "list", "resultList", "rows"):
+            candidate = payload.get(key)
+            if isinstance(candidate, (list, dict)):
+                value = candidate
+                break
         if isinstance(value, dict):
             for child in ("list", "resultList", "rows", "data"):
-                if isinstance(value.get(child), list):
-                    return value[child]
-    return []
+                candidate = value.get(child)
+                if isinstance(candidate, list):
+                    value = candidate
+                    break
+
+    if not isinstance(value, list):
+        return []
+    if provider == "bitget" and endpoint in ("candles_1h", "history_candles_30d"):
+        # Bitget candle arrays: timestamp, open, high, low, close, base volume, quote volume.
+        keys = ("timestamp", "open", "high", "low", "close", "base_volume", "quote_volume")
+        result = []
+        for row in value:
+            if isinstance(row, (list, tuple)):
+                result.append({key: row[i] for i, key in enumerate(keys) if i < len(row)})
+            elif isinstance(row, dict):
+                result.append(row)
+        return result
+    return _dict_rows(value)
 
 
-def success_shape(provider: str, payload) -> bool:
-    if isinstance(payload, list):
-        return True
+def envelope_success(provider: str, payload) -> bool:
+    if provider in ("gate", "hyperliquid"):
+        return isinstance(payload, (list, dict))
     if not isinstance(payload, dict):
         return False
     if provider == "bitget":
         return str(payload.get("code")) == "00000"
     if provider == "bingx":
         return str(payload.get("code")) in ("0", "200")
-    if provider == "gate":
-        return "label" in payload or "contract" in payload or "data" in payload
-    if provider == "hyperliquid":
-        return True
     return False
+
+
+def _timestamp_ms(row: dict) -> int | None:
+    for key in ("time", "t", "T", "timestamp", "timestamp_ms", "fundingTime",
+                "fundingRateTimestamp", "openTime", "ts"):
+        value = row.get(key)
+        try:
+            number = int(float(value))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if number > 10_000_000_000_000:
+            number //= 1000
+        elif number < 10_000_000_000:
+            number *= 1000
+        if number > 0:
+            return number
+    return None
 
 
 def summarize(provider: str, result: dict, expected_fields: list[str]) -> dict:
     payload = result.pop("payload", None)
-    rows = rows_from(payload)
-    ok = result.get("http_status") == 200 and success_shape(provider, payload)
-    first = rows[0] if rows and isinstance(rows[0], dict) else {}
+    endpoint = result.get("endpoint", "").split(".", 1)[-1]
+    rows = rows_from(provider, endpoint, payload)
+    first = rows[0] if rows else {}
     present = sorted(k for k in expected_fields if k in first)
-    timestamps = []
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-        for key in ("time", "t", "timestamp", "timestamp_ms", "fundingTime",
-                    "fundingRateTimestamp", "openTime", "ts"):
-            value = row.get(key)
-            try:
-                n = int(float(value))
-                if n > 10_000_000_000_000:
-                    n //= 1000
-                elif n < 10_000_000_000:
-                    n *= 1000
-                if n > 0:
-                    timestamps.append(n)
-                    break
-            except (TypeError, ValueError):
-                continue
+    missing = sorted(set(expected_fields) - set(present))
+    timestamps = [ts for row in rows if (ts := _timestamp_ms(row)) is not None]
     span_days = (max(timestamps) - min(timestamps)) / 86_400_000 if len(timestamps) > 1 else 0.0
     newest_age_hours = (NOW_MS - max(timestamps)) / 3_600_000 if timestamps else None
+
+    transport_success = result.get("transport") == "OK" and result.get("http_status") == 200
+    envelope_ok = envelope_success(provider, payload)
+    schema_valid = bool(rows) and not missing
+    time_series = any(word in endpoint for word in ("candles", "funding", "open_interest", "contract_stats"))
+    if not transport_success:
+        freshness = "NOT_EVALUATED"
+    elif not time_series:
+        freshness = "NOT_APPLICABLE"
+    elif newest_age_hours is None:
+        freshness = "UNKNOWN"
+    else:
+        threshold = next((limit for key, limit in FRESHNESS_LIMIT_HOURS.items() if key in endpoint), 2.5)
+        freshness = "FRESH" if -0.1 <= newest_age_hours <= threshold else "STALE"
+
+    api_success = transport_success and envelope_ok and schema_valid
+    endpoint_usable = api_success and freshness not in ("STALE", "UNKNOWN", "NOT_EVALUATED")
+    if api_success and freshness == "NOT_APPLICABLE":
+        endpoint_usable = True
+
     return {
         **result,
-        "api_success": bool(ok),
+        "transport_success": transport_success,
+        "envelope_success": envelope_ok,
+        "schema_valid": schema_valid,
+        "api_success": api_success,
+        "endpoint_usable": endpoint_usable,
         "row_count": len(rows),
         "expected_fields_present_in_first_row": present,
-        "expected_fields_missing_in_first_row": sorted(set(expected_fields) - set(present)),
+        "expected_fields_missing_in_first_row": missing,
         "timestamped_rows": len(timestamps),
         "observed_span_days": round(span_days, 3),
         "newest_record_age_hours": round(newest_age_hours, 3) if newest_age_hours is not None else None,
+        "freshness_status": freshness,
         "sample_row_keys": sorted(k for k in first.keys() if k.lower() not in SENSITIVE_KEYS)[:40],
         "payload_shape": "array" if isinstance(payload, list) else type(payload).__name__,
     }
@@ -146,9 +209,9 @@ def main() -> int:
         ("bitget", "instruments", f"{bitget}/instruments?{q({'category':'USDT-FUTURES','symbol':'BTCUSDT'})}", "GET", None,
          ["symbol", "category", "baseCoin", "status", "launchTime", "instrumentType"]),
         ("bitget", "candles_1h", f"{bitget}/candles?{q({'category':'USDT-FUTURES','symbol':'BTCUSDT','interval':'1H','limit':20})}", "GET", None,
-         ["openTime", "closeTime"]),
+         ["timestamp", "open", "high", "low", "close", "base_volume"]),
         ("bitget", "history_candles_30d", f"{bitget}/history-candles?{q({'category':'USDT-FUTURES','symbol':'BTCUSDT','interval':'1H','startTime':START_MS,'endTime':NOW_MS,'limit':100})}", "GET", None,
-         ["timestamp"]),
+         ["timestamp", "open", "high", "low", "close", "base_volume"]),
         ("bitget", "funding_history", f"{bitget}/history-fund-rate?{q({'category':'USDT-FUTURES','symbol':'BTCUSDT','limit':100})}", "GET", None,
          ["symbol", "fundingRate", "fundingRateTimestamp"]),
         ("bitget", "open_interest_history_1h", f"{bitget}/open-interest-history?{q({'symbol':'BTCUSDT','period':'1h'})}", "GET", None,
@@ -158,7 +221,7 @@ def main() -> int:
     bingx = "https://open-api.bingx.com/openApi/swap"
     endpoints += [
         ("bingx", "contracts", f"{bingx}/v2/quote/contracts?{q({'symbol':'BTC-USDT'})}", "GET", None,
-         ["symbol", "status", "size", "tickSize"]),
+         ["symbol", "status", "size"]),
         ("bingx", "candles_1h", f"{bingx}/v3/quote/klines?{q({'symbol':'BTC-USDT','interval':'1h','limit':20})}", "GET", None,
          ["open", "high", "low", "close", "volume", "time"]),
         ("bingx", "funding_history", f"{bingx}/v2/quote/fundingRate?{q({'symbol':'BTC-USDT','limit':100})}", "GET", None,
@@ -186,8 +249,8 @@ def main() -> int:
         time.sleep(0.12)
 
     output = {
-        "schema_version": "1.0.0",
-        "artifact_type": "cfss_public_futures_provider_discovery_v1",
+        "schema_version": "2.0.0",
+        "artifact_type": "cfss_public_futures_provider_discovery_v2",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "probe_asset": "BTC-USDT perpetual where supported",
         "requested_history_days": 30,
@@ -195,7 +258,7 @@ def main() -> int:
         "private_endpoints_used": False,
         "order_endpoints_used": False,
         "providers": results,
-        "qualification_note": "Connectivity and sample shape do not establish production eligibility, legal terms, geographic eligibility, long-term reliability, exact field semantics, or cross-venue equivalence.",
+        "qualification_note": "Transport, provider envelope, schema and freshness are reported separately. Endpoint usability is not legal, geographic, long-term reliability, field-semantics, or cross-venue qualification.",
     }
     print(json.dumps(output, indent=2, sort_keys=True))
     return 0
