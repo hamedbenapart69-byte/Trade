@@ -1,5 +1,5 @@
 {
-  "audit_version": "1.0.0",
+  "audit_version": "1.2.0",
   "target": {
     "repository": "hamedbenapart69-byte/Trade",
     "branch": "research/v21-lab-v1",
@@ -748,6 +748,7 @@
     "pass": true
   },
   "processed_dataset_hash_verification": {
+    "pass": true,
     "symbols": {
       "BTC": {
         "status": "PASS",
@@ -794,8 +795,7 @@
         "sha256": "6d31d117da0f31abe3cddbd0d0ccf0353567ca8df4935b68dd41a66a0733b32c",
         "bytes": 570651
       }
-    },
-    "pass": true
+    }
   },
   "data_quality_pre_holdout": {
     "BTC": {
@@ -807,7 +807,7 @@
       "missing_bars": 0,
       "gap_intervals": [],
       "ohlc_violations": 0,
-      "funding_coverage_ratio": 1.0,
+      "funding_coverage_ratio": 1,
       "funding_unavailable_bars": 0,
       "funding_interval_anomaly_bars": 0,
       "funding_duplicate_event_bars": 0,
@@ -900,7 +900,7 @@
       "missing_bars": 0,
       "gap_intervals": [],
       "ohlc_violations": 0,
-      "funding_coverage_ratio": 1.0,
+      "funding_coverage_ratio": 1,
       "funding_unavailable_bars": 0,
       "funding_interval_anomaly_bars": 0,
       "funding_duplicate_event_bars": 0,
@@ -1079,13 +1079,13 @@
           "previous_calc_time": "2022-11-09 16:00:00.004000",
           "next_calc_time": "2022-11-09 20:00:00.018000",
           "observed_hours": 4.000003888888889,
-          "reported_interval_hours": 8.0
+          "reported_interval_hours": 8
         },
         {
           "previous_calc_time": "2022-11-18 08:00:00.016000",
           "next_calc_time": "2022-11-18 16:00:00",
           "observed_hours": 7.9999955555555555,
-          "reported_interval_hours": 2.0
+          "reported_interval_hours": 2
         }
       ],
       "funding_months_missing": [
@@ -1120,7 +1120,7 @@
       "missing_bars": 0,
       "gap_intervals": [],
       "ohlc_violations": 0,
-      "funding_coverage_ratio": 1.0,
+      "funding_coverage_ratio": 1,
       "funding_unavailable_bars": 0,
       "funding_interval_anomaly_bars": 0,
       "funding_duplicate_event_bars": 0,
@@ -1227,7 +1227,7 @@
         }
       ],
       "ohlc_violations": 0,
-      "funding_coverage_ratio": 1.0,
+      "funding_coverage_ratio": 1,
       "funding_unavailable_bars": 0,
       "funding_interval_anomaly_bars": 0,
       "funding_duplicate_event_bars": 0,
@@ -1320,7 +1320,7 @@
       "missing_bars": 0,
       "gap_intervals": [],
       "ohlc_violations": 0,
-      "funding_coverage_ratio": 1.0,
+      "funding_coverage_ratio": 1,
       "funding_unavailable_bars": 0,
       "funding_interval_anomaly_bars": 0,
       "funding_duplicate_event_bars": 0,
@@ -1421,7 +1421,7 @@
       "missing_bars": 0,
       "gap_intervals": [],
       "ohlc_violations": 0,
-      "funding_coverage_ratio": 1.0,
+      "funding_coverage_ratio": 1,
       "funding_unavailable_bars": 0,
       "funding_interval_anomaly_bars": 0,
       "funding_duplicate_event_bars": 0,
@@ -1514,7 +1514,7 @@
       "missing_bars": 0,
       "gap_intervals": [],
       "ohlc_violations": 0,
-      "funding_coverage_ratio": 1.0,
+      "funding_coverage_ratio": 1,
       "funding_unavailable_bars": 0,
       "funding_interval_anomaly_bars": 0,
       "funding_duplicate_event_bars": 0,
@@ -1607,7 +1607,7 @@
       "missing_bars": 0,
       "gap_intervals": [],
       "ohlc_violations": 0,
-      "funding_coverage_ratio": 1.0,
+      "funding_coverage_ratio": 1,
       "funding_unavailable_bars": 0,
       "funding_interval_anomaly_bars": 0,
       "funding_duplicate_event_bars": 0,
@@ -1930,15 +1930,72 @@
   "slippage_status": "NOT_TESTED_PENDING_OWNER_COST_BASIS",
   "regression_test_evidence": {
     "status": "PASS",
-    "tests_run": 34,
-    "log_sha256": "a8ab49914c40aade0f772974b7154f23dbb7ce5837035d3876d305cb48ee6b16",
-    "log_bytes": 3663
+    "tests_run": 36,
+    "log_sha256": "c98316c0d9f63d479be4a06dc3111a5686ee1073025b297b005d4e3c2a34ca78",
+    "log_bytes": 3989
   },
-  "audit_integrity_status": "DATA_AND_CODE_AUDIT_PASS_PERFORMANCE_BLOCKED",
+  "audit_integrity_status": "PIPELINE_AND_REGRESSION_PASS_WITH_KNOWN_DATA_GAPS; PERFORMANCE_BLOCKED",
   "strategy_acceptance_status": "NOT_EVALUATED",
   "required_owner_decision": {
     "A": "0.04% commission per side + 0.02% slippage per side (0.06% per side)",
     "B": "0.04% commission round-trip + 0.02% slippage round-trip (0.03% per side equivalent)",
     "C": "0.04% commission per side + 0.02% slippage round-trip (0.05% per side equivalent)"
+  },
+  "latest_verified_run": {
+    "workflow_run_id": 46615772502,
+    "head_sha": "285b0bf56c4a12d63d23ffacc80752c7af208d95",
+    "artifact_id": 15470462041,
+    "artifact_url": "https://github.com/hamedbenapart69-byte/Trade/actions/runs/46615772502",
+    "artifact_expires_at": "2026-12-31T09:24:01Z"
+  },
+  "data_quality_status": "KNOWN_GAPS_DISCLOSED",
+  "data_quality_findings": [
+    {
+      "symbol": "SOL",
+      "missing_bars": 30,
+      "funding_unavailable_bars": 3,
+      "funding_interval_anomaly_count": 2,
+      "duplicates": 0,
+      "ohlc_violations": 0
+    },
+    {
+      "symbol": "XRP",
+      "missing_bars": 30,
+      "funding_unavailable_bars": 0,
+      "funding_interval_anomaly_count": 0,
+      "duplicates": 0,
+      "ohlc_violations": 0
+    }
+  ],
+  "trial_accounting": {
+    "v1_configurations": 24,
+    "H4_configurations": 6,
+    "H5_configurations": 8,
+    "current_total_registered": 38,
+    "historical_v2_label": "ALL36",
+    "historical_v2_excluded_h5_ids": [
+      36,
+      37
+    ],
+    "status": "CURRENT_REGISTRY_CORRECTED; HISTORICAL_REPORT_RETAINED_AS_WRITTEN"
+  },
+  "finding_remediation_status": {
+    "F-001": "PARTIAL: the prior holdout remains permanently compromised; the corrected replay excludes data from 2025-11-10 onward.",
+    "F-002": "FIXED_IN_CORRECTED_WF: each train/test window is executed independently with fresh position state.",
+    "F-003": "FIXED_IN_CORRECTED_ENGINE: funding is charged at settlement-bar open only to pre-existing positions; entry/exit ordering has regression tests.",
+    "F-004": "FIXED: daily 4h simple returns are compounded with a six-bar completeness requirement.",
+    "F-005": "FIXED_IN_CURRENT_LAB2: H5 has eight configurations and the current registry has 38; historical ALL36 evidence is preserved as an error, not rewritten.",
+    "F-006": "FIXED: CSCV uses average ranks for ties, strict lambda<0, and rejects non-finite input matrices.",
+    "F-007": "FIXED: maximum drawdown includes initial equity of 1.0.",
+    "F-008": "PARTIAL: missing funding on held legs fails closed; relative-strength trade-level WR/PF remain NOT_VERIFIED.",
+    "F-009": "NOT_VERIFIED: immutable per-configuration daily-return matrices and complete trade ledgers are not persisted; performance replay is currently blocked.",
+    "F-010": "FIXED: exact SOL/XRP gap intervals are recorded in the current quality evidence.",
+    "F-011": "UNRESOLVED: the nine-asset survivor universe lacks point-in-time listing/delisting membership.",
+    "F-012": "BLOCKED: owner must select cost basis A/B/C; empirical slippage is not modelled.",
+    "F-013": "CODE_UPDATED: Sortino, average win/loss, exposure, turnover and data-coverage fields are available; no performance metrics were generated.",
+    "F-014": "UNRESOLVED: the Lab registry is not reconciled with all earlier Alpha/Rank-IC experiments.",
+    "F-015": "PARTIAL: missing archives, duplicate events and anomalous funding intervals fail closed; full settlement-event completeness is not independently proven.",
+    "F-016": "VERIFIED: causal indicator prefix-invariance and next-bar execution regression tests pass.",
+    "F-017": "SUPERSEDED_FOR_CLEAN_REPLAY: 15 test windows end by 2025-10-01; the previously observed OOS period is excluded."
   }
 }
