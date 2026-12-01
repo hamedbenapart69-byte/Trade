@@ -148,5 +148,15 @@
       "probe_enabled": false,
       "fields": ["historical_perpetual_ohlcv", "historical_funding"]
     }
+  ],
+  "independence_assessments": [
+    {
+      "provider_a": "coinpaprika",
+      "provider_b": "coinmetrics_community",
+      "status": "NOT_VERIFIED",
+      "methodology_id": "underlying_constituent_overlap_audit_not_run",
+      "verification_evidence_id": "NOT_AVAILABLE",
+      "reason": "Distinct provider organizations observed; underlying constituent market overlap has not been independently audited."
+    }
   ]
 }
