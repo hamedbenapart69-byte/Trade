@@ -266,23 +266,22 @@ def main() -> int:
             historical_results_independent_reproduction="NOT_VERIFIED",
             holdout_status="COMPROMISED",\n            fixed_return_matrix_and_trade_ledger=("VERIFIED" if fixed_evidence.get("pass") else "NOT_VERIFIED")),
         "regression_test_evidence":regression,
-        "audit_integrity_status":("PIPELINE_AND_REGRESSION_PASS_WITH_KNOWN_DATA_GAPS; PERFORMANCE_BLOCKED" if
+        "audit_integrity_status":("REPLAY_AND_EVIDENCE_VERIFIED_WITH_KNOWN_DATA_GAPS" if
             raw["pass"] and processed["pass"] and regression["status"]=="PASS" and
-            corrected.get("status")=="BLOCKED_COST_BASIS_UNCONFIRMED" else
-            "PASS" if raw["pass"] and processed["pass"] and regression["status"]=="PASS" and
-            report["verification"]["corrected_walk_forward"]=="VERIFIED_WITH_EXPLICIT_MISSING_DATA"
+            report["verification"]["corrected_walk_forward"]=="VERIFIED_WITH_EXPLICIT_MISSING_DATA" and fixed_evidence.get("pass")
             else "FAIL"),
         "strategy_acceptance_status":("NOT_EVALUATED" if
             corrected.get("status")=="BLOCKED_COST_BASIS_UNCONFIRMED" else
             "PASS" if any(v["stitched"].get("PASS_ALL",False)
                 for v in corrected["primary_with_funding"].values()) else "FAIL"),
         "required_owner_decision":corrected.get("required_owner_decision",{}),
-        "overall_status":("BLOCKED_OWNER_COST_DECISION" if raw["pass"] and processed["pass"] and
-            regression["status"]=="PASS" and corrected.get("status")=="BLOCKED_COST_BASIS_UNCONFIRMED" else
-            "STRATEGY_ACCEPTANCE_FAILED" if raw["pass"] and processed["pass"] and
+        "overall_status":("STRATEGY_ACCEPTANCE_FAILED" if raw["pass"] and processed["pass"] and
             regression["status"]=="PASS" and
-            report["verification"]["corrected_walk_forward"]=="VERIFIED_WITH_EXPLICIT_MISSING_DATA" and
+            report["verification"]["corrected_walk_forward"]=="VERIFIED_WITH_EXPLICIT_MISSING_DATA" and fixed_evidence.get("pass") and
             not any(v["stitched"].get("PASS_ALL",False) for v in corrected["primary_with_funding"].values())
+            else "PASS" if raw["pass"] and processed["pass"] and regression["status"]=="PASS" and
+            report["verification"]["corrected_walk_forward"]=="VERIFIED_WITH_EXPLICIT_MISSING_DATA" and fixed_evidence.get("pass") and
+            any(v["stitched"].get("PASS_ALL",False) for v in corrected["primary_with_funding"].values())
             else "AUDIT_FAILED")
     })
     output_path.parent.mkdir(parents=True,exist_ok=True)
