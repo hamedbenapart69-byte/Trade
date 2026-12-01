@@ -42,12 +42,12 @@ jobs:
 
       - name: Build production L1 and provider validation targets
         run: |
-          cmake --build build --target market_pipeline cfss_unit_tests crypto_universe_tests provider_federation_tests provider_federation_probe kucoin_daily_oi_probe --parallel 2
+          cmake --build build --parallel 2
 
       - name: Run C++ regression and contract tests
         run: |
           set -euo pipefail
-          ctest --test-dir build -R '^(cfss_unit_tests|crypto_universe_tests|provider_federation_tests)$' --output-on-failure --verbose
+          ctest --test-dir build --output-on-failure --verbose
 
       - name: Probe optional market-wide reference providers
         run: |
