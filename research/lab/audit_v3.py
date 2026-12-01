@@ -68,9 +68,60 @@ def verify_processed_hashes(out_dir: Path) -> dict[str,Any]:
             "sha256":actual,"bytes":p.stat().st_size}
     return {"symbols":checks,"pass":all(x["status"]=="PASS" for x in checks.values())}
 
-def remediation_register() -> dict[str,str]:
+def verify_fixed_evidence(out_dir: Path, cost_basis: str) -> dict[str,Any]:
+    evidence_dir=out_dir/f"corrected_wf_result_evidence_{cost_basis}"
+    manifest_path=evidence_dir/"evidence_manifest.json"
+    if not manifest_path.is_file():
+        return {"status":"MISSING","pass":False,"evidence_dir":str(evidence_dir)}
+    manifest=json.loads(manifest_path.read_text(encoding="utf-8"))
+    matrix=evidence_dir/manifest.get("matrix_file","")
+    ledger=evidence_dir/manifest.get("trade_ledger_file","")
+    errors=[]
+    if not matrix.is_file(): errors.append("matrix_missing")
+    if not ledger.is_file(): errors.append("trade_ledger_missing")
+    if matrix.is_file():
+        if sha256_file(matrix)!=manifest.get("matrix_sha256"): errors.append("matrix_sha256_mismatch")
+        if matrix.stat().st_size!=manifest.get("matrix_bytes"): errors.append("matrix_size_mismatch")
+    if ledger.is_file():
+        if sha256_file(ledger)!=manifest.get("trade_ledger_sha256"): errors.append("ledger_sha256_mismatch")
+        if ledger.stat().st_size!=manifest.get("trade_ledger_bytes"): errors.append("ledger_size_mismatch")
+        rows=[]
+        for line_no,line in enumerate(ledger.read_text(encoding="utf-8").splitlines(),1):
+            try: rows.append(json.loads(line))
+            except json.JSONDecodeError: errors.append(f"ledger_invalid_json_line_{line_no}")
+        if len(rows)!=manifest.get("trade_ledger_records"): errors.append("ledger_record_count_mismatch")
+        allowed={"VERIFIED_ENGINE_TRADE_RETURN","NOT_VERIFIED_WEIGHTED_LEG_PNL","NOT_VERIFIED_NONFINITE_TRADE_RETURN"}
+        for row in rows:
+            if not row.get("symbol"): errors.append("ledger_symbol_missing"); break
+            if row.get("return_status") not in allowed: errors.append("ledger_return_status_invalid"); break
+            if row.get("return_status")=="VERIFIED_ENGINE_TRADE_RETURN" and row.get("net_return") is None:
+                errors.append("verified_return_missing"); break
+            if row.get("return_status")!="VERIFIED_ENGINE_TRADE_RETURN" and row.get("net_return") is not None:
+                errors.append("unverified_return_mislabeled"); break
+    if manifest.get("config_count")!=38: errors.append("config_count_not_38")
+    if int(manifest.get("daily_rows",0))<=0: errors.append("matrix_has_no_daily_rows")
+    if int(manifest.get("trade_ledger_missing_symbol_records",-1))!=0: errors.append("ledger_has_missing_symbols")
     return {
-        "F-001":"PARTIAL: the prior holdout remains permanently compromised; the corrected replay excludes data from 2025-11-10 onward.",
+        "status":"PASS" if not errors else "FAIL",
+        "pass":not errors,
+        "cost_basis":cost_basis,
+        "config_count":manifest.get("config_count"),
+        "daily_rows":manifest.get("daily_rows"),
+        "missing_cells":manifest.get("missing_cells"),
+        "trade_ledger_records":manifest.get("trade_ledger_records"),
+        "trade_ledger_not_verified_return_records":manifest.get("trade_ledger_not_verified_return_records"),
+        "matrix_sha256":manifest.get("matrix_sha256"),
+        "trade_ledger_sha256":manifest.get("trade_ledger_sha256"),
+        "errors":errors
+    }
+
+def remediation_register(fixed_evidence: dict[str,Any], corrected: dict[str,Any]) -> dict[str,str]:
+    evidence_status=fixed_evidence.get("status","MISSING")
+    costs=corrected.get("protocol",{}).get("costs","")
+    cost_a="OWNER_SELECTED_A" in costs
+    metrics_present=bool(corrected.get("primary_with_funding"))
+    return {
+        "F-001":"PARTIAL: the prior 2026-04 to 2026-10 holdout remains permanently compromised; clean replay ends before the 2025-11-10 contamination boundary.",
         "F-002":"FIXED_IN_CORRECTED_WF: each train/test window is executed independently with fresh position state.",
         "F-003":"FIXED_IN_CORRECTED_ENGINE: funding is charged at settlement-bar open only to pre-existing positions; entry/exit ordering has regression tests.",
         "F-004":"FIXED: daily 4h simple returns are compounded with a six-bar completeness requirement.",
@@ -78,12 +129,12 @@ def remediation_register() -> dict[str,str]:
         "F-006":"FIXED: CSCV uses average ranks for ties, strict lambda<0, and rejects non-finite input matrices.",
         "F-007":"FIXED: maximum drawdown includes initial equity of 1.0.",
         "F-008":"PARTIAL: missing funding on held legs fails closed; relative-strength trade-level WR/PF remain NOT_VERIFIED.",
-        "F-009":"NOT_VERIFIED: immutable per-configuration daily-return matrices and complete trade ledgers are not persisted; performance replay is currently blocked.",
+        "F-009":("VERIFIED: fixed 38-configuration daily-return matrix and symbol-level trade ledger are persisted with SHA-256 and record-count verification." if fixed_evidence.get("pass") else "NOT_VERIFIED: immutable return matrix/trade ledger evidence did not pass hash, count or schema verification."),
         "F-010":"FIXED: exact SOL/XRP gap intervals are recorded in the current quality evidence.",
         "F-011":"UNRESOLVED: the nine-asset survivor universe lacks point-in-time listing/delisting membership.",
-        "F-012":"BLOCKED: owner must select cost basis A/B/C; empirical slippage is not modelled.",
-        "F-013":"CODE_UPDATED: Sortino, average win/loss, exposure, turnover and data-coverage fields are available; no performance metrics were generated.",
-        "F-014":"UNRESOLVED: the Lab registry is not reconciled with all earlier Alpha/Rank-IC experiments.",
+        "F-012":("OWNER_APPROVED_PROXY: V21 basis A applies 0.04% commission plus 0.02% slippage allowance per side; slippage is an assumption, not empirically calibrated." if cost_a else "NOT_VERIFIED: approved cost convention was not found in the replay result."),
+        "F-013":("METRICS_COMPUTED: corrected OOS report includes return, Sharpe, MDD, WR, PF, DSR, PBO, Sortino, average win/loss and data coverage where supported." if metrics_present else "NOT_VERIFIED: corrected performance metrics are unavailable."),
+        "F-014":"PARTIAL: Lab V3's 38 configurations are reconciled; project-wide Alpha/Rank-IC numeric outputs and effective global trial count remain unavailable.",
         "F-015":"PARTIAL: missing archives, duplicate events and anomalous funding intervals fail closed; full settlement-event completeness is not independently proven.",
         "F-016":"VERIFIED: causal indicator prefix-invariance and next-bar execution regression tests pass.",
         "F-017":"SUPERSEDED_FOR_CLEAN_REPLAY: 15 test windows end by 2025-10-01; the previously observed OOS period is excluded."
@@ -144,11 +195,14 @@ def main() -> int:
     corrected=json.loads(Path(args.corrected_result).read_text(encoding="utf-8"))
     regression=verify_regression_log(Path(args.regression_log))
     quality=json.loads((out/"quality.json").read_text(encoding="utf-8"))
+    cost_text=corrected.get("protocol",{}).get("costs","")
+    cost_basis="A" if "OWNER_SELECTED_A" in cost_text else None
+    fixed_evidence=verify_fixed_evidence(out,cost_basis) if cost_basis else {"status":"NOT_GENERATED","pass":False}
     output_path=Path(args.output)
     base=json.loads(output_path.read_text(encoding="utf-8")) if output_path.is_file() else {}
     report=dict(base)
     report.update({
-        "audit_version":"1.2.0",
+        "audit_version":"1.4.0",
         "target_commit":"0469bfd48571c3ba113a6a3244a7e58ca03612dc",
         "audit_code_branch":"audit/lab-v3-integrity-fix-20261201",
         "holdout":{"start":"2026-04-01","end_inclusive":"2026-10-31",
@@ -160,7 +214,7 @@ def main() -> int:
         "data_quality_pre_holdout":quality["symbols"],
         "data_quality_findings":summarize_data_quality(quality["symbols"]),
         "data_quality_status":("KNOWN_GAPS_DISCLOSED" if summarize_data_quality(quality["symbols"]) else "NO_KNOWN_GAPS"),
-        "finding_remediation_status":remediation_register(),
+        "finding_remediation_status":remediation_register(fixed_evidence,corrected),
         "trial_accounting":{"v1_configurations":24,"H4_configurations":6,"H5_configurations":8,
             "current_total_registered":38,"historical_v2_label":"ALL36",
             "historical_v2_excluded_h5_ids":[36,37],
@@ -196,8 +250,8 @@ def main() -> int:
             "excluded_from_corrected_replay":True,
             "corrected_wf_end_exclusive":"2025-10-01"
         },
-        "cost_model_status":"BLOCKED_UNTIL_OWNER_SELECTS_A_B_OR_C; NO_PERFORMANCE_REPLAY_WITH_UNCONFIRMED_BASIS",
-        "slippage_status":"NOT_TESTED_PENDING_OWNER_COST_BASIS",
+        "cost_model_status":("OWNER_APPROVED_V21_BASIS_A_APPLIED" if cost_basis=="A" else "NOT_APPLIED"),\n        "cost_basis_selection":{"basis":cost_basis,"commission_per_side":0.0004 if cost_basis=="A" else None,"slippage_per_side_proxy":0.0002 if cost_basis=="A" else None,"total_cost_per_side":0.0006 if cost_basis=="A" else None,"funding":"OBSERVED_WHERE_VALID; MISSING_EVENTS_NOT_IMPUTED"},\n        "fixed_evidence_verification":fixed_evidence,
+        "slippage_status":("PROXY_ASSUMPTION_INCLUDED_NOT_EMPIRICALLY_CALIBRATED" if cost_basis=="A" else "NOT_APPLIED"),
         "verification":dict(base.get("verification",{}),
             raw_manifest_pre_holdout="VERIFIED" if raw["pass"] else "FAILED",
             processed_parquet_hashes="VERIFIED" if processed["pass"] else "FAILED",
@@ -210,7 +264,7 @@ def main() -> int:
                 all("PBO_COMMON_DAYS" in v["stitched"] and "DATA_INTEGRITY_GATE" in v["stitched"]
                     for v in corrected["primary_with_funding"].values()) else "NOT_VERIFIED"),
             historical_results_independent_reproduction="NOT_VERIFIED",
-            holdout_status="COMPROMISED"),
+            holdout_status="COMPROMISED",\n            fixed_return_matrix_and_trade_ledger=("VERIFIED" if fixed_evidence.get("pass") else "NOT_VERIFIED")),
         "regression_test_evidence":regression,
         "audit_integrity_status":("PIPELINE_AND_REGRESSION_PASS_WITH_KNOWN_DATA_GAPS; PERFORMANCE_BLOCKED" if
             raw["pass"] and processed["pass"] and regression["status"]=="PASS" and
