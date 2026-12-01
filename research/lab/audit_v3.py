@@ -68,6 +68,21 @@ def verify_processed_hashes(out_dir: Path) -> dict[str,Any]:
             "sha256":actual,"bytes":p.stat().st_size}
     return {"symbols":checks,"pass":all(x["status"]=="PASS" for x in checks.values())}
 
+def summarize_data_quality(symbols: dict[str,Any]) -> list[dict[str,Any]]:
+    findings=[]
+    for symbol,metrics in sorted(symbols.items()):
+        missing=int(metrics.get("missing_bars",0) or 0)
+        unavailable=int(metrics.get("funding_unavailable_bars",0) or 0)
+        anomalies=int(metrics.get("funding_interval_anomaly_count",0) or 0)
+        duplicates=int(metrics.get("duplicates",0) or 0)
+        ohlc=int(metrics.get("ohlc_violations",0) or 0)
+        if missing or unavailable or anomalies or duplicates or ohlc:
+            findings.append({"symbol":symbol,"missing_bars":missing,
+                "funding_unavailable_bars":unavailable,
+                "funding_interval_anomaly_count":anomalies,
+                "duplicates":duplicates,"ohlc_violations":ohlc})
+    return findings
+
 def verify_regression_log(path: Path) -> dict[str,Any]:
     if not path.is_file():
         return {"status":"MISSING","tests_run":0}
@@ -112,7 +127,7 @@ def main() -> int:
     base=json.loads(output_path.read_text(encoding="utf-8")) if output_path.is_file() else {}
     report=dict(base)
     report.update({
-        "audit_version":"1.0.0",
+        "audit_version":"1.1.0",
         "target_commit":"0469bfd48571c3ba113a6a3244a7e58ca03612dc",
         "audit_code_branch":"audit/lab-v3-integrity-fix-20261201",
         "holdout":{"start":"2026-04-01","end_inclusive":"2026-10-31",
@@ -122,6 +137,8 @@ def main() -> int:
         "raw_manifest_verification":raw,
         "processed_dataset_hash_verification":processed,
         "data_quality_pre_holdout":quality["symbols"],
+        "data_quality_findings":summarize_data_quality(quality["symbols"]),
+        "data_quality_status":("KNOWN_GAPS_DISCLOSED" if summarize_data_quality(quality["symbols"]) else "NO_KNOWN_GAPS"),
         "corrected_walk_forward":(
             {"status":corrected["status"],"protocol":corrected["protocol"],
              "registry_count":len(corrected["registry"]),
@@ -169,7 +186,7 @@ def main() -> int:
             historical_results_independent_reproduction="NOT_VERIFIED",
             holdout_status="COMPROMISED"),
         "regression_test_evidence":regression,
-        "audit_integrity_status":("DATA_AND_CODE_AUDIT_PASS_PERFORMANCE_BLOCKED" if
+        "audit_integrity_status":("PIPELINE_AND_REGRESSION_PASS_WITH_KNOWN_DATA_GAPS; PERFORMANCE_BLOCKED" if
             raw["pass"] and processed["pass"] and regression["status"]=="PASS" and
             corrected.get("status")=="BLOCKED_COST_BASIS_UNCONFIRMED" else
             "PASS" if raw["pass"] and processed["pass"] and regression["status"]=="PASS" and
