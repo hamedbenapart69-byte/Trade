@@ -363,7 +363,7 @@ int main() {
 
     const nlohmann::json valid_ticker = {{"last", "50000"}, {"volCcy24h", "250"}, {"vol24h", "250"}};
     const nlohmann::json ambiguous_ticker = {{"last", "50000"}, {"vol24h", "250"}};
-    const auto turnover = cfss::okx::quote_turnover_usd(valid_ticker);
+    const auto turnover_quote = cfss::okx::quote_turnover_usdt(valid_ticker);
     // متادیتای cache باید با پنجرهٔ واقعی دادهٔ ذخیره‌شده منطبق باشد.
     const std::int64_t cache_previous_start = 100LL * 3'600'000LL;
     const std::int64_t cache_current_start = 101LL * 3'600'000LL;
@@ -403,12 +403,12 @@ int main() {
         return EXIT_FAILURE;
     }
 
-    if (!turnover || std::abs(*turnover - 12500000.0) > 1e-9 ||
-        cfss::okx::quote_turnover_usd(ambiguous_ticker).has_value() ||
+    if (!turnover_quote || std::abs(*turnover_quote - 12500000.0) > 1e-9 ||
+        cfss::okx::quote_turnover_usdt(ambiguous_ticker).has_value() ||
         !cfss::okx::passes_liquidity(10000000.01) ||
         cfss::okx::passes_liquidity(10000000.0) ||
         cfss::okx::passes_liquidity(std::numeric_limits<double>::quiet_NaN())) {
-        std::cerr << "Quote-notional conversion or strict liquidity threshold failed\n"; return EXIT_FAILURE;
+        std::cerr << "USDT quote-notional parsing or strict USD liquidity threshold failed\n"; return EXIT_FAILURE;
     }
     const nlohmann::json valid_contract = {
         {"state","live"},{"settleCcy","USDT"},{"ctType","linear"},{"ctValCcy","BTC"},
