@@ -49,6 +49,45 @@ jobs:
           set -euo pipefail
           ctest --test-dir build --output-on-failure --verbose
 
+      - name: Run production L1/L2 in fail-closed no-qualified-provider mode
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/l1
+          ./build/market_pipeline --collect-okx 9 2 \
+            artifacts/l1/l1-contract.json artifacts/l1/l2-analysis.json \
+            /tmp/cfss-universe-cache-not-used.json /tmp/cfss-market-cache-not-used.json \
+            config/universe.json
+          jq -e '
+            .provider.primary_provider_id == "NONE_QUALIFIED" and
+            (.instruments | length == 9) and
+            all(.instruments[];
+              .provider_id == "none_qualified" and
+              (.candles | length == 0) and
+              (.funding | length == 0) and
+              (.open_interest | length == 0) and
+              .availability.ohlcv == "UNAVAILABLE" and
+              .availability.funding == "UNAVAILABLE" and
+              .availability.open_interest == "UNAVAILABLE"
+            ) and
+            .market_reference.field_routing_summary.routes_selected == 0 and
+            .market_reference.provider_registry_load_status == "LOADED"
+          ' artifacts/l1/l1-contract.json >/dev/null
+          jq -e '
+            (.instruments | length == 9) and
+            all(.instruments[]; .state == "MARKET_DATA_DEGRADED" and .actionable == false)
+          ' artifacts/l1/l2-analysis.json >/dev/null
+          jq -e '
+            .report_status == "MARKET_DATA_DEGRADED" and
+            .signal_count == 0 and
+            .status_report_count == 9 and
+            (.signals | length == 0)
+          ' artifacts/l1/signals.json >/dev/null
+          jq -e '.signals_enabled == false and .order_execution_enabled == false and .release_decision == "BLOCKED"' artifacts/l1/release_manifest.json >/dev/null
+          jq -e 'all(.providers[]; .connectivity_status == "NOT_PROBED_NOT_QUALIFIED" and .fallback_status == "BLOCKED_NOT_QUALIFIED")' artifacts/l1/provider-health.v1.json >/dev/null
+          echo "VENUE_NETWORK_CALLS=0"
+          echo "ACTIONABLE_SIGNALS=0"
+          echo "C10_DEGRADED_REPORTS=9"
+
       - name: Probe optional market-wide reference providers
         run: |
           set -euo pipefail
