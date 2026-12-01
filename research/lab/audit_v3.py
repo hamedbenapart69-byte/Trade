@@ -117,6 +117,7 @@ def main() -> int:
         "audit_code_branch":"audit/lab-v3-integrity-fix-20261201",
         "holdout":{"start":"2026-04-01","end_inclusive":"2026-10-31",
             "status":"COMPROMISED_BY_V1_V2_OOS_AND_PRIOR_DESIGN_USE",
+            "known_oos_contamination_start":"2025-11-10",
             "used_for_new_audit_replay":False},
         "raw_manifest_verification":raw,
         "processed_dataset_hash_verification":processed,
@@ -159,14 +160,25 @@ def main() -> int:
             historical_results_independent_reproduction="NOT_VERIFIED",
             holdout_status="COMPROMISED"),
         "regression_test_evidence":regression,
-        "overall_status":"FAILED"
+        "audit_integrity_status":("PASS" if raw["pass"] and processed["pass"] and
+            regression["status"]=="PASS" and
+            report["verification"]["corrected_walk_forward"]=="VERIFIED_WITH_EXPLICIT_MISSING_DATA"
+            else "FAIL"),
+        "strategy_acceptance_status":("PASS" if any(
+            v["stitched"].get("PASS_ALL",False) for v in corrected["primary_with_funding"].values()
+            ) else "FAIL"),
+        "overall_status":("STRATEGY_ACCEPTANCE_FAILED" if raw["pass"] and processed["pass"] and
+            regression["status"]=="PASS" and
+            report["verification"]["corrected_walk_forward"]=="VERIFIED_WITH_EXPLICIT_MISSING_DATA" and
+            not any(v["stitched"].get("PASS_ALL",False) for v in corrected["primary_with_funding"].values())
+            else "AUDIT_FAILED")
     })
     output_path.parent.mkdir(parents=True,exist_ok=True)
     output_path.write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
     print(json.dumps({"raw_manifest_pass":raw["pass"],"processed_hashes_pass":processed["pass"],
         "holdout_status":report["holdout"]["status"],"corrected_registry_count":len(corrected["registry"]),
         "overall_status":report["overall_status"]},ensure_ascii=False))
-    return 0 if raw["pass"] and processed["pass"] else 2
+    return 0 if raw["pass"] and processed["pass"] and regression["status"]=="PASS" and report["verification"]["corrected_walk_forward"]=="VERIFIED_WITH_EXPLICIT_MISSING_DATA" else 2
 
 def report_holdout_compromised() -> bool:
     return True
