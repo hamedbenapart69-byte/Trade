@@ -6,6 +6,7 @@
 
 #include <cerrno>
 #include <cstdint>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -76,13 +77,21 @@ inline ValidationResult validate_experiment(const json& record) {
                                 "expected_failure_regime"}) {
             if (!nonempty_string(h, key)) fail(std::string("hypothesis_missing_") + key);
         }
+        if (h.contains("minimum_effect_bps") &&
+            (!h.at("minimum_effect_bps").is_number() ||
+             !std::isfinite(h.at("minimum_effect_bps").get<double>()) ||
+             h.at("minimum_effect_bps").get<double>() <= 0.0))
+            fail("hypothesis_minimum_effect_bps_must_be_positive");
+        if (!nonempty_string(h, "expected_direction") || !nonempty_string(h, "horizon"))
+            fail("hypothesis_requires_direction_and_horizon");
+        if (!h.contains("minimum_effect_bps")) fail("hypothesis_requires_minimum_effect_bps");
     }
 
     if (!record.contains("data") || !record.at("data").is_object()) {
         fail("missing_data_object");
     } else {
         const auto& d = record.at("data");
-        for (const char* key : {"snapshot_id", "snapshot_sha256", "data_class",
+        for (const char* key : {"snapshot_id", "snapshot_uri", "snapshot_sha256", "snapshot_hash_status", "data_class",
                                 "coverage_start_utc", "coverage_end_utc",
                                 "provenance_status"}) {
             if (!nonempty_string(d, key)) fail(std::string("data_missing_") + key);
@@ -99,10 +108,15 @@ inline ValidationResult validate_experiment(const json& record) {
             fail("data_provider_ids_must_be_array");
         else if (data_class == "REAL" && d.at("provider_ids").empty())
             fail("real_data_requires_provider_identity");
+        if (data_class == "REAL" && d.value("provenance_status", std::string{}) != "VERIFIED")
+            fail("real_data_requires_verified_provenance");
+        if (data_class == "REAL" && d.value("snapshot_hash_status", std::string{}) != "VERIFIED")
+            fail("real_data_requires_verified_snapshot_hash");
 
         if (!is_utc_timestamp(d.value("coverage_start_utc", std::string{})) ||
-            !is_utc_timestamp(d.value("coverage_end_utc", std::string{})))
-            fail("invalid_data_coverage_timestamp");
+            !is_utc_timestamp(d.value("coverage_end_utc", std::string{})) ||
+            d.value("coverage_start_utc", std::string{}) >= d.value("coverage_end_utc", std::string{}))
+            fail("invalid_or_reversed_data_coverage_timestamp");
 
         if ((data_class == "PROXY" || data_class == "UNAVAILABLE") &&
             !nonempty_string(d, "limitations"))
@@ -160,7 +174,9 @@ inline ValidationResult validate_experiment(const json& record) {
     result.valid = result.errors.empty();
     result.execution_eligible = result.valid && cost_basis_resolved &&
         record.at("data").value("data_class", std::string{}) == "REAL" &&
-        record.at("data").value("provenance_status", std::string{}) == "VERIFIED";
+        record.at("data").value("provenance_status", std::string{}) == "VERIFIED" &&
+        record.at("data").value("snapshot_hash_status", std::string{}) == "VERIFIED" &&
+        record.at("execution").value("funding_cost_status", std::string{}) == "VERIFIED";
     return result;
 }
 
@@ -311,8 +327,15 @@ inline bool append_registered_experiment(const std::filesystem::path& ledger_pat
     event["event_sha256"] = cfss::sha256_hex(canonical);
     const auto line = event.dump(-1, ' ', false, json::error_handler_t::strict) + "\n";
 
-    const auto write_result = ::write(fd, line.data(), line.size());
-    if (write_result != static_cast<ssize_t>(line.size()) || ::fsync(fd) != 0) {
+    std::size_t written = 0;
+    bool write_ok = true;
+    while (written < line.size()) {
+        const auto n = ::write(fd, line.data() + written, line.size() - written);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) { write_ok = false; break; }
+        written += static_cast<std::size_t>(n);
+    }
+    if (!write_ok || ::fsync(fd) != 0) {
         if (error) *error = "ledger_append_or_fsync_failed";
         (void)::flock(fd, LOCK_UN);
         (void)::close(fd);
