@@ -247,7 +247,8 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
                                             universe_json.at("assets"),
                                             universe_json.at("selection_freeze"),
                                             market_reference,
-                                            market_data_cache_path);
+                                            market_data_cache_path,
+                                            provider_registry);
         const std::string l1_raw = contract.dump(2) + "\n";
         cfss::write_file_atomic(l1_path, l1_raw, true);
 
