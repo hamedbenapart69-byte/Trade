@@ -44,6 +44,7 @@ jobs:
       - name: Validate preserved research evidence and contracts
         run: |
           jq empty contracts/plan-a-backtest-input.v1.schema.json
+          jq empty contracts/research-backtest-input.v2.schema.json
           jq empty docs/audit/research-trial-registry.json
           jq empty docs/evidence/research-lab-v3/quality.json
           jq empty docs/evidence/research-lab-v3/wf_result.json

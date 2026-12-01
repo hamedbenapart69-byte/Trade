@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trade.local/contracts/research-backtest-input.v2.schema.json",
+  "title": "CFSS Research Backtest Input V2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["experiment_id", "risk_fraction", "holdout_untouched", "holdout_start_ms", "bars", "candidates"],
+  "properties": {
+    "experiment_id": {"type": "string", "minLength": 1},
+    "risk_fraction": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+    "holdout_untouched": {"const": true},
+    "holdout_start_ms": {"type": "integer", "minimum": 0},
+    "slippage_model": {"enum": ["FIXED_PROXY", "MEASURED", "UNAVAILABLE"]},
+    "trial_set_complete": {"type": "boolean"},
+    "effective_trial_count": {"type": "integer", "minimum": 0},
+    "trial_returns": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "number"}}},
+    "bars": {
+      "type": "object", "minProperties": 1,
+      "additionalProperties": {
+        "type": "array", "minItems": 2,
+        "items": {
+          "type": "object", "required": ["ts", "open", "high", "low", "close"],
+          "properties": {
+            "ts": {"type": "integer"},
+            "open": {"type": "number", "exclusiveMinimum": 0},
+            "high": {"type": "number", "exclusiveMinimum": 0},
+            "low": {"type": "number", "exclusiveMinimum": 0},
+            "close": {"type": "number", "exclusiveMinimum": 0},
+            "volume_base": {"type": "number", "minimum": 0},
+            "turnover_quote": {"type": "number", "minimum": 0},
+            "regime": {"type": "string"}
+          }
+        }
+      }
+    },
+    "funding": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object", "required": ["ts", "rate"],
+          "properties": {
+            "ts": {"type": "integer"},
+            "rate": {"type": "number"},
+            "interval_hours": {"const": 8},
+            "data_class": {"enum": ["REAL", "PROXY"]}
+          }
+        }
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "strategy_id", "strategy_family", "symbol", "direction", "registered_ms", "signal_ms", "model_fit_end_ms", "expires_ms", "stop", "target", "hypothesis", "falsification", "parameter_hash"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "strategy_id": {"type": "string", "minLength": 1},
+          "strategy_family": {"type": "string", "not": {"enum": ["LRT", "NMT", "VTM"]}},
+          "symbol": {"type": "string", "minLength": 1},
+          "direction": {"enum": ["LONG", "SHORT"]},
+          "registered_ms": {"type": "integer"},
+          "signal_ms": {"type": "integer"},
+          "model_fit_end_ms": {"type": "integer"},
+          "expires_ms": {"type": "integer"},
+          "stop": {"type": "number", "exclusiveMinimum": 0},
+          "target": {"type": "number", "exclusiveMinimum": 0},
+          "hypothesis": {"type": "string", "minLength": 20},
+          "falsification": {"type": "string", "minLength": 20},
+          "parameter_hash": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+          "confidence_status": {"enum": ["CALIBRATED", "NOT_CALIBRATED"]},
+          "confidence_probability": {"type": "number", "minimum": 0, "maximum": 1},
+          "regime": {"type": "string"},
+          "data_class": {"enum": ["REAL", "PROXY"]}
+        }
+      }
+    }
+  }
+}
