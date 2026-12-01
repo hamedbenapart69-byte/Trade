@@ -1,0 +1,101 @@
+name: C++ V21 Stage 2 Provider Federation V2 — KuCoin Daily OI
+
+on:
+  push:
+    branches:
+      - feat/v21-stage2-provider-federation-v2-kucoin-daily-oi-20261201
+    paths:
+      - "cpp/include/cfss/provider_federation.hpp"
+      - "cpp/include/cfss/okx_provider.hpp"
+      - "cpp/include/cfss/kucoin_provider.hpp"
+      - "cpp/include/cfss/l1_contract.hpp"
+      - "cpp/tests/**"
+      - "cpp/apps/provider_federation_probe/**"
+      - "cpp/apps/kucoin_daily_oi_probe/**"
+      - "cpp/CMakeLists.txt"
+      - "config/provider-registry.v1.json"
+      - ".github/workflows/cpp-stage2-provider-federation-v2-kucoin-oi.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cfss-stage2-provider-federation-v2-kucoin-oi
+  cancel-in-progress: false
+
+jobs:
+  provider-federation-v2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+
+      - name: Install C++ dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev jq
+
+      - name: Configure C++20 build
+        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build production L1 and provider validation targets
+        run: |
+          cmake --build build --target market_pipeline cfss_unit_tests crypto_universe_tests provider_federation_tests provider_federation_probe kucoin_daily_oi_probe --parallel 2
+
+      - name: Run C++ regression and contract tests
+        run: |
+          set -euo pipefail
+          ctest --test-dir build -R '^(cfss_unit_tests|crypto_universe_tests|provider_federation_tests)$' --output-on-failure --verbose
+
+      - name: Probe optional market-wide reference providers
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          ./build/provider_federation_probe config/universe.json artifacts
+          jq -e '
+            .artifact_type == "cfss_stage2_provider_reference_probe_v1" and
+            .universe_asset_count == 9 and
+            (.providers | length == 3) and
+            .production_release_status == "BLOCKED_PROVIDER_LICENSE_AND_INDEPENDENCE_NOT_VERIFIED" and
+            .signals_enabled == false and
+            .order_execution_enabled == false and
+            all(.providers[]; .production_eligible == false)
+          ' artifacts/provider-reference-probe.v1.json >/dev/null
+
+      - name: Probe KuCoin public 30-day daily OI coverage
+        id: kucoin_oi
+        run: |
+          set -euo pipefail
+          set +e
+          (cd artifacts && ../build/kucoin_daily_oi_probe)
+          probe_exit=$?
+          set -e
+          echo "probe_exit=$probe_exit"
+          jq -e '
+            .artifact_type == "cfss_kucoin_daily_oi_live_probe_v1" and
+            .target_symbols == 9 and
+            (.symbols | length == 9) and
+            .production_eligible == false and
+            .order_execution_enabled == false
+          ' artifacts/kucoin-daily-oi-probe.json >/dev/null
+          jq -r '"KUCOIN_DAILY_OI_STATUS=" + .status + " PASSED=" + (.passed_symbols|tostring) + "/9"' artifacts/kucoin-daily-oi-probe.json
+
+      - name: Preserve sanitized provider evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage2-provider-federation-v2-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Record fail-closed disposition
+        if: always()
+        run: |
+          echo "KUCOIN_DAILY_OI_PROBE_OUTCOME=${{ steps.kucoin_oi.outcome }}"
+          echo "KUCOIN_PRODUCTION_ELIGIBILITY=NOT_VERIFIED"
+          echo "REFERENCE_PROVIDER_INDEPENDENCE=NOT_VERIFIED"
+          echo "SIGNALS_ENABLED=false"
+          echo "ORDER_EXECUTION_ENABLED=false"
