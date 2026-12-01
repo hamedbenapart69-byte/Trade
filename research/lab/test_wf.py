@@ -71,6 +71,19 @@ class T(unittest.TestCase):
         self.assertAlmostEqual(wf.resolve_cost_basis("C")["per_side"],0.0005)
         self.assertIsNone(wf.resolve_cost_basis("UNSPECIFIED"))
 
+    def test_relative_strength_trade_records_keep_symbol_identity(self):
+        idx=pd.date_range("2024-01-01",periods=200,freq="4h")
+        D={}
+        for j,sym in enumerate(lab.SYMS):
+            close=100.0*np.power(1.0+0.001*(j+1),np.arange(len(idx)))
+            D[sym]=pd.DataFrame({"open":close*0.999,"high":close*1.002,
+                "low":close*0.998,"close":close,"volume":np.ones(len(idx)),
+                "taker_buy_base":np.ones(len(idx)),"fund":np.zeros(len(idx))},index=idx)
+        _,trades=lab.run_cfg(D,("relstrength",(14,2),None,None),False,1,None,True)
+        self.assertGreater(len(trades),0)
+        self.assertTrue(all(len(t)==5 for t in trades))
+        self.assertTrue(all(t[4] in lab.SYMS for t in trades))
+
     def test_persisted_evidence_has_stable_hashes_and_symbol_trade_ledger(self):
         import json, tempfile
         idx=pd.date_range("2024-01-01",periods=3,freq="D")
