@@ -1,6 +1,6 @@
 # Stage 1 controlled replay trigger
 
-**Revision:** 3  
+**Revision:** 4  
 **Purpose:** trigger the second qualifying main-branch Stage 1 run after the first run on the current production source-tree hash completes.
 
 This is an operational evidence marker only. It does not alter production C++ logic, contracts, configuration, provider policy, strategy logic, thresholds, acceptance criteria, signal permissions, or order-execution capability.
@@ -17,4 +17,4 @@ The unchanged Stage 1 gate must verify the latest two consecutive main runs:
 
 This marker does not grant acceptance or manufacture a PASS.
 
-**Replay sequence:** revision 2 initiated the first current-source main run. Revision 3 initiates the next run only after that first run has completed, preserving the required consecutive-run comparison.
+**Replay sequence:** revision 2 initiated the first current-source main run. Revision 3 was an earlier replay marker; revision 4 initiates the next run only after that first run has completed, preserving the required consecutive-run comparison.
