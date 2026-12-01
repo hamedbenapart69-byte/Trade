@@ -71,7 +71,19 @@ std::optional<std::int64_t> parse_iso_utc_ms(const std::string& value) {
     if (input.fail()) return std::nullopt;
     const auto seconds = timegm(&parsed);
     if (seconds < 0) return std::nullopt;
-    return static_cast<std::int64_t>(seconds) * 1000LL;
+    std::int64_t millis = 0;
+    if (value.size() > 20U && value[19] == '.') {
+        std::string fraction;
+        for (std::size_t i = 20U; i < value.size() && fraction.size() < 3U; ++i) {
+            if (value[i] < '0' || value[i] > '9') break;
+            fraction.push_back(value[i]);
+        }
+        while (fraction.size() < 3U) fraction.push_back('0');
+        if (!fraction.empty()) {
+            try { millis = std::stoll(fraction); } catch (...) { millis = 0; }
+        }
+    }
+    return static_cast<std::int64_t>(seconds) * 1000LL + millis;
 }
 
 std::optional<double> number(const json& value) {
@@ -323,6 +335,104 @@ json parse_cmc(const HttpResponse& response, const json& assets,
     return probe;
 }
 
+json parse_coinmetrics(const HttpResponse& response, const json& assets,
+                          std::int64_t retrieved_at_ms) {
+    const std::string endpoint =
+        "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc,eth,sol,bnb,xrp,doge,ada,link,avax&metrics=ReferenceRateUSD&frequency=1m&limit_per_asset=1";
+    json probe = {
+        {"provider_id","coinmetrics_community"},
+        {"endpoint",endpoint},
+        {"http_status",response.status},
+        {"transport_status",curl_easy_strerror(response.transport)},
+        {"response_sha256",cfss::sha256_hex(response.body)},
+        {"request_count",1},
+        {"access_tier","COMMUNITY_FREE_NONCOMMERCIAL"},
+        {"account_required",false},
+        {"api_key_required",false},
+        {"rate_limit","10 requests per 6 seconds per IP"},
+        {"history_limit","last 24 hours for 1m/1h/1s community reference-rate data"},
+        {"license_status","OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"},
+        {"geography_status","NOT_VERIFIED"},
+        {"attribution_required",true},
+        {"production_eligible",false},
+        {"records",json::array()}
+    };
+    json records=json::array();
+    std::size_t valid_count=0U;
+    if (response.transport != CURLE_OK || response.status != 200L) {
+        probe["status"]="UNAVAILABLE_OPTIONAL";
+        probe["error_code"]="coinmetrics_community_http_or_transport_failure";
+        probe["records"]=records;
+        probe["valid_asset_count"]=0;
+        return probe;
+    }
+    json payload;
+    try { payload=json::parse(response.body); }
+    catch (const std::exception&) {
+        probe["status"]="SCHEMA_INVALID_OPTIONAL";
+        probe["error_code"]="coinmetrics_community_invalid_json";
+        probe["records"]=records;
+        probe["valid_asset_count"]=0;
+        return probe;
+    }
+    if (!payload.is_object() || !payload.contains("data") || !payload.at("data").is_array()) {
+        probe["status"]="SCHEMA_INVALID_OPTIONAL";
+        probe["error_code"]="coinmetrics_community_data_array_missing";
+        probe["records"]=records;
+        probe["valid_asset_count"]=0;
+        return probe;
+    }
+    for (const auto& asset : assets) {
+        const auto base=asset.value("base_symbol",std::string{});
+        const std::string asset_id=[](std::string value) {
+            std::transform(value.begin(),value.end(),value.begin(),
+                [](unsigned char c){return static_cast<char>(std::tolower(c));});
+            return value;
+        }(base);
+        std::vector<json> matches;
+        for (const auto& row : payload.at("data")) {
+            if (row.is_object() && row.value("asset",std::string{})==asset_id) matches.push_back(row);
+        }
+        auto record=make_asset_record(asset,"coinmetrics_community",retrieved_at_ms);
+        record["market_scope"]="MARKET_WIDE_REFERENCE_RATE";
+        record["methodology_id"]="coinmetrics_reference_rate_1m_v1";
+        record["interval"]="1m";
+        record["unit"]="USD";
+        record["license_status"]="OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0";
+        record["geography_status"]="NOT_VERIFIED";
+        record["mapping_status"]=matches.empty()?"NOT_FOUND":(matches.size()==1U?"MATCHED":"AMBIGUOUS");
+        if(matches.size()==1U) {
+            const auto& row=matches.front();
+            const auto timestamp=parse_iso_utc_ms(row.value("time",std::string{}));
+            const auto price=number(row.value("ReferenceRateUSD",json{}));
+            record["provider_asset_id"]=asset_id;
+            if(timestamp) {
+                const auto age=retrieved_at_ms-*timestamp;
+                record["event_timestamp_ms"]=*timestamp;
+                record["provider_timestamp_ms"]=*timestamp;
+                record["history_end_ms"]=*timestamp;
+                record["source_age_ms"]=age;
+                record["freshness_status"]=age>=0 && age<=180000LL ?
+                    "WITHIN_LOCAL_3_MINUTE_THRESHOLD" : (age<0?"FUTURE_TIMESTAMP":"STALE");
+            } else {
+                record["freshness_status"]="INVALID_TIMESTAMP";
+            }
+            if(price && *price>0.0 && timestamp) {
+                record["value"]=*price;
+                record["quality_status"]="REAL_SINGLE_SOURCE";
+                record["data_class"]="REAL";
+                record["coverage_ratio"]=1.0;
+                ++valid_count;
+            }
+        }
+        records.push_back(std::move(record));
+    }
+    probe["status"]=valid_count==assets.size()?"LIVE_9_OF_9_REFERENCE_PRICE":"PARTIAL_REFERENCE_PRICE";
+    probe["valid_asset_count"]=valid_count;
+    probe["records"]=records;
+    return probe;
+}
+
 json compare_references(const json& paprika, const json& cmc, std::int64_t now) {
     json comparisons = json::array();
     std::map<std::string,json> cmc_by_symbol;
@@ -391,7 +501,13 @@ int main(int argc, char** argv) {
             "https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest?start=1&limit=5000&convert=USD");
         const auto cmc = parse_cmc(cmc_response,universe.at("assets"),now_ms());
 
-        const auto comparisons = compare_references(paprika,cmc,now_ms());
+        const auto cm_response = get(
+            "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc,eth,sol,bnb,xrp,doge,ada,link,avax&metrics=ReferenceRateUSD&frequency=1m&limit_per_asset=1");
+        const auto coinmetrics = parse_coinmetrics(cm_response,universe.at("assets"),now_ms());
+
+        json comparisons=json::array();
+        for(const auto& item:compare_references(paprika,cmc,now_ms())) comparisons.push_back(item);
+        for(const auto& item:compare_references(paprika,coinmetrics,now_ms())) comparisons.push_back(item);
         const json registry = {
             {"schema_version","1.0.0"},
             {"artifact_type","cfss_provider_capability_registry_v1"},
@@ -426,7 +542,7 @@ int main(int argc, char** argv) {
             {"generated_at_ms",now_ms()},
             {"universe_version",universe.at("version")},
             {"universe_asset_count",universe.at("assets").size()},
-            {"providers",json::array({paprika,cmc})},
+            {"providers",json::array({paprika,cmc,coinmetrics})},
             {"cross_source_comparisons",comparisons},
             {"provider_capability_registry",registry},
             {"production_release_status","BLOCKED_PROVIDER_LICENSE_AND_INDEPENDENCE_NOT_VERIFIED"},
