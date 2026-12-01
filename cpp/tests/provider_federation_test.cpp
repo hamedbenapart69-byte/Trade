@@ -199,7 +199,8 @@ int main() {
     require(summary.at("artifact_type") == "cfss_provider_capability_registry_v1" &&
             summary.at("providers").size() == 5U &&
             !summary.at("providers").at(2).at("production_eligible").get<bool>() &&
-            !summary.at("providers").at(3).at("production_eligible").get<bool>() &&\n            !summary.at("providers").at(4).at("production_eligible").get<bool>(),
+            !summary.at("providers").at(3).at("production_eligible").get<bool>() &&
+            !summary.at("providers").at(4).at("production_eligible").get<bool>(),
             "unverified personal-use and keyless providers remain non-production candidates");
 
     std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=16\n";
