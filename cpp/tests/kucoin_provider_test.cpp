@@ -120,7 +120,43 @@ int main() {
         require(!cfss::kucoin::should_fetch_next_open_interest_page(99U, 7200000LL, start),
                 "short OI page must stop pagination");
 
-        std::cout << "KUCOIN_PROVIDER_TESTS=PASS cases=15\n";
+        json hourly_fixture = json::array();
+        const std::int64_t coverage_start = 100LL * cfss::kucoin::kHourMs;
+        const std::int64_t coverage_end = coverage_start + 24LL * cfss::kucoin::kHourMs;
+        for (std::int64_t ts = coverage_start; ts < coverage_end; ts += cfss::kucoin::kHourMs) {
+            hourly_fixture.push_back({{"timestamp_ms", ts}});
+        }
+        hourly_fixture.push_back({{"timestamp_ms", coverage_start}});
+        const auto full_coverage = cfss::kucoin::summarize_hourly_candle_coverage(
+            hourly_fixture, coverage_start, coverage_end, coverage_end + 1000LL);
+        require(full_coverage["status"] == "PASS",
+                "complete fresh 24-hour history must pass coverage validation");
+        require(full_coverage["unique_hourly_candles"] == 24,
+                "duplicate timestamps must not inflate hourly history coverage");
+        require(full_coverage["duplicate_rows"] == 1,
+                "duplicate hourly candle count must be explicit");
+        require(std::abs(full_coverage["coverage_pct"].get<double>() - 100.0) < 1e-12,
+                "complete hourly fixture must report 100 percent coverage");
+
+        json gapped_fixture = json::array();
+        for (std::int64_t ts = coverage_start; ts < coverage_end; ts += cfss::kucoin::kHourMs) {
+            if (ts == coverage_start + 12LL * cfss::kucoin::kHourMs) continue;
+            gapped_fixture.push_back({{"timestamp_ms", ts}});
+        }
+        const auto gapped_coverage = cfss::kucoin::summarize_hourly_candle_coverage(
+            gapped_fixture, coverage_start, coverage_end, coverage_end + 1000LL);
+        require(gapped_coverage["status"] == "PARTIAL",
+                "a missing hourly candle must not pass a 98 percent coverage gate");
+        require(gapped_coverage["missing_hour_slots"] == 1,
+                "missing hourly slots must be counted explicitly");
+
+        const auto stale_coverage = cfss::kucoin::summarize_hourly_candle_coverage(
+            hourly_fixture, coverage_start, coverage_end, coverage_end + 3LL * cfss::kucoin::kHourMs);
+        require(stale_coverage["status"] == "PARTIAL" &&
+                stale_coverage["reason"] == "LATEST_CANDLE_STALE",
+                "stale hourly history must fail closed");
+
+        std::cout << "KUCOIN_PROVIDER_TESTS=PASS cases=23\\n";
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << "KUCOIN_PROVIDER_TESTS=FAIL reason=" << error.what() << '\n';
