@@ -189,7 +189,8 @@ json parse_coinpaprika(const HttpResponse& response, const json& assets,
                     const auto& row = matches.front();
                     const auto timestamp_text = row.value("last_updated", std::string{});
                     const auto timestamp_ms = parse_iso_utc_ms(timestamp_text);
-                    const auto quotes = row.value("quotes",json::object()).value("USD",json::object());
+                    const auto quotes_root = cfss::federation::object_member_or_empty(row,"quotes");
+                    const auto quotes = cfss::federation::object_member_or_empty(quotes_root,"USD");
                     const auto price = number(quotes.value("price",json{}));
                     const auto volume = number(quotes.value("volume_24h",json{}));
                     const auto market_cap = number(quotes.value("market_cap",json{}));
@@ -298,7 +299,8 @@ json parse_cmc(const HttpResponse& response, const json& assets,
                     (matches.size() == 1U ? "MATCHED" : "AMBIGUOUS");
                 if (matches.size() == 1U) {
                     const auto& row = matches.front();
-                    const auto quote = row.value("quote",json::object()).value("USD",json::object());
+                    const auto quote_root = cfss::federation::object_member_or_empty(row,"quote");
+                    const auto quote = cfss::federation::object_member_or_empty(quote_root,"USD");
                     const auto price = number(quote.value("price",json{}));
                     const auto volume = number(quote.value("volume_24h",json{}));
                     const auto market_cap = number(quote.value("market_cap",json{}));
