@@ -415,10 +415,36 @@ def main() -> int:
     report["request_count"] = client.requests
     report["archive_coverage_status"] = "PASS" if valid_files == expected_files and failed_files == 0 and missing_files == 0 else "DEGRADED"
 
-    mark_gaps = [x.get("event_gap_count_gt_60s", 0) for x in report["files"] if x.get("data_type") == "mark_price"]
-    oi_duplicates = [x["duplicate_snapshot_count"] for x in report["open_interest_deduplication"].values()]
-    trade_degraded = any(x["status"] != "PASS" for x in report["trade_continuity"].values())
-    report["data_quality_status"] = "DEGRADED" if any(mark_gaps) or any(oi_duplicates) or trade_degraded else "PASS"
+    mark_files = [x for x in report["files"] if x.get("data_type") == "mark_price" and x.get("status") == "PASS"]
+    oi_files = [x for x in report["files"] if x.get("data_type") == "open_interest" and x.get("status") == "PASS"]
+    trade_files = [x for x in report["files"] if x.get("data_type") == "trades" and x.get("status") == "PASS"]
+    data_quality_flags = []
+    if any(x.get("event_gap_count_gt_60s", 0) > 0 for x in mark_files):
+        data_quality_flags.append("MARK_PRICE_GAP_GT_60S")
+    if any(x.get("event_timestamp_duplicate_count", 0) > 0 for x in mark_files):
+        data_quality_flags.append("MARK_PRICE_DUPLICATE_TIMESTAMPS")
+    if any(x.get("duplicate_snapshot_count", 0) > 0 for x in report["open_interest_deduplication"].values()):
+        data_quality_flags.append("OPEN_INTEREST_DUPLICATE_SNAPSHOTS")
+    if any(x.get("snapshot_age_gt_30m_count", 0) > 0 for x in oi_files):
+        data_quality_flags.append("OPEN_INTEREST_SNAPSHOTS_OLDER_THAN_30M")
+    if any(x.get("required_null_counts", {}).get("mark_price", 0) > 0 or
+           x.get("required_null_counts", {}).get("index_price", 0) > 0 for x in mark_files):
+        data_quality_flags.append("MARK_PRICE_OR_INDEX_PRICE_NULLS")
+    if any(x.get("required_null_counts", {}).get("sum_open_interest", 0) > 0 for x in oi_files):
+        data_quality_flags.append("OPEN_INTEREST_QUANTITY_NULLS")
+    if any(x.get("required_null_counts", {}).get("sum_open_interest_value", 0) > 0 for x in oi_files):
+        data_quality_flags.append("OPEN_INTEREST_NOTIONAL_NULLS")
+    if any(x.get("trade_id_gap_count", 0) > 0 or x.get("trade_id_duplicates", 0) > 0 or
+           x.get("na_rows_with_nonzero_price_or_qty", 0) > 0 or
+           x.get("market_rows_with_zero_price_or_qty", 0) > 0 for x in trade_files):
+        data_quality_flags.append("TRADE_ROW_OR_TRADE_ID_QUALITY_ISSUE")
+    if any(x.get("cross_hour_trade_id_gap_count", 0) > 0 or
+           x.get("cross_hour_trade_id_overlap_count", 0) > 0 for x in trade_files):
+        data_quality_flags.append("CROSS_HOUR_TRADE_ID_CONTINUITY_ISSUE")
+    if report["archive_coverage_status"] != "PASS":
+        data_quality_flags.append("ARCHIVE_HOUR_COVERAGE_INCOMPLETE")
+    report["data_quality_flags"] = data_quality_flags
+    report["data_quality_status"] = "DEGRADED" if data_quality_flags else "PASS"
     report["status"] = report["archive_coverage_status"]
     report["interpretation"] = (
         "Anonymous live archive probe only. Full file availability is not proof of event completeness. "
