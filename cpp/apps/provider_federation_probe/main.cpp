@@ -472,7 +472,8 @@ json compare_references(const json& left_provider, const json& right_provider, s
             {"timestamp_skew_ms",std::llabs(lt-rt)},
             {"left_age_ms",now-lt},
             {"right_age_ms",now-rt},
-            {"fallback_equivalence","NOT_ESTABLISHED"},\n            {"independence_status","NOT_VERIFIED"}
+            {"fallback_equivalence","NOT_ESTABLISHED"},
+            {"independence_status","NOT_VERIFIED"}
         });
     }
     return comparisons;
@@ -565,7 +566,9 @@ int main(int argc, char** argv) {
             {"providers",json::array({paprika,cmc,coinmetrics})},
             {"cross_source_comparisons",comparisons},
             {"provider_capability_registry",registry},
-            {"production_release_status","BLOCKED_PROVIDER_LICENSE_AND_INDEPENDENCE_NOT_VERIFIED"},\n            {"independent_reference_pair_qualified",cfss::federation::independent_reference_pair_qualified(registry,"coinpaprika","coinmetrics_community")},\n            {"reference_pair_independence_status","PROVIDER_DISTINCT_UNDERLYING_CONSTITUENT_OVERLAP_NOT_VERIFIED"},
+            {"production_release_status","BLOCKED_PROVIDER_LICENSE_AND_INDEPENDENCE_NOT_VERIFIED"},
+            {"independent_reference_pair_qualified",cfss::federation::independent_reference_pair_qualified(registry,"coinpaprika","coinmetrics_community")},
+            {"reference_pair_independence_status","PROVIDER_DISTINCT_UNDERLYING_CONSTITUENT_OVERLAP_NOT_VERIFIED"},
             {"signals_enabled",false},
             {"order_execution_enabled",false}
         };
