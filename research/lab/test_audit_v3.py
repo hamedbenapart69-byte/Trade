@@ -3,11 +3,20 @@ import sys
 from pathlib import Path
 import unittest
 sys.path.insert(0,__file__.rsplit("/",1)[0])
-import lab, lab2, wf
+import lab, lab2, wf, audit_v3
 
 ROOT=Path(__file__).resolve().parents[2]
 
 class AuditRegression(unittest.TestCase):
+    def test_data_quality_summary_does_not_hide_missing_bars_or_funding(self):
+        q={"BTC":{"missing_bars":0,"funding_unavailable_bars":0},
+           "SOL":{"missing_bars":30,"funding_unavailable_bars":3,"funding_interval_anomaly_count":2},
+           "XRP":{"missing_bars":30,"funding_unavailable_bars":0}}
+        findings=audit_v3.summarize_data_quality(q)
+        self.assertEqual([x["symbol"] for x in findings],["SOL","XRP"])
+        self.assertEqual(findings[0]["funding_unavailable_bars"],3)
+        self.assertEqual(findings[1]["missing_bars"],30)
+
     def test_all_38_historical_configurations_are_registered(self):
         self.assertEqual(len(lab.CFG),24)
         h4=3*2
