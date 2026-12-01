@@ -36,6 +36,9 @@ json registry() {
         {"independence_assessments",json::array({
             {{"provider_a","coinpaprika"},{"provider_b","coinmetrics_community"},
              {"status","NOT_VERIFIED"},{"methodology_id","not_run"},
+             {"verification_evidence_id","NOT_AVAILABLE"}},
+            {{"provider_a","okx"},{"provider_b","kucoin"},
+             {"status","NOT_VERIFIED"},{"methodology_id","not_run"},
              {"verification_evidence_id","NOT_AVAILABLE"}}
         })}
     };
@@ -118,7 +121,6 @@ int main() {
     auto stale = kucoin_funding;
     stale["event_timestamp_ms"] = now - 700000;
     stale["provider_timestamp_ms"] = now - 700000;
-    stale["history_end_ms"] = now - 700000;
     stale["retrieved_at_ms"] = now - 700000;
     require(!cfss::federation::fallback_equivalent(
                 okx_funding,stale,now,600000,300000),
@@ -131,10 +133,11 @@ int main() {
                 okx_funding,proxy,now,600000,300000),
             "proxy data cannot qualify as a real fallback");
 
+    auto canonical_contract = okx_funding;
+    canonical_contract["preferred_provider_id"] = "okx";
     auto candidate_records = json::array({spot_price,okx_funding,kucoin_funding});
     auto routed = cfss::federation::route_field(
-        candidate_records,approved,"cfss:asset:BTC","USDT_PERPETUAL",
-        "funding_rate","8h",now,600000);
+        candidate_records,approved,canonical_contract,now,600000);
     require(routed.has_value() && routed->at("provider_id") == "okx",
             "field routing selects the highest-priority qualified provider");
 
@@ -143,10 +146,30 @@ int main() {
         if (provider["provider_id"] == "okx") provider["runtime_status"] = "UNAVAILABLE";
     }
     routed = cfss::federation::route_field(
-        candidate_records,primary_outage_registry,"cfss:asset:BTC","USDT_PERPETUAL",
-        "funding_rate","8h",now,600000);
+        candidate_records,primary_outage_registry,canonical_contract,now,600000);
+    require(!routed.has_value(),
+            "primary outage cannot use a fallback before pair independence is verified");
+
+    auto verified_fallback_registry = primary_outage_registry;
+    verified_fallback_registry["independence_assessments"][1]["status"] = "VERIFIED_ACCEPTABLE";
+    verified_fallback_registry["independence_assessments"][1]["methodology_id"] = "venue_constituent_and_contract_audit_v1";
+    verified_fallback_registry["independence_assessments"][1]["verification_evidence_id"] = "fixture:okx-kucoin-independence";
+    routed = cfss::federation::route_field(
+        candidate_records,verified_fallback_registry,canonical_contract,now,600000);
     require(routed.has_value() && routed->at("provider_id") == "kucoin",
-            "primary provider outage isolates failure and selects qualified independent fallback");
+            "primary outage selects fallback only after a verified independence assessment");
+
+    auto mismatched_unit_records = json::array({wrong_unit});
+    routed = cfss::federation::route_field(
+        mismatched_unit_records,verified_fallback_registry,canonical_contract,now,600000);
+    require(!routed.has_value(),
+            "route_field rejects a fallback with a mismatched unit even when provider pair is approved");
+
+    auto mismatched_method_records = json::array({wrong_method});
+    routed = cfss::federation::route_field(
+        mismatched_method_records,verified_fallback_registry,canonical_contract,now,600000);
+    require(!routed.has_value(),
+            "route_field rejects a fallback with a mismatched methodology");
 
     auto no_license_registry = approved;
     for (auto& provider : no_license_registry["providers"]) {
@@ -160,8 +183,7 @@ int main() {
         }
     }
     routed = cfss::federation::route_field(
-        candidate_records,no_license_registry,"cfss:asset:BTC","USDT_PERPETUAL",
-        "funding_rate","8h",now,600000);
+        candidate_records,no_license_registry,canonical_contract,now,600000);
     require(!routed.has_value(),
             "router fails closed when no provider is fully qualified");
 
@@ -169,6 +191,15 @@ int main() {
     bad_timestamp["event_timestamp_ms"] = now + 1;
     require(!cfss::federation::record_is_usable(bad_timestamp,now,600000),
             "future-dated provider observations are rejected");
+
+    auto impossible_clock = okx_funding;
+    impossible_clock["retrieved_at_ms"] = 999999;
+    require(!cfss::federation::record_is_usable(impossible_clock,now,600000),
+            "retrieval timestamp cannot precede the provider event timestamp");
+
+    require(!cfss::federation::route_field(
+                candidate_records,approved,okx_funding,now,600000).has_value(),
+            "route_field fails closed when the canonical contract lacks a preferred provider id");
 
     require(!cfss::federation::independent_reference_pair_qualified(
                 approved,"coinpaprika","coinmetrics_community"),
@@ -203,6 +234,6 @@ int main() {
             !summary.at("providers").at(4).at("production_eligible").get<bool>(),
             "unverified personal-use and keyless providers remain non-production candidates");
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=16\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=22\n";
     return EXIT_SUCCESS;
 }
