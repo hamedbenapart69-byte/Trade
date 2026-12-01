@@ -875,21 +875,26 @@ struct Instrument {
     double tick_size{0.0};
     double lot_size{0.0};
     double min_size{0.0};
+    // USD notional is populated only after an explicit quote-to-USD conversion.
     double turnover{0.0};
     std::int64_t listing_time_ms{0};
     std::string contract_value_currency;
     std::string provider_id{"okx"};
     std::string provider_symbol;
+    // Raw turnover is kept in its venue quote currency (currently USDT).
+    double turnover_quote{0.0};
+    std::string turnover_quote_currency;
 };
 
-inline std::optional<double> quote_turnover_usd(const json& ticker) {
+inline std::optional<double> quote_turnover_usdt(const json& ticker) {
     const auto last = number(ticker.value("last", json{}));
     const auto base_volume = number(ticker.value("volCcy24h", json{}));
     if (!last || !base_volume || *last <= 0.0 || *base_volume <= 0.0) return std::nullopt;
     return *last * *base_volume;
 }
-inline bool passes_liquidity(double quote_turnover_usd, double threshold_usd = 10000000.0) {
-    return std::isfinite(quote_turnover_usd) && quote_turnover_usd > threshold_usd;
+inline bool passes_liquidity(double turnover_usd, double threshold_usd = 10000000.0) {
+    // Only verified USD-denominated notional may enter this gate.
+    return std::isfinite(turnover_usd) && turnover_usd > threshold_usd;
 }
 inline bool valid_linear_usdt_contract(const json& item, const std::string& base) {
     const auto ct_type = text(item, "ctType");
@@ -979,11 +984,11 @@ inline std::vector<Instrument> discover_okx(int target_count, const std::set<std
                                        std::size_t* excluded_non_crypto_count = nullptr) {
     const auto instruments = request("/api/v5/public/instruments?instType=SWAP");
     const auto tickers = request("/api/v5/market/tickers?instType=SWAP");
-    std::map<std::string, double> turnover;
+    std::map<std::string, double> turnover_quote_usdt;
     for (const auto& ticker : tickers["data"]) {
         // OKX documents volCcy24h for derivatives in base currency; convert to quote notional.
-        const auto notional = quote_turnover_usd(ticker);
-        if (notional) turnover[text(ticker, "instId")] = *notional;
+        const auto notional = quote_turnover_usdt(ticker);
+        if (notional) turnover_quote_usdt[text(ticker, "instId")] = *notional;
     }
 
     std::vector<Instrument> eligible;
@@ -1008,8 +1013,8 @@ inline std::vector<Instrument> discover_okx(int target_count, const std::set<std
             ++excluded_non_crypto;
             continue;
         }
-        const auto vol = turnover.find(id);
-        const double quote_turnover = vol == turnover.end() ? 0.0 : vol->second;
+        const auto vol = turnover_quote_usdt.find(id);
+        const double quote_turnover = vol == turnover_quote_usdt.end() ? 0.0 : vol->second;
         if (!valid_linear_usdt_contract(item, base)) continue;
         ++linear_rows;
         const auto ct = number(item.value("ctVal", json{}));
@@ -1019,11 +1024,13 @@ inline std::vector<Instrument> discover_okx(int target_count, const std::set<std
         const auto minimum = number(item.value("minSz", json{}));
         const auto listing = timestamp(item.value("listTime", json{}));
         const auto value_ccy = text(item, "ctValCcy");
-        const Instrument parsed{id, base, quote, "USDT", *ct, *mult,
-                                *tick, *lot, *minimum, quote_turnover, listing, value_ccy,
-                                "okx", id};
+        Instrument parsed{id, base, quote, "USDT", *ct, *mult,
+                           *tick, *lot, *minimum, 0.0, listing, value_ccy,
+                           "okx", id};
+        parsed.turnover_quote = quote_turnover;
+        parsed.turnover_quote_currency = "USDT";
         all_valid_crypto.push_back(parsed);
-        if (passes_liquidity(quote_turnover)) eligible.push_back(parsed);
+        if (passes_liquidity(parsed.turnover)) eligible.push_back(parsed);
         (void)second_dash;
     }
     if (eligible_count) *eligible_count = eligible.size();
@@ -1033,7 +1040,7 @@ inline std::vector<Instrument> discover_okx(int target_count, const std::set<std
               << " usdt_swap_suffix=" << swap_rows << " live=" << live_rows
               << " settle_usdt=" << usdt_settle_rows << " linear_or_unspecified=" << linear_rows
               << " excluded_non_crypto=" << excluded_non_crypto
-              << " eligible=" << eligible.size() << " ticker_turnover=" << turnover.size() << '\n';
+              << " eligible=" << eligible.size() << " ticker_turnover_quote=" << turnover_quote_usdt.size() << '\n';
     // BTC is a mandatory reference; pinned pending symbols are added after the top-turnover universe.
     return select_instruments(target_count, std::move(eligible), all_valid_crypto, required_symbols);
 }
@@ -1057,13 +1064,15 @@ inline std::vector<Instrument> discover_kucoin(
         Instrument parsed{
             contract.base + "-USDT-SWAP", contract.base, "USDT", "USDT",
             contract.multiplier, 1.0, contract.tick_size, contract.lot_size,
-            contract.min_size, contract.turnover_24h_usd, contract.listing_time_ms,
+            contract.min_size, 0.0, contract.listing_time_ms,
             contract.base, "kucoin", contract.symbol
         };
         parsed.provider_id = "kucoin";
         parsed.provider_symbol = contract.symbol;
+        parsed.turnover_quote = contract.turnover_24h_quote;
+        parsed.turnover_quote_currency = contract.quote;
         all_valid_crypto.push_back(parsed);
-        if (passes_liquidity(contract.turnover_24h_usd)) eligible.push_back(parsed);
+        if (passes_liquidity(parsed.turnover)) eligible.push_back(parsed);
     }
     if (eligible_count) *eligible_count = eligible.size();
     if (declared_count) *declared_count = contracts.size();
@@ -1845,7 +1854,9 @@ inline json collect(int symbol_count, int years,
                         effective_item.lot_size = contract->lot_size;
                         effective_item.min_size = contract->min_size;
                         effective_item.listing_time_ms = contract->listing_time_ms;
-                        effective_item.turnover = contract->turnover_24h_usd;
+                        effective_item.turnover = 0.0;
+                        effective_item.turnover_quote = contract->turnover_24h_quote;
+                        effective_item.turnover_quote_currency = contract->quote;
                         effective_item.provider_id = "kucoin";
                         effective_item.provider_symbol = contract->symbol;
                     } else {
@@ -1877,7 +1888,9 @@ inline json collect(int symbol_count, int years,
                 effective_item.lot_size = contract->lot_size;
                 effective_item.min_size = contract->min_size;
                 effective_item.listing_time_ms = contract->listing_time_ms;
-                effective_item.turnover = contract->turnover_24h_usd;
+                effective_item.turnover = 0.0;
+                effective_item.turnover_quote = contract->turnover_24h_quote;
+                effective_item.turnover_quote_currency = contract->quote;
                 effective_item.provider_symbol = contract->symbol;
             } catch (const std::exception& e) {
                 errors.push_back(std::string{"fallback:kucoin:"} + e.what());
@@ -1959,10 +1972,14 @@ inline json collect(int symbol_count, int years,
             {"lot_size", provider_unavailable ? json(nullptr) : json(effective_item.lot_size)},
             {"min_size", provider_unavailable ? json(nullptr) : json(effective_item.min_size)},
             {"listing_time_ms", provider_unavailable ? json(nullptr) : json(effective_item.listing_time_ms)},
-            {"turnover_24h_usd", provider_unavailable ? json(nullptr) : json(effective_item.turnover)},
+            {"turnover_24h_usd", (provider_unavailable || effective_item.turnover <= 0.0) ? json(nullptr) : json(effective_item.turnover)},
+            {"turnover_24h_quote", (provider_unavailable || effective_item.turnover_quote <= 0.0) ? json(nullptr) : json(effective_item.turnover_quote)},
+            {"turnover_24h_quote_currency", provider_unavailable ? "UNAVAILABLE" : effective_item.turnover_quote_currency},
             {"liquidity_threshold_usd", 10000000.0},
             {"liquidity_status", provider_unavailable ? "UNAVAILABLE" :
-                (passes_liquidity(effective_item.turnover) ? "ELIGIBLE" : "BELOW_THRESHOLD_PINNED")},
+                (effective_item.turnover > 0.0
+                    ? (passes_liquidity(effective_item.turnover) ? "ELIGIBLE" : "BELOW_THRESHOLD_PINNED")
+                    : (effective_item.turnover_quote > 0.0 ? "UNAVAILABLE_USD_CONVERSION_NOT_VERIFIED" : "UNAVAILABLE"))},
             {"provider_id", active_provider}, {"timeframe", "1h"}, {"candles", candles},
             {"provenance", provenance},
             {"funding", funding}, {"open_interest", oi},
