@@ -1,5 +1,5 @@
 """Regression tests for independently established Lab V3 research-integrity findings."""
-import sys
+import sys, json, hashlib, tempfile
 from pathlib import Path
 import unittest
 sys.path.insert(0,__file__.rsplit("/",1)[0])
@@ -9,11 +9,51 @@ ROOT=Path(__file__).resolve().parents[2]
 
 class AuditRegression(unittest.TestCase):
     def test_trial_accounting_and_remediation_register_are_explicit(self):
-        q=audit_v3.remediation_register()
+        q=audit_v3.remediation_register({"status":"MISSING","pass":False},{"protocol":{"costs":"NOT_RUN"}})
         self.assertEqual(len(q),17)
         self.assertIn("38",q["F-005"])
         self.assertIn("NOT_VERIFIED",q["F-009"])
-        self.assertIn("BLOCKED",q["F-012"])
+        self.assertIn("NOT_VERIFIED",q["F-012"])
+        approved=audit_v3.remediation_register(
+            {"status":"PASS","pass":True},
+            {"protocol":{"costs":"OWNER_SELECTED_A: commission 0.04%/side + slippage 0.02%/side"}})
+        self.assertIn("VERIFIED",approved["F-009"])
+        self.assertIn("OWNER_APPROVED_PROXY",approved["F-012"])
+
+    def test_fixed_matrix_and_trade_ledger_hashes_are_verified(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            evidence=root/"corrected_wf_result_evidence_A"
+            evidence.mkdir()
+            matrix=evidence/"fixed_config_daily_returns.parquet"
+            ledger=evidence/"fixed_config_trade_ledger.jsonl"
+            matrix.write_bytes(b"test-matrix-bytes")
+            ledger_row={
+                "config_id":0,"config_name":"test","family":"H4",
+                "entry_time":"2024-01-01T00:00:00Z","exit_time":"2024-01-01T04:00:00Z",
+                "side":1,"net_return":0.01,"return_status":"VERIFIED_ENGINE_TRADE_RETURN",
+                "symbol":"BTC"
+            }
+            ledger.write_text(json.dumps(ledger_row,separators=(",",":"))+"\\n",encoding="utf-8")
+            matrix_bytes=matrix.read_bytes()
+            ledger_bytes=ledger.read_bytes()
+            manifest={
+                "config_count":38,"daily_rows":1,"missing_cells":0,
+                "matrix_file":matrix.name,"matrix_sha256":hashlib.sha256(matrix_bytes).hexdigest(),
+                "matrix_bytes":len(matrix_bytes),"trade_ledger_file":ledger.name,
+                "trade_ledger_records":1,"trade_ledger_missing_symbol_records":0,
+                "trade_ledger_not_verified_return_records":0,
+                "trade_ledger_sha256":hashlib.sha256(ledger_bytes).hexdigest(),
+                "trade_ledger_bytes":len(ledger_bytes)
+            }
+            (evidence/"evidence_manifest.json").write_text(json.dumps(manifest),encoding="utf-8")
+            result=audit_v3.verify_fixed_evidence(root,"A")
+            self.assertTrue(result["pass"])
+            self.assertEqual(result["config_count"],38)
+            matrix.write_bytes(b"tampered")
+            result=audit_v3.verify_fixed_evidence(root,"A")
+            self.assertFalse(result["pass"])
+            self.assertIn("matrix_sha256_mismatch",result["errors"])
 
     def test_data_quality_summary_does_not_hide_missing_bars_or_funding(self):
         q={"BTC":{"missing_bars":0,"funding_unavailable_bars":0},
