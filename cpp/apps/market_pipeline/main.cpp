@@ -460,7 +460,8 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
         const auto manifest = build_run_manifest(contract, artifact, artifact_manifest, symbols, years, l1_raw);
         write_json(manifest_path, manifest);
 
-        std::cout << "CPP_L1_COLLECTED provider=okx symbols=" << contract.at("instruments").size()
+        std::cout << "CPP_L1_COLLECTED provider=" << contract.at("provider").value("primary_provider_id", std::string{"UNKNOWN"})
+                  << " symbols=" << contract.at("instruments").size()
                   << " crypto_universe=OWNER_MANIFEST_VERIFIED source=owner_manifest"
                   << " run_id=" << contract.at("run_id") << '\n';
         std::cout << "L2_ARTIFACT_CREATED instruments=" << artifact.at("instruments").size() << '\n';
