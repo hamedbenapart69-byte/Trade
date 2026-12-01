@@ -68,6 +68,27 @@ def verify_processed_hashes(out_dir: Path) -> dict[str,Any]:
             "sha256":actual,"bytes":p.stat().st_size}
     return {"symbols":checks,"pass":all(x["status"]=="PASS" for x in checks.values())}
 
+def remediation_register() -> dict[str,str]:
+    return {
+        "F-001":"PARTIAL: the prior holdout remains permanently compromised; the corrected replay excludes data from 2025-11-10 onward.",
+        "F-002":"FIXED_IN_CORRECTED_WF: each train/test window is executed independently with fresh position state.",
+        "F-003":"FIXED_IN_CORRECTED_ENGINE: funding is charged at settlement-bar open only to pre-existing positions; entry/exit ordering has regression tests.",
+        "F-004":"FIXED: daily 4h simple returns are compounded with a six-bar completeness requirement.",
+        "F-005":"FIXED_IN_CURRENT_LAB2: H5 has eight configurations and the current registry has 38; historical ALL36 evidence is preserved as an error, not rewritten.",
+        "F-006":"FIXED: CSCV uses average ranks for ties, strict lambda<0, and rejects non-finite input matrices.",
+        "F-007":"FIXED: maximum drawdown includes initial equity of 1.0.",
+        "F-008":"PARTIAL: missing funding on held legs fails closed; relative-strength trade-level WR/PF remain NOT_VERIFIED.",
+        "F-009":"NOT_VERIFIED: immutable per-configuration daily-return matrices and complete trade ledgers are not persisted; performance replay is currently blocked.",
+        "F-010":"FIXED: exact SOL/XRP gap intervals are recorded in the current quality evidence.",
+        "F-011":"UNRESOLVED: the nine-asset survivor universe lacks point-in-time listing/delisting membership.",
+        "F-012":"BLOCKED: owner must select cost basis A/B/C; empirical slippage is not modelled.",
+        "F-013":"CODE_UPDATED: Sortino, average win/loss, exposure, turnover and data-coverage fields are available; no performance metrics were generated.",
+        "F-014":"UNRESOLVED: the Lab registry is not reconciled with all earlier Alpha/Rank-IC experiments.",
+        "F-015":"PARTIAL: missing archives, duplicate events and anomalous funding intervals fail closed; full settlement-event completeness is not independently proven.",
+        "F-016":"VERIFIED: causal indicator prefix-invariance and next-bar execution regression tests pass.",
+        "F-017":"SUPERSEDED_FOR_CLEAN_REPLAY: 15 test windows end by 2025-10-01; the previously observed OOS period is excluded."
+    }
+
 def summarize_data_quality(symbols: dict[str,Any]) -> list[dict[str,Any]]:
     findings=[]
     for symbol,metrics in sorted(symbols.items()):
@@ -127,7 +148,7 @@ def main() -> int:
     base=json.loads(output_path.read_text(encoding="utf-8")) if output_path.is_file() else {}
     report=dict(base)
     report.update({
-        "audit_version":"1.1.0",
+        "audit_version":"1.2.0",
         "target_commit":"0469bfd48571c3ba113a6a3244a7e58ca03612dc",
         "audit_code_branch":"audit/lab-v3-integrity-fix-20261201",
         "holdout":{"start":"2026-04-01","end_inclusive":"2026-10-31",
@@ -139,6 +160,11 @@ def main() -> int:
         "data_quality_pre_holdout":quality["symbols"],
         "data_quality_findings":summarize_data_quality(quality["symbols"]),
         "data_quality_status":("KNOWN_GAPS_DISCLOSED" if summarize_data_quality(quality["symbols"]) else "NO_KNOWN_GAPS"),
+        "finding_remediation_status":remediation_register(),
+        "trial_accounting":{"v1_configurations":24,"H4_configurations":6,"H5_configurations":8,
+            "current_total_registered":38,"historical_v2_label":"ALL36",
+            "historical_v2_excluded_h5_ids":[36,37],
+            "status":"CURRENT_REGISTRY_CORRECTED; HISTORICAL_REPORT_RETAINED_AS_WRITTEN"},
         "corrected_walk_forward":(
             {"status":corrected["status"],"protocol":corrected["protocol"],
              "registry_count":len(corrected["registry"]),
