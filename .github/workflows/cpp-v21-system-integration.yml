@@ -1,0 +1,50 @@
+name: C++ V21 System Integration
+
+on:
+  push:
+    branches:
+      - feat/v21-system-completion-20261201
+    paths:
+      - "cpp/**"
+      - "contracts/**"
+      - "config/**"
+      - "docs/**"
+      - ".github/workflows/cpp-v21-system-integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cpp-v21-system-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install C++ dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev nlohmann-json3-dev jq
+
+      - name: Configure
+        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel 2
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Validate preserved research evidence and contracts
+        run: |
+          jq empty contracts/plan-a-backtest-input.v1.schema.json
+          jq empty docs/audit/research-trial-registry.json
+          jq empty docs/evidence/research-lab-v3/quality.json
+          jq empty docs/evidence/research-lab-v3/wf_result.json
+          test -s docs/evidence/research-lab-v3/raw_manifest.json
