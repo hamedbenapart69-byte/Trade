@@ -100,3 +100,17 @@ Official provider documentation reviewed:
 - `signals_enabled=false`
 - `order_execution_enabled=false`
 - Stage 2 remains **NOT_ACCEPTED** until the corrected current-base workflow passes, the live CryptoHFTData probe is reviewed, and at least one provider has verified field coverage, freshness, licence/geographic eligibility, and safe artifact handling.
+
+
+### Corrected current-base verification — 2026-12-01
+- Verified revision: `68144a97ec079081214cca2c66fcf6e90bf8753a`
+- Workflow: [46667885824](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46667885824) — `completed / success`
+- Build targets: `market_pipeline`, `cfss_unit_tests`, `crypto_universe_tests`, `provider_federation_tests`, `provider_federation_probe` — all built successfully.
+- CTest: 3/3 test executables passed; provider federation regression suite reports `cases=21`.
+- Live reference probe: CoinPaprika `LIVE_9_OF_9`; Coin Metrics `LIVE_9_OF_9_REFERENCE_PRICE`; CoinMarketCap keyless `UNAVAILABLE_OPTIONAL`.
+- Cross-source diagnostic rows: 9. Exact left/right prices are absent from the updated artifact; only deviation, timestamp skew, source age and status remain.
+- Artifact: [15497371968](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46667885824/artifacts/15497371968), ZIP SHA-256 `ff45c0ddfc5ca1386a9efbe44cd973038fc22dd9ba6d3abea95e5313bd9065d6`.
+- The artifact confirms `production_release_status=BLOCKED_PROVIDER_LICENSE_AND_INDEPENDENCE_NOT_VERIFIED`, `signals_enabled=false`, `order_execution_enabled=false`, and every provider `production_eligible=false`.
+- Follow-up cleanup commit `f198cefaf27a9de68766bddc099eb56143a4bc84` removes one unused helper that generated a compiler warning. The post-cleanup workflow is pending; no behavioral change is intended.
+
+**Disposition:** C++ federation mechanics and fail-closed tests are verified on the current base. Provider production qualification remains BLOCKED, so Stage 2 is not accepted and no production merge is authorized.
