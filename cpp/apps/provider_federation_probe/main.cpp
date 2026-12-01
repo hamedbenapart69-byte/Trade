@@ -485,6 +485,24 @@ json read_json(const std::filesystem::path& path) {
     return json::parse(std::string{std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>()});
 }
 
+json sanitize_provider_for_artifact(json provider) {
+    if (provider.contains("records") && provider.at("records").is_array()) {
+        provider["record_count"] = provider.at("records").size();
+        provider.erase("records");
+    }
+    return provider;
+}
+
+json sanitize_comparisons_for_artifact(json comparisons) {
+    if (!comparisons.is_array()) return json::array();
+    for (auto& item : comparisons) {
+        if (!item.is_object()) continue;
+        item.erase("left_price_usd");
+        item.erase("right_price_usd");
+    }
+    return comparisons;
+}
+
 void write_json(const std::filesystem::path& path, const json& value) {
     cfss::write_file_atomic(path,value.dump(2) + "\n",true);
 }
@@ -526,19 +544,23 @@ int main(int argc, char** argv) {
             {"providers",json::array({
                 {{"provider_id","coinpaprika"},{"runtime_status",paprika.value("status",std::string{"UNKNOWN"})},
                  {"free_tier_status","DOCUMENTED_FREE_PERSONAL"},{"license_status","OWNER_REVIEW_REQUIRED_PERSONAL_USE_ONLY"},
-                 {"geography_status","NOT_VERIFIED"},{"production_eligible",false}},
+                 {"geography_status","NO_EXPLICIT_RESTRICTION_FOUND_NOT_PROVIDER_CONFIRMED"},{"production_eligible",false}},
                 {{"provider_id","coinmarketcap_keyless"},{"runtime_status",cmc.value("status",std::string{"UNKNOWN"})},
                  {"free_tier_status","KEYLESS_PUBLIC_LIMITED"},{"license_status","NOT_VERIFIED"},
                  {"geography_status","NOT_VERIFIED"},{"production_eligible",false}},
                 {{"provider_id","coinmetrics_community"},{"runtime_status",coinmetrics.value("status",std::string{"UNKNOWN"})},
                  {"free_tier_status","COMMUNITY_FREE_NONCOMMERCIAL"},{"license_status","OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"},
                  {"geography_status","NOT_VERIFIED"},{"production_eligible",false}},
-                {{"provider_id","okx"},{"runtime_status","LIVE_PROBE_EVIDENCE_2026-11-30"},
-                 {"free_tier_status","PUBLIC_ENDPOINT_NO_KEY"},{"license_status","NOT_VERIFIED"},
-                 {"geography_status","GITHUB_RUNNER_LIVE_ONLY_IRAN_NOT_TESTED"},{"production_eligible",false}},
+                {{"provider_id","okx"},{"runtime_status","LIVE_TECHNICAL_PROBE_EVIDENCE_2026-11-30"},
+                 {"free_tier_status","PUBLIC_ENDPOINT_NO_KEY"},{"license_status","PUBLIC_API_DATA_SUBJECT_TO_OKX_API_AGREEMENT_SCOPE_REVIEW_REQUIRED"},
+                 {"geography_status","BLOCKED_BY_OFFICIAL_TERMS_IRAN"},{"production_eligible",false}},
                 {{"provider_id","kucoin"},{"runtime_status","LIVE_PARTIAL_PROBE_EVIDENCE_2026-11-30"},
                  {"free_tier_status","PUBLIC_ENDPOINT_NO_KEY"},{"license_status","NOT_VERIFIED"},
-                 {"geography_status","GITHUB_RUNNER_LIVE_ONLY_IRAN_NOT_TESTED"},{"production_eligible",false}},
+                 {"geography_status","NOT_VERIFIED"},{"production_eligible",false}},                {{"provider_id","cryptohftdata"},{"runtime_status","PROBE_PENDING"},
+                  {"free_tier_status","DOCUMENTED_FREE_NO_ACCOUNT_60_FILES_PER_MINUTE"},
+                  {"license_status","DOCUMENTED_PERSONAL_INTERNAL_USE_ONLY_NO_RAW_DATA_REDISTRIBUTION"},
+                  {"geography_status","NO_EXPLICIT_RESTRICTION_FOUND_NOT_PROVIDER_CONFIRMED"},
+                  {"production_eligible",false}},
                 {{"provider_id","coingecko"},{"runtime_status","NOT_USED"},
                  {"free_tier_status","DOCUMENTED_FREE_DEMO"},{"license_status","LICENSE_BLOCKED_IRAN_RESTRICTION"},
                  {"geography_status","BLOCKED_BY_OFFICIAL_TERMS"},{"production_eligible",false}},
@@ -563,8 +585,10 @@ int main(int argc, char** argv) {
             {"generated_at_ms",now_ms()},
             {"universe_version",universe.at("version")},
             {"universe_asset_count",universe.at("assets").size()},
-            {"providers",json::array({paprika,cmc,coinmetrics})},
-            {"cross_source_comparisons",comparisons},
+            {"providers",json::array({sanitize_provider_for_artifact(paprika),
+                                      sanitize_provider_for_artifact(cmc),
+                                      sanitize_provider_for_artifact(coinmetrics)})},
+            {"cross_source_comparisons",sanitize_comparisons_for_artifact(comparisons)},
             {"provider_capability_registry",registry},
             {"production_release_status","BLOCKED_PROVIDER_LICENSE_AND_INDEPENDENCE_NOT_VERIFIED"},
             {"independent_reference_pair_qualified",cfss::federation::independent_reference_pair_qualified(registry,"coinpaprika","coinmetrics_community")},
