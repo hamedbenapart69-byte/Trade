@@ -211,6 +211,31 @@ int main() {
         std::cerr << "KuCoin OI request must use verified millisecond bounds and bounded pagination\\n";
         return EXIT_FAILURE;
     }
+    const nlohmann::json kucoin_daily_oi_rows = nlohmann::json::array({
+        {{"ts", kucoin_sample_ts}, {"openInterest", "4615535"}},
+        {{"ts", kucoin_sample_ts + cfss::kucoin::kDayMs}, {"openInterest", "4620000"}}
+    });
+    const auto kucoin_daily_oi = cfss::kucoin::parse_open_interest_daily_rows(
+        kucoin_daily_oi_rows, *parsed_kucoin_contract, kucoin_sample_ts,
+        kucoin_sample_ts + 2LL * cfss::kucoin::kDayMs, kucoin_retrieved_at);
+    if (kucoin_daily_oi.size() != 2U ||
+        kucoin_daily_oi[0].value("interval", std::string{}) != "1d" ||
+        std::abs(kucoin_daily_oi[0].value("open_interest_base", 0.0) - 4615.535) > 1e-9 ||
+        !kucoin_daily_oi[0].at("open_interest_value_usd").is_null()) {
+        std::cerr << "KuCoin daily OI parsing and contract-unit normalization failed\\n";
+        return EXIT_FAILURE;
+    }
+    const auto kucoin_daily_oi_url = cfss::kucoin::open_interest_daily_request_url(
+        *parsed_kucoin_contract, kucoin_sample_ts,
+        kucoin_sample_ts + 30LL * cfss::kucoin::kDayMs);
+    if (kucoin_daily_oi_url.find("/api/ua/v1/market/open-interest") == std::string::npos ||
+        kucoin_daily_oi_url.find("interval=1day") == std::string::npos ||
+        kucoin_daily_oi_url.find("startAt=1760000000000") == std::string::npos ||
+        kucoin_daily_oi_url.find("pageSize=100") == std::string::npos) {
+        std::cerr << "KuCoin daily OI URL must use documented UTA v1 daily endpoint\\n";
+        return EXIT_FAILURE;
+    }
+
     if (!cfss::kucoin::should_fetch_next_open_interest_page(
             100U, kucoin_sample_ts, kucoin_sample_ts - cfss::kucoin::kHourMs) ||
         cfss::kucoin::should_fetch_next_open_interest_page(
