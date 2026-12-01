@@ -35,8 +35,8 @@ class T(unittest.TestCase):
         M=np.ones((160,4),dtype=float)
         self.assertEqual(lab.pbo_cscv(M),0.0)
     def test_intraday_returns_are_compounded_not_summed(self):
-        idx=pd.date_range("2024-01-01",periods=2,freq="4h")
-        daily=wf.daily_compound(pd.Series([0.10,0.10],index=idx))
+        idx=pd.date_range("2024-01-01",periods=6,freq="4h")
+        daily=wf.daily_compound(pd.Series([0.10,0.10,0.0,0.0,0.0,0.0],index=idx))
         self.assertAlmostEqual(float(daily.iloc[0]),0.21,places=9)
     def test_nonfinite_trade_returns_are_disclosed_and_excluded(self):
         t=[(pd.Timestamp("2024-01-01"),pd.Timestamp("2024-01-02"),1,0.1),
