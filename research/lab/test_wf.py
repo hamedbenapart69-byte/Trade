@@ -93,6 +93,16 @@ class T(unittest.TestCase):
         self.assertTrue(np.isnan(out["fund"].iloc[2]))
         self.assertEqual(coverage["funding_unavailable_bars"],1)
 
+    def test_funding_interval_anomaly_is_not_zero_funding(self):
+        k=pd.DataFrame({"open_time":[1577836800000,1577851200000,1577865600000]})
+        f=pd.DataFrame({"calc_time":[1577836800000,1577865600000],"rate":[0.001,0.001]})
+        out,coverage=ingest_vision.attach_funding(
+            k,f,{"2020-01"},[(1577836800000,1577865600000)],[])
+        self.assertAlmostEqual(float(out["fund"].iloc[0]),0.001)
+        self.assertTrue(np.isnan(out["fund"].iloc[1]))
+        self.assertTrue(np.isnan(out["fund"].iloc[2]))
+        self.assertEqual(coverage["funding_interval_anomaly_bars"],2)
+
     def test_weighted_funding_missing_rate_is_unavailable(self):
         value=lab.weighted_funding_cashflow(np.array([0.5,-0.5]),np.array([0.001,np.nan]))
         self.assertTrue(np.isnan(value))
