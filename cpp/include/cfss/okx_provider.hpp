@@ -1715,9 +1715,11 @@ inline json collect(int symbol_count, int years,
         json errors = json::array();
         Instrument effective_item = item;
         std::string active_provider = item.provider_id;
-        std::string provider_instrument_id = item.provider_symbol.empty() ? item.id : item.provider_symbol;
-        std::string primary_provider_error;
-        bool item_fallback_used = item.provider_id != "okx";
+        std::string provider_instrument_id = item.provider_id == "none_qualified"
+            ? "UNAVAILABLE" : (item.provider_symbol.empty() ? item.id : item.provider_symbol);
+        std::string primary_provider_error = item.provider_id == "none_qualified"
+            ? "no_fully_qualified_independent_provider_pair" : std::string{};
+        bool item_fallback_used = item.provider_id != "okx" && item.provider_id != "none_qualified";
         const json* cached_instrument = nullptr;
         if (item.provider_id == "okx" && cached_market_data && cached_market_data->is_object() &&
             cached_market_data->contains("instruments") &&
@@ -1875,6 +1877,8 @@ inline json collect(int symbol_count, int years,
             } catch (const std::exception& e) {
                 errors.push_back(std::string{"fallback:kucoin:"} + e.what());
             }
+        } else if (item.provider_id == "none_qualified") {
+            errors.push_back("provider:no_fully_qualified_independent_provider_pair");
         } else {
             errors.push_back("provider:unsupported_provider_id:" + item.provider_id);
         }
@@ -1910,21 +1914,22 @@ inline json collect(int symbol_count, int years,
         if (oi_status == "AVAILABLE" && oi_freshness.status != "FRESH")
             oi_status = "PARTIAL";
         const bool kucoin_active = active_provider == "kucoin";
-        const std::string instrument_endpoint = kucoin_active
-            ? "https://api-futures.kucoin.com/api/v1/contracts/active"
-            : "/api/v5/public/instruments?instType=SWAP";
-        const std::string ticker_endpoint = kucoin_active
-            ? "https://api-futures.kucoin.com/api/v1/contracts/active"
-            : "/api/v5/market/tickers?instType=SWAP";
-        const std::string ohlcv_endpoint = kucoin_active
-            ? "https://api-futures.kucoin.com/api/v1/kline/query"
-            : "/api/v5/market/history-candles";
-        const std::string funding_endpoint = kucoin_active
-            ? "https://api-futures.kucoin.com/api/v1/contract/funding-rates"
-            : "/api/v5/public/funding-rate-history";
-        const std::string open_interest_endpoint = kucoin_active
-            ? "https://api.kucoin.com/api/ua/v2/market/open-interest"
-            : "/api/v5/rubik/stat/contracts/open-interest-history";
+        const bool provider_unavailable = active_provider == "none_qualified";
+        const std::string instrument_endpoint = provider_unavailable ? "UNAVAILABLE_NO_QUALIFIED_PROVIDER" :
+            (kucoin_active ? "https://api-futures.kucoin.com/api/v1/contracts/active"
+                           : "/api/v5/public/instruments?instType=SWAP");
+        const std::string ticker_endpoint = provider_unavailable ? "UNAVAILABLE_NO_QUALIFIED_PROVIDER" :
+            (kucoin_active ? "https://api-futures.kucoin.com/api/v1/contracts/active"
+                           : "/api/v5/market/tickers?instType=SWAP");
+        const std::string ohlcv_endpoint = provider_unavailable ? "UNAVAILABLE_NO_QUALIFIED_PROVIDER" :
+            (kucoin_active ? "https://api-futures.kucoin.com/api/v1/kline/query"
+                           : "/api/v5/market/history-candles");
+        const std::string funding_endpoint = provider_unavailable ? "UNAVAILABLE_NO_QUALIFIED_PROVIDER" :
+            (kucoin_active ? "https://api-futures.kucoin.com/api/v1/contract/funding-rates"
+                           : "/api/v5/public/funding-rate-history");
+        const std::string open_interest_endpoint = provider_unavailable ? "UNAVAILABLE_NO_QUALIFIED_PROVIDER" :
+            (kucoin_active ? "https://api.kucoin.com/api/ua/v2/market/open-interest"
+                           : "/api/v5/rubik/stat/contracts/open-interest-history");
         json provenance = {
             {"instrument_endpoint", instrument_endpoint},
             {"ticker_endpoint", ticker_endpoint},
@@ -1942,15 +1947,17 @@ inline json collect(int symbol_count, int years,
             {"unified_symbol", effective_item.base + "/USDT:USDT"},
             {"base", effective_item.base}, {"quote", effective_item.quote}, {"settle", effective_item.settle},
             {"contract_type", "linear_perpetual"},
-            {"contract_size", effective_item.contract_size},
-            {"contract_multiplier", effective_item.contract_multiplier},
-            {"contract_value_currency", effective_item.contract_value_currency},
-            {"tick_size", effective_item.tick_size},
-            {"lot_size", effective_item.lot_size}, {"min_size", effective_item.min_size},
-            {"listing_time_ms", effective_item.listing_time_ms},
-            {"turnover_24h_usd", effective_item.turnover},
+            {"contract_size", provider_unavailable ? json(nullptr) : json(effective_item.contract_size)},
+            {"contract_multiplier", provider_unavailable ? json(nullptr) : json(effective_item.contract_multiplier)},
+            {"contract_value_currency", provider_unavailable ? json(nullptr) : json(effective_item.contract_value_currency)},
+            {"tick_size", provider_unavailable ? json(nullptr) : json(effective_item.tick_size)},
+            {"lot_size", provider_unavailable ? json(nullptr) : json(effective_item.lot_size)},
+            {"min_size", provider_unavailable ? json(nullptr) : json(effective_item.min_size)},
+            {"listing_time_ms", provider_unavailable ? json(nullptr) : json(effective_item.listing_time_ms)},
+            {"turnover_24h_usd", provider_unavailable ? json(nullptr) : json(effective_item.turnover)},
             {"liquidity_threshold_usd", 10000000.0},
-            {"liquidity_status", passes_liquidity(effective_item.turnover) ? "ELIGIBLE" : "BELOW_THRESHOLD_PINNED"},
+            {"liquidity_status", provider_unavailable ? "UNAVAILABLE" :
+                (passes_liquidity(effective_item.turnover) ? "ELIGIBLE" : "BELOW_THRESHOLD_PINNED")},
             {"provider_id", active_provider}, {"timeframe", "1h"}, {"candles", candles},
             {"provenance", provenance},
             {"funding", funding}, {"open_interest", oi},
@@ -2013,8 +2020,10 @@ inline json collect(int symbol_count, int years,
                       {"source_commit", commit ? json(commit) : json(nullptr)}}},
         {"acquired_at_utc", acquired_text},
         {"window", {{"timeframe", "1h"}, {"start_ms", start_ms}, {"end_ms", end_ms}}},
-        {"provider", {{"primary_provider_id", "okx"},
-                      {"display_name", "OKX primary with KuCoin public fallback"},
+        {"provider", {{"primary_provider_id", provider_pair_qualified ? "okx" : "NONE_QUALIFIED"},
+                      {"display_name", provider_pair_qualified
+                          ? "Qualified OKX/KuCoin independent provider pair"
+                          : "No fully qualified independent provider pair; fail closed"},
                       {"fallback_used", fallback_used_any},
                       {"fallback_provider_ids", json(std::vector<std::string>(fallback_provider_ids.begin(), fallback_provider_ids.end()))}}},
         {"provider_health", provider_health}, {"fear_greed", fear_greed},
