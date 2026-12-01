@@ -113,6 +113,7 @@ int main() {
         if (item.value("status", std::string{}) == "PASS") ++passed;
     }
     report["passed_symbols"] = passed;
+    report["failed_symbols"] = 9U - passed;
     report["target_symbols"] = 9;
     report["status"] = passed == 9U ? "PASS" : "DEGRADED";
     report["interpretation"] =
