@@ -19,8 +19,8 @@ The latest retained L2 evidence identifies `MARKET_REFERENCE_FEDERATION_INCOMPLE
 - PROXY, stale, future-dated, unlicensed, geography-unverified or unqualified records cannot enter production routing.
 - Added deterministic C++ tests for scope mismatch, unit mismatch, interval mismatch, methodology mismatch, stale/future timestamps, proxy rejection, provider outage, optional provider isolation and no-qualified-provider behavior.
 - Added `config/provider-registry.v1.json` with explicit provider classes, access limits, status, license/geography uncertainty and optionality.
-- Added a C++ live probe for CoinPaprika Free and CoinMarketCap Keyless. It stores normalized nine-asset records and response hashes, not the raw bulk payload.
-- CoinMarketCap Keyless is optional and diagnostic-only. It is not a mandatory dependency and is not promoted to production.
+- Added a C++ live probe for CoinPaprika Free, CoinMarketCap Keyless and Coin Metrics Community Reference Rates. It stores normalized nine-asset records and response hashes, not the raw bulk payload.
+- CoinMarketCap Keyless is optional and diagnostic-only. It is not a mandatory dependency and is not promoted to production.\n- Coin Metrics Community is a stronger independent reference-rate candidate: no API key for Community endpoints, a 1m ReferenceRateUSD series, and published CC BY-NC 4.0 non-commercial terms. It remains owner-confirmation-required; no legal or account-eligibility attestation is made.
 - CoinPaprika is marked personal-use-only; license/attribution/geography remain owner-review or NOT_VERIFIED. No legal or account-eligibility attestation is made.
 - CoinGecko remains excluded from runtime probes due the documented Iran-related terms restriction. No restriction is bypassed.
 - Added a branch-only GitHub Actions workflow; it does not send Telegram messages, write to the production `signals` branch, enable signals, or execute orders.
@@ -34,14 +34,14 @@ The latest retained L2 evidence identifies `MARKET_REFERENCE_FEDERATION_INCOMPLE
 | Exact fallback equivalence | Asset/scope/field/unit/interval/methodology/time checks | Implemented; tests pending |
 | Optional provider isolation | CMC Keyless probe cannot block production path | Implemented; live probe pending |
 | Provider terms/quota evidence | Capability registry with explicit unknowns | Partial; external terms remain unverified |
-| Two independent qualified aggregators | CoinPaprika + CMC Keyless candidates | NOT_VERIFIED; CMC keyless is prototype/one-off only |
+| Two independent qualified reference providers | CoinPaprika + Coin Metrics Community candidates | NOT_VERIFIED; Coin Metrics non-commercial license requires owner confirmation and live 9-asset coverage probe |
 | Nine-asset live coverage | Probe expects exactly nine manifest assets | Live probe pending |
 | L1/L2/L3 production acceptance | Not changed on main | NOT_ACCEPTED |
 
 ## 4. External source facts to retain
 
 - CoinPaprika Free: no key/account, 20,000 calls/month per IP, personal use only, one-year daily history, latest full-day OHLCV, updates up to 10 minutes; attribution is required. This does not prove Iran eligibility or owner-specific terms compatibility.
-- CoinMarketCap Keyless: official public endpoint subset requires no signup/key; official docs position it for prototypes, response-shape evaluation and one-off queries. It is not assumed to be a recurring production entitlement.
+- CoinMarketCap Keyless: official public endpoint subset requires no signup/key; official docs position it for prototypes, response-shape evaluation and one-off queries. It is not assumed to be a recurring production entitlement.\n- Coin Metrics Community: official docs describe no-key Community API access, a general 10-requests-per-6-seconds IP limit, CC BY-NC 4.0 non-commercial use, and ReferenceRateUSD frequencies including 1m. The Community reference-rate feed has only the last 24 hours for 1h/1m/1s data. Coverage of all nine configured assets and live runner availability must be measured.
 - CoinGecko: excluded from this runtime due the official excluded-country terms restriction recorded in the V21.1 source.
 - CoinLore: not qualified for freshness-sensitive routing because the inspected ticker response did not expose a source timestamp.
 
