@@ -1,0 +1,192 @@
+{
+  "schema_version": "1.0.0",
+  "as_of": "2026-12-01",
+  "status": "SOURCE_RECONCILED_WITH_MISSING_HISTORICAL_OUTPUTS",
+  "purpose": "Inventory known research searches and candidate trials before any future multiple-testing correction or strategy promotion.",
+  "current_lab_v3_registry": {
+    "v1_configurations": 24,
+    "v2_h4_configurations": 6,
+    "v2_h5_configurations": 8,
+    "corrected_total": 38,
+    "historical_v2_reported_total": 36,
+    "historical_v2_label": "ALL36",
+    "omitted_h5_configuration_ids": [36, 37],
+    "status": "38_CONFIGURATIONS_CONFIRMED_FROM_SOURCE_GRID; HISTORICAL_REPORT_ERROR_PRESERVED",
+    "sources": [
+      "research/lab/lab.py",
+      "research/lab/lab2.py",
+      "docs/evidence/research-lab-v1.md",
+      "docs/evidence/research-lab-v2.md",
+      "docs/audit/lab-v3-audit.json"
+    ]
+  },
+  "legacy_research_streams": [
+    {
+      "id": "LEGACY-VTM-2023",
+      "family": "VTM",
+      "status": "REJECTED_AND_QUARANTINED",
+      "candidate_parameter_combinations": 27,
+      "period": "2023-07-01 through 2023-12-31",
+      "universe": {
+        "source": "Binance Vision USD-M daily klines",
+        "pit_artifact_id": 14772840217,
+        "pit_workflow_run_id": 45068636102,
+        "candidate_symbols_discovered": 918,
+        "symbols_with_relevant_rows": 253,
+        "membership_rows": 56614,
+        "verified_archive_files": 2590,
+        "classification_limit": "Perpetual status inferred from USD-M archive path and USDT non-delivery naming; no complete historical exchangeInfo status series."
+      },
+      "backtest_artifact": {
+        "artifact_id": 14795915555,
+        "workflow_run_id": 45125243169,
+        "sha256_downloaded_zip": "4673fdfef74560cb480325db0cee91d98a415b2ab8ec3b01b4263f8665ca9e3c"
+      },
+      "metrics": {
+        "trades": 347,
+        "win_rate": 0.36023054755043227,
+        "profit_factor": 0.9975873940490381,
+        "max_drawdown": -0.104578941030398,
+        "net_return": -0.00145292423207255,
+        "sharpe": 0.09448424724473284,
+        "pbo": 0.65,
+        "dsr_z": -31.01086359303213
+      },
+      "gates": {
+        "win_rate_gt_50": false,
+        "profit_factor_gt_1_5": false,
+        "pbo_lt_0_4": false,
+        "dsr_z_gt_1": false
+      },
+      "limitations": [
+        "Funding unavailable and omitted.",
+        "PIT membership is Binance USD-M only.",
+        "Perpetual classification is a naming/path proxy.",
+        "This family is not eligible for V21 production promotion."
+      ],
+      "multiple_testing_scope": "27 candidate parameter combinations belong to this separate VTM experiment. Do not merge its PBO matrix with Lab V3 because universe, period, target, execution and strategy family differ."
+    },
+    {
+      "id": "ALPHA-DISCOVERY-PIT-2023",
+      "family": "LightGBM factor discovery",
+      "status": "RESEARCH_ONLY_REPORT_METRICS_NOT_RETRIEVED",
+      "requested_features": 12,
+      "candidate_probability_thresholds_in_pbo_proxy": 4,
+      "walk_forward": {
+        "train_months": 6,
+        "test_months": 2,
+        "step_months": 1,
+        "purge_days": 3
+      },
+      "data_source_lock": "docs/evidence/alpha-discovery-source-lock-2026-11-24.json",
+      "pit_artifact_id": 14772840217,
+      "vtm_source_artifact_id": 14795915555,
+      "execution_assumption": "Close(t) to close(t+3 calendar days); PROXY_NOT_EXECUTABLE",
+      "cost_assumption": "0.12% round trip",
+      "metric_status": {
+        "rank_ic": "Report artifact not retrieved in this audit; exact values UNAVAILABLE.",
+        "pbo": "Four-threshold proxy only; not a full strategy-selection PBO.",
+        "sharpe": "UNAVAILABLE_NO_PORTFOLIO_CONSTRUCTION",
+        "max_drawdown": "UNAVAILABLE_NO_PORTFOLIO_CONSTRUCTION",
+        "dsr": "UNAVAILABLE_NO_PORTFOLIO_SHARPE",
+        "probability_calibration": "NOT_CALIBRATED",
+        "ev": "NOT_CALIBRATED"
+      },
+      "limitations": [
+        "PIT perpetual status remains a proxy rather than historical exchangeInfo evidence.",
+        "Funding and OI feature coverage may be incomplete; no synthetic imputation is permitted.",
+        "Close-to-close predictive returns are not V21 next-bar-open executable returns.",
+        "The alpha-discovery report artifact and exact feature-selection trail were not available in the retrieved source set."
+      ],
+      "multiple_testing_scope": "Track separately from the 27 VTM parameter candidates and 38 Lab V3 configurations. The 12 feature hypotheses and four threshold proxies are not equivalent to 16 independent strategy trials."
+    },
+    {
+      "id": "RANK-IC-SIMPLE-VOLUME-2023",
+      "family": "Exploratory factor screening",
+      "status": "SOURCE_PRESENT_EXECUTION_OUTPUT_NOT_RETRIEVED",
+      "symbols": ["BTCUSDT", "ETHUSDT"],
+      "features": ["Volume_Z20"],
+      "symbol_feature_pairs": 2,
+      "target": "3-day forward close-to-close return",
+      "source": "Binance Vision spot daily klines",
+      "metric": "Per-symbol Spearman Rank IC",
+      "limitations": [
+        "Exploratory correlation screen, not a trading strategy or executable backtest.",
+        "No persisted result artifact was found in the audited source set."
+      ]
+    },
+    {
+      "id": "RANK-IC-MULTIFACTOR-2023",
+      "family": "Exploratory factor screening",
+      "status": "CODE_HISTORY_PRESENT_EXECUTION_OUTPUT_NOT_RETRIEVED",
+      "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT"],
+      "features": ["Volume_Z20", "RSI_14", "MA_Dist_50", "Volatility_ATR"],
+      "symbol_feature_pairs": 40,
+      "target": "3-day forward close-to-close return",
+      "metric": "Per-symbol Spearman Rank IC; Newey-West HAC t-statistic",
+      "limitations": [
+        "Spot universe, not perpetual futures.",
+        "Feature screening only; no executable strategy or portfolio construction.",
+        "Exact output values were not recovered."
+      ]
+    },
+    {
+      "id": "RANK-IC-MULTIFACTOR-2024",
+      "family": "Exploratory factor screening",
+      "status": "WORKFLOW_AND_SOURCE_PRESENT_EXECUTION_OUTPUT_NOT_RETRIEVED",
+      "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "DOTUSDT", "LINKUSDT"],
+      "features": ["Volume_Z20", "RSI_14", "MA_Dist_50", "Volatility_ATR"],
+      "symbol_feature_pairs": 40,
+      "target": "3-day forward close-to-close return",
+      "metric": "Per-symbol Spearman Rank IC; Newey-West HAC t-statistic",
+      "limitations": [
+        "Spot universe, not perpetual futures.",
+        "Feature screening only; no executable strategy or portfolio construction.",
+        "Exact output values were not recovered."
+      ]
+    },
+    {
+      "id": "ALPHA-DISCOVERY-CROSS-SECTIONAL-RANK-IC",
+      "family": "Descriptive PIT factor diagnostic",
+      "status": "CODE_PRESENT_REPORT_METRICS_NOT_RETRIEVED",
+      "requested_features": 12,
+      "method": "Mean daily cross-sectional Spearman Rank IC over PIT-member rows; at least 10 symbols per date and at least 30 qualifying dates.",
+      "scope": "Full 2023 descriptive statistic; not OOS-only and explicitly not used to select fitted model features.",
+      "limitations": [
+        "Exact number of usable features and numeric Rank IC results depend on actual data coverage and were not retrieved.",
+        "This is a descriptive diagnostic, not 12 independent strategy backtests."
+      ]
+    }
+  ],
+  "global_multiple_testing": {
+    "effective_global_trial_count": "UNAVAILABLE",
+    "global_dsr_correction": "NOT_COMPUTABLE_FROM_CURRENTLY_RETRIEVED_ARTIFACTS",
+    "global_pbo_pooling": "PROHIBITED",
+    "reason": [
+      "Research streams use different universes (spot vs USD-M perpetual), date ranges, targets, execution assumptions and statistical objects.",
+      "Some Rank IC and Alpha Discovery output artifacts are not present in the retrieved source set.",
+      "The complete decision/search history and cross-trial return correlation matrix are not available.",
+      "Counting every feature, threshold and strategy configuration as independent would be statistically invalid."
+    ],
+    "required_before_any_global_correction": [
+      "Recover every historical research artifact and execution log.",
+      "Reconstruct the exact chronology of hypothesis creation, feature selection and parameter selection.",
+      "Identify which tests influenced later design decisions.",
+      "Persist comparable return streams only where target, period, universe and execution semantics permit.",
+      "Estimate dependence among comparable trials; do not force unrelated experiments into one PBO matrix."
+    ]
+  },
+  "v21_production_policy": {
+    "legacy_vtm": "QUARANTINED",
+    "alpha_discovery": "RESEARCH_ONLY_NOT_PROMOTABLE_WITHOUT_NEW_REGISTERED_V21_HYPOTHESIS",
+    "rank_ic": "DESCRIPTIVE_SCREENING_ONLY",
+    "lab_v3": "38_CONFIGURATIONS_REGISTERED; ALL HISTORICAL FAILURES RETAINED",
+    "signals_enabled_by_this_registry": false,
+    "orders_executed": false
+  },
+  "finding_F014": {
+    "status": "PARTIALLY_RESOLVED",
+    "resolution": "Known research streams, candidate counts, source references and metric limitations are now registered separately.",
+    "remaining": "Historical Alpha Discovery and Rank IC output artifacts must be recovered before a defensible global multiple-testing correction can be calculated."
+  }
+}
