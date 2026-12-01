@@ -1,4 +1,5 @@
 name: CryptoHFTData Public Provider Probe V1
+# Re-run after fixing the report summary NameError; live data remains non-production.
 
 on:
   push:
