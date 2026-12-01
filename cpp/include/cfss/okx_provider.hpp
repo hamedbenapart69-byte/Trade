@@ -3,6 +3,7 @@
 #include "cfss/atomic_file.hpp"
 #include "cfss/kucoin_provider.hpp"
 #include "cfss/provider_resilience.hpp"
+#include "cfss/provider_federation.hpp"
 #include <curl/curl.h>
 #include <nlohmann/json.hpp>
 
@@ -292,7 +293,7 @@ inline std::optional<std::int64_t> parse_iso_utc_ms(const std::string& value) {
     return static_cast<std::int64_t>(seconds) * 1000LL;
 }
 
-inline json fetch_market_reference(const json& canonical_assets) {
+inline json fetch_market_reference(const json& canonical_assets, const json& provider_registry = json::object()) {
     const auto retrieved_at = now_ms();
     json coinpaprika_rows = json::array();
     json okx_rows = json::array();
@@ -733,6 +734,95 @@ inline json fetch_market_reference(const json& canonical_assets) {
         reference_provider_comparisons.push_back(std::move(comparison));
     }
 
+    // Build exact, field-scoped records and run the same fail-closed router used by
+    // production L1. Diagnostic records are not promoted to VERIFIED_REAL.
+    json routing_records = json::array();
+    const auto append_routing_records = [&](const json& rows, const std::string& interval) {
+        for (const auto& row : rows) {
+            json record = {
+                {"canonical_asset_id", row.value("canonical_id", std::string{})},
+                {"canonical_symbol", row.value("symbol", std::string{})},
+                {"provider_id", row.value("provider_id", std::string{})},
+                {"market_scope", row.value("market_scope", std::string{})},
+                {"field", row.value("field", std::string{})},
+                {"value", row.value("price_usd", json(nullptr))},
+                {"unit", row.value("unit", std::string{})},
+                {"quote_currency", row.value("quote_currency", std::string{})},
+                {"interval", row.value("interval", interval)},
+                {"methodology_id", row.value("methodology_id", std::string{})},
+                {"history_start_ms", row.value("source_timestamp_ms", json(nullptr))},
+                {"history_end_ms", row.value("source_timestamp_ms", json(nullptr))},
+                {"event_timestamp_ms", row.value("source_timestamp_ms", json(nullptr))},
+                {"provider_timestamp_ms", row.value("source_timestamp_ms", json(nullptr))},
+                {"retrieved_at_ms", row.value("retrieved_at_ms", retrieved_at)},
+                {"source_age_ms", row.value("source_age_ms", json(nullptr))},
+                {"coverage_ratio", row.value("data_quality", std::string{}) == "REAL" ? 1.0 : 0.0},
+                {"missing_intervals", json::array()},
+                {"duplicate_count", 0},
+                {"quality_status", row.value("quality_status", std::string{"UNAVAILABLE"})},
+                {"data_class", row.value("data_class", std::string{"UNAVAILABLE"})},
+                {"license_status", row.value("license_status", std::string{"NOT_VERIFIED"})},
+                {"geography_status", row.value("geography_status", std::string{"NOT_VERIFIED"})}
+            };
+            routing_records.push_back(std::move(record));
+        }
+    };
+    append_routing_records(coinpaprika_rows, "ticker");
+    append_routing_records(coinmetrics_rows, "1m");
+    append_routing_records(okx_rows, "ticker");
+
+    json field_routing = json::array();
+    std::size_t routed_count = 0U;
+    std::size_t unavailable_count = 0U;
+    for (const auto& record : routing_records) {
+        auto canonical_contract = record;
+        const auto preferred = record.value("provider_id", std::string{});
+        canonical_contract["preferred_provider_id"] = preferred;
+        std::int64_t max_age_ms = 600000LL;
+        if (preferred == "coinmetrics_community") max_age_ms = 180000LL;
+        if (preferred == "okx_index") max_age_ms = 60000LL;
+        const auto selected = cfss::federation::route_field(
+            routing_records, provider_registry, canonical_contract, retrieved_at, max_age_ms);
+        const bool provider_qualified =
+            cfss::federation::provider_is_qualified(provider_registry, preferred);
+        const bool record_usable =
+            cfss::federation::record_is_usable(record, retrieved_at, max_age_ms);
+        const std::string status = selected ? "ROUTED" : "UNAVAILABLE";
+        const std::string reason = selected ? "QUALIFIED_PROVIDER_SELECTED" :
+            (!provider_qualified ? "PROVIDER_NOT_QUALIFIED" :
+             (!record_usable ? "RECORD_NOT_VERIFIED_REAL_OR_FRESH" :
+              "NO_VERIFIED_EQUIVALENT_INDEPENDENT_FALLBACK"));
+        if (selected) ++routed_count;
+        else ++unavailable_count;
+        field_routing.push_back({
+            {"canonical_asset_id", record.value("canonical_asset_id", std::string{})},
+            {"canonical_symbol", record.value("canonical_symbol", std::string{})},
+            {"field", record.value("field", std::string{})},
+            {"market_scope", record.value("market_scope", std::string{})},
+            {"interval", record.value("interval", std::string{})},
+            {"methodology_id", record.value("methodology_id", std::string{})},
+            {"preferred_provider_id", preferred},
+            {"selected_provider_id", selected ? json(selected->value("provider_id", std::string{})) : json(nullptr)},
+            {"status", status},
+            {"reason", reason},
+            {"provider_qualified", provider_qualified},
+            {"record_usable", record_usable},
+            {"fallback_equivalence", "EXACT_IDENTITY_AND_VERIFIED_INDEPENDENCE_REQUIRED"}
+        });
+    }
+    const json field_routing_summary = {
+        {"routing_contract", "FIELD_LEVEL_FAIL_CLOSED_V1"},
+        {"registry_schema_valid", provider_registry.is_object() &&
+            provider_registry.contains("providers") && provider_registry.at("providers").is_array()},
+        {"records_evaluated", routing_records.size()},
+        {"routes_selected", routed_count},
+        {"routes_unavailable", unavailable_count},
+        {"status", routed_count == routing_records.size() && !routing_records.empty()
+            ? "PASS" : "DEGRADED_NO_FULLY_QUALIFIED_FIELD_SOURCE"},
+        {"signals_enabled", false},
+        {"order_execution_enabled", false}
+    };
+
     const bool technical_pass =
         coinpaprika_provider.value("status", std::string{}) == "LIVE" &&
         coinmetrics_provider.value("status", std::string{}) == "LIVE";
@@ -754,6 +844,8 @@ inline json fetch_market_reference(const json& canonical_assets) {
         {"reference_provider_comparisons", reference_provider_comparisons},
         {"reference_provider_status", technical_pass ? "TWO_DISTINCT_NON_EXCHANGE_PROVIDERS_LIVE" : "INCOMPLETE"},
         {"reference_provider_independence_status", "PROVIDER_DISTINCT_UNDERLYING_CONSTITUENT_OVERLAP_NOT_VERIFIED"},
+        {"field_routing", field_routing},
+        {"field_routing_summary", field_routing_summary},
         {"production_eligible", false}
     };
 }
