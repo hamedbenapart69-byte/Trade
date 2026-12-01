@@ -53,7 +53,7 @@ void add_market_reference_fixture(nlohmann::json& contract) {
             {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}},
             {{"provider_id","coinmetrics_community"},{"source_class","market_wide_reference_rate"},{"endpoint","fixture://coinmetrics"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"license_status","OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"},{"retrieved_at_ms",1}}
         })},
-        {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},{"cross_source_comparisons",cmp}};
+        {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},{"coinmetrics_community",{{"assets",cm}}},{"cross_source_comparisons",cmp},{"reference_provider_comparisons",nlohmann::json::array()},{"reference_provider_status","INCOMPLETE"},{"reference_provider_independence_status","PROVIDER_DISTINCT_UNDERLYING_CONSTITUENT_OVERLAP_NOT_VERIFIED"},{"production_eligible",false}};
 }
 
 nlohmann::json sample_contract(std::int64_t now_ms) {
