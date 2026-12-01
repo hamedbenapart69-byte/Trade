@@ -68,3 +68,35 @@ Official provider documentation reviewed:
 5. Integrate L1/L2/L3 changes only after branch validation and the required production-change approval.
 
 **No Stage 2 PASS is claimed by this record.**
+
+
+## Current-main revalidation and corrective findings — 2026-12-01
+
+### Rebase/port status
+- This implementation was ported onto current `main` base `f51e89315abae1e8f98f06340e9cfa31f87add95` on the isolated branch `feat/v21-stage2-provider-federation-main-v1-20261201`.
+- Initial current-base C++ build, integrated contract tests, and live reference probe completed successfully in run [46667036710](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46667036710).
+- That run is a baseline only. Additional fail-closed routing and artifact-sanitization defects were found during post-run review; the updated revision must pass the workflow again before Stage 2 can be accepted.
+
+### Defects found and corrected before final sign-off
+1. **Fallback contract bypass:** the first `route_field` implementation filtered only asset, scope, field and interval. It could select a provider with a different unit, quote currency, history range or methodology. The router now requires a canonical field contract, exact identity matching, and a verified independence assessment against the preferred provider before selecting a fallback.
+2. **Outage/independence coupling:** the previous pair-qualification helper required both providers to be live, which made a verified fallback unusable precisely when the preferred provider was down. Independence evidence is now checked separately from current runtime health; the fallback itself must still be live and production-qualified.
+3. **Timestamp ordering:** observations whose retrieval timestamp precedes their event timestamp are now rejected.
+4. **Public artifact data minimization:** provider prices and volumes were present in the original diagnostic artifact. The probe now strips per-asset raw records and exact left/right prices before artifact persistence; only sanitized metadata, timestamp skew and deviation diagnostics remain.
+5. **Provider eligibility correction:** OKX public market-data access is subject to the OKX API Agreement and its geographic eligibility restrictions. The official OKX restricted-location disclosure lists Iran. OKX is therefore marked production-ineligible for this project; the technical reachability of a GitHub runner does not override provider terms. Evidence: [OKX Risk & Compliance Disclosure](https://www.okx.com/help/okx-risk-compliance-disclosure) and [OKX API Agreement](https://www.okx.com/help/okx-api-agreement).
+6. **KuCoin:** technical probe evidence is retained, but licence and geographic eligibility remain NOT_VERIFIED; it is not a production fallback.
+
+### New data-provider candidate: CryptoHFTData
+- Official pricing documentation describes anonymous access without an account or key, limited to 60 file downloads per minute per IP.
+- Files are hourly Parquet archives, published approximately 15 minutes after an hour closes; the published history starts on 2025-06-28. It is not a real-time feed and has no SLA.
+- Data families include trades, mark price/funding, open interest, liquidations and order books. It does not provide native OHLCV; candles would need to be derived from trades with strict timestamp normalization and trade-ID gap detection.
+- Published terms allow personal/internal use but prohibit redistribution of raw data. The project must not persist raw provider files or expose them in public artifacts. Only derived signals/metrics that cannot reconstruct the raw data may be retained, subject to the provider's terms.
+- The reviewed terms page contains no explicit Iran restriction, but this is not provider confirmation or legal clearance. Geography remains NOT_CONFIRMED.
+- Known gaps/corrections are substantial and must be encoded as exclusions/quality flags, not ignored. In particular, Binance Futures trade reconnect gaps and mark-price gaps are documented; some historical corrections remain planned.
+- Provider registry status: `LIVE_PROBE_PENDING`, `production_eligible=false`. A separate anonymous live probe is running on `research/cryptohftdata-provider-probe-v1-20261201`; this is auxiliary research, not a Python production pipeline.
+- Official references: [Pricing](https://www.cryptohftdata.com/pricing), [Terms & Licensing](https://www.cryptohftdata.com/terms), [REST API](https://www.cryptohftdata.com/docs/rest-introduction), [Open Interest Dataset](https://www.cryptohftdata.com/datasets/crypto-open-interest-data), [Trade Dataset](https://www.cryptohftdata.com/datasets/crypto-trades-data), [Known Gaps & Corrections](https://www.cryptohftdata.com/docs/data-gaps-and-corrections).
+
+### Current release disposition
+- `production_eligible_provider_count=0`
+- `signals_enabled=false`
+- `order_execution_enabled=false`
+- Stage 2 remains **NOT_ACCEPTED** until the corrected current-base workflow passes, the live CryptoHFTData probe is reviewed, and at least one provider has verified field coverage, freshness, licence/geographic eligibility, and safe artifact handling.
