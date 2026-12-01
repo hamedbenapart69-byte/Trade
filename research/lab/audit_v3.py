@@ -1,7 +1,7 @@
 """Independent Lab V3 evidence audit and corrected-WF reproducibility wrapper.
 
-This script deliberately stops the data horizon at 2026-03-31. It never loads
-or evaluates the compromised 2026-04-01..2026-10-31 holdout.
+This script stops the data horizon at 2025-09-30, before the prior V1/V2 OOS
+contamination beginning 2025-11-10. It never loads that contaminated period.
 """
 from __future__ import annotations
 import argparse, hashlib, json
@@ -73,9 +73,9 @@ def verify_regression_log(path: Path) -> dict[str,Any]:
         return {"status":"MISSING","tests_run":0}
     content=path.read_text(encoding="utf-8",errors="replace")
     import re
-    match=re.search(r"Ran (\\d+) tests?",content)
+    match=re.search(r"Ran (\d+) tests?",content)
     tests=int(match.group(1)) if match else 0
-    passed=tests>0 and re.search(r"^OK\\s*$",content,re.MULTILINE) is not None
+    passed=tests>0 and re.search(r"^OK\s*$",content,re.MULTILINE) is not None
     return {"status":"PASS" if passed else "FAIL","tests_run":tests,
         "log_sha256":sha256_file(path),"log_bytes":path.stat().st_size}
 
