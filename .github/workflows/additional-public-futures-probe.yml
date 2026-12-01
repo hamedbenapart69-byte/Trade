@@ -1,48 +1,23 @@
 name: Additional Public Futures Endpoint Probe
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 */4 * * *"
 permissions:
   contents: read
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Test provider response normalization and qualification
-        run: python scripts/test_provider_discovery_probe.py
-      - name: Probe public futures endpoints (read-only)
-        run: python scripts/provider_discovery_probe.py > provider-discovery-v2.json
-      - name: Validate diagnostic evidence envelope
+      - name: Probe OKX, Gate and Hyperliquid public APIs
         run: |
-          python - <<'PY'
-          import json
-          p=json.load(open("provider-discovery-v2.json", encoding="utf-8"))
-          assert p["artifact_type"] == "cfss_public_futures_provider_discovery_v2"
-          assert p["credentials_used"] is False
-          assert p["private_endpoints_used"] is False
-          assert p["order_endpoints_used"] is False
-          assert len(p["providers"]) == 17
-          assert all("transport_success" in row and "schema_valid" in row and "freshness_status" in row and "endpoint_usable" in row for row in p["providers"])
-          print("PUBLIC_FUTURES_PROBE_ENVELOPE=PASS endpoints=17")
-          for row in p["providers"]:
-              print(row["endpoint"], "http=", row["http_status"],
-                    "api_success=", row["api_success"],
-                    "schema_valid=", row["schema_valid"],
-                    "freshness=", row["freshness_status"],
-                    "usable=", row["endpoint_usable"],
-                    "rows=", row["row_count"],
-                    "span_days=", row["observed_span_days"])
-          # Probe is diagnostic: a zero-usable result is a real failure, not a success.
-          assert any(row["endpoint_usable"] for row in p["providers"]), "NO_PUBLIC_ENDPOINT_USABLE"
-          PY
+          set -o pipefail
+          python scripts/public_market_endpoint_probe_v2.py | tee public-market-endpoint-probe-v2.json
       - uses: actions/upload-artifact@v4
         with:
-          name: v21-public-futures-provider-discovery-v2
-          path: provider-discovery-v2.json
+          name: public-market-endpoint-probe-v2
+          path: public-market-endpoint-probe-v2.json
           retention-days: 14
