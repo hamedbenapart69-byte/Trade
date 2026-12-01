@@ -13,6 +13,16 @@ namespace cfss::federation {
 
 using json = nlohmann::json;
 
+// پاسخ‌های عمومی گاهی ساختار تو‌در‌تو با نوع ناسازگار برمی‌گردانند.
+// دسترسی به شیء تو‌در‌تو باید fail-closed و بدون exception باشد.
+inline json object_member_or_empty(const json& parent, const char* key) {
+    if (!parent.is_object() || !parent.contains(key) || !parent.at(key).is_object()) {
+        return json::object();
+    }
+    return parent.at(key);
+}
+
+
 inline bool has_text(const json& value, const char* key) {
     return value.is_object() && value.contains(key) && value.at(key).is_string() &&
            !value.at(key).get<std::string>().empty();
