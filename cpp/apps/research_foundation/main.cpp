@@ -8,7 +8,7 @@ int main(int argc, char** argv) {
     const std::string mode = argc > 1 ? argv[1] : "";
     if (!((mode == "--register" && argc == 4) || (mode == "--verify" && argc == 3))) {
         std::cerr << "Usage: research_foundation --register <experiment.json> <ledger.jsonl>\n"
-                     "   or: research_foundation --verify <ledger.jsonl> <unused>\n";
+                     "   or: research_foundation --verify <ledger.jsonl>\n";
         return 2;
     }
 
