@@ -9,6 +9,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <regex>
 #include <string>
@@ -62,6 +63,10 @@ inline ValidationResult validate_experiment(const json& record) {
     if (!nonempty_string(record, "mechanism_id")) fail("missing_mechanism_id");
     if (!nonempty_string(record, "asset_universe_id")) fail("missing_asset_universe_id");
     if (!nonempty_string(record, "code_commit_sha")) fail("missing_code_commit_sha");
+    else if (!is_sha256(record.at("code_commit_sha").get<std::string>()) &&
+             !(record.at("code_commit_sha").get<std::string>().size() == 40 &&
+               std::regex_match(record.at("code_commit_sha").get<std::string>(), std::regex("^[a-fA-F0-9]{40}$"))))
+        fail("invalid_code_commit_sha");
     if (!nonempty_string(record, "owner_approval_ref")) fail("missing_owner_approval_ref");
     if (!nonempty_string(record, "created_at_utc") ||
         !is_utc_timestamp(record.value("created_at_utc", std::string{})))
@@ -106,8 +111,14 @@ inline ValidationResult validate_experiment(const json& record) {
 
         if (!d.contains("provider_ids") || !d.at("provider_ids").is_array())
             fail("data_provider_ids_must_be_array");
-        else if (data_class == "REAL" && d.at("provider_ids").empty())
-            fail("real_data_requires_provider_identity");
+        else {
+            if (data_class == "REAL" && d.at("provider_ids").empty())
+                fail("real_data_requires_provider_identity");
+            for (const auto& provider_id : d.at("provider_ids")) {
+                if (!provider_id.is_string() || provider_id.get<std::string>().empty())
+                    fail("provider_ids_must_be_nonempty_strings");
+            }
+        }
         if (data_class == "REAL" && d.value("provenance_status", std::string{}) != "VERIFIED")
             fail("real_data_requires_verified_provenance");
         if (data_class == "REAL" && d.value("snapshot_hash_status", std::string{}) != "VERIFIED")
