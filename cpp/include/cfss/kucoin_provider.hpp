@@ -377,6 +377,49 @@ inline std::string open_interest_request_url(const Contract& contract,
         "&pageSize=" + std::to_string(page_size);
 }
 
+inline std::string open_interest_daily_request_url(const Contract& contract,
+                                                     std::int64_t start_ms,
+                                                     std::int64_t end_ms,
+                                                     std::size_t page_size = 100U) {
+    if (start_ms <= 0 || end_ms <= start_ms || page_size == 0U || page_size > 100U) {
+        throw std::invalid_argument("kucoin_daily_open_interest_query_invalid");
+    }
+    // Official UTA public endpoint: 1day history supports up to 70 days.
+    return "https://api.kucoin.com/api/ua/v1/market/open-interest?symbol=" +
+        contract.symbol + "&interval=1day&startAt=" + std::to_string(start_ms) +
+        "&endAt=" + std::to_string(end_ms) +
+        "&pageSize=" + std::to_string(page_size);
+}
+
+inline json parse_open_interest_daily_rows(const json& rows, const Contract& contract,
+                                           std::int64_t start_ms, std::int64_t end_ms,
+                                           const std::string& retrieved_at) {
+    if (!rows.is_array()) throw std::runtime_error("kucoin_daily_open_interest_rows_not_array");
+    std::map<std::int64_t, json> ordered;
+    for (const auto& row : rows) {
+        if (!row.is_object()) continue;
+        const auto ts = integer_value(row.value("ts", json{}));
+        const double contracts = number_value(row.value("openInterest", json{}));
+        if (ts < start_ms || ts >= end_ms || !std::isfinite(contracts) || contracts <= 0.0) continue;
+        ordered[ts] = {
+            {"timestamp_ms", ts}, {"open_interest", contracts},
+            {"open_interest_value_usd", nullptr}, {"retrieved_at_utc", retrieved_at},
+            {"open_interest_unit", "contracts"},
+            {"open_interest_base", contracts * contract.multiplier},
+            {"open_interest_base_currency", contract.base},
+            {"open_interest_value_currency", "USD"},
+            {"interval", "1d"},
+            {"value_usd_status", "UNAVAILABLE_REQUIRES_ALIGNED_MARK_PRICE"}
+        };
+    }
+    json result = json::array();
+    for (const auto& [ts, row] : ordered) {
+        (void)ts;
+        result.push_back(row);
+    }
+    return result;
+}
+
 inline bool should_fetch_next_open_interest_page(std::size_t response_rows,
                                                     std::int64_t oldest_timestamp_ms,
                                                     std::int64_t start_ms,
