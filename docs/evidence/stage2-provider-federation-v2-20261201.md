@@ -82,3 +82,40 @@ The workflow is an engineering/probe PASS, not a Stage 2 acceptance PASS.
 5. Run the workflow [46676682358](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46676682358) to reproduce the live public endpoint probes.
 
 Raw market data is not included in the repository or artifact. Only sanitized coverage and metadata are retained.
+
+
+## Follow-up engineering update — 2026-12-01
+
+**Latest implementation head:** `5f8a980752ceffa973f30052ebf22807995d7b4a`  
+**Scope:** data-unit integrity, KuCoin adapter regression tests, and expanded live endpoint coverage.
+
+### Changes committed
+
+1. KuCoin's `turnoverOf24h` is now represented as `turnover_24h_quote`, with its quote currency retained. It is no longer mislabeled as USD.
+2. OKX and KuCoin venue turnover is kept as quote-denominated notional (USDT). `turnover_24h_usd` remains unavailable until a timestamp-aligned, independently qualified USDT/USD conversion is supplied. The USD liquidity gate cannot accept raw USDT values.
+3. OHLCV parsing now rejects invalid candle geometry (including high/low/open/close inconsistencies), non-positive timestamps, incomplete candles, and invalid volumes.
+4. Added `kucoin_provider_tests` for contract normalization, XBT-to-BTC mapping, quote-unit preservation, OHLCV validation, funding parsing, OI parsing, and pagination.
+5. Added a nine-asset live bundle probe for 7-day 1h OHLCV, 30-day funding history, and 7-day 1h OI. It stores only sanitized coverage metadata; raw market rows are not persisted.
+6. The Stage 2 workflow now fails if the daily OI or bundle probe exits unsuccessfully, if any target asset is missing, or if a field-level error is present. It no longer treats a successful process exit alone as evidence of probe acceptance.
+7. The Stage 2 workflow cancels superseded runs so an older commit cannot be mistaken for the latest branch result.
+
+### Verification state at this commit
+
+- Root repository CI on parent commit `ed8cf86dd64af475b79de08970bda26587c3ef23`: **SUCCESS** (run [46702498634](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46702498634)).
+- C++ Stage 2 workflow on that parent commit: **IN_PROGRESS at the time of this update** (run [46702498743](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46702498743)).
+- An earlier C++ run on pre-fix commit `93f030bd06bd77b85f5e1315370d935af15f6971` failed compilation because `okx_provider.hpp` still referenced the removed `turnover_24h_usd` member. Those four stale member references were corrected in the subsequent implementation commits. The failed run is retained as regression history and is not counted as a final result.
+- The latest head `5f8a980752ceffa973f30052ebf22807995d7b4a` requires its own C++ workflow result; no PASS is claimed here.
+
+### Corrected integration boundary
+
+The provider field router is integrated for the market-reference price fields through `fetch_market_reference`. It is **not yet integrated for the production OHLCV, funding, and open-interest collection path**. The KuCoin bundle probe is a live technical test, not production routing.
+
+### Eligibility remains unchanged
+
+- KuCoin: `production_eligible=false`; public endpoint behavior can be tested, but licence and geographic eligibility are not provider-confirmed.
+- CoinPaprika and Coin Metrics: `production_eligible=false`; underlying constituent independence and permitted use remain unresolved.
+- OKX: not promoted for this project because the current provider register records its Iran terms restriction.
+- No provider was promoted by this code change.
+- `signals_enabled=false`; `order_execution_enabled=false`.
+
+**Stage 2 remains BLOCKED / NOT_ACCEPTED until the latest C++ run passes, the production field router is integrated and tested, and provider eligibility/independence requirements are resolved.**
