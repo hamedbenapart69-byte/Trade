@@ -84,6 +84,33 @@ class ProviderDiscoveryProbeTests(unittest.TestCase):
         self.assertFalse(result["envelope_success"])
         self.assertFalse(result["api_success"])
 
+
+    def test_partial_30d_history_is_not_usable(self):
+        rows = [
+            {"t": (NOW_MS - 4 * 86_400_000) // 1000, "r": "0.0001"},
+            {"t": (NOW_MS - 60_000) // 1000, "r": "0.0002"},
+        ]
+        result = summarize("gate", {
+            "endpoint": "gate.funding_30d",
+            "http_status": 200, "transport": "OK", "payload": rows,
+        }, ["t", "r"])
+        # 4 days is valid data, but it does not satisfy the 30-day contract.
+        self.assertTrue(result["api_success"])
+        self.assertEqual(result["coverage_status"], "PARTIAL")
+        self.assertFalse(result["endpoint_usable"])
+
+    def test_full_30d_history_satisfies_coverage_contract(self):
+        rows = [
+            {"t": (NOW_MS - 30 * 86_400_000) // 1000, "r": "0.0001"},
+            {"t": (NOW_MS - 60_000) // 1000, "r": "0.0002"},
+        ]
+        result = summarize("gate", {
+            "endpoint": "gate.funding_30d",
+            "http_status": 200, "transport": "OK", "payload": rows,
+        }, ["t", "r"])
+        self.assertEqual(result["coverage_status"], "SUFFICIENT")
+        self.assertTrue(result["endpoint_usable"])
+
     def test_transport_error_cannot_become_api_success(self):
         payload = [{"t": NOW_MS // 1000, "r": "0.0001"}]
         result = summarize("gate", {
