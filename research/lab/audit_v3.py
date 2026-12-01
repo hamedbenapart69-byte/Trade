@@ -292,7 +292,7 @@ def main() -> int:
     print(json.dumps({"raw_manifest_pass":raw["pass"],"processed_hashes_pass":processed["pass"],
         "holdout_status":report["holdout"]["status"],"corrected_registry_count":len(corrected["registry"]),
         "overall_status":report["overall_status"]},ensure_ascii=False))
-    return 0 if raw["pass"] and processed["pass"] and regression["status"]=="PASS" and report["verification"]["corrected_walk_forward"] in ("BLOCKED_COST_BASIS_UNCONFIRMED","VERIFIED_WITH_EXPLICIT_MISSING_DATA") else 2
+    return 0 if raw["pass"] and processed["pass"] and regression["status"]=="PASS" and report["verification"]["corrected_walk_forward"]=="VERIFIED_WITH_EXPLICIT_MISSING_DATA" and fixed_evidence.get("pass") else 2
 
 def report_holdout_compromised() -> bool:
     return True
