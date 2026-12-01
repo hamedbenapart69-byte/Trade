@@ -83,6 +83,25 @@
       "fields": ["spot_price_usd", "spot_volume_24h_usd", "market_cap_usd"]
     },
     {
+      "provider_id": "coinmetrics_community",
+      "source_class": "NON_EXCHANGE_REFERENCE_RATE_PROVIDER",
+      "priority": 25,
+      "endpoint": "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics",
+      "access_tier": "COMMUNITY_FREE_NONCOMMERCIAL",
+      "authentication_required": false,
+      "account_required": false,
+      "rate_limit": "10 requests per 6 seconds per IP",
+      "reference_rate_frequency": "1m",
+      "community_history_limit": "last 24 hours for 1m/1h/1s; 1m reference rate is real-time methodology",
+      "license": "CC BY-NC 4.0",
+      "license_status": "OWNER_CONFIRMATION_REQUIRED",
+      "geography_status": "NOT_VERIFIED",
+      "attribution_required": true,
+      "production_eligible": false,
+      "probe_enabled": true,
+      "fields": ["market_wide_reference_price_usd"]
+    },
+    {
       "provider_id": "coingecko",
       "source_class": "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR",
       "runtime_status": "NOT_USED",
