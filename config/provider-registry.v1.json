@@ -70,6 +70,7 @@
       "access_tier": "KEYLESS_PUBLIC_LIMITED",
       "authentication_required": false,
       "account_required": false,
+      "account_eligibility": "NOT_APPLICABLE_TO_KEYLESS_ENDPOINT; BASIC_ACCOUNT_ELIGIBILITY_UNKNOWN",
       "monthly_call_limit": null,
       "rate_limit": "NOT_PUBLISHED_IN_KEYLESS_GUIDE",
       "usage_scope": "PROTOTYPE_AND_ONE_OFF_EVALUATION",
