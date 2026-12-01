@@ -143,7 +143,7 @@ struct Contract {
     double tick_size{0.0};
     double lot_size{0.0};
     double min_size{0.0};
-    double turnover_24h_usd{0.0};
+    double turnover_24h_quote{0.0};
     std::int64_t listing_time_ms{0};
 };
 
@@ -194,7 +194,7 @@ inline std::optional<Contract> parse_contract(const json& row) {
         const auto minimum = number_value(row.at("minOrderQty"));
         if (std::isfinite(minimum) && minimum > 0.0) contract.min_size = minimum;
     }
-    contract.turnover_24h_usd = turnover;
+    contract.turnover_24h_quote = turnover;
     contract.listing_time_ms = listing_time;
     return contract;
 }
@@ -226,7 +226,7 @@ inline std::optional<Contract> find_contract(const std::vector<Contract>& contra
     const Contract* best = nullptr;
     for (const auto& contract : contracts) {
         if (contract.base_currency != wanted) continue;
-        if (!best || contract.turnover_24h_usd > best->turnover_24h_usd) best = &contract;
+        if (!best || contract.turnover_24h_quote > best->turnover_24h_quote) best = &contract;
     }
     if (!best) return std::nullopt;
     return *best;
@@ -255,11 +255,12 @@ inline json parse_candle_rows(const json& rows, const Contract& contract,
         const double close = number_value(row[4]);
         const double volume_contracts = number_value(row[5]);
         const double turnover_quote = number_value(row[6]);
-        if (ts < start_ms || ts >= end_ms || ts + kHourMs > end_ms ||
+        if (ts <= 0 || ts < start_ms || ts >= end_ms || ts + kHourMs > end_ms ||
             !std::isfinite(open) || !std::isfinite(high) || !std::isfinite(low) ||
             !std::isfinite(close) || !std::isfinite(volume_contracts) ||
             !std::isfinite(turnover_quote) || open <= 0.0 || high <= 0.0 ||
-            low <= 0.0 || close <= 0.0 || volume_contracts < 0.0 || turnover_quote < 0.0) {
+            low <= 0.0 || close <= 0.0 || high < low || high < open || high < close ||
+            low > open || low > close || volume_contracts < 0.0 || turnover_quote < 0.0) {
             continue;
         }
         ordered[ts] = {
