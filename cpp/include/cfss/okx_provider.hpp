@@ -596,7 +596,8 @@ inline json fetch_market_reference(const json& canonical_assets, const json& pro
     okx_provider["asset_count"] = canonical_assets.size();
     okx_provider["valid_asset_count"] = 0;
     okx_provider["fresh_asset_count"] = 0;
-    try {
+    if (cfss::federation::provider_is_qualified(provider_registry, "okx")) {
+        try {
         const auto response = request("/api/v5/market/index-tickers?quoteCcy=USDT");
         okx_provider["http_status"] = 200;
         okx_provider["transport_status"] = "OK";
@@ -661,8 +662,12 @@ inline json fetch_market_reference(const json& canonical_assets, const json& pro
         okx_provider["status"] =
             (valid_count == canonical_assets.size() && fresh_count == canonical_assets.size())
                 ? "LIVE" : "DEGRADED";
-    } catch (const std::exception&) {
-        okx_provider["error_code"] = "OKX_INDEX_FETCH_FAILED";
+        } catch (const std::exception&) {
+            okx_provider["error_code"] = "OKX_INDEX_FETCH_FAILED";
+        }
+    } else {
+        okx_provider["status"] = "BLOCKED_NOT_QUALIFIED";
+        okx_provider["error_code"] = "provider_not_production_qualified";
     }
 
     std::map<std::string, json> coinpaprika_by_id;
