@@ -1,0 +1,256 @@
+{
+  "schema_version": "1.0.0",
+  "artifact_type": "cfss_provider_registry_config_v1",
+  "policy": {
+    "core_recurring_cost_usd": 0,
+    "exchange_trading_credentials_allowed": false,
+    "provider_qualification_requires": [
+      "LIVE_RUNTIME_PROBE",
+      "VERIFIED_FREE_TIER",
+      "VERIFIED_LICENSE",
+      "VERIFIED_GEOGRAPHY",
+      "FIELD_SCOPE_COMPATIBILITY",
+      "FRESHNESS_AND_COVERAGE"
+    ],
+    "http_200_is_connectivity_only": true,
+    "optional_provider_failure_must_not_block_scan": true,
+    "raw_market_data_must_not_be_persisted_in_public_repository": true,
+    "derived_signal_outputs_must_not_allow_raw_data_reconstruction": true
+  },
+  "providers": [
+    {
+      "provider_id": "okx",
+      "source_class": "EXCHANGE_VENUE",
+      "priority": 10,
+      "runtime_status": "LIVE_TECHNICAL_PROBE_EVIDENCE_2026-11-30",
+      "free_tier_status": "PUBLIC_ENDPOINT_NO_KEY",
+      "license_status": "PUBLIC_API_DATA_SUBJECT_TO_OKX_API_AGREEMENT_SCOPE_REVIEW_REQUIRED",
+      "geography_status": "BLOCKED_BY_OFFICIAL_TERMS_IRAN",
+      "production_eligible": false,
+      "probe_enabled": false,
+      "fields": [
+        "perpetual_ohlcv",
+        "funding_rate",
+        "open_interest",
+        "exchange_index"
+      ],
+      "evidence_urls": [
+        "https://www.okx.com/help/okx-risk-compliance-disclosure",
+        "https://www.okx.com/help/okx-api-agreement"
+      ]
+    },
+    {
+      "provider_id": "kucoin",
+      "source_class": "EXCHANGE_VENUE",
+      "priority": 20,
+      "runtime_status": "LIVE_PARTIAL_PROBE_2026-11-30",
+      "free_tier_status": "PUBLIC_ENDPOINT_NO_KEY",
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "GITHUB_RUNNER_LIVE_ONLY_IRAN_NOT_TESTED",
+      "production_eligible": false,
+      "probe_enabled": false,
+      "limitations": [
+        "hourly_open_interest_retention_7_days",
+        "30_day_oi_requirement_not_met"
+      ],
+      "fields": [
+        "perpetual_ohlcv",
+        "funding_rate",
+        "open_interest_7d"
+      ]
+    },
+    {
+      "provider_id": "coinpaprika",
+      "source_class": "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR",
+      "priority": 30,
+      "endpoint": "https://api.coinpaprika.com/v1/tickers",
+      "access_tier": "FREE_PERSONAL_ONLY",
+      "authentication_required": false,
+      "account_required": false,
+      "monthly_call_limit": 20000,
+      "max_update_interval_seconds": 600,
+      "history_limit": "1_year_daily_price;latest_full_day_ohlcv",
+      "runtime_status": "NOT_TESTED_IN_STAGE2_V1",
+      "free_tier_status": "DOCUMENTED_FREE_PERSONAL",
+      "license_status": "OWNER_REVIEW_REQUIRED_PERSONAL_USE_ONLY",
+      "geography_status": "NO_EXPLICIT_RESTRICTION_FOUND_NOT_PROVIDER_CONFIRMED",
+      "attribution_required": true,
+      "bulk_redistribution": "NOT_ALLOWED",
+      "production_eligible": false,
+      "probe_enabled": true,
+      "fields": [
+        "spot_price_usd",
+        "spot_volume_24h_usd",
+        "market_cap_usd"
+      ]
+    },
+    {
+      "provider_id": "coinmarketcap_keyless",
+      "source_class": "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR",
+      "priority": 40,
+      "endpoint": "https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest",
+      "access_tier": "KEYLESS_PUBLIC_LIMITED",
+      "authentication_required": false,
+      "account_required": false,
+      "account_eligibility": "NOT_APPLICABLE_TO_KEYLESS_ENDPOINT; BASIC_ACCOUNT_ELIGIBILITY_UNKNOWN",
+      "monthly_call_limit": null,
+      "rate_limit": "NOT_PUBLISHED_IN_KEYLESS_GUIDE",
+      "usage_scope": "PROTOTYPE_AND_ONE_OFF_EVALUATION",
+      "runtime_status": "NOT_TESTED_IN_STAGE2_V1",
+      "free_tier_status": "KEYLESS_ENDPOINT_DOCUMENTED",
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "NOT_VERIFIED",
+      "production_eligible": false,
+      "probe_enabled": true,
+      "mandatory_dependency": false,
+      "fields": [
+        "spot_price_usd",
+        "spot_volume_24h_usd",
+        "market_cap_usd"
+      ]
+    },
+    {
+      "provider_id": "coinmetrics_community",
+      "source_class": "NON_EXCHANGE_REFERENCE_RATE_PROVIDER",
+      "priority": 25,
+      "endpoint": "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics",
+      "access_tier": "COMMUNITY_FREE_NONCOMMERCIAL",
+      "authentication_required": false,
+      "account_required": false,
+      "rate_limit": "10 requests per 6 seconds per IP",
+      "reference_rate_frequency": "1m",
+      "community_history_limit": "last 24 hours for 1m/1h/1s; 1m reference rate is real-time methodology",
+      "license": "CC BY-NC 4.0",
+      "license_status": "OWNER_CONFIRMATION_REQUIRED",
+      "geography_status": "NOT_VERIFIED",
+      "attribution_required": true,
+      "production_eligible": false,
+      "probe_enabled": true,
+      "fields": [
+        "market_wide_reference_price_usd"
+      ]
+    },
+    {
+      "provider_id": "coingecko",
+      "source_class": "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR",
+      "runtime_status": "NOT_USED",
+      "free_tier_status": "DOCUMENTED_FREE_DEMO",
+      "license_status": "LICENSE_BLOCKED_IRAN_RESTRICTION",
+      "geography_status": "BLOCKED_BY_OFFICIAL_TERMS",
+      "production_eligible": false,
+      "probe_enabled": false,
+      "fields": [
+        "spot_price_usd",
+        "spot_volume_24h_usd",
+        "market_cap_usd"
+      ]
+    },
+    {
+      "provider_id": "coinlore",
+      "source_class": "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR",
+      "runtime_status": "NOT_QUALIFIED",
+      "free_tier_status": "PUBLIC_NO_KEY",
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "NOT_VERIFIED",
+      "freshness_status": "SOURCE_TIMESTAMP_NOT_EXPOSED_IN_INSPECTED_TICKER",
+      "production_eligible": false,
+      "probe_enabled": false,
+      "fields": [
+        "spot_price_usd",
+        "spot_volume_24h_usd",
+        "market_cap_usd"
+      ]
+    },
+    {
+      "provider_id": "coinranking",
+      "source_class": "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR",
+      "runtime_status": "NOT_TESTED",
+      "free_tier_status": "NOT_VERIFIED",
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "NOT_VERIFIED",
+      "production_eligible": false,
+      "probe_enabled": false,
+      "mandatory_dependency": false,
+      "fields": []
+    },
+    {
+      "provider_id": "binance_vision",
+      "source_class": "HISTORICAL_ARCHIVE",
+      "runtime_status": "ARCHIVE_REACHABLE_FROM_GITHUB_RUNNER",
+      "free_tier_status": "PUBLIC_ARCHIVE",
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "GITHUB_RUNNER_ONLY",
+      "production_eligible": false,
+      "probe_enabled": false,
+      "fields": [
+        "historical_perpetual_ohlcv",
+        "historical_funding"
+      ]
+    },
+    {
+      "provider_id": "cryptohftdata",
+      "source_class": "THIRD_PARTY_HOURLY_DERIVATIVES_DATA_ARCHIVE",
+      "priority": 50,
+      "endpoint": "https://api.cryptohftdata.com/v1",
+      "access_tier": "FREE_ANONYMOUS_NO_ACCOUNT",
+      "authentication_required": false,
+      "account_required": false,
+      "rate_limit": "60 files per minute per IP",
+      "publication_delay": "hourly archive; conservative 17-minute safety buffer; actual availability latency not yet measured",
+      "history_start": "2025-06-28",
+      "history_resolution": "hourly Parquet files",
+      "real_time_feed": false,
+      "license_status": "CONFLICTING_PUBLISHED_TERMS_PRIVATE_TELEGRAM_DERIVED_SIGNAL_SCOPE_UNRESOLVED",
+      "geography_status": "NO_EXPLICIT_COUNTRY_RESTRICTION_FOUND_IN_REVIEWED_TERMS_NOT_PROVIDER_CONFIRMED",
+      "runtime_status": "LIVE_AUXILIARY_PROBE_24H_ARCHIVE_COVERAGE_VERIFIED",
+      "production_eligible": false,
+      "probe_enabled": true,
+      "fields": [
+        "trades",
+        "mark_price",
+        "funding_rate",
+        "open_interest",
+        "liquidations",
+        "orderbook"
+      ],
+      "limitations": [
+        "No native OHLCV; derive from trades only with timestamp normalization and trade-ID gap detection",
+        "Published history starts 2025-06-28 and does not satisfy the two-year history requirement",
+        "Hourly archive is delayed and has no uptime or delivery SLA",
+        "Known reconnect gaps and pending historical corrections must be treated as data-quality exclusions",
+        "Raw data may not be redistributed; process in memory and retain only permitted derived outputs"
+      ],
+      "evidence_urls": [
+        "https://www.cryptohftdata.com/pricing",
+        "https://www.cryptohftdata.com/terms",
+        "https://www.cryptohftdata.com/docs/rest-introduction",
+        "https://www.cryptohftdata.com/docs/data-gaps-and-corrections"
+      ],
+      "free_tier_status": "LIVE_ANONYMOUS_NO_KEY_CONFIRMED; 60_FILES_PER_MINUTE_DOCUMENTED_NOT_STRESS_TESTED",
+      "funding_rate_semantics": "PROXY_CURRENT_ESTIMATED_RATE_NOT_SETTLED_FUNDING_HISTORY",
+      "oi_alignment_rule": "deduplicate by (symbol,timestamp); align by snapshot timestamp, not file partition hour",
+      "mark_price_quality": "documented intermittent 1-2 minute gaps; live gap quantification pending",
+      "trade_quality": "trade-ID continuity checks required; order_type=NA rows with zero price/quantity excluded from OHLCV but retained for ID continuity",
+      "private_telegram_signal_scope": "NEEDS_PROVIDER_CONFIRMATION",
+      "last_probe": {
+        "run_id": 46666631990,
+        "artifact_id": 15500465430,
+        "valid_files": 441,
+        "failed_files": 0,
+        "not_found_files": 0,
+        "requests": 444,
+        "coverage": "24h mark_price and open_interest all 9 symbols; latest-hour trades all 9 symbols"
+      }
+    }
+  ],
+  "independence_assessments": [
+    {
+      "provider_a": "coinpaprika",
+      "provider_b": "coinmetrics_community",
+      "status": "NOT_VERIFIED",
+      "methodology_id": "underlying_constituent_overlap_audit_not_run",
+      "verification_evidence_id": "NOT_AVAILABLE",
+      "reason": "Distinct provider organizations observed; underlying constituent market overlap has not been independently audited."
+    }
+  ]
+}
