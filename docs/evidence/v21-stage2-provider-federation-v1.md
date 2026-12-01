@@ -1,0 +1,64 @@
+# V21.1 Stage 2 — Provider Federation V1 (Implementation Record)
+
+**Status:** IMPLEMENTED ON FEATURE BRANCH — LIVE VALIDATION PENDING  
+**Branch:** `feat/v21-stage2-provider-federation-v1-20261201`  
+**Base:** `main` at `2fb7b1cb0b1acad6f1590104c040f1304ce5faca`  
+**Scope:** canonical field contract, fallback compatibility, qualification gate, optional provider probes.
+
+## 1. Why this V1 exists
+
+Stage 1 was accepted by two consecutive main-branch runs and an immutable acceptance record on the `signals` branch. Those runs were explicitly `DATA_DEGRADED`; Stage 1 acceptance proves the nine-row reporting and Telegram delivery path, not healthy provider federation.
+
+The latest retained L2 evidence identifies `MARKET_REFERENCE_FEDERATION_INCOMPLETE` for all nine assets. OKX is the current primary venue; KuCoin's live probe had real OHLCV/funding but only 7-day hourly OI coverage, below the 30-day requirement. Bybit returned HTTP 403 and Binance Futures returned HTTP 451 from the GitHub runner. MEXC and Bitget endpoint reachability did not establish adapter equivalence.
+
+## 2. Implemented in V1
+
+- Added `cfss/provider_federation.hpp` with canonical provider-record validation, provider qualification, field-level routing and strict fallback-equivalence checks.
+- Fallback requires exact canonical asset, market scope, field, unit, quote currency, interval, methodology and historical range; provider IDs must differ; timestamps must be within the configured skew.
+- Spot aggregate, exchange index and perpetual contract data are not interchangeable.
+- PROXY, stale, future-dated, unlicensed, geography-unverified or unqualified records cannot enter production routing.
+- Added deterministic C++ tests for scope mismatch, unit mismatch, interval mismatch, methodology mismatch, stale/future timestamps, proxy rejection, provider outage, optional provider isolation and no-qualified-provider behavior.
+- Added `config/provider-registry.v1.json` with explicit provider classes, access limits, status, license/geography uncertainty and optionality.
+- Added a C++ live probe for CoinPaprika Free and CoinMarketCap Keyless. It stores normalized nine-asset records and response hashes, not the raw bulk payload.
+- CoinMarketCap Keyless is optional and diagnostic-only. It is not a mandatory dependency and is not promoted to production.
+- CoinPaprika is marked personal-use-only; license/attribution/geography remain owner-review or NOT_VERIFIED. No legal or account-eligibility attestation is made.
+- CoinGecko remains excluded from runtime probes due the documented Iran-related terms restriction. No restriction is bypassed.
+- Added a branch-only GitHub Actions workflow; it does not send Telegram messages, write to the production `signals` branch, enable signals, or execute orders.
+
+## 3. Stage 2 V1 acceptance mapping
+
+| Criterion | V1 implementation | Current status |
+|---|---|---|
+| Canonical provider contract | Typed JSON contract and strict validation | Implemented; tests pending |
+| Field-level routing | Registry priority plus quality/license/geography gates | Implemented; tests pending |
+| Exact fallback equivalence | Asset/scope/field/unit/interval/methodology/time checks | Implemented; tests pending |
+| Optional provider isolation | CMC Keyless probe cannot block production path | Implemented; live probe pending |
+| Provider terms/quota evidence | Capability registry with explicit unknowns | Partial; external terms remain unverified |
+| Two independent qualified aggregators | CoinPaprika + CMC Keyless candidates | NOT_VERIFIED; CMC keyless is prototype/one-off only |
+| Nine-asset live coverage | Probe expects exactly nine manifest assets | Live probe pending |
+| L1/L2/L3 production acceptance | Not changed on main | NOT_ACCEPTED |
+
+## 4. External source facts to retain
+
+- CoinPaprika Free: no key/account, 20,000 calls/month per IP, personal use only, one-year daily history, latest full-day OHLCV, updates up to 10 minutes; attribution is required. This does not prove Iran eligibility or owner-specific terms compatibility.
+- CoinMarketCap Keyless: official public endpoint subset requires no signup/key; official docs position it for prototypes, response-shape evaluation and one-off queries. It is not assumed to be a recurring production entitlement.
+- CoinGecko: excluded from this runtime due the official excluded-country terms restriction recorded in the V21.1 source.
+- CoinLore: not qualified for freshness-sensitive routing because the inspected ticker response did not expose a source timestamp.
+
+## 5. Safety invariants
+
+- `signals_enabled=false`.
+- `order_execution_enabled=false`.
+- No exchange trading credentials.
+- No provider is production-qualified merely because an HTTP request returned 200.
+- If no provider meets all capability, field-scope, freshness, free-tier, license and geography requirements, the router returns no source and dependent analysis remains degraded/unavailable.
+
+## 6. Next technical work
+
+1. Run the branch C++ tests and live provider probes; preserve exact workflow artifact and hashes.
+2. Add field-specific OHLCV/funding/OI adapter contract tests and outage/failure injection for 429, 5xx, malformed payload, pagination failure and stale data.
+3. Fix Stage 1 evidence retention: the run manifest currently marks `market_reference` retained on `signals`, but the actual `signals` tree does not contain the corresponding per-run market-reference artifact. This must be corrected before claiming Stage 2 evidence persistence.
+4. Complete second independent non-exchange provider qualification only if a genuinely free, recurring, terms-compatible and regionally usable path is demonstrated. Otherwise keep the field/source unavailable and Stage 2 blocked.
+5. Integrate L1/L2/L3 changes only after branch validation and the required production-change approval.
+
+**No Stage 2 PASS is claimed by this record.**
