@@ -13,20 +13,31 @@
       "FRESHNESS_AND_COVERAGE"
     ],
     "http_200_is_connectivity_only": true,
-    "optional_provider_failure_must_not_block_scan": true
+    "optional_provider_failure_must_not_block_scan": true,
+    "raw_market_data_must_not_be_persisted_in_public_repository": true,
+    "derived_signal_outputs_must_not_allow_raw_data_reconstruction": true
   },
   "providers": [
     {
       "provider_id": "okx",
       "source_class": "EXCHANGE_VENUE",
       "priority": 10,
-      "runtime_status": "LIVE_PROBE_EVIDENCE_2026-11-30",
+      "runtime_status": "LIVE_TECHNICAL_PROBE_EVIDENCE_2026-11-30",
       "free_tier_status": "PUBLIC_ENDPOINT_NO_KEY",
-      "license_status": "NOT_VERIFIED",
-      "geography_status": "GITHUB_RUNNER_LIVE_ONLY_IRAN_NOT_TESTED",
+      "license_status": "PUBLIC_API_DATA_SUBJECT_TO_OKX_API_AGREEMENT_SCOPE_REVIEW_REQUIRED",
+      "geography_status": "BLOCKED_BY_OFFICIAL_TERMS_IRAN",
       "production_eligible": false,
       "probe_enabled": false,
-      "fields": ["perpetual_ohlcv", "funding_rate", "open_interest", "exchange_index"]
+      "fields": [
+        "perpetual_ohlcv",
+        "funding_rate",
+        "open_interest",
+        "exchange_index"
+      ],
+      "evidence_urls": [
+        "https://www.okx.com/help/okx-risk-compliance-disclosure",
+        "https://www.okx.com/help/okx-api-agreement"
+      ]
     },
     {
       "provider_id": "kucoin",
@@ -38,8 +49,15 @@
       "geography_status": "GITHUB_RUNNER_LIVE_ONLY_IRAN_NOT_TESTED",
       "production_eligible": false,
       "probe_enabled": false,
-      "limitations": ["hourly_open_interest_retention_7_days", "30_day_oi_requirement_not_met"],
-      "fields": ["perpetual_ohlcv", "funding_rate", "open_interest_7d"]
+      "limitations": [
+        "hourly_open_interest_retention_7_days",
+        "30_day_oi_requirement_not_met"
+      ],
+      "fields": [
+        "perpetual_ohlcv",
+        "funding_rate",
+        "open_interest_7d"
+      ]
     },
     {
       "provider_id": "coinpaprika",
@@ -55,12 +73,16 @@
       "runtime_status": "NOT_TESTED_IN_STAGE2_V1",
       "free_tier_status": "DOCUMENTED_FREE_PERSONAL",
       "license_status": "OWNER_REVIEW_REQUIRED_PERSONAL_USE_ONLY",
-      "geography_status": "NOT_VERIFIED",
+      "geography_status": "NO_EXPLICIT_RESTRICTION_FOUND_NOT_PROVIDER_CONFIRMED",
       "attribution_required": true,
       "bulk_redistribution": "NOT_ALLOWED",
       "production_eligible": false,
       "probe_enabled": true,
-      "fields": ["spot_price_usd", "spot_volume_24h_usd", "market_cap_usd"]
+      "fields": [
+        "spot_price_usd",
+        "spot_volume_24h_usd",
+        "market_cap_usd"
+      ]
     },
     {
       "provider_id": "coinmarketcap_keyless",
@@ -81,7 +103,11 @@
       "production_eligible": false,
       "probe_enabled": true,
       "mandatory_dependency": false,
-      "fields": ["spot_price_usd", "spot_volume_24h_usd", "market_cap_usd"]
+      "fields": [
+        "spot_price_usd",
+        "spot_volume_24h_usd",
+        "market_cap_usd"
+      ]
     },
     {
       "provider_id": "coinmetrics_community",
@@ -100,7 +126,9 @@
       "attribution_required": true,
       "production_eligible": false,
       "probe_enabled": true,
-      "fields": ["market_wide_reference_price_usd"]
+      "fields": [
+        "market_wide_reference_price_usd"
+      ]
     },
     {
       "provider_id": "coingecko",
@@ -111,7 +139,11 @@
       "geography_status": "BLOCKED_BY_OFFICIAL_TERMS",
       "production_eligible": false,
       "probe_enabled": false,
-      "fields": ["spot_price_usd", "spot_volume_24h_usd", "market_cap_usd"]
+      "fields": [
+        "spot_price_usd",
+        "spot_volume_24h_usd",
+        "market_cap_usd"
+      ]
     },
     {
       "provider_id": "coinlore",
@@ -123,7 +155,11 @@
       "freshness_status": "SOURCE_TIMESTAMP_NOT_EXPOSED_IN_INSPECTED_TICKER",
       "production_eligible": false,
       "probe_enabled": false,
-      "fields": ["spot_price_usd", "spot_volume_24h_usd", "market_cap_usd"]
+      "fields": [
+        "spot_price_usd",
+        "spot_volume_24h_usd",
+        "market_cap_usd"
+      ]
     },
     {
       "provider_id": "coinranking",
@@ -146,7 +182,50 @@
       "geography_status": "GITHUB_RUNNER_ONLY",
       "production_eligible": false,
       "probe_enabled": false,
-      "fields": ["historical_perpetual_ohlcv", "historical_funding"]
+      "fields": [
+        "historical_perpetual_ohlcv",
+        "historical_funding"
+      ]
+    },
+    {
+      "provider_id": "cryptohftdata",
+      "source_class": "THIRD_PARTY_HOURLY_DERIVATIVES_DATA_ARCHIVE",
+      "priority": 50,
+      "endpoint": "https://api.cryptohftdata.com/v1",
+      "access_tier": "FREE_ANONYMOUS_NO_ACCOUNT",
+      "authentication_required": false,
+      "account_required": false,
+      "rate_limit": "60 files per minute per IP",
+      "publication_delay": "approximately 15 minutes after each UTC hour closes",
+      "history_start": "2025-06-28",
+      "history_resolution": "hourly Parquet files",
+      "real_time_feed": false,
+      "license_status": "DOCUMENTED_PERSONAL_AND_INTERNAL_USE_ONLY_NO_RAW_DATA_REDISTRIBUTION",
+      "geography_status": "NO_EXPLICIT_COUNTRY_RESTRICTION_FOUND_IN_REVIEWED_TERMS_NOT_PROVIDER_CONFIRMED",
+      "runtime_status": "LIVE_PROBE_PENDING",
+      "production_eligible": false,
+      "probe_enabled": true,
+      "fields": [
+        "trades",
+        "mark_price",
+        "funding_rate",
+        "open_interest",
+        "liquidations",
+        "orderbook"
+      ],
+      "limitations": [
+        "No native OHLCV; derive from trades only with timestamp normalization and trade-ID gap detection",
+        "Published history starts 2025-06-28 and does not satisfy the two-year history requirement",
+        "Hourly archive is delayed and has no uptime or delivery SLA",
+        "Known reconnect gaps and pending historical corrections must be treated as data-quality exclusions",
+        "Raw data may not be redistributed; process in memory and retain only permitted derived outputs"
+      ],
+      "evidence_urls": [
+        "https://www.cryptohftdata.com/pricing",
+        "https://www.cryptohftdata.com/terms",
+        "https://www.cryptohftdata.com/docs/rest-introduction",
+        "https://www.cryptohftdata.com/docs/data-gaps-and-corrections"
+      ]
     }
   ],
   "independence_assessments": [
