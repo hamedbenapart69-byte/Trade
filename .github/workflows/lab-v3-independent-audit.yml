@@ -32,7 +32,7 @@ jobs:
       - name: Run corrected isolated-window walk-forward (38 fixed historical configs only)
         run: |
           set -euo pipefail
-          python -I research/lab/wf.py audit-out/proc audit-out/corrected_wf_result.json
+          # Owner-approved V21 cost convention: 0.04% commission + 0.02% slippage proxy per side.\n          python -I research/lab/wf.py audit-out/proc audit-out/corrected_wf_result.json A
       - name: Verify raw checksums, processed hashes, and compare historical results
         run: |
           set -euo pipefail
