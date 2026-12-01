@@ -39,12 +39,14 @@ class AuditRegression(unittest.TestCase):
 
     def test_walk_forward_test_windows_are_contiguous_and_nonoverlapping(self):
         w=wf.windows()
-        self.assertEqual(len(w),17)
+        self.assertEqual(len(w),15)
         for left,right in zip(w,w[1:]):
             self.assertEqual(left["test_end"],right["test_start"])
         self.assertEqual(w[0]["test_start"],wf.FIRST_TEST)
         self.assertEqual(w[-1]["test_end"],wf.WF_END)
-        self.assertTrue(all(x["test_end"]<=wf.HOLDOUT_START for x in w))
+        self.assertTrue(all(x["test_end"]<=wf.KNOWN_CONTAMINATION_START for x in w))
+        self.assertTrue(all(x["train_end"]<wf.KNOWN_CONTAMINATION_START for x in w))
+        self.assertEqual(w[-1]["test_end"],wf.WF_END)
 
     def test_training_windows_overlap_but_test_windows_do_not(self):
         w=wf.windows()
