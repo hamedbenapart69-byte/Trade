@@ -1668,7 +1668,8 @@ inline json collect(int symbol_count, int years,
                        const json& canonical_assets = json::array(),
                        const json& selection_freeze = json::object(),
                        const json& market_reference = json::object(),
-                       const std::optional<std::filesystem::path>& market_cache_path = std::nullopt) {
+                       const std::optional<std::filesystem::path>& market_cache_path = std::nullopt,
+                       const json& provider_registry = json::object()) {
     if (symbol_count < 1 || symbol_count > 100 || years < 1 || years > 2)
         throw std::invalid_argument("symbols_must_be_1_to_100_and_years_1_to_2");
     const auto acquired_ms = now_ms();
@@ -1678,9 +1679,31 @@ inline json collect(int symbol_count, int years,
     (void)cached_crypto_universe; // Legacy CoinPaprika cache is deliberately not used by V21.1 production.
     const auto crypto_universe = load_crypto_universe(required_symbols, universe_manifest_sha256, canonical_id_namespace, canonical_assets, selection_freeze);
     std::size_t eligible_count = 0U, declared_count = 0U, excluded_non_crypto_count = 0U;
-    const auto selected = discover(symbol_count, crypto_universe.symbols, required_symbols,
-                                    &eligible_count, &declared_count, &excluded_non_crypto_count);
-    const bool discovery_fallback_used = !selected.empty() && selected.front().provider_id != "okx";
+    const bool provider_pair_qualified =
+        cfss::federation::independent_reference_pair_qualified(
+            provider_registry, "okx", "kucoin");
+    std::vector<Instrument> selected;
+    if (provider_pair_qualified) {
+        selected = discover(symbol_count, crypto_universe.symbols, required_symbols,
+                            &eligible_count, &declared_count, &excluded_non_crypto_count);
+    } else {
+        // No venue endpoint is touched unless both adapters and their independence are qualified.
+        declared_count = canonical_assets.size();
+        eligible_count = 0U;
+        excluded_non_crypto_count = 0U;
+        for (const auto& asset : canonical_assets) {
+            Instrument unavailable;
+            unavailable.base = asset.value("base_symbol", std::string{});
+            unavailable.id = unavailable.base + "-USDT-SWAP";
+            unavailable.quote = "USDT";
+            unavailable.settle = "USDT";
+            unavailable.provider_id = "none_qualified";
+            unavailable.provider_symbol.clear();
+            selected.push_back(std::move(unavailable));
+        }
+    }
+    const bool discovery_fallback_used = !selected.empty() && selected.front().provider_id != "okx" &&
+                                         selected.front().provider_id != "none_qualified";
     bool fallback_used_any = discovery_fallback_used;
     std::set<std::string> fallback_provider_ids;
     if (discovery_fallback_used) fallback_provider_ids.insert(selected.front().provider_id);
