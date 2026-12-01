@@ -134,11 +134,13 @@ def evaluate(D4,D1,runners,fams,wins,btc,N):
             btc_ret=float(b.iloc[-1]/b.iloc[0]-1) if len(b)>1 else 0.0
             regime="bull" if btc_ret>0.20 else "bear" if btc_ret<-0.20 else "sideways"
             tm=trade_metrics(test_trades)
+            if family=="relstrength":
+                tm.update(wr=None,pf=None,exp=None,avg_win=None,avg_loss=None)
             wrows.append(dict(train_start=str(w["train_start"]),train_end_exclusive=str(w["train_end"]),
                 embargo_start=str(w["embargo_start"]),embargo_end_exclusive=str(w["embargo_end"]),
                 test_start=str(w["test_start"]),test_end_exclusive=str(w["test_end"]),
                 train_observations=int(len(train_matrix)),train_calendar_days=int(len(pd.date_range(w["train_start"],w["train_end"]-pd.Timedelta(days=1),freq="D"))),test_observations=int(test_daily.notna().sum()),test_calendar_days=int(len(test_daily)),test_missing_days=int(test_daily.isna().sum()),test_coverage_ratio=float(test_daily.notna().mean()) if len(test_daily) else 0.0,
-                selected=best,train_sharpe=sharpe(train_candidates[best]),
+                selected=best,train_sharpe=sharpe(train_matrix[best]),
                 test_ret=float((1+test_daily).prod()-1),test_sharpe=sharpe(test_daily),
                 trades=tm["n"],wr=tm["wr"],pf=tm["pf"],btc_ret=btc_ret,regime=regime))
             regime_returns.setdefault(regime,[]).append((test_daily,test_trades))
