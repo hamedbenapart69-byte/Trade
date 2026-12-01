@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0.0",
+  "artifact_type": "cfss_provider_registry_config_v1",
+  "policy": {
+    "core_recurring_cost_usd": 0,
+    "exchange_trading_credentials_allowed": false,
+    "provider_qualification_requires": [
+      "LIVE_RUNTIME_PROBE",
+      "VERIFIED_FREE_TIER",
+      "VERIFIED_LICENSE",
+      "VERIFIED_GEOGRAPHY",
+      "FIELD_SCOPE_COMPATIBILITY",
+      "FRESHNESS_AND_COVERAGE"
+    ],
+    "http_200_is_connectivity_only": true,
+    "optional_provider_failure_must_not_block_scan": true
+  },
+  "providers": [
+    {
+      "provider_id": "okx",
+      "source_class": "EXCHANGE_VENUE",
+      "priority": 10,
+      "runtime_status": "LIVE_PROBE_EVIDENCE_2026-11-30",
+      "free_tier_status": "PUBLIC_ENDPOINT_NO_KEY",
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "GITHUB_RUNNER_LIVE_ONLY_IRAN_NOT_TESTED",
+      "production_eligible": false,
+      "probe_enabled": false,
+      "fields": ["perpetual_ohlcv", "funding_rate", "open_interest", "exchange_index"]
+    },
+    {
+      "provider_id": "kucoin",
+      "source_class": "EXCHANGE_VENUE",
+      "priority": 20,
+      "runtime_status": "LIVE_PARTIAL_PROBE_2026-11-30",
+      "free_tier_status": "PUBLIC_ENDPOINT_NO_KEY",
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "GITHUB_RUNNER_LIVE_ONLY_IRAN_NOT_TESTED",
+      "production_eligible": false,
+      "probe_enabled": false,
+      "limitations": ["hourly_open_interest_retention_7_days", "30_day_oi_requirement_not_met"],
+      "fields": ["perpetual_ohlcv", "funding_rate", "open_interest_7d"]
+    },
+    {
+      "provider_id": "coinpaprika",
+      "source_class": "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR",
+      "priority": 30,
+      "endpoint": "https://api.coinpaprika.com/v1/tickers",
+      "access_tier": "FREE_PERSONAL_ONLY",
+      "authentication_required": false,
+      "account_required": false,
+      "monthly_call_limit": 20000,
+      "max_update_interval_seconds": 600,
+      "history_limit": "1_year_daily_price;latest_full_day_ohlcv",
+      "runtime_status": "NOT_TESTED_IN_STAGE2_V1",
+      "free_tier_status": "DOCUMENTED_FREE_PERSONAL",
+      "license_status": "OWNER_REVIEW_REQUIRED_PERSONAL_USE_ONLY",
+      "geography_status": "NOT_VERIFIED",
+      "attribution_required": true,
+      "bulk_redistribution": "NOT_ALLOWED",
+      "production_eligible": false,
+      "probe_enabled": true,
+      "fields": ["spot_price_usd", "spot_volume_24h_usd", "market_cap_usd"]
+    },
+    {
+      "provider_id": "coinmarketcap_keyless",
+      "source_class": "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR",
+      "priority": 40,
+      "endpoint": "https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest",
+      "access_tier": "KEYLESS_PUBLIC_LIMITED",
+      "authentication_required": false,
+      "account_required": false,
+      "monthly_call_limit": null,
+      "rate_limit": "NOT_PUBLISHED_IN_KEYLESS_GUIDE",
+      "usage_scope": "PROTOTYPE_AND_ONE_OFF_EVALUATION",
+      "runtime_status": "NOT_TESTED_IN_STAGE2_V1",
+      "free_tier_status": "KEYLESS_ENDPOINT_DOCUMENTED",
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "NOT_VERIFIED",
+      "production_eligible": false,
+      "probe_enabled": true,
+      "mandatory_dependency": false,
+      "fields": ["spot_price_usd", "spot_volume_24h_usd", "market_cap_usd"]
+    },
+    {
+      "provider_id": "coingecko",
+      "source_class": "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR",
+      "runtime_status": "NOT_USED",
+      "free_tier_status": "DOCUMENTED_FREE_DEMO",
+      "license_status": "LICENSE_BLOCKED_IRAN_RESTRICTION",
+      "geography_status": "BLOCKED_BY_OFFICIAL_TERMS",
+      "production_eligible": false,
+      "probe_enabled": false,
+      "fields": ["spot_price_usd", "spot_volume_24h_usd", "market_cap_usd"]
+    },
+    {
+      "provider_id": "coinlore",
+      "source_class": "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR",
+      "runtime_status": "NOT_QUALIFIED",
+      "free_tier_status": "PUBLIC_NO_KEY",
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "NOT_VERIFIED",
+      "freshness_status": "SOURCE_TIMESTAMP_NOT_EXPOSED_IN_INSPECTED_TICKER",
+      "production_eligible": false,
+      "probe_enabled": false,
+      "fields": ["spot_price_usd", "spot_volume_24h_usd", "market_cap_usd"]
+    },
+    {
+      "provider_id": "coinranking",
+      "source_class": "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR",
+      "runtime_status": "NOT_TESTED",
+      "free_tier_status": "NOT_VERIFIED",
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "NOT_VERIFIED",
+      "production_eligible": false,
+      "probe_enabled": false,
+      "mandatory_dependency": false,
+      "fields": []
+    },
+    {
+      "provider_id": "binance_vision",
+      "source_class": "HISTORICAL_ARCHIVE",
+      "runtime_status": "ARCHIVE_REACHABLE_FROM_GITHUB_RUNNER",
+      "free_tier_status": "PUBLIC_ARCHIVE",
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "GITHUB_RUNNER_ONLY",
+      "production_eligible": false,
+      "probe_enabled": false,
+      "fields": ["historical_perpetual_ohlcv", "historical_funding"]
+    }
+  ]
+}
