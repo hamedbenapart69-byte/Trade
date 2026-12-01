@@ -56,7 +56,7 @@ def validate_klines(k,step_ms=4*3600*1000):
         missing_bars=int((d[i]//step_ms)-1)) for i in gap_idx if d[i]>step_ms]
     bad=int(((k.high<k[["open","close"]].max(axis=1))|(k.low>k[["open","close"]].min(axis=1))|(k.low<=0)|k[["open","high","low","close","volume"]].isna().any(axis=1)).sum())
     return k,dict(rows=len(k),first=str(pd.to_datetime(k.open_time.iloc[0],unit="ms")),last=str(pd.to_datetime(k.open_time.iloc[-1],unit="ms")),duplicates=dup,gap_events=gaps,missing_bars=missing,gap_intervals=gap_intervals,ohlc_violations=bad)
-def attach_funding(k, fdf, available_months):
+def attach_funding(k, fdf, available_months, invalid_intervals=None, duplicate_times=None):
     """Attach observed funding; missing monthly archives remain NaN, never zero."""
     out=k.copy()
     out["bar"]=out.open_time
@@ -71,8 +71,19 @@ def attach_funding(k, fdf, available_months):
     months=pd.to_datetime(out.open_time,unit="ms").dt.strftime("%Y-%m")
     available=months.isin(set(available_months).intersection(event_months))
     out["fund"]=mapped.where(available,np.nan)
-    return out, {"funding_coverage_ratio":float(available.mean()) if len(available) else 0.0,
-        "funding_unavailable_bars":int((~available).sum())}
+    anomaly_mask=pd.Series(False,index=out.index)
+    for start_ms,end_ms in (invalid_intervals or []):
+        anomaly_mask |= (out.open_time>int(start_ms)) & (out.open_time<=int(end_ms))
+    duplicate_mask=pd.Series(False,index=out.index)
+    for event_ms in (duplicate_times or []):
+        bar=(int(event_ms)//(4*3600000))*(4*3600000)
+        duplicate_mask |= out.open_time==bar
+    out.loc[anomaly_mask|duplicate_mask,"fund"]=np.nan
+    unavailable=(~available)|anomaly_mask|duplicate_mask
+    return out, {"funding_coverage_ratio":float((~unavailable).mean()) if len(unavailable) else 0.0,
+        "funding_unavailable_bars":int(unavailable.sum()),
+        "funding_interval_anomaly_bars":int(anomaly_mask.sum()),
+        "funding_duplicate_event_bars":int(duplicate_mask.sum())}
 
 def main(out,a="2020-01",b="2026-10"):
     raw=f"{out}/raw"; proc=f"{out}/proc"; os.makedirs(proc,exist_ok=True)
@@ -91,7 +102,7 @@ def main(out,a="2020-01",b="2026-10"):
         fraw=pd.concat(fs).sort_values("calc_time") if fs else pd.DataFrame(columns=["calc_time","rate","interval_h"])
         funding_duplicates=int(fraw.calc_time.duplicated().sum()) if len(fraw) else 0
         fdf=fraw.drop_duplicates("calc_time",keep="first")
-        funding_interval_anomalies=[]
+        funding_interval_anomalies=[]; bad_idx=np.array([],dtype=int)
         if len(fdf)>1 and "interval_h" in fdf:
             delta_h=np.diff(fdf.calc_time.values)/3600000.0
             expected_h=pd.to_numeric(fdf.interval_h.iloc[:-1],errors="coerce").values
@@ -99,8 +110,11 @@ def main(out,a="2020-01",b="2026-10"):
             funding_interval_anomalies=[dict(previous_calc_time=str(pd.to_datetime(fdf.calc_time.iloc[i],unit="ms")),
                 next_calc_time=str(pd.to_datetime(fdf.calc_time.iloc[i+1],unit="ms")),
                 observed_hours=float(delta_h[i]),reported_interval_hours=float(expected_h[i])) for i in bad_idx[:100]]
+        invalid_funding_intervals=[(int(fdf.calc_time.iloc[i]),int(fdf.calc_time.iloc[i+1])) for i in bad_idx]
+        duplicate_funding_times=(fraw.loc[fraw.calc_time.duplicated(keep=False),"calc_time"].astype("int64").unique().tolist()
+            if len(fraw) else [])
         available_funding_months={r["month"] for r in recs if r["kind"]=="fundingRate" and r["symbol"]==s and r["status"] in("OK","CACHED","OK_UNVERIFIED")}
-        k,funding_coverage=attach_funding(k,fdf,available_funding_months)
+        k,funding_coverage=attach_funding(k,fdf,available_funding_months,invalid_funding_intervals,duplicate_funding_times)
         q.update(funding_coverage)
         q["funding_available_months"]=sorted(available_funding_months)
         q["funding_events"]=int(len(fdf)); q["funding_duplicate_events"]=funding_duplicates
