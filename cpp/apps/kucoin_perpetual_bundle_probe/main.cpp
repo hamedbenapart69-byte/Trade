@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <iterator>
 #include <string>
 #include <thread>
 #include <vector>
@@ -99,7 +100,9 @@ json inspect_bundle(const Bundle& bundle, std::int64_t now_ms) {
         bundle.open_interest, now_ms,
         SeriesPolicy{150U, 6.5, 2LL * kHourMs, 2LL * kHourMs});
 
-    const bool pass = candles.value("status", std::string{}) == "PASS" &&
+    const bool no_field_errors = bundle.errors.is_array() && bundle.errors.empty();
+    const bool pass = no_field_errors &&
+                      candles.value("status", std::string{}) == "PASS" &&
                       funding.value("status", std::string{}) == "PASS" &&
                       oi.value("status", std::string{}) == "PASS";
 
@@ -116,6 +119,7 @@ json inspect_bundle(const Bundle& bundle, std::int64_t now_ms) {
         {"open_interest_hourly", oi},
         {"open_interest_notional_status", "UNAVAILABLE_NO_ALIGNED_USD_MARK_PRICE"},
         {"status", pass ? "PASS" : "DEGRADED"},
+        {"field_errors_count", bundle.errors.is_array() ? bundle.errors.size() : 1U},
         {"errors", bundle.errors}
     };
 }

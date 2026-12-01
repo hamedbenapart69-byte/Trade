@@ -24,7 +24,7 @@ permissions:
 
 concurrency:
   group: cfss-stage2-provider-federation-v2-kucoin-oi
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   provider-federation-v2:
@@ -154,7 +154,8 @@ jobs:
               .ohlcv.status == "PASS" and
               .funding_history.status == "PASS" and
               .open_interest_hourly.status == "PASS" and
-              .open_interest_notional_status == "UNAVAILABLE_NO_ALIGNED_USD_MARK_PRICE"
+              .open_interest_notional_status == "UNAVAILABLE_NO_ALIGNED_USD_MARK_PRICE" and
+              .field_errors_count == 0
             )
           ' artifacts/kucoin-perpetual-bundle-probe.json >/dev/null
           jq -r '"KUCOIN_BUNDLE_STATUS=" + .status + " PASSED=" + (.passed_assets|tostring) + "/9"' artifacts/kucoin-perpetual-bundle-probe.json
