@@ -1,0 +1,170 @@
+#pragma once
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace cfss::federation {
+
+using json = nlohmann::json;
+
+inline bool has_text(const json& value, const char* key) {
+    return value.is_object() && value.contains(key) && value.at(key).is_string() &&
+           !value.at(key).get<std::string>().empty();
+}
+
+inline bool provider_is_qualified(const json& registry, const std::string& provider_id) {
+    if (!registry.is_object() || !registry.contains("providers") ||
+        !registry.at("providers").is_array()) return false;
+
+    for (const auto& provider : registry.at("providers")) {
+        if (!provider.is_object() ||
+            provider.value("provider_id", std::string{}) != provider_id) continue;
+        return provider.value("runtime_status", std::string{}) == "LIVE" &&
+               provider.value("free_tier_status", std::string{}) == "VERIFIED" &&
+               provider.value("license_status", std::string{}) == "VERIFIED" &&
+               provider.value("geography_status", std::string{}) == "VERIFIED" &&
+               provider.value("production_eligible", false);
+    }
+    return false;
+}
+
+inline bool record_is_usable(const json& record, std::int64_t now_ms,
+                             std::int64_t max_age_ms) {
+    if (!record.is_object() || !has_text(record, "provider_id") ||
+        !has_text(record, "canonical_asset_id") ||
+        !has_text(record, "market_scope") || !has_text(record, "field") ||
+        !has_text(record, "unit") || !has_text(record, "interval") ||
+        !has_text(record, "methodology_id")) return false;
+
+    if (record.value("data_class", std::string{}) != "REAL" ||
+        record.value("quality_status", std::string{}) != "VERIFIED_REAL") return false;
+
+    if (!record.contains("value") || !record.at("value").is_number()) return false;
+    const double value = record.at("value").get<double>();
+    if (!std::isfinite(value)) return false;
+
+    if (!record.contains("event_timestamp_ms") ||
+        !record.at("event_timestamp_ms").is_number_integer()) return false;
+    const auto event_ms = record.at("event_timestamp_ms").get<std::int64_t>();
+    if (event_ms <= 0 || event_ms > now_ms || now_ms - event_ms > max_age_ms) return false;
+
+    if (!record.contains("retrieved_at_ms") ||
+        !record.at("retrieved_at_ms").is_number_integer()) return false;
+    const auto retrieved_ms = record.at("retrieved_at_ms").get<std::int64_t>();
+    if (retrieved_ms <= 0 || retrieved_ms > now_ms) return false;
+
+    if (!has_text(record, "license_status") ||
+        record.value("license_status", std::string{}) != "VERIFIED") return false;
+    if (!has_text(record, "geography_status") ||
+        record.value("geography_status", std::string{}) != "VERIFIED") return false;
+
+    return true;
+}
+
+inline bool fallback_equivalent(const json& primary, const json& candidate,
+                                std::int64_t now_ms,
+                                std::int64_t max_age_ms,
+                                std::int64_t max_timestamp_skew_ms) {
+    if (!record_is_usable(primary, now_ms, max_age_ms) ||
+        !record_is_usable(candidate, now_ms, max_age_ms)) return false;
+
+    if (primary.value("provider_id", std::string{}) ==
+        candidate.value("provider_id", std::string{})) return false;
+
+    // Exact identity/scope/field/unit/interval/methodology matching is mandatory.
+    // Spot, exchange index and perpetual contract records are never interchangeable.
+    constexpr const char* identity_fields[] = {
+        "canonical_asset_id", "market_scope", "field", "unit",
+        "quote_currency", "interval", "methodology_id",
+        "history_start_ms", "history_end_ms"
+    };
+    for (const char* field : identity_fields) {
+        if (!primary.contains(field) || !candidate.contains(field) ||
+            primary.at(field) != candidate.at(field)) return false;
+    }
+
+    const auto primary_ts = primary.at("event_timestamp_ms").get<std::int64_t>();
+    const auto candidate_ts = candidate.at("event_timestamp_ms").get<std::int64_t>();
+    const auto skew = primary_ts >= candidate_ts
+        ? primary_ts - candidate_ts : candidate_ts - primary_ts;
+    return skew <= max_timestamp_skew_ms;
+}
+
+inline std::optional<json> route_field(const json& records,
+                                       const json& registry,
+                                       const std::string& canonical_asset_id,
+                                       const std::string& market_scope,
+                                       const std::string& field,
+                                       const std::string& interval,
+                                       std::int64_t now_ms,
+                                       std::int64_t max_age_ms) {
+    if (!records.is_array()) return std::nullopt;
+
+    struct Candidate {
+        int priority;
+        json record;
+    };
+    std::vector<Candidate> candidates;
+
+    for (const auto& record : records) {
+        if (!record.is_object() ||
+            record.value("canonical_asset_id", std::string{}) != canonical_asset_id ||
+            record.value("market_scope", std::string{}) != market_scope ||
+            record.value("field", std::string{}) != field ||
+            record.value("interval", std::string{}) != interval) continue;
+
+        const auto provider_id = record.value("provider_id", std::string{});
+        if (!provider_is_qualified(registry, provider_id) ||
+            !record_is_usable(record, now_ms, max_age_ms)) continue;
+
+        int priority = 1000000;
+        for (const auto& provider : registry.at("providers")) {
+            if (provider.value("provider_id", std::string{}) == provider_id) {
+                priority = provider.value("priority", priority);
+                break;
+            }
+        }
+        candidates.push_back({priority, record});
+    }
+
+    if (candidates.empty()) return std::nullopt;
+    std::stable_sort(candidates.begin(), candidates.end(),
+        [](const Candidate& left, const Candidate& right) {
+            return left.priority < right.priority;
+        });
+    return candidates.front().record;
+}
+
+inline json make_registry_summary(const json& registry, std::int64_t checked_at_ms) {
+    json summary = json::array();
+    if (registry.is_object() && registry.contains("providers") &&
+        registry.at("providers").is_array()) {
+        for (const auto& provider : registry.at("providers")) {
+            if (!provider.is_object()) continue;
+            const auto id = provider.value("provider_id", std::string{"UNKNOWN"});
+            summary.push_back({
+                {"provider_id", id},
+                {"runtime_status", provider.value("runtime_status", std::string{"NOT_TESTED"})},
+                {"free_tier_status", provider.value("free_tier_status", std::string{"NOT_VERIFIED"})},
+                {"license_status", provider.value("license_status", std::string{"NOT_VERIFIED"})},
+                {"geography_status", provider.value("geography_status", std::string{"NOT_VERIFIED"})},
+                {"production_eligible", provider_is_qualified(registry, id)},
+                {"checked_at_ms", checked_at_ms}
+            });
+        }
+    }
+    return {
+        {"schema_version", "1.0.0"},
+        {"artifact_type", "cfss_provider_capability_registry_v1"},
+        {"checked_at_ms", checked_at_ms},
+        {"providers", summary}
+    };
+}
+
+} // namespace cfss::federation
