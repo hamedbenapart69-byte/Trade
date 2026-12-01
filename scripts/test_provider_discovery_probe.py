@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import unittest
 
-from scripts.provider_discovery_probe import NOW_MS, rows_from, summarize
+from provider_discovery_probe import NOW_MS, rows_from, summarize
 
 
 class ProviderDiscoveryProbeTests(unittest.TestCase):
