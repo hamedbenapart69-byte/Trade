@@ -149,7 +149,14 @@ json parse_coinpaprika(const HttpResponse& response, const json& assets,
     std::size_t valid_count = 0U;
     std::size_t fresh_count = 0U;
     if (response.transport == CURLE_OK && response.status == 200L) {
-        const auto payload = json::parse(response.body);
+        json payload;
+        try {
+            payload = json::parse(response.body);
+        } catch (const std::exception&) {
+            probe["status"] = "SCHEMA_INVALID";
+            probe["error_code"] = "coinpaprika_invalid_json";
+            return probe;
+        }
         if (!payload.is_array()) {
             probe["status"] = "SCHEMA_INVALID";
             probe["error_code"] = "coinpaprika_tickers_not_array";
@@ -251,7 +258,14 @@ json parse_cmc(const HttpResponse& response, const json& assets,
     json records = json::array();
     std::size_t valid_count = 0U;
     if (response.transport == CURLE_OK && response.status == 200L) {
-        const auto payload = json::parse(response.body);
+        json payload;
+        try {
+            payload = json::parse(response.body);
+        } catch (const std::exception&) {
+            probe["status"] = "SCHEMA_INVALID_OPTIONAL";
+            probe["error_code"] = "cmc_keyless_invalid_json";
+            return probe;
+        }
         const auto rows = cmc_rows(payload);
         if (rows.empty()) {
             probe["status"] = "SCHEMA_INVALID_OR_EMPTY";
