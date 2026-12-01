@@ -463,11 +463,11 @@ def main() -> int:
         "failed_files": failed_files,
         "not_found_files": missing_files,
         "request_count": client.requests,
-        "oi_duplicates": sum(oi_duplicates),
+        "oi_duplicate_snapshots": sum(x.get("duplicate_snapshot_count", 0) for x in report["open_interest_deduplication"].values()),
         "trade_continuity": report["trade_continuity"],
         "output": str(output),
     }, ensure_ascii=False))
-    return 0 if valid_files > 0 else 1
+    return 0 if report["archive_coverage_status"] == "PASS" else 1
 
 if __name__ == "__main__":
     raise SystemExit(main())
