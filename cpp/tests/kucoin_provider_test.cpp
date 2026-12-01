@@ -89,6 +89,23 @@ int main() {
                 "OI duplicate must be deterministically deduplicated");
         require(oi[0]["open_interest_value_usd"].is_null(),
                 "unavailable OI notional must never be fabricated");
+        require(oi[0]["open_interest_value_currency"] == "UNAVAILABLE" &&
+                oi[0]["value_usd_status"] == "UNAVAILABLE_REQUIRES_ALIGNED_MARK_PRICE",
+                "hourly OI must not label unavailable notional as USD");
+
+        const json daily_rows = json::array({
+            {{"ts", 3600000}, {"openInterest", "200"}},
+            {{"ts", 7200000}, {"openInterest", "210"}}
+        });
+        const auto daily_oi = cfss::kucoin::parse_open_interest_daily_rows(
+            daily_rows, contract, start, end, "2026-12-01T00:00:00Z");
+        require(daily_oi.size() == 2U, "daily OI parser must preserve valid daily observations");
+        require(std::abs(daily_oi[0]["open_interest_base"].get<double>() - 0.2) < 1e-12,
+                "daily OI contracts must normalize using contract multiplier");
+        require(daily_oi[0]["open_interest_value_usd"].is_null() &&
+                daily_oi[0]["open_interest_value_currency"] == "UNAVAILABLE" &&
+                daily_oi[0]["value_usd_status"] == "UNAVAILABLE_REQUIRES_ALIGNED_MARK_PRICE",
+                "daily OI notional must remain explicitly unavailable");
 
         const auto daily_url = cfss::kucoin::open_interest_daily_request_url(
             contract, start, end);

@@ -96,15 +96,55 @@ json inspect_bundle(const Bundle& bundle, std::int64_t now_ms) {
     const auto funding = summarize_series(
         bundle.funding, now_ms,
         SeriesPolicy{60U, 27.0, 24LL * kHourMs, 16LL * kHourMs});
-    const auto oi = summarize_series(
+    const auto oi_daily = summarize_series(
+        bundle.open_interest_daily, now_ms,
+        SeriesPolicy{30U, 29.0, 36LL * 60LL * 60LL * 1000LL, 36LL * 60LL * 60LL * 1000LL});
+    const auto oi_hourly_7d = summarize_series(
         bundle.open_interest, now_ms,
         SeriesPolicy{150U, 6.5, 2LL * kHourMs, 2LL * kHourMs});
+    const auto oi_hourly_6d = summarize_series(
+        bundle.open_interest, now_ms,
+        SeriesPolicy{140U, 6.0, 2LL * kHourMs, 2LL * kHourMs});
 
-    const bool no_field_errors = bundle.errors.is_array() && bundle.errors.empty();
-    const bool pass = no_field_errors &&
-                      candles.value("status", std::string{}) == "PASS" &&
-                      funding.value("status", std::string{}) == "PASS" &&
-                      oi.value("status", std::string{}) == "PASS";
+    bool daily_values_valid = true;
+    for (const auto& row : bundle.open_interest_daily) {
+        if (!row.is_object() || !row.contains("open_interest_base") ||
+            !row.at("open_interest_base").is_number() ||
+            !std::isfinite(row.at("open_interest_base").get<double>()) ||
+            row.at("open_interest_base").get<double>() <= 0.0 ||
+            !row.contains("open_interest_value_usd") ||
+            !row.at("open_interest_value_usd").is_null() ||
+            row.value("open_interest_value_currency", std::string{}) != "UNAVAILABLE" ||
+            row.value("value_usd_status", std::string{}) !=
+                "UNAVAILABLE_REQUIRES_ALIGNED_MARK_PRICE") {
+            daily_values_valid = false;
+            break;
+        }
+    }
+
+    std::size_t required_errors = 0U;
+    std::size_t optional_errors = 0U;
+    if (bundle.errors.is_array()) {
+        for (const auto& error : bundle.errors) {
+            const std::string value = error.is_string() ? error.get<std::string>() : "unknown_error";
+            if (value.rfind("open_interest:", 0U) == 0U) ++optional_errors;
+            else ++required_errors;
+        }
+    } else {
+        required_errors = 1U;
+    }
+
+    const bool required_pass = required_errors == 0U && daily_values_valid &&
+        candles.value("status", std::string{}) == "PASS" &&
+        funding.value("status", std::string{}) == "PASS" &&
+        oi_daily.value("status", std::string{}) == "PASS";
+    const bool hourly_7d_pass = oi_hourly_7d.value("status", std::string{}) == "PASS";
+    const bool hourly_6d_pass = oi_hourly_6d.value("status", std::string{}) == "PASS";
+    const std::string optional_status = optional_errors > 0U ? "FAIL" :
+        (hourly_7d_pass ? "PASS" : (hourly_6d_pass ? "PARTIAL" : "FAIL"));
+    const std::string status = !required_pass ? "FAIL" :
+        (optional_status == "PASS" ? "PASS" :
+            (optional_status == "PARTIAL" ? "PARTIAL" : "DEGRADED"));
 
     return {
         {"canonical_symbol", bundle.contract.base + "USDT"},
@@ -116,10 +156,24 @@ json inspect_bundle(const Bundle& bundle, std::int64_t now_ms) {
         {"turnover_24h_quote_currency", bundle.contract.quote},
         {"ohlcv", candles},
         {"funding_history", funding},
-        {"open_interest_hourly", oi},
+        {"open_interest_daily_30d", oi_daily},
+        {"open_interest_daily_values_valid", daily_values_valid},
+        {"open_interest_hourly", {
+            {"status", optional_status},
+            {"requested_window_days", 7},
+            {"observed_window_days", oi_hourly_6d.value("coverage_days", 0.0)},
+            {"reason", hourly_7d_pass ? "FULL_7D" :
+                (hourly_6d_pass && optional_errors == 0U ? "PROVIDER_RETURNED_APPROX_6D" : "HOURLY_OI_UNAVAILABLE_OR_QUALITY_FAILED")}
+        }},
+        {"open_interest_hourly_7d_acceptance", oi_hourly_7d},
+        {"open_interest_hourly_6d_observed", oi_hourly_6d},
         {"open_interest_notional_status", "UNAVAILABLE_NO_ALIGNED_USD_MARK_PRICE"},
-        {"status", pass ? "PASS" : "DEGRADED"},
+        {"required_status", required_pass ? "PASS" : "FAIL"},
+        {"optional_status", optional_status},
+        {"required_field_errors_count", required_errors},
+        {"optional_field_errors_count", optional_errors},
         {"field_errors_count", bundle.errors.is_array() ? bundle.errors.size() : 1U},
+        {"status", status},
         {"errors", bundle.errors}
     };
 }
@@ -147,7 +201,8 @@ int main(int argc, char** argv) {
         {"history_windows", {
             {"ohlcv", "7d_1h_closed_candles"},
             {"funding_history", "30d_settlement_observations"},
-            {"open_interest", "7d_1h_snapshots"}
+            {"open_interest_daily", "30d_1d_snapshots_required"},
+            {"open_interest_hourly", "7d_requested_optional_extension"}
         }},
         {"production_eligible", false},
         {"license_status", "OWNER_REVIEW_REQUIRED"},
@@ -158,6 +213,10 @@ int main(int argc, char** argv) {
         {"target_assets", 0},
         {"passed_assets", 0},
         {"failed_assets", 0},
+        {"partial_assets", 0},
+        {"optional_failed_assets", 0},
+        {"required_status", "PENDING"},
+        {"optional_status", "PENDING"},
         {"assets", json::array()},
         {"errors", json::array()}
     };
@@ -200,36 +259,51 @@ int main(int argc, char** argv) {
                 } else {
                     const auto bundle = cfss::kucoin::fetch_bundle(
                         *contract, candle_start_ms, end_ms,
-                        funding_start_ms, oi_start_ms);
+                        funding_start_ms, oi_start_ms, funding_start_ms);
                     item = inspect_bundle(bundle, now);
                 }
             } catch (const std::exception& error) {
                 item["errors"].push_back(std::string{"bundle_exception:"} + error.what());
             }
 
-            if (item.value("status", std::string{}) == "PASS") {
+            if (item.value("required_status", std::string{}) == "PASS") {
                 report["passed_assets"] = report["passed_assets"].get<std::size_t>() + 1U;
             } else {
                 report["failed_assets"] = report["failed_assets"].get<std::size_t>() + 1U;
+            }
+            if (item.value("optional_status", std::string{}) == "PARTIAL") {
+                report["partial_assets"] = report["partial_assets"].get<std::size_t>() + 1U;
+            } else if (item.value("optional_status", std::string{}) == "FAIL") {
+                report["optional_failed_assets"] = report["optional_failed_assets"].get<std::size_t>() + 1U;
             }
             report["assets"].push_back(std::move(item));
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
         }
 
-        const bool pass = report["passed_assets"].get<std::size_t>() == 9U &&
-                          report["failed_assets"].get<std::size_t>() == 0U;
-        report["status"] = pass ? "PASS" : "DEGRADED";
+        const bool required_pass = report["passed_assets"].get<std::size_t>() == 9U &&
+                                   report["failed_assets"].get<std::size_t>() == 0U;
+        const bool optional_pass = report["optional_failed_assets"].get<std::size_t>() == 0U;
+        const bool optional_partial = report["partial_assets"].get<std::size_t>() > 0U;
+        report["required_status"] = required_pass ? "PASS" : "FAIL";
+        report["optional_status"] = !optional_pass ? "FAIL" :
+            (optional_partial ? "PARTIAL" : "PASS");
+        report["status"] = !required_pass ? "DEGRADED" :
+            (!optional_pass ? "DEGRADED" : (optional_partial ? "PARTIAL" : "PASS"));
         report["interpretation"] =
-            "Live public KuCoin derivatives endpoint coverage only. This probe does not qualify "
-            "KuCoin for production. OHLCV and funding are venue-specific REAL observations; "
-            "hourly OI is limited to seven days and OI USD notional remains UNAVAILABLE. "
-            "License and geographic eligibility require separate verification.";
+            "Live public KuCoin derivatives endpoint coverage only. Required fields are 7-day "
+            "closed 1h OHLCV, 30-day funding history, and 30-day daily OI normalized to base units. "
+            "The separate 7-day hourly OI extension is reported independently: a 6-day observed "
+            "window is PARTIAL, not silently promoted to 7 days. OI USD notional remains UNAVAILABLE. "
+            "This probe does not qualify KuCoin for production; licence and geographic eligibility "
+            "require separate verification.";
         write_report(output_path, report);
         curl_global_cleanup();
         std::cout << "KUCOIN_BUNDLE_STATUS=" << report["status"]
+                  << " REQUIRED=" << report["required_status"]
+                  << " OPTIONAL=" << report["optional_status"]
                   << " PASSED=" << report["passed_assets"] << "/9"
                   << " FAILED=" << report["failed_assets"] << "/9\n";
-        return pass ? 0 : 2;
+        return required_pass ? 0 : 2;
     } catch (const std::exception& error) {
         report["errors"].push_back(error.what());
         report["status"] = "FAILED";

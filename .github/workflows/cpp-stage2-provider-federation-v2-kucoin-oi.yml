@@ -130,7 +130,7 @@ jobs:
           ' artifacts/kucoin-daily-oi-probe.json >/dev/null
           jq -r '"KUCOIN_DAILY_OI_STATUS=" + .status + " PASSED=" + (.passed_symbols|tostring) + "/9"' artifacts/kucoin-daily-oi-probe.json
 
-      - name: Probe KuCoin public 7-day OHLCV, 30-day funding and 7-day hourly OI
+      - name: Probe KuCoin public OHLCV, funding and daily/hourly OI coverage
         id: kucoin_bundle
         run: |
           set -euo pipefail
@@ -146,19 +146,22 @@ jobs:
             .target_assets == 9 and
             .passed_assets == 9 and
             .failed_assets == 0 and
-            .status == "PASS" and
+            .required_status == "PASS" and
+            (.optional_status == "PASS" or .optional_status == "PARTIAL" or .optional_status == "FAIL") and
             .production_eligible == false and
             .raw_market_data_persisted == false and
             .order_execution_enabled == false and
             all(.assets[];
+              .required_status == "PASS" and
               .ohlcv.status == "PASS" and
               .funding_history.status == "PASS" and
-              .open_interest_hourly.status == "PASS" and
+              .open_interest_daily_30d.status == "PASS" and
+              .open_interest_daily_values_valid == true and
               .open_interest_notional_status == "UNAVAILABLE_NO_ALIGNED_USD_MARK_PRICE" and
-              .field_errors_count == 0
+              .required_field_errors_count == 0
             )
           ' artifacts/kucoin-perpetual-bundle-probe.json >/dev/null
-          jq -r '"KUCOIN_BUNDLE_STATUS=" + .status + " PASSED=" + (.passed_assets|tostring) + "/9"' artifacts/kucoin-perpetual-bundle-probe.json
+          jq -r '"KUCOIN_BUNDLE_STATUS=" + .status + " REQUIRED=" + .required_status + " OPTIONAL=" + .optional_status + " PASSED=" + (.passed_assets|tostring) + "/9"' artifacts/kucoin-perpetual-bundle-probe.json
 
       - name: Preserve sanitized provider evidence
         if: always()

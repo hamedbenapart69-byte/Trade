@@ -152,6 +152,7 @@ struct Bundle {
     json candles{json::array()};
     json funding{json::array()};
     json open_interest{json::array()};
+    json open_interest_daily{json::array()};
     json errors = json::array(); // Keep schema error entries flat strings.
 };
 
@@ -352,7 +353,8 @@ inline json parse_open_interest_rows(const json& rows, const Contract& contract,
             {"open_interest_unit", "contracts"},
             {"open_interest_base", contracts * contract.multiplier},
             {"open_interest_base_currency", contract.base},
-            {"open_interest_value_currency", "USD"}
+            {"open_interest_value_currency", "UNAVAILABLE"},
+            {"value_usd_status", "UNAVAILABLE_REQUIRES_ALIGNED_MARK_PRICE"}
         };
     }
     json result = json::array();
@@ -408,7 +410,7 @@ inline json parse_open_interest_daily_rows(const json& rows, const Contract& con
             {"open_interest_unit", "contracts"},
             {"open_interest_base", contracts * contract.multiplier},
             {"open_interest_base_currency", contract.base},
-            {"open_interest_value_currency", "USD"},
+            {"open_interest_value_currency", "UNAVAILABLE"},
             {"interval", "1d"},
             {"value_usd_status", "UNAVAILABLE_REQUIRES_ALIGNED_MARK_PRICE"}
         };
@@ -419,6 +421,15 @@ inline json parse_open_interest_daily_rows(const json& rows, const Contract& con
         result.push_back(row);
     }
     return result;
+}
+
+inline json fetch_open_interest_daily(const Contract& contract,
+                                      std::int64_t start_ms,
+                                      std::int64_t end_ms) {
+    const auto retrieved_at = utc_iso(now_ms());
+    const auto rows = request_data(open_interest_daily_request_url(
+        contract, start_ms, end_ms, 100U));
+    return parse_open_interest_daily_rows(rows, contract, start_ms, end_ms, retrieved_at);
 }
 
 inline bool should_fetch_next_open_interest_page(std::size_t response_rows,
@@ -469,7 +480,8 @@ inline json fetch_open_interest(const Contract& contract, std::int64_t start_ms,
 
 inline Bundle fetch_bundle(const Contract& contract, std::int64_t candle_start_ms,
                            std::int64_t end_ms, std::int64_t funding_start_ms,
-                           std::int64_t oi_start_ms) {
+                           std::int64_t oi_start_ms,
+                           std::int64_t daily_oi_start_ms = 0) {
     Bundle bundle;
     bundle.contract = contract;
     try {
@@ -490,15 +502,26 @@ inline Bundle fetch_bundle(const Contract& contract, std::int64_t candle_start_m
     } catch (const std::exception& e) {
         bundle.errors.push_back(std::string{"open_interest:"} + e.what());
     }
+    try {
+        const auto daily_start = daily_oi_start_ms > 0
+            ? daily_oi_start_ms : end_ms - 30LL * kDayMs;
+        bundle.open_interest_daily = fetch_open_interest_daily(contract, daily_start, end_ms);
+        if (bundle.open_interest_daily.empty())
+            bundle.errors.push_back("open_interest_daily:kucoin_returned_no_rows");
+    } catch (const std::exception& e) {
+        bundle.errors.push_back(std::string{"open_interest_daily:"} + e.what());
+    }
     return bundle;
 }
 
 inline Bundle fetch_bundle(const std::string& canonical_symbol,
                            std::int64_t candle_start_ms, std::int64_t end_ms,
-                           std::int64_t funding_start_ms, std::int64_t oi_start_ms) {
+                           std::int64_t funding_start_ms, std::int64_t oi_start_ms,
+                           std::int64_t daily_oi_start_ms = 0) {
     const auto contract = find_contract(canonical_symbol);
     if (!contract) throw std::runtime_error("kucoin_usdt_linear_perpetual_not_found base=" + canonical_symbol);
-    return fetch_bundle(*contract, candle_start_ms, end_ms, funding_start_ms, oi_start_ms);
+    return fetch_bundle(*contract, candle_start_ms, end_ms, funding_start_ms,
+                        oi_start_ms, daily_oi_start_ms);
 }
 
 inline json live_probe(const std::string& canonical_symbol = "BTC") {
@@ -510,18 +533,25 @@ inline json live_probe(const std::string& canonical_symbol = "BTC") {
                               bundle.open_interest.front().at("timestamp_ms").get<std::int64_t>()) /
               static_cast<double>(kDayMs)
         : 0.0;
+    const auto daily_oi_days = bundle.open_interest_daily.size() >= 2U
+        ? static_cast<double>(bundle.open_interest_daily.back().at("timestamp_ms").get<std::int64_t>() -
+                              bundle.open_interest_daily.front().at("timestamp_ms").get<std::int64_t>()) /
+              static_cast<double>(kDayMs)
+        : 0.0;
     const bool pass = !bundle.candles.empty() && !bundle.funding.empty() &&
-                      !bundle.open_interest.empty();
+                      !bundle.open_interest.empty() && !bundle.open_interest_daily.empty();
     return {
         {"status", pass ? "PASS" : "FAIL"},
         {"symbol", bundle.contract.symbol},
         {"ohlcv_rows", bundle.candles.size()},
         {"funding_rows", bundle.funding.size()},
-        {"open_interest_rows", bundle.open_interest.size()},
-        {"open_interest_coverage_days", oi_days},
-        {"open_interest_hourly_retention_days", 7},
-        {"equivalence", "PARTIAL"},
-        {"limitation", "KuCoin hourly open-interest history is limited to 7 days; the 30-day OI requirement remains PARTIAL."},
+        {"open_interest_hourly_rows", bundle.open_interest.size()},
+        {"open_interest_hourly_coverage_days", oi_days},
+        {"open_interest_daily_rows", bundle.open_interest_daily.size()},
+        {"open_interest_daily_coverage_days", daily_oi_days},
+        {"open_interest_daily_notional_status", "UNAVAILABLE"},
+        {"equivalence", daily_oi_days >= 29.0 ? "PARTIAL_HOURLY_OI_WINDOW" : "FAIL"},
+        {"limitation", "Daily OI provides the 30-day history requirement; hourly OI is a separate shorter-window supplement and must not be represented as 30-day hourly history."},
         {"errors", bundle.errors}
     };
 }
