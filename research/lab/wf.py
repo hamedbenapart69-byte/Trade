@@ -14,6 +14,16 @@ KNOWN_CONTAMINATION_START = pd.Timestamp("2025-11-10")
 WF_END = pd.Timestamp("2025-10-01")  # exclusive; last clean 3-month test ends here
 PROSPECTIVE_HOLDOUT_START = pd.Timestamp("2026-12-01")  # no observations from this period are loaded
 
+COST_BASIS_OPTIONS = {
+    # Commission 0.04% and slippage 0.02%; owner must choose the basis.
+    "A": {"per_side":0.0006,"label":"commission 0.04%/side + slippage 0.02%/side"},
+    "B": {"per_side":0.0003,"label":"commission 0.04% round-trip + slippage 0.02% round-trip"},
+    "C": {"per_side":0.0005,"label":"commission 0.04%/side + slippage 0.02% round-trip"},
+}
+
+def resolve_cost_basis(basis):
+    return COST_BASIS_OPTIONS.get(str(basis).upper()) if basis is not None else None
+
 def load_proc(d):
     D4={s:pd.read_parquet(f"{d}/{s}USDT_4h.parquet") for s in SYMS}
     D1={}
@@ -178,9 +188,30 @@ def clean(o):
     if isinstance(o,(np.integer,)): return int(o)
     return str(o) if isinstance(o,pd.Timestamp) else o
 
-def main(d,out):
+def main(d,out,cost_basis=None):
     D4,D1=load_proc(d); runners=names_and_runners(D4,D1); wins=windows()
-    N=len(runners); btc=D4["BTC"].close
+    N=len(runners)
+    selected_cost=resolve_cost_basis(cost_basis)
+    if selected_cost is None:
+        blocked=dict(status="BLOCKED_COST_BASIS_UNCONFIRMED",
+            protocol=dict(train_months=TRAIN_M,test_months=TEST_M,step_months=STEP_M,
+                embargo_days=EMBARGO_D,first_test=FIRST_TEST,wf_end=WF_END,n_windows=len(wins),
+                known_contamination_start=KNOWN_CONTAMINATION_START,
+                prospective_holdout_start=PROSPECTIVE_HOLDOUT_START,
+                n_trials=N,costs="NOT_RUN: owner must select cost basis A, B or C before performance testing"),
+            registry=[dict(id=i,name=r[0],family=r[1]) for i,r in enumerate(runners)],
+            required_owner_decision={
+                "A":"0.04% commission per side + 0.02% slippage per side (0.06% per side)",
+                "B":"0.04% commission round-trip + 0.02% slippage round-trip (0.03% per side equivalent)",
+                "C":"0.04% commission per side + 0.02% slippage round-trip (0.05% per side equivalent)"
+            },
+            holdout=dict(start=PROSPECTIVE_HOLDOUT_START,status="PROSPECTIVE_NOT_YET_ESTABLISHED",
+                prior_oos_contamination_start=KNOWN_CONTAMINATION_START,excluded_from_replay=True))
+        json.dump(clean(blocked),open(out,"w"),indent=1)
+        print("BLOCKED: owner cost-basis decision required; no performance evaluation executed.")
+        return
+    lab.COST=float(selected_cost["per_side"])
+    btc=D4["BTC"].close
     fams={"ichimoku":[i for i,r in enumerate(runners) if r[1]=="ichimoku"],
         "pullback":[i for i,r in enumerate(runners) if r[1]=="pullback"],
         "relstrength":[i for i,r in enumerate(runners) if r[1]=="relstrength"],
@@ -191,7 +222,7 @@ def main(d,out):
     anypass=[f for f,v in primary.items() if v["stitched"]["PASS_ALL"]]
     result=dict(protocol=dict(train_months=TRAIN_M,test_months=TEST_M,step_months=STEP_M,
         embargo_days=EMBARGO_D,first_test=FIRST_TEST,wf_end=WF_END,n_windows=len(wins),
-        costs="PROVISIONAL combined 0.06%/side assumption; commission/slippage decomposition and owner interpretation NOT_CONFIRMED; observed funding at 4h open; missing funding archives remain unavailable",
+        costs=f"OWNER_SELECTED_{str(cost_basis).upper()}: {selected_cost['label']}; observed funding at 4h open; missing funding archives remain unavailable",
         known_contamination_start=KNOWN_CONTAMINATION_START,prospective_holdout_start=PROSPECTIVE_HOLDOUT_START,
         n_trials=N,regime_rule="window BTC return >+20% bull, <-20% bear, else sideways"),
         registry=[dict(id=i,name=r[0],family=r[1]) for i,r in enumerate(runners)],
@@ -207,4 +238,4 @@ def main(d,out):
         for row in v["windows"]:
             print("WINDOW",f,row)
 
-if __name__=="__main__": main(sys.argv[1],sys.argv[2])
+if __name__=="__main__": main(sys.argv[1],sys.argv[2],sys.argv[3] if len(sys.argv)>3 else None)
