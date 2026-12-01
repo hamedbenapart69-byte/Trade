@@ -99,7 +99,7 @@ Official provider documentation reviewed:
 - `production_eligible_provider_count=0`
 - `signals_enabled=false`
 - `order_execution_enabled=false`
-- Stage 2 remains **NOT_ACCEPTED** until the corrected current-base workflow passes, the live CryptoHFTData probe is reviewed, and at least one provider has verified field coverage, freshness, licence/geographic eligibility, and safe artifact handling.
+- Stage 2 C++ federation mechanics are **VERIFIED**; the Stage 2 production data gate remains **NOT_ACCEPTED** until at least one provider has verified field coverage, freshness, licence/geographic eligibility, and safe artifact handling.
 
 
 ### Corrected current-base verification — 2026-12-01
@@ -111,6 +111,29 @@ Official provider documentation reviewed:
 - Cross-source diagnostic rows: 9. Exact left/right prices are absent from the updated artifact; only deviation, timestamp skew, source age and status remain.
 - Artifact: [15497371968](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46667885824/artifacts/15497371968), ZIP SHA-256 `ff45c0ddfc5ca1386a9efbe44cd973038fc22dd9ba6d3abea95e5313bd9065d6`.
 - The artifact confirms `production_release_status=BLOCKED_PROVIDER_LICENSE_AND_INDEPENDENCE_NOT_VERIFIED`, `signals_enabled=false`, `order_execution_enabled=false`, and every provider `production_eligible=false`.
-- Follow-up cleanup commit `f198cefaf27a9de68766bddc099eb56143a4bc84` removes one unused helper that generated a compiler warning. The post-cleanup workflow is pending; no behavioral change is intended.
+- Follow-up cleanup commit `f198cefaf27a9de68766bddc099eb56143a4bc84` removed one unused helper. A subsequent optional-provider parser failure (`json.exception.type_error.306: cannot use value() with array`) was diagnosed as D3 implementation fragility and fixed by isolating each optional provider parser. The corrected run is recorded below.
 
 **Disposition:** C++ federation mechanics and fail-closed tests are verified on the current base. Provider production qualification remains BLOCKED, so Stage 2 is not accepted and no production merge is authorized.
+
+
+### Optional-provider failure isolation — 2026-12-01
+- Failing run: [46668425164](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46668425164), failure: `json.exception.type_error.306: cannot use value() with array` while parsing an optional provider response.
+- Diagnosis: D3 — one malformed/changed optional-provider response could abort the entire federation probe, contrary to the rule that optional providers must not block independent sources.
+- Correction: per-provider safe parsing now converts parser exceptions into `SCHEMA_INVALID_OPTIONAL` records with empty records; the other provider probes continue independently.
+- Corrected revision: `c18d894262799b99f8163c96ef44166589f32dc0`.
+- Verification: [46668970133](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46668970133) — completed/success. All five C++ targets built; CTest 3/3 passed; federation suite `cases=21`.
+- Live output: CoinPaprika `LIVE_9_OF_9`; Coin Metrics `LIVE_9_OF_9_REFERENCE_PRICE`; CoinMarketCap keyless `UNAVAILABLE_OPTIONAL`. Nine cross-source diagnostic rows. No provider was production-qualified.
+- Sanitized artifact: [15501186150](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46668970133/artifacts/15501186150), ZIP SHA-256 `126e7d90d3772cd5a49226b6872802f3454eae8f90d788325d60e6131c74f1d8`.
+
+### CryptoHFTData first live archive probe — 2026-12-01
+- Anonymous REST access without an API key was verified from GitHub Actions.
+- Run [46666631990](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46666631990), artifact [15500465430](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46666631990/artifacts/15500465430).
+- 444 requests: 441/441 Parquet files valid; 0 failed and 0 not found.
+- All nine configured symbols were present for `mark_price`, `open_interest`, and `trades`.
+- 24-hour file coverage: `mark_price` 24/24 and `open_interest` 24/24 for all nine symbols. `trades` latest-hour files were valid for all nine symbols.
+- This verifies endpoint reachability, file presence, and initial Parquet schema only. It does **not** prove event continuity, 30-day OI coverage, two-year history, settled funding history, or production licensing.
+- The `funding_rate` field is the current estimated rate repeated in mark-price updates, not a verified settled funding-payment history; it is `PROXY`.
+- A follow-up quality probe is checking mark-price event gaps, OI duplicate snapshots, OI timestamp alignment, and trade-ID continuity (24h sample BTC/ETH). Its result is pending.
+- Published Terms and Pricing are not fully aligned on downstream products: the Terms prohibit embedding raw data in downstream feeds/services, while Pricing says derived signals/models/software may be owned/sold if raw data cannot be reconstructed. The user's private Telegram-derived-signal use case is therefore `NEEDS_PROVIDER_CONFIRMATION`. No production use or Telegram signal delivery is enabled from this provider pending clarification.
+- Provider record is now `LIVE_AUXILIARY_PROBE_24H_ARCHIVE_COVERAGE_VERIFIED`, but `production_eligible=false`.
+
