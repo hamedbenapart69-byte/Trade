@@ -190,6 +190,19 @@ class Client:
             quantities = table.column("quantity").to_pylist()
             na_indexes = [i for i, x in enumerate(order_types) if x == "NA"]
             market_indexes = [i for i, x in enumerate(order_types) if x != "NA"]
+            result["order_type_counts"] = {
+                str(kind): order_types.count(kind) for kind in set(order_types)
+            }
+            result["zero_price_or_quantity_by_order_type"] = {
+                str(kind): sum(
+                    1 for i, value in enumerate(order_types)
+                    if value == kind and (
+                        str(prices[i]) in ("0", "0.0", "0.00000000") or
+                        str(quantities[i]) in ("0", "0.0", "0.00000000")
+                    )
+                )
+                for kind in set(order_types)
+            }
             result["trade_id_duplicates"] = len(ids_sorted) - len(set(ids_sorted))
             result["trade_id_gap_count"] = sum(1 for a, b in zip(ids_sorted, ids_sorted[1:]) if b > a + 1)
             result["order_type_na_rows"] = len(na_indexes)
