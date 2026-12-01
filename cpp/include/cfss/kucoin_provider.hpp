@@ -281,6 +281,102 @@ inline json parse_candle_rows(const json& rows, const Contract& contract,
     return result;
 }
 
+inline json summarize_hourly_candle_coverage(const json& candles,
+                                                   std::int64_t start_ms,
+                                                   std::int64_t end_ms,
+                                                   std::int64_t now_timestamp_ms,
+                                                   double minimum_coverage_pct = 98.0,
+                                                   std::int64_t maximum_gap_ms = 2LL * kHourMs) {
+    if (!candles.is_array() || start_ms <= 0 || end_ms <= start_ms ||
+        start_ms % kHourMs != 0 || end_ms % kHourMs != 0 ||
+        now_timestamp_ms < end_ms || minimum_coverage_pct <= 0.0 ||
+        minimum_coverage_pct > 100.0 || maximum_gap_ms < kHourMs) {
+        throw std::invalid_argument("kucoin_hourly_coverage_arguments_invalid");
+    }
+
+    std::vector<std::int64_t> timestamps;
+    std::size_t invalid_rows = 0U;
+    for (const auto& row : candles) {
+        if (!row.is_object() || !row.contains("timestamp_ms") ||
+            !row.at("timestamp_ms").is_number_integer()) {
+            ++invalid_rows;
+            continue;
+        }
+        const auto ts = row.at("timestamp_ms").get<std::int64_t>();
+        if (ts < start_ms || ts + kHourMs > end_ms || ts % kHourMs != 0) {
+            ++invalid_rows;
+            continue;
+        }
+        timestamps.push_back(ts);
+    }
+
+    std::sort(timestamps.begin(), timestamps.end());
+    const auto unique_end = std::unique(timestamps.begin(), timestamps.end());
+    const auto unique_count = static_cast<std::size_t>(
+        std::distance(timestamps.begin(), unique_end));
+    const auto duplicate_count = timestamps.size() - unique_count;
+    timestamps.erase(unique_end, timestamps.end());
+
+    const auto expected_slots = static_cast<std::size_t>((end_ms - start_ms) / kHourMs);
+    const auto first_ms = timestamps.empty() ? 0LL : timestamps.front();
+    const auto last_ms = timestamps.empty() ? 0LL : timestamps.back();
+    std::int64_t maximum_observed_gap_ms = 0LL;
+    std::size_t missing_hour_slots = 0U;
+    for (std::size_t i = 1U; i < timestamps.size(); ++i) {
+        const auto gap = timestamps[i] - timestamps[i - 1U];
+        maximum_observed_gap_ms = std::max(maximum_observed_gap_ms, gap);
+        if (gap > kHourMs) {
+            missing_hour_slots += static_cast<std::size_t>(gap / kHourMs - 1LL);
+        }
+    }
+
+    const auto leading_gap_ms = timestamps.empty() ? end_ms - start_ms : first_ms - start_ms;
+    const auto trailing_gap_ms = timestamps.empty() ? end_ms - start_ms :
+        end_ms - (last_ms + kHourMs);
+    const auto latest_age_ms = timestamps.empty() ? std::numeric_limits<std::int64_t>::max() :
+        now_timestamp_ms - (last_ms + kHourMs);
+    const double coverage_pct = expected_slots == 0U ? 0.0 :
+        std::min(100.0, 100.0 * static_cast<double>(unique_count) /
+                        static_cast<double>(expected_slots));
+    const double observed_span_days = timestamps.size() < 2U ? 0.0 :
+        static_cast<double>(last_ms - first_ms) / static_cast<double>(kDayMs);
+    const bool pass = !timestamps.empty() &&
+        coverage_pct >= minimum_coverage_pct &&
+        leading_gap_ms <= maximum_gap_ms &&
+        trailing_gap_ms <= maximum_gap_ms &&
+        maximum_observed_gap_ms <= maximum_gap_ms &&
+        latest_age_ms >= 0 && latest_age_ms <= maximum_gap_ms;
+
+    std::string reason = "PASS";
+    if (timestamps.empty()) reason = "NO_VALID_CANDLES";
+    else if (coverage_pct < minimum_coverage_pct) reason = "COVERAGE_BELOW_THRESHOLD";
+    else if (leading_gap_ms > maximum_gap_ms) reason = "HISTORY_START_GAP";
+    else if (trailing_gap_ms > maximum_gap_ms) reason = "LATEST_CANDLE_GAP";
+    else if (maximum_observed_gap_ms > maximum_gap_ms) reason = "INTERNAL_GAP_EXCEEDS_LIMIT";
+    else if (latest_age_ms < 0 || latest_age_ms > maximum_gap_ms) reason = "LATEST_CANDLE_STALE";
+
+    return {
+        {"status", pass ? "PASS" : "PARTIAL"},
+        {"reason", reason},
+        {"expected_hour_slots", expected_slots},
+        {"unique_hourly_candles", unique_count},
+        {"coverage_pct", coverage_pct},
+        {"observed_span_days", observed_span_days},
+        {"first_timestamp_ms", first_ms > 0 ? json(first_ms) : json(nullptr)},
+        {"last_timestamp_ms", last_ms > 0 ? json(last_ms) : json(nullptr)},
+        {"leading_gap_ms", leading_gap_ms},
+        {"trailing_gap_ms", trailing_gap_ms},
+        {"maximum_observed_gap_ms", maximum_observed_gap_ms},
+        {"missing_hour_slots", missing_hour_slots},
+        {"duplicate_rows", duplicate_count},
+        {"invalid_rows", invalid_rows},
+        {"latest_age_ms", latest_age_ms == std::numeric_limits<std::int64_t>::max()
+            ? json(nullptr) : json(latest_age_ms)},
+        {"minimum_coverage_pct_required", minimum_coverage_pct},
+        {"maximum_gap_ms_allowed", maximum_gap_ms}
+    };
+}
+
 inline json fetch_candles(const Contract& contract, std::int64_t start_ms,
                           std::int64_t end_ms) {
     if (start_ms <= 0 || end_ms <= start_ms) throw std::invalid_argument("kucoin_candle_window_invalid");
