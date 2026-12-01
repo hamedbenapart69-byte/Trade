@@ -1,0 +1,390 @@
+{
+ "audit": "lab-v3-crosscheck",
+ "relation": "independent cross-check of branch audit/lab-v3-independent-20261130 (unchanged); this branch only adds files and the fixes XC-01/XC-02",
+ "target_commit": "0469bfd48571c3ba113a6a3244a7e58ca03612dc",
+ "holdout_status": "COMPROMISED",
+ "gates": "unchanged (WR>0.5, PF>1.40, PBO<0.40, DSR_Z>1.00)",
+ "result": "no family passes; nothing promoted",
+ "corrected_engine_stitched_oos": {
+  "ichimoku": {
+   "historical_return": 0.26031921342262576,
+   "parallel_branch_corrected_return": 0.21263558623765322,
+   "crosscheck_return": 0.26105429163656435,
+   "WR": 0.2891832229580574,
+   "PF": 1.13916783210399,
+   "mdd": -0.43033876593180953,
+   "sortino": 0.5475865417026036,
+   "DSR_Z": -2.5163403931013257,
+   "PBO": 0.6418026418026418,
+   "trades": 3624,
+   "invalid_days": 7,
+   "windows_profitable": "10/17",
+   "PASS_ALL": false,
+   "gates": {
+    "WR>0.5": false,
+    "PF>1.4": false,
+    "PBO<0.4": false,
+    "DSR_Z>1": false
+   }
+  },
+  "pullback": {
+   "historical_return": -0.6565720609830963,
+   "parallel_branch_corrected_return": -0.6568410624172281,
+   "crosscheck_return": -0.6143904652656541,
+   "WR": 0.6656912948061449,
+   "PF": 0.7475449008887372,
+   "mdd": -0.6459466304045544,
+   "sortino": -1.6749304673204615,
+   "DSR_Z": -6.307211207911116,
+   "PBO": 0.3174825174825175,
+   "trades": 2734,
+   "invalid_days": 7,
+   "windows_profitable": "3/17",
+   "PASS_ALL": false,
+   "gates": {
+    "WR>0.5": true,
+    "PF>1.4": false,
+    "PBO<0.4": true,
+    "DSR_Z>1": false
+   }
+  },
+  "relstrength": {
+   "historical_return": -0.07362128447045102,
+   "parallel_branch_corrected_return": -0.07228014017124529,
+   "crosscheck_return": -0.07228014017124529,
+   "WR": 0.4656964656964657,
+   "PF": 1.0506147223160405,
+   "mdd": -0.3136014661836668,
+   "sortino": 0.09774722084641052,
+   "DSR_Z": -3.0784632386424633,
+   "PBO": 0.7995337995337995,
+   "trades": 481,
+   "invalid_days": 7,
+   "windows_profitable": "6/17",
+   "PASS_ALL": false,
+   "gates": {
+    "WR>0.5": false,
+    "PF>1.4": false,
+    "PBO<0.4": false,
+    "DSR_Z>1": false
+   }
+  },
+  "H4": {
+   "historical_return": 0.8167681460506748,
+   "parallel_branch_corrected_return": 0.7340129953225392,
+   "crosscheck_return": 0.7340129953225387,
+   "WR": 0.2903981264637002,
+   "PF": 1.9098601749138153,
+   "mdd": -0.385057193373767,
+   "sortino": 0.8358951568087138,
+   "DSR_Z": -2.0224175304181133,
+   "PBO": 0.39261849261849263,
+   "trades": 427,
+   "invalid_days": 7,
+   "windows_profitable": "4/17",
+   "PASS_ALL": false,
+   "gates": {
+    "WR>0.5": false,
+    "PF>1.4": true,
+    "PBO<0.4": true,
+    "DSR_Z>1": false
+   }
+  },
+  "H5": {
+   "historical_return": 0.3871630138392743,
+   "parallel_branch_corrected_return": 0.2757355880775181,
+   "crosscheck_return": 0.18812653173146487,
+   "WR": 0.29241516966067865,
+   "PF": 1.285460467578878,
+   "mdd": -0.5842578202169326,
+   "sortino": 0.43689919525140614,
+   "DSR_Z": -2.614773772705082,
+   "PBO": 0.11025641025641025,
+   "trades": 1002,
+   "invalid_days": 0,
+   "windows_profitable": "9/17",
+   "PASS_ALL": false,
+   "gates": {
+    "WR>0.5": false,
+    "PF>1.4": false,
+    "PBO<0.4": true,
+    "DSR_Z>1": false
+   }
+  },
+  "ALL38": {
+   "historical_return": -0.12586224261035184,
+   "parallel_branch_corrected_return": 0.06230368398220776,
+   "crosscheck_return": 0.06230368398220776,
+   "WR": 0.3575498575498576,
+   "PF": 1.087854324875469,
+   "mdd": -0.28886605292085077,
+   "sortino": 0.2699493826129202,
+   "DSR_Z": -2.8280798515708927,
+   "PBO": 0.6478632478632479,
+   "trades": 702,
+   "invalid_days": 7,
+   "windows_profitable": "9/17",
+   "PASS_ALL": false,
+   "gates": {
+    "WR>0.5": false,
+    "PF>1.4": false,
+    "PBO<0.4": false,
+    "DSR_Z>1": false
+   }
+  }
+ },
+ "by_regime": {
+  "ichimoku": {
+   "sideways": {
+    "windows": 9,
+    "ret": -0.30848353762211966
+   },
+   "bear": {
+    "windows": 3,
+    "ret": 0.24954324697015107
+   },
+   "bull": {
+    "windows": 5,
+    "ret": 0.4594189101785189
+   }
+  },
+  "pullback": {
+   "sideways": {
+    "windows": 9,
+    "ret": -0.5509212712790645
+   },
+   "bear": {
+    "windows": 3,
+    "ret": -0.028605744139925116
+   },
+   "bull": {
+    "windows": 5,
+    "ret": -0.1160458312098468
+   }
+  },
+  "relstrength": {
+   "sideways": {
+    "windows": 9,
+    "ret": -0.3252267713986655
+   },
+   "bear": {
+    "windows": 3,
+    "ret": 0.0739535761299015
+   },
+   "bull": {
+    "windows": 5,
+    "ret": 0.2801872615055305
+   }
+  },
+  "H4": {
+   "sideways": {
+    "windows": 9,
+    "ret": -0.417603280482126
+   },
+   "bear": {
+    "windows": 3,
+    "ret": -0.1955232560423681
+   },
+   "bull": {
+    "windows": 5,
+    "ret": 2.7010072338810636
+   }
+  },
+  "H5": {
+   "sideways": {
+    "windows": 9,
+    "ret": -0.27625908141245015
+   },
+   "bear": {
+    "windows": 3,
+    "ret": 0.15195040033900264
+   },
+   "bull": {
+    "windows": 5,
+    "ret": 0.42510146581810715
+   }
+  },
+  "ALL38": {
+   "sideways": {
+    "windows": 9,
+    "ret": -0.35613260481911957
+   },
+   "bear": {
+    "windows": 3,
+    "ret": 0.0739535761299015
+   },
+   "bull": {
+    "windows": 5,
+    "ret": 0.536267155501478
+   }
+  }
+ },
+ "findings": [
+  {
+   "id": "XC-01",
+   "severity": "HIGH",
+   "status": "FAILED_IN_PARALLEL_BRANCH_FIXED_HERE",
+   "title": "Protective stop was not evaluated on the entry bar",
+   "location": "research/lab/lab.py run_pos (entry branch, after `stop=...`)",
+   "evidence": "test_audit.EntryBarStop failed before the fix (trade closed at bar 4 instead of bar 2); passes after",
+   "changes_reported_results": true,
+   "correction": "stop checked on the entry bar (worst case touched, filled at stop, both costs charged)",
+   "proving_test": "research/lab/test_audit.py::EntryBarStop"
+  },
+  {
+   "id": "XC-02",
+   "severity": "MEDIUM",
+   "status": "FAILED_IN_PARALLEL_BRANCH_FIXED_HERE",
+   "title": "MDD (and Sortino) became NaN/null whenever the stitched series contained invalid days",
+   "location": "research/lab/lab.py mdd; research/lab/wf.py sortino/window_metrics",
+   "evidence": "parallel branch lab-v3-audit.json: corrected mdd is null for 5 of 6 families; invalid days = 7 (SOL/XRP missing-bar gaps in windows 1-2)",
+   "changes_reported_results": false,
+   "correction": "invalid days treated as flat in MDD (consistent with ret skipna), excluded from Sortino, count reported as invalid_days",
+   "proving_test": "test_audit.py::Drawdown, ::test_sortino_ignores_nan_days, ::test_window_metrics_reports_invalid_days"
+  },
+  {
+   "id": "XC-03",
+   "severity": "INFO",
+   "status": "VERIFIED",
+   "title": "Walk-forward state reset between windows",
+   "location": "research/lab/wf.py evaluate; lab.py run_pos start_idx/end_idx",
+   "evidence": "run_pos with start/end leaves bars outside [start,end) at zero, opens only inside, force-closes at window end",
+   "changes_reported_results": true,
+   "correction": "n/a (already corrected in parallel branch)",
+   "proving_test": "test_audit.py::WindowReset"
+  },
+  {
+   "id": "XC-04",
+   "severity": "INFO",
+   "status": "VERIFIED",
+   "title": "4h returns compounded into daily; incomplete days invalid",
+   "location": "research/lab/wf.py daily_compound",
+   "evidence": "1.1^6-1 vs 0.6 test; 9-bar series yields NaN for incomplete day",
+   "changes_reported_results": true,
+   "correction": "n/a",
+   "proving_test": "test_audit.py::Compounding"
+  },
+  {
+   "id": "XC-05",
+   "severity": "INFO",
+   "status": "VERIFIED",
+   "title": "CSCV PBO: average ranks, strict lambda<0, brute-force reference equal; DSR formula reference equal",
+   "location": "research/lab/lab.py pbo_cscv, dsr_z",
+   "evidence": "identical columns give PBO 0; independent implementation equals library to 1e-12",
+   "changes_reported_results": true,
+   "correction": "n/a",
+   "proving_test": "test_audit.py::PBOTies"
+  },
+  {
+   "id": "XC-06",
+   "severity": "INFO",
+   "status": "VERIFIED",
+   "title": "Funding sign, timing at open, only while held, not paid on entry bar",
+   "location": "research/lab/lab.py run_pos",
+   "evidence": "5 fixture tests",
+   "changes_reported_results": true,
+   "correction": "n/a",
+   "proving_test": "test_audit.py::Funding"
+  },
+  {
+   "id": "XC-07",
+   "severity": "INFO",
+   "status": "VERIFIED",
+   "title": "H4 (daily signal, 4h execution) equals an independent vectorised reference",
+   "location": "research/lab/lab2.py h4",
+   "evidence": "bar-by-bar equality 1e-10 with and without funding",
+   "changes_reported_results": false,
+   "correction": "n/a",
+   "proving_test": "test_audit.py::IndependentH4"
+  },
+  {
+   "id": "XC-08",
+   "severity": "INFO",
+   "status": "VERIFIED",
+   "title": "No look-ahead: all 6 H4, 8 H5 and 24 v1 configs invariant to truncation (funding on)",
+   "location": "research/lab/lab.py, lab2.py",
+   "evidence": "bars before the cut identical with/without future data",
+   "changes_reported_results": false,
+   "correction": "n/a",
+   "proving_test": "test_audit.py::Causality"
+  },
+  {
+   "id": "XC-09",
+   "severity": "INFO",
+   "status": "VERIFIED",
+   "title": "Walk-forward selection uses only data before train_end",
+   "location": "research/lab/wf.py evaluate",
+   "evidence": "destroying all data after train_end of window j leaves its selection and train Sharpe unchanged",
+   "changes_reported_results": false,
+   "correction": "n/a",
+   "proving_test": "test_audit.py::Selection"
+  },
+  {
+   "id": "XC-10",
+   "severity": "INFO",
+   "status": "VERIFIED",
+   "title": "Registry holds 38 configurations (H5 has 8)",
+   "location": "research/lab/wf.py names_and_runners",
+   "evidence": "family counts 12/6/6/6/8",
+   "changes_reported_results": true,
+   "correction": "n/a",
+   "proving_test": "test_audit.py::TrialCount"
+  },
+  {
+   "id": "XC-11",
+   "severity": "HIGH",
+   "status": "FAILED",
+   "title": "Holdout 2026-04-01..2026-10-31 is COMPROMISED (inside v1/v2 OOS; round-2 hypotheses designed after seeing it)",
+   "location": "docs/evidence/research-lab-v3.md; docs/research/walk-forward-methodology.md ('UNTOUCHED')",
+   "evidence": "v1/v2 OOS = 2025-11-10..2026-11-09; H4/H5 pre-registered after v1 results",
+   "changes_reported_results": false,
+   "correction": "status COMPROMISED; historical docs preserved unchanged",
+   "proving_test": "wf.py holdout.status == COMPROMISED_BY_PRIOR_V1_V2_OOS_USE"
+  },
+  {
+   "id": "XC-12",
+   "severity": "MEDIUM",
+   "status": "NOT_VERIFIED",
+   "title": "Other research branches (cross-sectional-2023-2024, momentum-cash-8-assets, full-history-long-only-8-assets, ...) are not counted in N",
+   "location": "repository branches",
+   "evidence": "not inspected for trial counts in this audit",
+   "changes_reported_results": true,
+   "correction": "build a cross-branch trial registry before any DSR claim",
+   "proving_test": "none yet"
+  },
+  {
+   "id": "XC-13",
+   "severity": "MEDIUM",
+   "status": "NOT_VERIFIED",
+   "title": "Slippage is not calibrated; 0.06%/side is an assumption (ESTIMATED sensitivity only)",
+   "location": "lab.COST",
+   "evidence": "historical-engine sensitivity: +0.02%/side per side lowers Ichimoku +26%->+13%, +0.05%/side -> -11%; no family changes gate outcome",
+   "changes_reported_results": true,
+   "correction": "calibrate from order-book data when available",
+   "proving_test": "n/a"
+  },
+  {
+   "id": "XC-14",
+   "severity": "LOW",
+   "status": "VERIFIED",
+   "title": "Funding intervals: 64983 x 8h, 99 x 2h, 2 x 4h; 49 settlements fall inside a bar rather than at its open",
+   "location": "data/funding",
+   "evidence": "independent raw parser (historical-engine audit)",
+   "changes_reported_results": false,
+   "correction": "immaterial (<0.1% of events)",
+   "proving_test": "n/a"
+  },
+  {
+   "id": "XC-15",
+   "severity": "LOW",
+   "status": "VERIFIED",
+   "title": "Ichimoku 'mtf' filter is EMA(300) of 4h closes (~50 days) though commented as 1d EMA(50)",
+   "location": "research/lab/lab.py sig_ichimoku",
+   "evidence": "code inspection",
+   "changes_reported_results": false,
+   "correction": "comment only; preserve behaviour (changing it would create a new config)",
+   "proving_test": "n/a"
+  }
+ ],
+ "reproducibility_command": "bash research/lab/reproduce_audit.sh out && python3 -I research/lab/test_audit.py && python3 -I research/lab/crosscheck_report.py out/corrected_wf_result.json docs/audit"
+}

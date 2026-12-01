@@ -61,7 +61,7 @@ def trade_metrics(trades):
         avg_loss=float(-losses.mean()) if len(losses) else None)
 
 def sortino(d):
-    x=np.asarray(d,dtype=float); downside=np.minimum(x,0.0)
+    x=np.asarray(d,dtype=float); x=x[np.isfinite(x)]; downside=np.minimum(x,0.0)   # AUDIT FIX: NaN (invalid) days excluded, not propagated
     den=float(np.sqrt(np.mean(downside**2))) if len(x) else 0.0
     return float(np.mean(x)/den*math.sqrt(365)) if den>0 else None
 
@@ -75,7 +75,7 @@ def exposure_turnover(trades,days,family):
 
 def window_metrics(daily,trades,family):
     tm=trade_metrics(trades); et=exposure_turnover(trades,len(daily),family)
-    return dict(days=int(len(daily)),ret=float((1+daily).prod()-1),
+    return dict(days=int(len(daily)),invalid_days=int(pd.Series(daily).isna().sum()),ret=float((1+daily).prod()-1),
         sharpe=sharpe(daily),sortino=sortino(daily),mdd=mdd(daily),
         trades=tm["n"],raw_trade_count=tm["raw_trade_count"],invalid_trades=tm["invalid_trades"],WR=tm["wr"],PF=tm["pf"],expectancy=tm["exp"],
         avg_win=tm["avg_win"],avg_loss=tm["avg_loss"],**et)

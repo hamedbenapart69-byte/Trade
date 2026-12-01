@@ -81,6 +81,12 @@ def run_pos(o,h,l,c,pos,a,stop_mult,maxhold=None,fund=None,start_idx=1,end_idx=N
             cur=want; ent=o[i]; ref=ent; ei=i
             stop=(ent-cur*stop_mult*a[i-1]) if stop_mult else np.nan
             fc=0.0
+            if stop_mult and ((cur==1 and l[i]<=stop) or (cur==-1 and h[i]>=stop)):
+                # AUDIT FIX (crosscheck): the protective stop is live on the entry bar; worst case = touched, filled at the stop (entry is at the open so no gap-through is possible).
+                br[i]+=-COST+cur*(stop/ent-1)-COST
+                trades.append((ei,i,cur,(stop/ent-1)*cur-2*COST))
+                blocked=want; cur=0
+                continue
             br[i]+=-COST+cur*(c[i]/ref-1)
             ref=c[i]
         if want==0 or (blocked and want!=blocked): blocked=0
@@ -162,7 +168,8 @@ def stats(trades):
 def sharpe(d): return float(d.mean()/d.std()*math.sqrt(365)) if d.std()>0 else 0.0
 def mdd(d):
     """Maximum drawdown measured from initial equity of 1.0, including day one."""
-    e=np.r_[1.0,(1+np.asarray(d,dtype=float)).cumprod()]
+    x=np.asarray(d,dtype=float); x=np.where(np.isfinite(x),x,0.0)   # AUDIT FIX: invalid (NaN) days are treated as flat, consistent with ret=(1+d).prod() (pandas skipna); count them separately as invalid_days
+    e=np.r_[1.0,(1+x).cumprod()]
     peak=np.maximum.accumulate(e)
     return float(np.min(e/peak-1.0))
 def dsr_z(sr_d, T, N, var_sr, skew, kurt):
