@@ -3,11 +3,27 @@ import sys
 from pathlib import Path
 import unittest
 sys.path.insert(0,__file__.rsplit("/",1)[0])
-import lab, lab2, wf
+import lab, lab2, wf, audit_v3
 
 ROOT=Path(__file__).resolve().parents[2]
 
 class AuditRegression(unittest.TestCase):
+    def test_trial_accounting_and_remediation_register_are_explicit(self):
+        q=audit_v3.remediation_register()
+        self.assertEqual(len(q),17)
+        self.assertIn("38",q["F-005"])
+        self.assertIn("NOT_VERIFIED",q["F-009"])
+        self.assertIn("BLOCKED",q["F-012"])
+
+    def test_data_quality_summary_does_not_hide_missing_bars_or_funding(self):
+        q={"BTC":{"missing_bars":0,"funding_unavailable_bars":0},
+           "SOL":{"missing_bars":30,"funding_unavailable_bars":3,"funding_interval_anomaly_count":2},
+           "XRP":{"missing_bars":30,"funding_unavailable_bars":0}}
+        findings=audit_v3.summarize_data_quality(q)
+        self.assertEqual([x["symbol"] for x in findings],["SOL","XRP"])
+        self.assertEqual(findings[0]["funding_unavailable_bars"],3)
+        self.assertEqual(findings[1]["missing_bars"],30)
+
     def test_all_38_historical_configurations_are_registered(self):
         self.assertEqual(len(lab.CFG),24)
         h4=3*2
@@ -39,12 +55,14 @@ class AuditRegression(unittest.TestCase):
 
     def test_walk_forward_test_windows_are_contiguous_and_nonoverlapping(self):
         w=wf.windows()
-        self.assertEqual(len(w),17)
+        self.assertEqual(len(w),15)
         for left,right in zip(w,w[1:]):
             self.assertEqual(left["test_end"],right["test_start"])
         self.assertEqual(w[0]["test_start"],wf.FIRST_TEST)
         self.assertEqual(w[-1]["test_end"],wf.WF_END)
-        self.assertTrue(all(x["test_end"]<=wf.HOLDOUT_START for x in w))
+        self.assertTrue(all(x["test_end"]<=wf.KNOWN_CONTAMINATION_START for x in w))
+        self.assertTrue(all(x["train_end"]<wf.KNOWN_CONTAMINATION_START for x in w))
+        self.assertEqual(w[-1]["test_end"],wf.WF_END)
 
     def test_training_windows_overlap_but_test_windows_do_not(self):
         w=wf.windows()

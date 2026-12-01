@@ -1,14 +1,18 @@
 """FIXTURE tests: walk-forward window integrity (no leakage / no overlap) and funding accounting in the engine (synthetic arrays)."""
 import sys, unittest, numpy as np, pandas as pd
-sys.path.insert(0,__file__.rsplit("/",1)[0]); import wf, lab
+sys.path.insert(0,__file__.rsplit("/",1)[0]); import wf, lab, lab2, ingest_vision
 class T(unittest.TestCase):
     def test_windows_no_leakage(self):
-        w=wf.windows(); self.assertEqual(len(w),17)
+        w=wf.windows(); self.assertEqual(len(w),15)
         for x in w:
             self.assertLess(x["train_end"],x["test_start"]); self.assertEqual((x["test_start"]-x["train_end"]).days,wf.EMBARGO_D)
             self.assertLessEqual(x["test_end"],wf.WF_END)
         for a,b in zip(w,w[1:]): self.assertEqual(a["test_end"],b["test_start"])   # contiguous, non-overlapping test windows
-    def test_holdout_after_all_tests(self): self.assertTrue(all(x["test_end"]<=wf.HOLDOUT_START for x in wf.windows()))
+    def test_holdout_after_all_tests(self):
+        w=wf.windows()
+        self.assertTrue(all(x["test_end"]<=wf.KNOWN_CONTAMINATION_START for x in w))
+        self.assertEqual(w[-1]["test_end"],wf.WF_END)
+        self.assertTrue(all(x["train_end"]<wf.KNOWN_CONTAMINATION_START for x in w))
     def test_funding_not_charged_on_entry_bar(self):
         o=np.full(5,100.); h=o+1; l=o-1; c=o.copy(); pos=np.array([0,1,1,1,0])
         fund=np.array([0.0,0.001,0.0,0.0,0.0])
@@ -53,4 +57,87 @@ class T(unittest.TestCase):
     def test_funding_received_short(self):
         o=np.full(5,100.); h=o+1; l=o-1; c=o.copy(); pos=np.array([0,-1,-1,0,0]); f=np.full(5,0.001)
         br,_=lab.run_pos(o,h,l,c,pos,np.ones(5),None,None,f); b0,_=lab.run_pos(o,h,l,c,pos,np.ones(5),None); self.assertAlmostEqual(br.sum()-b0.sum(),2*0.001,places=9)
+
+    def test_daily_compound_preserves_incomplete_day_as_missing(self):
+        idx=pd.date_range("2024-01-01",periods=6,freq="4h")
+        bars=pd.Series([0.10,0.10,np.nan,0.0,0.0,0.0],index=idx)
+        daily=wf.daily_compound(bars)
+        self.assertTrue(np.isnan(daily.iloc[0]))
+
+    def test_performance_replay_requires_explicit_cost_basis(self):
+        self.assertIsNone(wf.resolve_cost_basis(None))
+        self.assertAlmostEqual(wf.resolve_cost_basis("A")["per_side"],0.0006)
+        self.assertAlmostEqual(wf.resolve_cost_basis("B")["per_side"],0.0003)
+        self.assertAlmostEqual(wf.resolve_cost_basis("C")["per_side"],0.0005)
+        self.assertIsNone(wf.resolve_cost_basis("UNSPECIFIED"))
+
+    def test_pbo_rejects_nonfinite_return_matrix(self):
+        M=np.ones((32,4),dtype=float); M[3,1]=np.nan
+        with self.assertRaises(ValueError): lab.pbo_cscv(M)
+
+    def test_window_metrics_reports_missing_coverage(self):
+        d=pd.Series([0.01,np.nan,-0.01],index=pd.date_range("2024-01-01",periods=3))
+        m=wf.window_metrics(d,[],"ichimoku")
+        self.assertEqual(m["days"],3)
+        self.assertEqual(m["valid_days"],2)
+        self.assertEqual(m["missing_days"],1)
+        self.assertAlmostEqual(m["coverage_ratio"],2/3)
+        self.assertEqual(m["path_status"],"INCOMPLETE_DATA")
+
+    def test_missing_funding_archive_is_not_zero_funding(self):
+        k=pd.DataFrame({"open_time":[1577836800000,1577851200000,1580515200000]})
+        f=pd.DataFrame({"calc_time":[1577836800000],"rate":[0.001]})
+        out,coverage=ingest_vision.attach_funding(k,f,{"2020-01"})
+        self.assertAlmostEqual(float(out["fund"].iloc[0]),0.001)
+        self.assertAlmostEqual(float(out["fund"].iloc[1]),0.0)
+        self.assertTrue(np.isnan(out["fund"].iloc[2]))
+        self.assertEqual(coverage["funding_unavailable_bars"],1)
+
+    def test_funding_interval_anomaly_is_not_zero_funding(self):
+        k=pd.DataFrame({"open_time":[1577836800000,1577851200000,1577865600000]})
+        f=pd.DataFrame({"calc_time":[1577836800000,1577865600000],"rate":[0.001,0.001]})
+        out,coverage=ingest_vision.attach_funding(
+            k,f,{"2020-01"},[(1577836800000,1577865600000)],[])
+        self.assertAlmostEqual(float(out["fund"].iloc[0]),0.001)
+        self.assertTrue(np.isnan(out["fund"].iloc[1]))
+        self.assertTrue(np.isnan(out["fund"].iloc[2]))
+        self.assertEqual(coverage["funding_interval_anomaly_bars"],2)
+
+    def test_weighted_funding_missing_rate_is_unavailable(self):
+        value=lab.weighted_funding_cashflow(np.array([0.5,-0.5]),np.array([0.001,np.nan]))
+        self.assertTrue(np.isnan(value))
+        self.assertAlmostEqual(lab.weighted_funding_cashflow(np.array([0.5,0.0]),np.array([0.001,np.nan])),0.0005)
+
+    def test_causal_indicators_are_prefix_invariant_under_truncation(self):
+        n=500; cut=420; x=np.arange(n,dtype=float)
+        close=100.0+0.015*x+2.0*np.sin(x/11.0)
+        df=pd.DataFrame({"open":close,"high":close+0.6+0.1*np.sin(x/7.0),
+            "low":close-0.6-0.1*np.cos(x/9.0),"close":close,
+            "volume":np.ones(n),"taker_buy_base":np.ones(n),
+            "fund":np.zeros(n)},index=pd.date_range("2023-01-01",periods=n,freq="4h"))
+        short=df.iloc[:cut]
+        np.testing.assert_array_equal(
+            lab.sig_ichimoku(df,(9,26,52,1,2.5))[:cut],
+            lab.sig_ichimoku(short,(9,26,52,1,2.5)))
+        np.testing.assert_array_equal(
+            lab.sig_pullback(df,(40,3.0))[:cut],
+            lab.sig_pullback(short,(40,3.0)))
+        np.testing.assert_array_equal(
+            lab2.h5_signal(df,20,1)[:cut],
+            lab2.h5_signal(short,20,1))
+
+    def test_h5_does_not_zero_fill_a_missing_asset_bar(self):
+        idx=pd.date_range("2024-01-01",periods=8,freq="4h")
+        D={}
+        for sym in lab.SYMS:
+            use_idx=idx.delete(3) if sym=="XRP" else idx
+            base=np.arange(len(use_idx),dtype=float)+100.0
+            D[sym]=pd.DataFrame({
+                "open":base,"high":base+1,"low":base-1,"close":base+0.2,
+                "volume":np.ones(len(use_idx)),"taker_buy_base":np.ones(len(use_idx)),
+                "fund":np.zeros(len(use_idx))
+            },index=use_idx)
+        portfolio,_=lab2.h5(D,2,2.0,0,False)
+        self.assertTrue(np.isnan(portfolio.loc[idx[3]]))
+
 if __name__=="__main__": unittest.main()
