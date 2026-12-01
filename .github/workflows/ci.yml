@@ -24,8 +24,8 @@ jobs:
           assert p["credentials_used"] is False
           assert p["private_endpoints_used"] is False
           assert p["order_endpoints_used"] is False
-          assert len(p["providers"]) == 13
-          print("PUBLIC_FUTURES_PROBE_ENVELOPE=PASS endpoints=13")
+          assert len(p["providers"]) == 17
+          print("PUBLIC_FUTURES_PROBE_ENVELOPE=PASS endpoints=17")
           for row in p["providers"]:
               print(row["endpoint"], "http=", row["http_status"],
                     "api_success=", row["api_success"],
