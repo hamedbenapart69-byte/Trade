@@ -89,3 +89,35 @@ CoinPaprika/Coin Metrics sample deviation was 0.042%–0.183%, with 55-second ti
 - Orders executed: **NO**
 
 This is a conservative evidence reconciliation, not a claim of production readiness.
+
+
+## 7. Corrected live probe and parser failure diagnosis — 2026-12-01
+
+The first integrated live run `46644446652` built successfully and passed all three CTest suites, but the live probe aborted with:
+
+`nlohmann::json type_error.306: cannot use value() with array`
+
+The parser assumed nested `quotes` / `quote` fields were JSON objects. The public response contained a non-object nested value. The probe therefore failed before writing evidence, even though provider failures are intended to be isolated.
+
+V1 correction on branch `fix/v21-provider-probe-nested-json-guard-20261201`:
+- Added `object_member_or_empty` to the C++ provider-federation contract.
+- Nested array, null, and non-object parent values safely resolve to an empty object.
+- Added four regression cases; provider federation suite now reports 20 cases.
+- No optional provider is made mandatory and no eligibility status is relaxed.
+
+**Corrected live run:** [46658253707](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46658253707)  
+**Commit:** `eed8d208006b94cfe62341f9bc852314f4e65457`  
+**Artifact:** [15493456625](https://github.com/hamedbenapart69-byte/Trade/actions/runs/46658253707/artifacts/15493456625)  
+**Artifact ZIP SHA-256:** `699717fb54568d3f15e3b86c4a2fdbd3de2f8beddf26fd2e76e10038853ed7e3`
+
+Observed:
+- C++ build: PASS.
+- Three CTest suites: PASS (3/3); provider federation: 20 cases.
+- CoinPaprika: `LIVE_9_OF_9`.
+- Coin Metrics Community: `LIVE_9_OF_9_REFERENCE_PRICE`.
+- CoinMarketCap Keyless: `PARTIAL_DIAGNOSTIC_ONLY`; remains optional.
+- Cross-source diagnostic rows: 18.
+- Production-qualified providers: **0**.
+- Signals: disabled; order execution: disabled.
+
+This closes the parser/implementation defect and proves the live optional-reference probe can complete. It does **not** pass the provider production-qualification gate. License, geography, field-scope and constituent-independence constraints remain unresolved.
