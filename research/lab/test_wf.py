@@ -84,6 +84,20 @@ class T(unittest.TestCase):
         self.assertTrue(all(len(t)==5 for t in trades))
         self.assertTrue(all(t[4] in lab.SYMS for t in trades))
 
+    def test_trade_ledger_distinguishes_unverified_and_nonfinite_pnl(self):
+        rel=wf.trade_ledger_record(1,"rel","relstrength",
+            (pd.Timestamp("2024-01-01"),pd.Timestamp("2024-01-02"),1,0.05,"BTC"))
+        bad=wf.trade_ledger_record(2,"h5","H5",
+            (pd.Timestamp("2024-01-01"),pd.Timestamp("2024-01-02"),1,float("nan"),"ETH"))
+        good=wf.trade_ledger_record(3,"h5","H5",
+            (pd.Timestamp("2024-01-01"),pd.Timestamp("2024-01-02"),-1,0.02,"SOL"))
+        self.assertIsNone(rel["net_return"])
+        self.assertEqual(rel["return_status"],"NOT_VERIFIED_WEIGHTED_LEG_PNL")
+        self.assertIsNone(bad["net_return"])
+        self.assertEqual(bad["return_status"],"NOT_VERIFIED_NONFINITE_TRADE_RETURN")
+        self.assertAlmostEqual(good["net_return"],0.02)
+        self.assertEqual(good["return_status"],"VERIFIED_ENGINE_TRADE_RETURN")
+
     def test_persisted_evidence_has_stable_hashes_and_symbol_trade_ledger(self):
         import json, tempfile
         idx=pd.date_range("2024-01-01",periods=3,freq="D")

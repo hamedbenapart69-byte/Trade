@@ -149,6 +149,26 @@ def persist_fixed_evidence(fixed, trade_rows, runners, evidence_dir, cost_basis)
     manifest_path.write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n",encoding="utf-8")
     return manifest
 
+def trade_ledger_record(config_id,name,family,trade):
+    """Normalize one trade without mislabelling unavailable PnL as a valid return."""
+    raw_return=float(trade[3])
+    if family=="relstrength":
+        net_return=None
+        return_status="NOT_VERIFIED_WEIGHTED_LEG_PNL"
+    elif not math.isfinite(raw_return):
+        net_return=None
+        return_status="NOT_VERIFIED_NONFINITE_TRADE_RETURN"
+    else:
+        net_return=raw_return
+        return_status="VERIFIED_ENGINE_TRADE_RETURN"
+    return {
+        "config_id":int(config_id),"config_name":name,"family":family,
+        "entry_time":str(trade[0]),"exit_time":str(trade[1]),
+        "side":int(trade[2]),"net_return":net_return,
+        "return_status":return_status,
+        "symbol":str(trade[4]) if len(trade)>4 and trade[4] is not None else None
+    }
+
 def evaluate(D4,D1,runners,fams,wins,btc,N,evidence_dir=None,cost_basis=None):
     # Fixed-configuration matrix is used only for CSCV/DSR multiple-testing diagnostics.
     fixed_cols={}
@@ -157,16 +177,7 @@ def evaluate(D4,D1,runners,fams,wins,btc,N,evidence_dir=None,cost_basis=None):
         dr,trades=fn(True,FIRST_TEST,WF_END,True)
         fixed_cols[i]=daily_compound(dr)
         for t in trades:
-            raw_return=float(t[3])
-            verified_trade_return=(family!="relstrength" and math.isfinite(raw_return))
-            fixed_trade_rows.append({
-                "config_id":i,"config_name":name,"family":family,
-                "entry_time":str(t[0]),"exit_time":str(t[1]),
-                "side":int(t[2]),
-                "net_return":raw_return if verified_trade_return else None,
-                "return_status":"VERIFIED_ENGINE_TRADE_RETURN" if verified_trade_return else "NOT_VERIFIED_WEIGHTED_LEG_PNL",
-                "symbol":str(t[4]) if len(t)>4 and t[4] is not None else None
-            })
+            fixed_trade_rows.append(trade_ledger_record(i,name,family,t))
     fixed=pd.DataFrame(fixed_cols).replace([np.inf,-np.inf],np.nan)
     fixed=fixed[(fixed.index>=FIRST_TEST)&(fixed.index<WF_END)]
     if evidence_dir is not None:
