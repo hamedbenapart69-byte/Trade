@@ -34,7 +34,7 @@ class AuditRegression(unittest.TestCase):
                 "side":1,"net_return":0.01,"return_status":"VERIFIED_ENGINE_TRADE_RETURN",
                 "symbol":"BTC"
             }
-            ledger.write_text(json.dumps(ledger_row,separators=(",",":"))+"\\n",encoding="utf-8")
+            ledger.write_text(json.dumps(ledger_row,separators=(",",":"))+"\n",encoding="utf-8")
             matrix_bytes=matrix.read_bytes()
             ledger_bytes=ledger.read_bytes()
             manifest={
