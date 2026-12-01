@@ -194,6 +194,7 @@ json parse_coinpaprika(const HttpResponse& response, const json& assets,
                         const auto age = retrieved_at_ms - *timestamp_ms;
                         record["event_timestamp_ms"] = *timestamp_ms;
                         record["provider_timestamp_ms"] = *timestamp_ms;
+                        record["history_start_ms"] = *timestamp_ms;
                         record["history_end_ms"] = *timestamp_ms;
                         record["source_age_ms"] = age;
                         record["freshness_status"] = age >= 0 && age <= 600000LL ? "WITHIN_PUBLISHED_REFRESH" :
@@ -406,6 +407,7 @@ json parse_coinmetrics(const HttpResponse& response, const json& assets,
                 const auto age=retrieved_at_ms-*timestamp;
                 record["event_timestamp_ms"]=*timestamp;
                 record["provider_timestamp_ms"]=*timestamp;
+                record["history_start_ms"]=*timestamp;
                 record["history_end_ms"]=*timestamp;
                 record["source_age_ms"]=age;
                 record["freshness_status"]=age>=0 && age<=180000LL ?
