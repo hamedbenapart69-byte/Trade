@@ -1,8 +1,9 @@
-"""CFSS research lab v1 (Python = research/validation only; production stays C++).
-Data: real 15m klines of the frozen 9-asset universe (market-data branch). No synthetic data.
-Costs: 0.06% per side (0.12% round trip). Funding: UNAVAILABLE for this history -> NOT modelled (disclosed).
+"""CFSS research lab (Python is research/validation only; production stays C++).
+Data: Binance Vision USDT-M perpetual 4h klines and funding for the frozen 9-asset survivor universe.
+Costs: provisional combined 0.06% per side; commission/slippage decomposition and owner interpretation are NOT_CONFIRMED.
+Funding: observed settlement rates where archives exist; unavailable months remain NaN and invalidate exposed returns.
 Entry: signal at bar close -> fill at NEXT bar open. Stops: intrabar, worst-case (stop before target), gap-aware.
-Protocol: pre-registered grid (24 configs, 3 families). Select on IS (first 365d) by Sharpe, report OOS (last 365d).
+Relative-strength trade-level WR/PF are NOT_VERIFIED until a weighted fill/funding ledger exists.
 Gates (unchanged): OOS WR>50%, PF>1.40, PBO<0.40 (CSCV), DSR_Z>1.00.
 """
 import sys, json, itertools, math
@@ -122,7 +123,7 @@ def run_cfg(D, cfg, fund=False,start_idx=1,end_idx=None,close_at_end=True):
                 cur=new
             w[i]=cur
         ret=O.shift(-1).values  # unused
-        FU=pd.DataFrame({s:D[s].fund for s in SYMS}).reindex(idx).fillna(0).values if fund else None
+        FU=pd.DataFrame({s:D[s].fund for s in SYMS}).reindex(idx).values if fund else None
         Cv=C.values; Ov=O.values; port=np.zeros(len(idx)); prevw=np.zeros(len(SYMS)); tr=[]
         legs={}  # symbol -> (entry idx, entry px, sign)
         for i in range(common_start,stop_at):
@@ -137,7 +138,14 @@ def run_cfg(D, cfg, fund=False,start_idx=1,end_idx=None,close_at_end=True):
                     s0,px0=legs.pop(j); sg=np.sign(prevw[j]); tr.append((s0,i,sg,(Ov[i,j]/px0-1)*sg-2*COST))
                 if wi[j]!=0 and (prevw[j]==0 or np.sign(wi[j])!=np.sign(prevw[j])): legs[j]=(i,Ov[i,j])
             # symbols held across: close-to-close handled by mixing; approximate carried legs via close->open already above
-            if fund: r-=float(np.nansum(prevw*FU[i]))
+            if fund:
+                active=prevw!=0
+                if active.any():
+                    rates=FU[i,active]
+                    if not np.isfinite(rates).all():
+                        r=np.nan
+                    elif np.isfinite(r):
+                        r-=float(np.sum(prevw[active]*rates))
             port[i]=r-COST*dw; prevw=wi
         # Liquidate at the isolated window end; never carry state across WF windows.
         if close_at_end and stop_at>common_start:
@@ -171,7 +179,12 @@ def dsr_z(sr_d, T, N, var_sr, skew, kurt):
     den=math.sqrt(max(1e-12,1-skew*sr_d+(kurt-1)/4*sr_d**2))
     return (sr_d-sr0)*math.sqrt(T-1)/den
 def pbo_cscv(M, S=16):
-    """Combinatorially symmetric CV (Bailey et al.). M: T x N daily-return matrix. Returns PBO."""
+    """CSCV PBO. Requires a finite, common-observation T x N daily-return matrix."""
+    M=np.asarray(M,dtype=float)
+    if M.ndim!=2 or M.shape[1]<2 or S<2 or M.shape[0]<S:
+        raise ValueError("PBO requires a 2D matrix, >=2 trials and at least S observations")
+    if not np.isfinite(M).all():
+        raise ValueError("PBO input contains missing/non-finite returns; use a documented common complete-case sample")
     T,N=M.shape; Tn=T//S*S; blocks=np.array_split(M[:Tn],S); lam=[]
     for comb in itertools.combinations(range(S),S//2):
         tr=np.vstack([blocks[i] for i in comb]); te=np.vstack([blocks[i] for i in range(S) if i not in comb])
