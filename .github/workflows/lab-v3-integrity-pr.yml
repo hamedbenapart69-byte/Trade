@@ -1,0 +1,43 @@
+name: Lab V3 independent audit validation
+
+on:
+  pull_request:
+    branches:
+      - audit/lab-v3-independent-20261130
+    paths:
+      - 'research/lab/**'
+      - '.github/workflows/lab-v3-integrity-pr.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: Regression suite and clean-history replay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout PR merge revision
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install research dependencies
+        run: python -m pip install --upgrade numpy pandas scipy pyarrow
+
+      - name: Run reproducibility audit
+        run: bash research/lab/reproduce_audit.sh out-lab-v3-audit
+
+      - name: Upload complete audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab-v3-pr-audit-${{ github.event.pull_request.number }}-${{ github.run_id }}
+          path: |
+            out-lab-v3-audit/
+            docs/audit/lab-v3-audit.json
+          if-no-files-found: warn
+          retention-days: 30
