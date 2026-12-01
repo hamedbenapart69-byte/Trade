@@ -64,6 +64,13 @@ class T(unittest.TestCase):
         daily=wf.daily_compound(bars)
         self.assertTrue(np.isnan(daily.iloc[0]))
 
+    def test_performance_replay_requires_explicit_cost_basis(self):
+        self.assertIsNone(wf.resolve_cost_basis(None))
+        self.assertAlmostEqual(wf.resolve_cost_basis("A")["per_side"],0.0006)
+        self.assertAlmostEqual(wf.resolve_cost_basis("B")["per_side"],0.0003)
+        self.assertAlmostEqual(wf.resolve_cost_basis("C")["per_side"],0.0005)
+        self.assertIsNone(wf.resolve_cost_basis("UNSPECIFIED"))
+
     def test_pbo_rejects_nonfinite_return_matrix(self):
         M=np.ones((32,4),dtype=float); M[3,1]=np.nan
         with self.assertRaises(ValueError): lab.pbo_cscv(M)
