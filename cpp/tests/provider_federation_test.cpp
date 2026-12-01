@@ -130,6 +130,16 @@ int main() {
     require(routed.has_value() && routed->at("provider_id") == "okx",
             "field routing selects the highest-priority qualified provider");
 
+    auto primary_outage_registry = approved;
+    for (auto& provider : primary_outage_registry["providers"]) {
+        if (provider["provider_id"] == "okx") provider["runtime_status"] = "UNAVAILABLE";
+    }
+    routed = cfss::federation::route_field(
+        candidate_records,primary_outage_registry,"cfss:asset:BTC","USDT_PERPETUAL",
+        "funding_rate","8h",now,600000);
+    require(routed.has_value() && routed->at("provider_id") == "kucoin",
+            "primary provider outage isolates failure and selects qualified independent fallback");
+
     auto no_license_registry = approved;
     for (auto& provider : no_license_registry["providers"]) {
         if (provider["provider_id"] == "kucoin") {
@@ -159,6 +169,6 @@ int main() {
             !summary.at("providers").at(3).at("production_eligible").get<bool>(),
             "unverified personal-use and keyless providers remain non-production candidates");
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=11\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=13\n";
     return EXIT_SUCCESS;
 }
