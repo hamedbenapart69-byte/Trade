@@ -225,6 +225,16 @@ inline void validate(const Input& x) {
             if (i>0 && bars[i-1].ts>=b.ts) throw std::invalid_argument("BAR_TIMESTAMP_ORDER_INVALID");
         }
     }
+    for (const auto& [symbol, fs] : x.funding) {
+        if (!x.bars.contains(symbol)) throw std::invalid_argument("FUNDING_SYMBOL_WITHOUT_BARS");
+        for (std::size_t i=0;i<fs.size();++i) {
+            if (!std::isfinite(fs[i].rate) || fs[i].interval_hours!=8 ||
+                (fs[i].data_class!="REAL" && fs[i].data_class!="PROXY"))
+                throw std::invalid_argument("FUNDING_SCHEMA_INVALID");
+            if (i>0 && fs[i-1].ts>=fs[i].ts)
+                throw std::invalid_argument("FUNDING_TIMESTAMP_ORDER_INVALID");
+        }
+    }
     std::set<std::string> ids;
     for (const auto& c:x.candidates) {
         if (c.id.empty()||!ids.insert(c.id).second||c.experiment_id!=x.experiment_id||
@@ -281,7 +291,8 @@ inline std::optional<Trade> simulate(const Input& x, const Candidate& c, std::in
     const auto& fs=fit==x.funding.end()?empty:fit->second;
     const bool funding_ok=funding_complete(fs,entry_ms,exit_ms);
     double funding_cost=0.0;
-    for (const auto& f:fs) if (f.ts>entry_ms&&f.ts<=exit_ms) funding_cost+=sign*f.rate;
+    for (const auto& f:fs) if (f.ts>entry_ms&&f.ts<=exit_ms&&f.interval_hours==8&&
+        std::isfinite(f.rate)&&(f.data_class=="REAL"||f.data_class=="PROXY")) funding_cost+=sign*f.rate;
     Trade t{};
     t.id=c.id;t.strategy_id=c.strategy_id;t.family=c.strategy_family;t.symbol=c.symbol;t.direction=c.direction;
     t.regime=c.regime;t.entry_ms=entry_ms;t.exit_ms=exit_ms;t.gross_return=gross;t.gross_r=gross/risk_pct;
@@ -345,7 +356,7 @@ inline std::vector<double> rsi(const std::vector<double>& x,std::size_t period=1
     for(std::size_t i=1;i<=period;++i){const double d=x[i]-x[i-1];gain+=std::max(0.0,d);loss+=std::max(0.0,-d);}
     double ag=gain/static_cast<double>(period),al=loss/static_cast<double>(period);
     out[period]=al==0.0?100.0:100.0-100.0/(1.0+ag/al);
-    for(std::size_t i=period+1;i<x.size();++i){const double d=x[i]-x[i-1];ag=(ag*(period-1)+std::max(0.0,d))/static_cast<double>(period);al=(al*(period-1)+std::max(0.0,-d))/static_cast<double>(period);out[i]=al==0.0?100.0:100.0-100.0/(1.0+ag/al);}
+    for(std::size_t i=period+1;i<x.size();++i){const double d=x[i]-x[i-1];const double p=static_cast<double>(period);ag=(ag*(p-1.0)+std::max(0.0,d))/p;al=(al*(p-1.0)+std::max(0.0,-d))/p;out[i]=al==0.0?100.0:100.0-100.0/(1.0+ag/al);}
     return out;
 }
 inline Metrics summarize_returns(const std::vector<double>& returns) {
@@ -357,22 +368,64 @@ inline Metrics summarize_returns(const std::vector<double>& returns) {
     return m;
 }
 inline std::map<std::string,Metrics> baseline_metrics(const Input& x) {
-    std::map<std::string,std::map<std::int64_t,std::vector<double>>> grouped;
+    using DayMap=std::map<std::int64_t,double>;
+    std::map<std::string,std::map<std::string,DayMap>> gross_by_symbol,net_by_symbol;
+    std::map<std::string,bool> net_complete{{"EMA_CROSS",true},{"RSI_14_30_70",true},{"BUY_AND_HOLD",true}};
+    const auto fee=per_side_rate(x.costs.fee_basis,x.costs.commission_rate);
+    const auto slip=per_side_rate(x.costs.slippage_basis,x.costs.slippage_rate);
+    const bool costs_ok=fee.has_value()&&slip.has_value()&&x.costs.slippage_model!="UNAVAILABLE";
+    const double one_side_cost=costs_ok?(*fee+*slip):0.0;
     for(const auto&[symbol,bars]:x.bars){
         if(bars.size()<200)continue;
         std::vector<double> closes;for(const auto&b:bars)closes.push_back(b.close);
         const auto e50=ema(closes,50),e200=ema(closes,200),rv=rsi(closes,14);
-        for(std::size_t i=1;i<bars.size();++i){
-            const double ret=closes[i]/closes[i-1]-1.0;
-            const double ema_pos=(std::isfinite(e50[i-1])&&std::isfinite(e200[i-1]))?(e50[i-1]>e200[i-1]?1.0:-1.0):0.0;
-            const double rsi_pos=(std::isfinite(rv[i-1])?(rv[i-1]<30.0?1.0:(rv[i-1]>70.0?-1.0:0.0)):0.0);
-            grouped["EMA_CROSS"][bars[i].ts].push_back(ema_pos*ret);
-            grouped["RSI_14_30_70"][bars[i].ts].push_back(rsi_pos*ret);
-            grouped["BUY_AND_HOLD"][bars[i].ts].push_back(ret);
+        std::map<std::string,std::vector<double>> positions;
+        positions["EMA_CROSS"].resize(bars.size(),0.0);
+        positions["RSI_14_30_70"].resize(bars.size(),0.0);
+        positions["BUY_AND_HOLD"].resize(bars.size(),1.0);
+        for(std::size_t i=0;i<bars.size();++i){
+            if(std::isfinite(e50[i])&&std::isfinite(e200[i]))positions["EMA_CROSS"][i]=e50[i]>e200[i]?1.0:-1.0;
+            if(std::isfinite(rv[i]))positions["RSI_14_30_70"][i]=rv[i]<30.0?1.0:(rv[i]>70.0?-1.0:0.0);
+        }
+        const auto fit=x.funding.find(symbol);
+        const std::vector<Funding> empty;
+        const auto& fs=fit==x.funding.end()?empty:fit->second;
+        for(const auto&[name,pos]:positions){
+            for(std::size_t i=1;i<bars.size();++i){
+                const double held=pos[i-1];
+                const double prior=i>=2?pos[i-2]:0.0;
+                const double gross=held*(bars[i].close/bars[i-1].close-1.0);
+                const auto t0=bars[i-1].ts,t1=bars[i].ts;
+                double funding_cost=0.0;
+                for(const auto&f:fs)if(f.ts>t0&&f.ts<=t1&&f.interval_hours==8&&
+                    std::isfinite(f.rate)&&(f.data_class=="REAL"||f.data_class=="PROXY"))
+                    funding_cost+=held*f.rate;
+                const bool funding_ok=funding_complete(fs,t0,t1);
+                const auto day=bars[i].ts;
+                gross_by_symbol[name][symbol][day]=gross;
+                if(costs_ok&&funding_ok){
+                    const double turnover=std::abs(held-prior);
+                    net_by_symbol[name][symbol][day]=gross-turnover*one_side_cost-funding_cost;
+                }else{
+                    net_complete[name]=false;
+                }
+            }
+            if(costs_ok&&!bars.empty()&&std::abs(pos.back())>0.0&&!net_by_symbol[name][symbol].empty()){
+                const auto last_day=net_by_symbol[name][symbol].rbegin()->first;
+                net_by_symbol[name][symbol][last_day]-=std::abs(pos.back())*one_side_cost;
+            }
         }
     }
     std::map<std::string,Metrics> out;
-    for(const auto&[name,days]:grouped){std::vector<double> v;for(const auto&[ts,rs]:days){(void)ts;v.push_back(mean(rs));}out[name]=summarize_returns(v);out[name].return_basis="GROSS_BASELINE";}
+    for(const auto&name:{"EMA_CROSS","RSI_14_30_70","BUY_AND_HOLD"}){
+        std::map<std::int64_t,std::vector<double>> pooled;
+        const bool use_net=costs_ok&&net_complete[name];
+        const auto& source=use_net?net_by_symbol[name]:gross_by_symbol[name];
+        for(const auto&[symbol,days]:source){(void)symbol;for(const auto&[ts,value]:days)pooled[ts].push_back(value);}
+        std::vector<double> returns;for(const auto&[ts,values]:pooled){(void)ts;returns.push_back(mean(values));}
+        out[name]=summarize_returns(returns);
+        out[name].return_basis=use_net?(x.costs.slippage_model=="FIXED_PROXY"?"NET_PROXY_COSTS":"NET"):"GROSS_ONLY_COST_OR_FUNDING_UNAVAILABLE";
+    }
     return out;
 }
 inline Report run(const Input& x) {
@@ -380,47 +433,67 @@ inline Report run(const Input& x) {
     Report r{};r.experiment_id=x.experiment_id;r.dataset_id=x.dataset_id;r.data_class=x.data_class;
     const bool fee_ok=per_side_rate(x.costs.fee_basis,x.costs.commission_rate).has_value();
     const bool slip_ok=per_side_rate(x.costs.slippage_basis,x.costs.slippage_rate).has_value();
-    const bool source_ok=x.provenance.production_eligible&&x.provenance.license_status=="VERIFIED"&&x.provenance.geography_status=="VERIFIED";
+    const bool source_ok=x.provenance.production_eligible&&x.provenance.license_status=="VERIFIED"&&
+        x.provenance.geography_status=="VERIFIED";
     r.source_eligibility=source_ok?"VERIFIED":"UNVERIFIED";
-    r.cost_model_status=(fee_ok&&slip_ok&&x.costs.slippage_model!="UNAVAILABLE")?"RESOLVED":"UNRESOLVED";
+    r.cost_model_status=(fee_ok&&slip_ok&&x.costs.slippage_model!="UNAVAILABLE")?
+        (x.costs.slippage_model=="FIXED_PROXY"?"RESOLVED_PROXY":"RESOLVED_MEASURED"):"UNRESOLVED";
     r.baselines=baseline_metrics(x);
     std::int64_t first=std::numeric_limits<std::int64_t>::max(),last=0;
-    for(const auto&[s,bs]:x.bars){(void)s;first=std::min(first,bs.front().ts);last=std::max(last,bs.back().ts);}
+    for(const auto&[symbol,bs]:x.bars){(void)symbol;first=std::min(first,bs.front().ts);last=std::max(last,bs.back().ts);}
     std::map<std::string,std::vector<Trade>> trades_by_strategy;
     std::set<std::string> seen;
     for(std::int64_t test_start=add_months(first,6);add_months(test_start,2)<=last;test_start=add_months(test_start,1)){
         const auto train_start=add_months(test_start,-6),test_end=add_months(test_start,2);
         FoldReport fold{train_start,test_start,test_end,0,0};
-        for(const auto&c:x.candidates){
-            if(c.registered_ms>test_start||c.model_fit_end_ms>test_start||c.signal_ms<test_start||c.signal_ms>=test_end||
-               (x.holdout_start_ms>0&&c.signal_ms>=x.holdout_start_ms)||seen.contains(c.id))continue;
+        for(const auto&candidate:x.candidates){
+            if(candidate.registered_ms>test_start||candidate.model_fit_end_ms>test_start||
+               candidate.signal_ms<test_start||candidate.signal_ms>=test_end||
+               (x.holdout_start_ms>0&&candidate.signal_ms>=x.holdout_start_ms)||seen.contains(candidate.id))continue;
             ++fold.candidates;
-            auto t=simulate(x,c,test_end);
-            if(t){seen.insert(c.id);trades_by_strategy[c.strategy_id].push_back(*t);++fold.trades;}
+            auto trade=simulate(x,candidate,test_end);
+            if(trade){seen.insert(candidate.id);trades_by_strategy[candidate.strategy_id].push_back(*trade);++fold.trades;}
         }
         r.folds.push_back(fold);
     }
-    for(auto&[id,ts]:trades_by_strategy){
-        StrategyReport sr{};sr.strategy_id=id;sr.family=ts.empty()?"UNKNOWN":ts.front().family;sr.metrics=summarize(ts,x.risk_fraction);
-        sr.metrics.dsr_z=compute_dsr_z([&](){std::vector<double> v;std::map<std::int64_t,double>d;for(const auto&t:ts)if(t.net_return)d[t.exit_ms/(24LL*60LL*60LL*1000LL)]+=*t.net_return*x.risk_fraction;for(const auto&[k,z]:d){(void)k;v.push_back(z);}return v;}(),x.effective_trial_count);
-        sr.metrics.dsr_status=sr.metrics.dsr_z?"CALCULATED":"UNAVAILABLE_INSUFFICIENT_TRIAL_OR_RETURN_HISTORY";
+    for(auto&[id,trades]:trades_by_strategy){
+        StrategyReport sr{};sr.strategy_id=id;sr.family=trades.empty()?"UNKNOWN":trades.front().family;
+        sr.metrics=summarize(trades,x.risk_fraction);
+        std::map<std::int64_t,double> daily;
+        for(const auto&t:trades)if(t.net_return)
+            daily[t.exit_ms/(24LL*60LL*60LL*1000LL)]+=*t.net_return*x.risk_fraction;
+        std::vector<double> daily_returns;for(const auto&[day,value]:daily){(void)day;daily_returns.push_back(value);}
+        sr.metrics.dsr_z=x.trial_set_complete?compute_dsr_z(daily_returns,x.effective_trial_count):std::nullopt;
+        sr.metrics.dsr_status=sr.metrics.dsr_z?"CALCULATED":"UNAVAILABLE_TRIAL_SET_OR_RETURN_HISTORY";
         sr.metrics.pbo=compute_pbo(x.trial_returns,x.trial_set_complete);
         sr.metrics.pbo_status=sr.metrics.pbo?"CALCULATED":"UNAVAILABLE_INCOMPLETE_TRIAL_SET_OR_HISTORY";
-        sr.metrics.brier=compute_brier(ts);sr.metrics.brier_status=sr.metrics.brier?"CALCULATED":"NOT_CALIBRATED";
+        sr.metrics.brier=compute_brier(trades);sr.metrics.brier_status=sr.metrics.brier?"CALCULATED":"NOT_CALIBRATED";
+        if(x.costs.slippage_model=="FIXED_PROXY"&&sr.metrics.return_basis=="NET")sr.metrics.return_basis="NET_PROXY_COSTS";
         std::map<std::string,std::vector<Trade>> by_regime;
-        for(const auto&t:ts)by_regime[t.regime].push_back(t);
-        for(const auto&[reg,rv]:by_regime)sr.by_regime[reg]=summarize(rv,x.risk_fraction);
-        const bool net=sr.metrics.return_basis=="NET";
-        const bool pass=net&&source_ok&&x.data_class=="REAL"&&x.provenance.production_eligible&&
-            sr.metrics.win_rate&&*sr.metrics.win_rate>0.50&&sr.metrics.profit_factor&&*sr.metrics.profit_factor>1.40&&
-            sr.metrics.pbo&&*sr.metrics.pbo<0.40&&sr.metrics.dsr_z&&*sr.metrics.dsr_z>1.00;
-        sr.gate_status=pass?"PASS":"NOT_PASSED_OR_INSUFFICIENT_EVIDENCE";
+        for(const auto&t:trades)by_regime[t.regime].push_back(t);
+        for(const auto&[regime,values]:by_regime)sr.by_regime[regime]=summarize(values,x.risk_fraction);
+        const bool net=sr.metrics.return_basis=="NET"||sr.metrics.return_basis=="NET_PROXY_COSTS";
+        const bool metrics_available=net&&sr.metrics.win_rate&&sr.metrics.profit_factor&&sr.metrics.pbo&&sr.metrics.dsr_z;
+        const bool prerequisites=source_ok&&x.data_class=="REAL"&&fee_ok&&slip_ok&&
+            x.costs.slippage_model!="UNAVAILABLE"&&x.trial_set_complete&&
+            std::all_of(trades.begin(),trades.end(),[](const Trade&t){return t.funding_status=="COMPLETE";});
+        const bool pass=prerequisites&&metrics_available&&*sr.metrics.win_rate>0.50&&
+            *sr.metrics.profit_factor>1.40&&*sr.metrics.pbo<0.40&&*sr.metrics.dsr_z>1.00;
+        if(pass)sr.gate_status="PASS";
+        else if(!prerequisites)sr.gate_status="BLOCKED";
+        else if(!metrics_available)sr.gate_status="NOT_EVALUATED";
+        else sr.gate_status="FAIL";
         r.strategies[id]=sr;
     }
     const bool any_pass=std::any_of(r.strategies.begin(),r.strategies.end(),[](const auto&kv){return kv.second.gate_status=="PASS";});
-    r.gate_status=any_pass?"PASS":"NOT_PASSED_OR_INSUFFICIENT_EVIDENCE";
-    r.funding_status=std::all_of(trades_by_strategy.begin(),trades_by_strategy.end(),[](const auto&kv){return std::all_of(kv.second.begin(),kv.second.end(),[](const Trade&t){return t.funding_status=="COMPLETE";});})?"COMPLETE":"PARTIAL_OR_UNAVAILABLE";
-    r.status=any_pass?"RESEARCH_GATE_PASS":"RESEARCH_ONLY_NO_STRATEGY_PASSED";
+    const bool any_fail=std::any_of(r.strategies.begin(),r.strategies.end(),[](const auto&kv){return kv.second.gate_status=="FAIL";});
+    const bool any_blocked=std::any_of(r.strategies.begin(),r.strategies.end(),[](const auto&kv){return kv.second.gate_status=="BLOCKED";});
+    r.gate_status=any_pass?"PASS":(any_fail?"FAIL":(any_blocked?"BLOCKED":"NOT_EVALUATED"));
+    bool funding_all=true;std::size_t trade_count=0;
+    for(const auto&[id,values]:trades_by_strategy){(void)id;trade_count+=values.size();
+        if(!std::all_of(values.begin(),values.end(),[](const Trade&t){return t.funding_status=="COMPLETE";}))funding_all=false;}
+    r.funding_status=trade_count==0?"NO_TRADES":(funding_all?"COMPLETE":"PARTIAL_OR_UNAVAILABLE");
+    r.status=any_pass?"RESEARCH_GATE_PASS":(any_fail?"RESEARCH_GATE_FAIL":(any_blocked?"BLOCKED_BY_PREREQUISITE":"NOT_EVALUATED"));
     r.actionable=false;r.trade_execution_allowed=false;
     return r;
 }
@@ -443,6 +516,6 @@ inline Json to_json(const Report&r){
         {"folds",folds},{"strategies",strategies},{"baselines",baselines},{"gate_status",r.gate_status},
         {"gate_criteria",{{"oos_win_rate_min_exclusive",0.50},{"profit_factor_min_exclusive",1.40},{"pbo_max_exclusive",0.40},{"dsr_z_min_exclusive",1.00}}},
         {"actionable",false},{"trade_execution_allowed",false},
-        {"limitations",{"Backtest output never enables signals or executes orders","Source eligibility must be VERIFIED before any strategy gate can pass","Fee and slippage basis must be explicit; unresolved basis blocks net metrics","Funding is signed by direction and requires complete timestamped observations","PBO requires a complete same-scope trial return matrix; no cross-family pooling","DSR requires an effective trial count and at least 30 daily OOS returns","Brier requires calibrated probabilities; uncalibrated confidence remains NOT_CALIBRATED","Baselines are gross-only diagnostics in this version"}}};
+        {"limitations",{"Backtest output never enables signals or executes orders","Source eligibility must be VERIFIED before any strategy gate can pass","Fee and slippage basis must be explicit; unresolved basis blocks net metrics","Funding is signed by direction and requires complete timestamped observations","PBO requires a complete same-scope trial return matrix; no cross-family pooling","DSR requires a complete trial set, an effective trial count and at least 30 daily OOS returns","Brier requires calibrated probabilities; uncalibrated confidence remains NOT_CALIBRATED","Baselines include fees, slippage and funding only when all required inputs are complete; otherwise they are explicitly gross-only"}}};
 }
 } // namespace cfss::research_backtest_v2
