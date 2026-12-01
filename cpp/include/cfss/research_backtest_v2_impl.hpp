@@ -202,7 +202,7 @@ inline std::int64_t add_months(std::int64_t ms, int count) {
     const auto ym=ymd.year()/ymd.month()+months{count};
     const auto d=std::min(unsigned(ymd.day()),unsigned((ym/last).day()));
     const auto tod=t-day;
-    return duration_cast<milliseconds>((sys_days{ymd.year()/ymd.month()/day{d}}).time_since_epoch()+tod).count();
+    return duration_cast<milliseconds>((sys_days{ymd.year()/ymd.month()/std::chrono::day{d}}).time_since_epoch()+tod).count();
 }
 inline bool rejected_family(const std::string& family) {
     return family=="LRT" || family=="NMT" || family=="VTM";
