@@ -219,7 +219,27 @@ int run_collect(int symbols, int years, const std::filesystem::path& l1_path,
             throw std::runtime_error("owner_universe_manifest_not_exactly_nine_assets");
         const std::string universe_manifest_sha256 = cfss::sha256_hex(universe_manifest_input_raw);
 
-        const auto market_reference = cfss::okx::fetch_market_reference(universe_json.at("assets"));
+        json provider_registry = json::object();
+        std::string provider_registry_status = "UNAVAILABLE";
+        try {
+            std::ifstream registry_input("config/provider-registry.v1.json", std::ios::binary);
+            if (!registry_input) throw std::runtime_error("provider_registry_file_missing");
+            const std::string registry_raw{
+                std::istreambuf_iterator<char>(registry_input),
+                std::istreambuf_iterator<char>()
+            };
+            provider_registry = json::parse(registry_raw);
+            if (provider_registry.is_object() && provider_registry.contains("providers") &&
+                provider_registry.at("providers").is_array()) {
+                provider_registry_status = "LOADED";
+            }
+        } catch (const std::exception&) {
+            provider_registry = json::object();
+            provider_registry_status = "INVALID_OR_MISSING_FAIL_CLOSED";
+        }
+        auto market_reference = cfss::okx::fetch_market_reference(
+            universe_json.at("assets"), provider_registry);
+        market_reference["provider_registry_load_status"] = provider_registry_status;
         auto contract = cfss::okx::collect(symbols, years, std::nullopt,
                                             cached_market_data, required_symbols,
                                             universe_manifest_sha256,
