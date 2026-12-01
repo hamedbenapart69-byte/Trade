@@ -139,13 +139,11 @@ def run_cfg(D, cfg, fund=False,start_idx=1,end_idx=None,close_at_end=True):
                 if wi[j]!=0 and (prevw[j]==0 or np.sign(wi[j])!=np.sign(prevw[j])): legs[j]=(i,Ov[i,j])
             # symbols held across: close-to-close handled by mixing; approximate carried legs via close->open already above
             if fund:
-                active=prevw!=0
-                if active.any():
-                    rates=FU[i,active]
-                    if not np.isfinite(rates).all():
-                        r=np.nan
-                    elif np.isfinite(r):
-                        r-=float(np.sum(prevw[active]*rates))
+                funding_cashflow=weighted_funding_cashflow(prevw,FU[i])
+                if not np.isfinite(funding_cashflow):
+                    r=np.nan
+                elif np.isfinite(r):
+                    r-=funding_cashflow
             port[i]=r-COST*dw; prevw=wi
         # Liquidate at the isolated window end; never carry state across WF windows.
         if close_at_end and stop_at>common_start:
@@ -178,6 +176,19 @@ def dsr_z(sr_d, T, N, var_sr, skew, kurt):
     g=0.5772156649; sr0=math.sqrt(var_sr)*((1-g)*norm.ppf(1-1/N)+g*norm.ppf(1-1/(N*math.e)))
     den=math.sqrt(max(1e-12,1-skew*sr_d+(kurt-1)/4*sr_d**2))
     return (sr_d-sr0)*math.sqrt(T-1)/den
+def weighted_funding_cashflow(weights, funding_rates):
+    """Return weighted funding cashflow; missing rates on held legs invalidate the observation."""
+    w=np.asarray(weights,dtype=float)
+    rates=np.asarray(funding_rates,dtype=float)
+    if w.shape!=rates.shape:
+        raise ValueError("weights and funding_rates must have identical shapes")
+    active=w!=0
+    if not active.any():
+        return 0.0
+    if not np.isfinite(rates[active]).all():
+        return float("nan")
+    return float(np.sum(w[active]*rates[active]))
+
 def pbo_cscv(M, S=16):
     """CSCV PBO. Requires a finite, common-observation T x N daily-return matrix."""
     M=np.asarray(M,dtype=float)
