@@ -34,14 +34,12 @@ inline bool provider_is_qualified(const json& registry, const std::string& provi
     return false;
 }
 
-inline bool independent_reference_pair_qualified(const json& registry,
-                                                  const std::string& left_provider_id,
-                                                  const std::string& right_provider_id) {
+inline bool independence_pair_verified(const json& registry,
+                                       const std::string& left_provider_id,
+                                       const std::string& right_provider_id) {
     if (left_provider_id.empty() || right_provider_id.empty() ||
         left_provider_id == right_provider_id ||
-        !provider_is_qualified(registry,left_provider_id) ||
-        !provider_is_qualified(registry,right_provider_id) ||
-        !registry.contains("independence_assessments") ||
+        !registry.is_object() || !registry.contains("independence_assessments") ||
         !registry.at("independence_assessments").is_array()) return false;
 
     for (const auto& assessment : registry.at("independence_assessments")) {
@@ -58,9 +56,18 @@ inline bool independent_reference_pair_qualified(const json& registry,
     return false;
 }
 
+inline bool independent_reference_pair_qualified(const json& registry,
+                                                  const std::string& left_provider_id,
+                                                  const std::string& right_provider_id) {
+    return left_provider_id != right_provider_id &&
+           provider_is_qualified(registry,left_provider_id) &&
+           provider_is_qualified(registry,right_provider_id) &&
+           independence_pair_verified(registry,left_provider_id,right_provider_id);
+}
+
 inline bool record_is_usable(const json& record, std::int64_t now_ms,
                              std::int64_t max_age_ms) {
-    if (!record.is_object() || !has_text(record, "provider_id") ||
+    if (max_age_ms < 0 || !record.is_object() || !has_text(record, "provider_id") ||
         !has_text(record, "canonical_asset_id") ||
         !has_text(record, "market_scope") || !has_text(record, "field") ||
         !has_text(record, "unit") || !has_text(record, "interval") ||
@@ -81,7 +88,7 @@ inline bool record_is_usable(const json& record, std::int64_t now_ms,
     if (!record.contains("retrieved_at_ms") ||
         !record.at("retrieved_at_ms").is_number_integer()) return false;
     const auto retrieved_ms = record.at("retrieved_at_ms").get<std::int64_t>();
-    if (retrieved_ms <= 0 || retrieved_ms > now_ms) return false;
+    if (retrieved_ms <= 0 || retrieved_ms > now_ms || retrieved_ms < event_ms) return false;
 
     if (!has_text(record, "license_status") ||
         record.value("license_status", std::string{}) != "VERIFIED") return false;
@@ -91,27 +98,36 @@ inline bool record_is_usable(const json& record, std::int64_t now_ms,
     return true;
 }
 
-inline bool fallback_equivalent(const json& primary, const json& candidate,
-                                std::int64_t now_ms,
-                                std::int64_t max_age_ms,
-                                std::int64_t max_timestamp_skew_ms) {
-    if (!record_is_usable(primary, now_ms, max_age_ms) ||
-        !record_is_usable(candidate, now_ms, max_age_ms)) return false;
+inline bool record_matches_contract(const json& record, const json& contract) {
+    if (!record.is_object() || !contract.is_object()) return false;
 
-    if (primary.value("provider_id", std::string{}) ==
-        candidate.value("provider_id", std::string{})) return false;
-
-    // Exact identity/scope/field/unit/interval/methodology matching is mandatory.
-    // Spot, exchange index and perpetual contract records are never interchangeable.
+    // The contract is the canonical field specification, not a provider preference.
+    // A fallback must match every identity dimension exactly.
     constexpr const char* identity_fields[] = {
         "canonical_asset_id", "market_scope", "field", "unit",
         "quote_currency", "interval", "methodology_id",
         "history_start_ms", "history_end_ms"
     };
     for (const char* field : identity_fields) {
-        if (!primary.contains(field) || !candidate.contains(field) ||
-            primary.at(field) != candidate.at(field)) return false;
+        if (!record.contains(field) || !contract.contains(field) ||
+            record.at(field).is_null() || contract.at(field).is_null() ||
+            record.at(field) != contract.at(field)) return false;
     }
+    return true;
+}
+
+inline bool fallback_equivalent(const json& primary, const json& candidate,
+                                std::int64_t now_ms,
+                                std::int64_t max_age_ms,
+                                std::int64_t max_timestamp_skew_ms) {
+    if (max_timestamp_skew_ms < 0 ||
+        !record_is_usable(primary, now_ms, max_age_ms) ||
+        !record_is_usable(candidate, now_ms, max_age_ms)) return false;
+
+    if (primary.value("provider_id", std::string{}) ==
+        candidate.value("provider_id", std::string{})) return false;
+
+    if (!record_matches_contract(candidate, primary)) return false;
 
     const auto primary_ts = primary.at("event_timestamp_ms").get<std::int64_t>();
     const auto candidate_ts = candidate.at("event_timestamp_ms").get<std::int64_t>();
@@ -122,13 +138,14 @@ inline bool fallback_equivalent(const json& primary, const json& candidate,
 
 inline std::optional<json> route_field(const json& records,
                                        const json& registry,
-                                       const std::string& canonical_asset_id,
-                                       const std::string& market_scope,
-                                       const std::string& field,
-                                       const std::string& interval,
+                                       const json& canonical_contract,
                                        std::int64_t now_ms,
                                        std::int64_t max_age_ms) {
-    if (!records.is_array()) return std::nullopt;
+    if (!records.is_array() || !canonical_contract.is_object() ||
+        !has_text(canonical_contract, "preferred_provider_id")) return std::nullopt;
+
+    const auto preferred_provider_id =
+        canonical_contract.at("preferred_provider_id").get<std::string>();
 
     struct Candidate {
         int priority;
@@ -137,13 +154,12 @@ inline std::optional<json> route_field(const json& records,
     std::vector<Candidate> candidates;
 
     for (const auto& record : records) {
-        if (!record.is_object() ||
-            record.value("canonical_asset_id", std::string{}) != canonical_asset_id ||
-            record.value("market_scope", std::string{}) != market_scope ||
-            record.value("field", std::string{}) != field ||
-            record.value("interval", std::string{}) != interval) continue;
+        if (!record_matches_contract(record, canonical_contract)) continue;
 
         const auto provider_id = record.value("provider_id", std::string{});
+        if (provider_id != preferred_provider_id &&
+            !independence_pair_verified(registry, preferred_provider_id, provider_id)) continue;
+
         if (!provider_is_qualified(registry, provider_id) ||
             !record_is_usable(record, now_ms, max_age_ms)) continue;
 
@@ -160,7 +176,9 @@ inline std::optional<json> route_field(const json& records,
     if (candidates.empty()) return std::nullopt;
     std::stable_sort(candidates.begin(), candidates.end(),
         [](const Candidate& left, const Candidate& right) {
-            return left.priority < right.priority;
+            if (left.priority != right.priority) return left.priority < right.priority;
+            return left.record.value("event_timestamp_ms", std::int64_t{0}) >
+                   right.record.value("event_timestamp_ms", std::int64_t{0});
         });
     return candidates.front().record;
 }
