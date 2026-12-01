@@ -1993,9 +1993,16 @@
     "F-011": "UNRESOLVED: the nine-asset survivor universe lacks point-in-time listing/delisting membership.",
     "F-012": "BLOCKED: owner must select cost basis A/B/C; empirical slippage is not modelled.",
     "F-013": "CODE_UPDATED: Sortino, average win/loss, exposure, turnover and data-coverage fields are available; no performance metrics were generated.",
-    "F-014": "UNRESOLVED: the Lab registry is not reconciled with all earlier Alpha/Rank-IC experiments.",
+    "F-014": "PARTIAL: historical VTM (27 parameter combinations), Alpha Discovery (12 requested features/four-threshold PBO proxy), and Rank-IC streams are separately registered in docs/audit/research-trial-registry.json; missing Alpha/Rank-IC output artifacts prevent a defensible global effective-trial count or global DSR correction.",
     "F-015": "PARTIAL: missing archives, duplicate events and anomalous funding intervals fail closed; full settlement-event completeness is not independently proven.",
     "F-016": "VERIFIED: causal indicator prefix-invariance and next-bar execution regression tests pass.",
     "F-017": "SUPERSEDED_FOR_CLEAN_REPLAY: 15 test windows end by 2025-10-01; the previously observed OOS period is excluded."
+  },
+  "research_trial_registry": {
+    "path": "docs/audit/research-trial-registry.json",
+    "human_readable": "docs/audit/research-trial-registry.md",
+    "status": "SOURCE_RECONCILED_WITH_MISSING_HISTORICAL_OUTPUTS",
+    "global_effective_trial_count": "UNAVAILABLE",
+    "global_pbo_pooling": "PROHIBITED"
   }
 }
