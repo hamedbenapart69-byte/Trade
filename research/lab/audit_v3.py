@@ -122,13 +122,18 @@ def main() -> int:
         "raw_manifest_verification":raw,
         "processed_dataset_hash_verification":processed,
         "data_quality_pre_holdout":quality["symbols"],
-        "corrected_walk_forward":{
-            "protocol":corrected["protocol"],
-            "registry_count":len(corrected["registry"]),
-            "families":{k:v["stitched"] for k,v in corrected["primary_with_funding"].items()},
-            "by_regime":{k:v["by_regime"] for k,v in corrected["primary_with_funding"].items()},
-            "windows":{k:v["windows"] for k,v in corrected["primary_with_funding"].items()}
-        },
+        "corrected_walk_forward":(
+            {"status":corrected["status"],"protocol":corrected["protocol"],
+             "registry_count":len(corrected["registry"]),
+             "registry":corrected["registry"],
+             "required_owner_decision":corrected.get("required_owner_decision",{})}
+            if corrected.get("status")=="BLOCKED_COST_BASIS_UNCONFIRMED" else
+            {"status":"COMPUTED","protocol":corrected["protocol"],
+             "registry_count":len(corrected["registry"]),
+             "families":{k:v["stitched"] for k,v in corrected["primary_with_funding"].items()},
+             "by_regime":{k:v["by_regime"] for k,v in corrected["primary_with_funding"].items()},
+             "windows":{k:v["windows"] for k,v in corrected["primary_with_funding"].items()}}
+        ),
         "historical_data_manifest":{
             "entries":raw["expected_records"],
             "ok":raw["verified_raw_files"],
@@ -136,23 +141,27 @@ def main() -> int:
             "sha256_verified_entries":raw["verified_raw_files"],
             "processed_parquet_hashes_in_original_manifest":False
         },
-        "historical_vs_corrected_metrics":{
-            "comparison_status":"NOT_DIRECTLY_COMPARABLE_DIFFERENT_CUTOFF_AND_WALK_FORWARD_WINDOW_COUNT",
-            "metrics":compare_results(Path(args.historical_result),Path(args.corrected_result))
-        },
+        "historical_vs_corrected_metrics":(
+            {"comparison_status":"NOT_COMPUTED_COST_BASIS_UNCONFIRMED"}
+            if corrected.get("status")=="BLOCKED_COST_BASIS_UNCONFIRMED" else
+            {"comparison_status":"NOT_DIRECTLY_COMPARABLE_DIFFERENT_CUTOFF_AND_WALK_FORWARD_WINDOW_COUNT",
+             "metrics":compare_results(Path(args.historical_result),Path(args.corrected_result))}
+        ),
         "known_contamination":{
             "start_inclusive":"2025-11-10",
             "reason":"V1/V2 OOS was observed before V2 hypothesis construction",
             "excluded_from_corrected_replay":True,
             "corrected_wf_end_exclusive":"2025-10-01"
         },
-        "cost_model_status":"PROVISIONAL_COMBINED_0.06_PERCENT_PER_SIDE; COMMISSION_SLIPPAGE_DECOMPOSITION_AND_OWNER_INTERPRETATION_NOT_CONFIRMED",
-        "slippage_status":"UNAVAILABLE_NOT_EMPIRICALLY_MODELLED",
+        "cost_model_status":"BLOCKED_UNTIL_OWNER_SELECTS_A_B_OR_C; NO_PERFORMANCE_REPLAY_WITH_UNCONFIRMED_BASIS",
+        "slippage_status":"NOT_TESTED_PENDING_OWNER_COST_BASIS",
         "verification":dict(base.get("verification",{}),
             raw_manifest_pre_holdout="VERIFIED" if raw["pass"] else "FAILED",
             processed_parquet_hashes="VERIFIED" if processed["pass"] else "FAILED",
             regression_tests=regression["status"],
-            corrected_walk_forward=("VERIFIED_WITH_EXPLICIT_MISSING_DATA" if
+            corrected_walk_forward=("BLOCKED_COST_BASIS_UNCONFIRMED" if
+                corrected.get("status")=="BLOCKED_COST_BASIS_UNCONFIRMED" else
+                "VERIFIED_WITH_EXPLICIT_MISSING_DATA" if
                 regression["status"]=="PASS" and len(corrected["registry"])==38 and
                 corrected["protocol"]["n_windows"]==15 and
                 all("PBO_COMMON_DAYS" in v["stitched"] and "DATA_INTEGRITY_GATE" in v["stitched"]
@@ -160,14 +169,20 @@ def main() -> int:
             historical_results_independent_reproduction="NOT_VERIFIED",
             holdout_status="COMPROMISED"),
         "regression_test_evidence":regression,
-        "audit_integrity_status":("PASS" if raw["pass"] and processed["pass"] and
-            regression["status"]=="PASS" and
+        "audit_integrity_status":("DATA_AND_CODE_AUDIT_PASS_PERFORMANCE_BLOCKED" if
+            raw["pass"] and processed["pass"] and regression["status"]=="PASS" and
+            corrected.get("status")=="BLOCKED_COST_BASIS_UNCONFIRMED" else
+            "PASS" if raw["pass"] and processed["pass"] and regression["status"]=="PASS" and
             report["verification"]["corrected_walk_forward"]=="VERIFIED_WITH_EXPLICIT_MISSING_DATA"
             else "FAIL"),
-        "strategy_acceptance_status":("PASS" if any(
-            v["stitched"].get("PASS_ALL",False) for v in corrected["primary_with_funding"].values()
-            ) else "FAIL"),
-        "overall_status":("STRATEGY_ACCEPTANCE_FAILED" if raw["pass"] and processed["pass"] and
+        "strategy_acceptance_status":("NOT_EVALUATED" if
+            corrected.get("status")=="BLOCKED_COST_BASIS_UNCONFIRMED" else
+            "PASS" if any(v["stitched"].get("PASS_ALL",False)
+                for v in corrected["primary_with_funding"].values()) else "FAIL"),
+        "required_owner_decision":corrected.get("required_owner_decision",{}),
+        "overall_status":("BLOCKED_OWNER_COST_DECISION" if raw["pass"] and processed["pass"] and
+            regression["status"]=="PASS" and corrected.get("status")=="BLOCKED_COST_BASIS_UNCONFIRMED" else
+            "STRATEGY_ACCEPTANCE_FAILED" if raw["pass"] and processed["pass"] and
             regression["status"]=="PASS" and
             report["verification"]["corrected_walk_forward"]=="VERIFIED_WITH_EXPLICIT_MISSING_DATA" and
             not any(v["stitched"].get("PASS_ALL",False) for v in corrected["primary_with_funding"].values())
@@ -178,7 +193,7 @@ def main() -> int:
     print(json.dumps({"raw_manifest_pass":raw["pass"],"processed_hashes_pass":processed["pass"],
         "holdout_status":report["holdout"]["status"],"corrected_registry_count":len(corrected["registry"]),
         "overall_status":report["overall_status"]},ensure_ascii=False))
-    return 0 if raw["pass"] and processed["pass"] and regression["status"]=="PASS" and report["verification"]["corrected_walk_forward"]=="VERIFIED_WITH_EXPLICIT_MISSING_DATA" else 2
+    return 0 if raw["pass"] and processed["pass"] and regression["status"]=="PASS" and report["verification"]["corrected_walk_forward"] in ("BLOCKED_COST_BASIS_UNCONFIRMED","VERIFIED_WITH_EXPLICIT_MISSING_DATA") else 2
 
 def report_holdout_compromised() -> bool:
     return True
