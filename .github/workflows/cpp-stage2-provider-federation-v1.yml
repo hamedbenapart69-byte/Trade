@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/v21-stage2-provider-federation-v1-20261201
+      - feat/v21-research-provider-reconciliation-v1-20261201
     paths:
       - "cpp/include/cfss/provider_federation.hpp"
       - "cpp/include/cfss/okx_provider.hpp"
