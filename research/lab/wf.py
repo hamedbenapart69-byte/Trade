@@ -1,5 +1,6 @@
 """Corrected rolling walk-forward evaluator. Fixed 38 historical configurations only; no new hypotheses."""
-import sys, json, math, itertools
+import sys, json, math, itertools, hashlib
+from pathlib import Path
 import numpy as np
 import pandas as pd
 sys.path.insert(0, __file__.rsplit("/",1)[0])
@@ -107,13 +108,68 @@ def window_metrics(daily,trades,family):
         WR=tm["wr"],PF=tm["pf"],expectancy=tm["exp"],
         avg_win=tm["avg_win"],avg_loss=tm["avg_loss"],**et)
 
-def evaluate(D4,D1,runners,fams,wins,btc,N):
+def persist_fixed_evidence(fixed, trade_rows, runners, evidence_dir, cost_basis):
+    """Persist deterministic per-config daily returns and symbol-level trade ledger."""
+    out=Path(evidence_dir)
+    out.mkdir(parents=True,exist_ok=True)
+    matrix=fixed.copy()
+    matrix.columns=[runners[int(i)][0] for i in matrix.columns]
+    matrix.index.name="date_utc"
+    matrix_path=out/"fixed_config_daily_returns.parquet"
+    matrix.to_parquet(matrix_path,index=True)
+    matrix_bytes=matrix_path.read_bytes()
+
+    ledger_path=out/"fixed_config_trade_ledger.jsonl"
+    ordered=sorted(trade_rows,key=lambda r:(r["config_id"],r["entry_time"],r["exit_time"],r["symbol"]))
+    with ledger_path.open("w",encoding="utf-8",newline="\n") as f:
+        for row in ordered:
+            f.write(json.dumps(row,sort_keys=True,separators=(",",":"),allow_nan=False)+"\n")
+    ledger_bytes=ledger_path.read_bytes()
+    manifest={
+        "schema_version":1,
+        "evidence_class":"SENSITIVITY_OR_RESEARCH_ONLY_NOT_STRATEGY_ACCEPTANCE",
+        "cost_basis":cost_basis,
+        "date_start":str(matrix.index.min()) if len(matrix.index) else None,
+        "date_last_inclusive":str(matrix.index.max()) if len(matrix.index) else None,
+        "config_count":int(matrix.shape[1]),
+        "daily_rows":int(matrix.shape[0]),
+        "missing_cells":int(matrix.isna().sum().sum()),
+        "matrix_file":matrix_path.name,
+        "matrix_sha256":hashlib.sha256(matrix_bytes).hexdigest(),
+        "matrix_bytes":len(matrix_bytes),
+        "trade_ledger_file":ledger_path.name,
+        "trade_ledger_records":len(ordered),
+        "trade_ledger_missing_symbol_records":sum(1 for x in ordered if not x.get("symbol")),
+        "trade_ledger_invalid_return_records":sum(1 for x in ordered if x.get("net_return") is None),
+        "trade_ledger_sha256":hashlib.sha256(ledger_bytes).hexdigest(),
+        "trade_ledger_bytes":len(ledger_bytes),
+        "registry":[{"id":i,"name":r[0],"family":r[1]} for i,r in enumerate(runners)]
+    }
+    manifest_path=out/"evidence_manifest.json"
+    manifest_path.write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n",encoding="utf-8")
+    return manifest
+
+def evaluate(D4,D1,runners,fams,wins,btc,N,evidence_dir=None,cost_basis=None):
     # Fixed-configuration matrix is used only for CSCV/DSR multiple-testing diagnostics.
     fixed_cols={}
-    for i,(_,_,fn) in enumerate(runners):
-        dr,_=fn(True,FIRST_TEST,WF_END,True)
+    fixed_trade_rows=[]
+    for i,(name,family,fn) in enumerate(runners):
+        dr,trades=fn(True,FIRST_TEST,WF_END,True)
         fixed_cols[i]=daily_compound(dr)
+        for t in trades:
+            raw_return=float(t[3])
+            verified_trade_return=(family!="relstrength" and math.isfinite(raw_return))
+            fixed_trade_rows.append({
+                "config_id":i,"config_name":name,"family":family,
+                "entry_time":str(t[0]),"exit_time":str(t[1]),
+                "side":int(t[2]),
+                "net_return":raw_return if verified_trade_return else None,
+                "return_status":"VERIFIED_ENGINE_TRADE_RETURN" if verified_trade_return else "NOT_VERIFIED_WEIGHTED_LEG_PNL",
+                "symbol":str(t[4]) if len(t)>4 and t[4] is not None else None
+            })
     fixed=pd.DataFrame(fixed_cols).replace([np.inf,-np.inf],np.nan)
+    if evidence_dir is not None:
+        persist_fixed_evidence(fixed,fixed_trade_rows,runners,evidence_dir,cost_basis)
     fixed=fixed[(fixed.index>=FIRST_TEST)&(fixed.index<WF_END)]
     # CSCV requires identical observation dates for every trial. Never turn missing data into zero returns.
     span=fixed.dropna(how="any")
@@ -218,7 +274,7 @@ def main(d,out,cost_basis=None):
         "H4":[i for i,r in enumerate(runners) if r[1]=="H4"],
         "H5":[i for i,r in enumerate(runners) if r[1]=="H5"],
         "ALL38":list(range(N))}
-    primary=evaluate(D4,D1,runners,fams,wins,btc,N)
+    primary=evaluate(D4,D1,runners,fams,wins,btc,N,Path(out).parent/(Path(out).stem+f'_evidence_{str(cost_basis).upper()}'),str(cost_basis).upper())
     anypass=[f for f,v in primary.items() if v["stitched"]["PASS_ALL"]]
     result=dict(protocol=dict(train_months=TRAIN_M,test_months=TEST_M,step_months=STEP_M,
         embargo_days=EMBARGO_D,first_test=FIRST_TEST,wf_end=WF_END,n_windows=len(wins),
