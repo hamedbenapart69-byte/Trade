@@ -72,6 +72,21 @@ json record(const std::string& provider, const std::string& scope,
 }
 
 int main() {
+    const json malformed_quotes = {{"quotes", json::array({1,2,3})}};
+    require(cfss::federation::object_member_or_empty(malformed_quotes,"quotes").is_object() &&
+            cfss::federation::object_member_or_empty(malformed_quotes,"quotes").empty(),
+            "array-valued nested quote payload safely becomes an empty object");
+    const json null_quotes = {{"quotes", nullptr}};
+    require(cfss::federation::object_member_or_empty(null_quotes,"quotes").is_object(),
+            "null nested quote payload safely becomes an empty object");
+    const json scalar_parent = json::array({1,2});
+    require(cfss::federation::object_member_or_empty(scalar_parent,"quotes").is_object(),
+            "non-object provider row safely becomes an empty object");
+    const json valid_quotes = {{"quotes", {{"USD", {{"price", 42.0}}}}}};
+    const auto valid_quote = cfss::federation::object_member_or_empty(
+        cfss::federation::object_member_or_empty(valid_quotes,"quotes"),"USD");
+    require(valid_quote.is_object() && valid_quote.value("price",0.0)==42.0,
+            "valid nested quote payload remains accessible");
     constexpr std::int64_t now = 1001000;
     const auto approved = registry();
 
@@ -203,6 +218,6 @@ int main() {
             !summary.at("providers").at(4).at("production_eligible").get<bool>(),
             "unverified personal-use and keyless providers remain non-production candidates");
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=16\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=20\n";
     return EXIT_SUCCESS;
 }
