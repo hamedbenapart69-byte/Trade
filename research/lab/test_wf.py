@@ -71,6 +71,27 @@ class T(unittest.TestCase):
         self.assertAlmostEqual(wf.resolve_cost_basis("C")["per_side"],0.0005)
         self.assertIsNone(wf.resolve_cost_basis("UNSPECIFIED"))
 
+    def test_persisted_evidence_has_stable_hashes_and_symbol_trade_ledger(self):
+        import json, tempfile
+        idx=pd.date_range("2024-01-01",periods=3,freq="D")
+        fixed=pd.DataFrame({0:[0.01,np.nan,-0.02]},index=idx)
+        runners=[("cfg0","H5",None)]
+        trades=[{"config_id":0,"config_name":"cfg0","family":"H5",
+            "entry_time":"2024-01-01T00:00:00","exit_time":"2024-01-02T00:00:00",
+            "side":1,"net_return":0.01,"symbol":"BTC"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest=wf.persist_fixed_evidence(fixed,trades,runners,tmp,"A")
+            self.assertEqual(manifest["config_count"],1)
+            self.assertEqual(manifest["missing_cells"],1)
+            self.assertEqual(manifest["trade_ledger_records"],1)
+            self.assertEqual(manifest["trade_ledger_missing_symbol_records"],0)
+            self.assertEqual(len(manifest["matrix_sha256"]),64)
+            self.assertEqual(len(manifest["trade_ledger_sha256"]),64)
+            with open(f"{tmp}/fixed_config_trade_ledger.jsonl",encoding="utf-8") as h:
+                row=json.loads(h.readline())
+            self.assertEqual(row["symbol"],"BTC")
+            self.assertEqual(row["config_name"],"cfg0")
+
     def test_pbo_rejects_nonfinite_return_matrix(self):
         M=np.ones((32,4),dtype=float); M[3,1]=np.nan
         with self.assertRaises(ValueError): lab.pbo_cscv(M)
