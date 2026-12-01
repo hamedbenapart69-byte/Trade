@@ -9,6 +9,10 @@ on:
       - "cpp/tests/provider_federation_test.cpp"
       - "cpp/apps/provider_federation_probe/**"
       - "cpp/CMakeLists.txt"
+      - "cpp/include/cfss/okx_provider.hpp"
+      - "cpp/tests/test_main.cpp"
+      - "cpp/apps/market_pipeline/**"
+      - ".github/workflows/cpp-stage1-live.yml"
       - "config/provider-registry.v1.json"
       - ".github/workflows/cpp-stage2-provider-federation-v1.yml"
   pull_request:
@@ -45,12 +49,58 @@ jobs:
         run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
 
       - name: Build provider federation tests and live probe
-        run: cmake --build build --target provider_federation_tests provider_federation_probe --parallel 2
+        run: cmake --build build --target market_pipeline cfss_unit_tests crypto_universe_tests provider_federation_tests provider_federation_probe --parallel 2
 
       - name: Run deterministic contract and routing tests
         run: |
           set -euo pipefail
-          ctest --test-dir build -R '^provider_federation_tests$' --output-on-failure
+          ctest --test-dir build -R '^(cfss_unit_tests|crypto_universe_tests|provider_federation_tests)
+          ./build/provider_federation_tests
+          ./build/crypto_universe_tests
+          ./build/cfss_unit_tests
+
+      - name: Probe optional public market-wide references
+        id: live_probe
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          ./build/provider_federation_probe config/universe.json artifacts
+          jq -e '
+            .artifact_type == "cfss_stage2_provider_reference_probe_v1" and
+            .universe_asset_count == 9 and
+            (.providers | length == 3) and
+            .production_release_status == "BLOCKED_PROVIDER_LICENSE_AND_INDEPENDENCE_NOT_VERIFIED" and
+            .independent_reference_pair_qualified == false and
+            .reference_pair_independence_status == "PROVIDER_DISTINCT_UNDERLYING_CONSTITUENT_OVERLAP_NOT_VERIFIED" and
+            .signals_enabled == false and
+            .order_execution_enabled == false and
+            all(.providers[]; .production_eligible == false)
+          ' artifacts/provider-reference-probe.v1.json >/dev/null
+          jq -e '
+            .artifact_type == "cfss_provider_capability_registry_v1" and
+            all(.providers[]; .production_eligible == false)
+          ' artifacts/provider-capability-registry.v1.json >/dev/null
+
+      - name: Preserve live probe evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage2-provider-federation-v1-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Stage 2 V1 disposition
+        if: always()
+        run: |
+          echo "STAGE2_V1_CONTRACT_TESTS=see_previous_step"
+          echo "LIVE_PROVIDER_PROBE_OUTCOME=${{ steps.live_probe.outcome }}"
+          echo "CMC_KEYLESS_IS_OPTIONAL=true"
+          echo "NO_PROVIDER_IS_PRODUCTION_QUALIFIED_BY_THIS_PROBE=true"
+          echo "SIGNALS_ENABLED=false"
+          echo "ORDER_EXECUTION_ENABLED=false"
+ --output-on-failure
           ./build/provider_federation_tests
 
       - name: Probe optional public market-wide references
