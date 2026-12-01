@@ -45,6 +45,12 @@ The latest retained L2 evidence identifies `MARKET_REFERENCE_FEDERATION_INCOMPLE
 - CoinGecko: excluded from this runtime due the official excluded-country terms restriction recorded in the V21.1 source.
 - CoinLore: not qualified for freshness-sensitive routing because the inspected ticker response did not expose a source timestamp.
 
+Official provider documentation reviewed:
+- Coin Metrics Community API and non-commercial license: https://github.com/coinmetrics/docs-website/blob/master/api.md
+- Coin Metrics Community Data offering and no-key access: https://github.com/coinmetrics/product-docs/blob/master/docs/packages/coin-metrics-community-data.md
+- Coin Metrics ReferenceRateUSD methodology, frequencies and community history limits: https://github.com/coinmetrics/product-docs/blob/master/docs/market-data/reference-rates-overview/reference_rate.md
+- CoinMarketCap Keyless public API guidance: https://coinmarketcap.com/api/documentation/v1/
+
 ## 5. Safety invariants
 
 - `signals_enabled=false`.
