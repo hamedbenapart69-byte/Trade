@@ -301,8 +301,13 @@ inline json fetch_market_reference(const json& canonical_assets) {
         {"provider_id", "coinpaprika"},
         {"source_class", "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR"},
         {"endpoint", "https://api.coinpaprika.com/v1/tickers"},
-        {"access_tier", "FREE_PERSONAL_NONCOMMERCIAL"},
+        {"access_tier", "FREE_PERSONAL_ONLY"},
         {"authentication_required", false},
+        {"account_required", false},
+        {"license_status", "OWNER_REVIEW_REQUIRED_PERSONAL_USE_ONLY"},
+        {"geography_status", "NOT_VERIFIED"},
+        {"attribution_required", true},
+        {"production_eligible", false},
         {"calls_per_run", 1},
         {"monthly_call_limit", 20000},
         {"max_update_interval_seconds", 600},
@@ -320,6 +325,8 @@ inline json fetch_market_reference(const json& canonical_assets) {
         {"source_class", "EXCHANGE_PUBLISHED_COMPOSITE_INDEX"},
         {"endpoint", "https://www.okx.com/api/v5/market/index-tickers?quoteCcy=USDT"},
         {"authentication_required", false},
+        {"license_status", "NOT_VERIFIED"},
+        {"geography_status", "GITHUB_RUNNER_ONLY_IRAN_NOT_TESTED"},
         {"retrieved_at_ms", retrieved_at},
         {"http_status", nullptr},
         {"transport_status", "NOT_TESTED"},
@@ -356,7 +363,11 @@ inline json fetch_market_reference(const json& canonical_assets) {
             {"source_age_ms", nullptr}, {"price_usd", nullptr},
             {"spot_volume_24h_usd", nullptr}, {"market_cap_usd", nullptr},
             {"freshness_status", "UNAVAILABLE"}, {"data_quality", "UNAVAILABLE"},
-            {"mapping_status", "NOT_TESTED"}
+            {"mapping_status", "NOT_TESTED"}, {"market_scope", "MARKET_WIDE_SPOT_AGGREGATE"},
+            {"field", "price_usd"}, {"unit", "USD"}, {"quote_currency", "USD"},
+            {"methodology_id", "coinpaprika_ticker_spot_aggregate_v1"},
+            {"quality_status", "UNAVAILABLE"}, {"data_class", "UNAVAILABLE"},
+            {"license_status", "OWNER_REVIEW_REQUIRED_PERSONAL_USE_ONLY"}, {"geography_status", "NOT_VERIFIED"}
         });
     }
     for (const auto& asset : canonical_assets) {
@@ -374,6 +385,8 @@ inline json fetch_market_reference(const json& canonical_assets) {
             {"data_quality", "UNAVAILABLE"},
             {"mapping_status", "NOT_TESTED"},
             {"market_scope", "MARKET_WIDE_REFERENCE_RATE"},
+            {"field", "price_usd"}, {"unit", "USD"}, {"quote_currency", "USD"},
+            {"quality_status", "UNAVAILABLE"}, {"data_class", "UNAVAILABLE"},
             {"methodology_id", "coinmetrics_reference_rate_1m_v1"},
             {"interval", "1m"},
             {"license_status", "OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"},
@@ -423,7 +436,12 @@ inline json fetch_market_reference(const json& canonical_assets) {
                         {"market_cap_usd", nullptr},
                         {"freshness_status", "UNAVAILABLE"},
                         {"data_quality", "UNAVAILABLE"},
-                        {"mapping_status", matches.empty() ? "NOT_FOUND" : (matches.size() == 1U ? "MATCHED" : "AMBIGUOUS")}
+                        {"mapping_status", matches.empty() ? "NOT_FOUND" : (matches.size() == 1U ? "MATCHED" : "AMBIGUOUS")},
+                        {"market_scope", "MARKET_WIDE_SPOT_AGGREGATE"}, {"field", "price_usd"},
+                        {"unit", "USD"}, {"quote_currency", "USD"},
+                        {"methodology_id", "coinpaprika_ticker_spot_aggregate_v1"},
+                        {"quality_status", "UNAVAILABLE"}, {"data_class", "UNAVAILABLE"},
+                        {"license_status", "OWNER_REVIEW_REQUIRED_PERSONAL_USE_ONLY"}, {"geography_status", "NOT_VERIFIED"}
                     };
                     if (matches.size() == 1U) {
                         const auto& row = matches.front();
@@ -450,6 +468,8 @@ inline json fetch_market_reference(const json& canonical_assets) {
                             record["spot_volume_24h_usd"] = *volume;
                             record["market_cap_usd"] = *market_cap;
                             record["data_quality"] = "REAL";
+                            record["quality_status"] = "REAL_SINGLE_SOURCE";
+                            record["data_class"] = "REAL";
                             ++valid_count;
                             if (record["freshness_status"] == "LIVE") ++fresh_count;
                         }
@@ -507,6 +527,8 @@ inline json fetch_market_reference(const json& canonical_assets) {
                         {"mapping_status", matches.empty() ? "NOT_FOUND" :
                             (matches.size() == 1U ? "MATCHED" : "AMBIGUOUS")},
                         {"market_scope", "MARKET_WIDE_REFERENCE_RATE"},
+                        {"field", "price_usd"}, {"unit", "USD"}, {"quote_currency", "USD"},
+                        {"quality_status", "UNAVAILABLE"}, {"data_class", "UNAVAILABLE"},
                         {"methodology_id", "coinmetrics_reference_rate_1m_v1"},
                         {"interval", "1m"},
                         {"license_status", "OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"},
@@ -531,6 +553,8 @@ inline json fetch_market_reference(const json& canonical_assets) {
                         if (price && *price > 0.0 && source_ms) {
                             record["price_usd"] = *price;
                             record["data_quality"] = "REAL_SINGLE_SOURCE";
+                            record["quality_status"] = "REAL_SINGLE_SOURCE";
+                            record["data_class"] = "REAL";
                             ++valid_count;
                             if (record["freshness_status"] == "LIVE") ++fresh_count;
                         }
@@ -560,7 +584,12 @@ inline json fetch_market_reference(const json& canonical_assets) {
             {"provider_id", "okx_index"}, {"provider_asset_id", base + "-USDT"},
             {"source_timestamp_ms", nullptr}, {"retrieved_at_ms", retrieved_at},
             {"source_age_ms", nullptr}, {"price_usd", nullptr},
-            {"freshness_status", "UNAVAILABLE"}, {"data_quality", "UNAVAILABLE"}
+            {"freshness_status", "UNAVAILABLE"}, {"data_quality", "UNAVAILABLE"},
+            {"market_scope", "EXCHANGE_INDEX"}, {"field", "price_usd"},
+            {"unit", "USD"}, {"quote_currency", "USDT"},
+            {"methodology_id", "okx_published_index_v1"},
+            {"quality_status", "UNAVAILABLE"}, {"data_class", "UNAVAILABLE"},
+            {"license_status", "NOT_VERIFIED"}, {"geography_status", "GITHUB_RUNNER_ONLY_IRAN_NOT_TESTED"}
         });
     }
     okx_provider["asset_count"] = canonical_assets.size();
@@ -592,7 +621,12 @@ inline json fetch_market_reference(const json& canonical_assets) {
                 {"source_age_ms", nullptr},
                 {"price_usd", nullptr},
                 {"freshness_status", "UNAVAILABLE"},
-                {"data_quality", "UNAVAILABLE"}
+                {"data_quality", "UNAVAILABLE"},
+                {"market_scope", "EXCHANGE_INDEX"}, {"field", "price_usd"},
+                {"unit", "USD"}, {"quote_currency", "USDT"},
+                {"methodology_id", "okx_published_index_v1"},
+                {"quality_status", "UNAVAILABLE"}, {"data_class", "UNAVAILABLE"},
+                {"license_status", "NOT_VERIFIED"}, {"geography_status", "GITHUB_RUNNER_ONLY_IRAN_NOT_TESTED"}
             };
             const auto it = by_inst.find(inst_id);
             if (it != by_inst.end()) {
@@ -612,6 +646,8 @@ inline json fetch_market_reference(const json& canonical_assets) {
                 if (price && *price > 0.0 && source_ms > 0) {
                     record["price_usd"] = *price;
                     record["data_quality"] = "REAL";
+                    record["quality_status"] = "REAL_SINGLE_SOURCE";
+                    record["data_class"] = "REAL";
                     ++valid_count;
                     if (record["freshness_status"] == "LIVE") ++fresh_count;
                 }
