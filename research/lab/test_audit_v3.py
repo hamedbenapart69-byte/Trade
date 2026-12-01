@@ -8,6 +8,13 @@ import lab, lab2, wf, audit_v3
 ROOT=Path(__file__).resolve().parents[2]
 
 class AuditRegression(unittest.TestCase):
+    def test_trial_accounting_and_remediation_register_are_explicit(self):
+        q=audit_v3.remediation_register()
+        self.assertEqual(len(q),17)
+        self.assertIn("38",q["F-005"])
+        self.assertIn("NOT_VERIFIED",q["F-009"])
+        self.assertIn("BLOCKED",q["F-012"])
+
     def test_data_quality_summary_does_not_hide_missing_bars_or_funding(self):
         q={"BTC":{"missing_bars":0,"funding_unavailable_bars":0},
            "SOL":{"missing_bars":30,"funding_unavailable_bars":3,"funding_interval_anomaly_count":2},
