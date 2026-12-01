@@ -13,6 +13,7 @@ on:
       - "cpp/apps/provider_federation_probe/**"
       - "cpp/apps/kucoin_daily_oi_probe/**"
       - "cpp/apps/kucoin_perpetual_bundle_probe/**"
+      - "cpp/apps/kucoin_2y_ohlcv_probe/**"
       - "cpp/tests/kucoin_provider_test.cpp"
       - "cpp/CMakeLists.txt"
       - "config/provider-registry.v1.json"
@@ -162,6 +163,26 @@ jobs:
             )
           ' artifacts/kucoin-perpetual-bundle-probe.json >/dev/null
           jq -r '"KUCOIN_BUNDLE_STATUS=" + .status + " REQUIRED=" + .required_status + " OPTIONAL=" + .optional_status + " PASSED=" + (.passed_assets|tostring) + "/9"' artifacts/kucoin-perpetual-bundle-probe.json
+
+      - name: Probe KuCoin 2-year closed hourly OHLCV coverage for all production assets
+        id: kucoin_2y_ohlcv
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          (cd artifacts && ../build/kucoin_2y_ohlcv_probe ../config/universe.json)
+          jq -e '
+            .artifact_type == "cfss_kucoin_2y_ohlcv_coverage_probe_v1" and
+            .target_assets == 9 and
+            (.assets | length == 9) and
+            .history_target_days == 730 and
+            .minimum_coverage_pct == 98.0 and
+            .maximum_gap_hours == 2 and
+            .production_eligible == false and
+            .raw_market_data_persisted == false and
+            .signals_enabled == false and
+            .order_execution_enabled == false
+          ' artifacts/kucoin-2y-ohlcv-coverage.json >/dev/null
+          jq -r '"KUCOIN_2Y_OHLCV_STATUS=" + .status + " PASS=" + (.passed_assets|tostring) + "/9 PARTIAL=" + (.partial_assets|tostring) + "/9 FAILED=" + (.failed_assets|tostring) + "/9"' artifacts/kucoin-2y-ohlcv-coverage.json
 
       - name: Preserve sanitized provider evidence
         if: always()
