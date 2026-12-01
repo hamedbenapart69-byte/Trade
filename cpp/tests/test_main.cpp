@@ -20,12 +20,14 @@
 namespace {
 void add_market_reference_fixture(nlohmann::json& contract) {
     const std::array<std::string, 9> bases{"BTC","ETH","SOL","BNB","XRP","DOGE","ADA","LINK","AVAX"};
-    nlohmann::json cp = nlohmann::json::array(), okx = nlohmann::json::array(), cmp = nlohmann::json::array();
+    nlohmann::json cp = nlohmann::json::array(), okx = nlohmann::json::array(), cm = nlohmann::json::array(), cmp = nlohmann::json::array(), cmcmp = nlohmann::json::array();
     for (const auto& base : bases) {
         const auto id = "cfss:asset:" + base;
         cp.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","coinpaprika"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
         okx.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","okx_index"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
+        cm.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","coinmetrics_community"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"},{"market_scope","MARKET_WIDE_REFERENCE_RATE"},{"interval","1m"},{"license_status","OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"}});
         cmp.push_back({{"canonical_id",id},{"symbol",base},{"deviation_status","NOT_CALIBRATED"},{"price_deviation_pct",nullptr}});
+        cmcmp.push_back({{"canonical_id",id},{"symbol",base},{"provider_pair","coinpaprika__coinmetrics_community"},{"deviation_status","NOT_CALIBRATED"},{"price_deviation_pct",nullptr},{"timestamp_skew_ms",nullptr},{"underlying_constituent_overlap_status","NOT_VERIFIED"}});
     }
     nlohmann::json symbols = nlohmann::json::array();
     nlohmann::json assets = nlohmann::json::array();
@@ -49,9 +51,10 @@ void add_market_reference_fixture(nlohmann::json& contract) {
         {"artifact_type","cfss_market_reference_v1"},{"provider_federation_status","INCOMPLETE"},{"eligibility_status","NOT_VERIFIED"},
         {"providers",nlohmann::json::array({
             {{"provider_id","coinpaprika"},{"source_class","market_reference"},{"endpoint","fixture://coinpaprika"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}},
-            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}}
+            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}},
+            {{"provider_id","coinmetrics_community"},{"source_class","market_wide_reference_rate"},{"endpoint","fixture://coinmetrics"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"license_status","OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"},{"retrieved_at_ms",1}}
         })},
-        {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},{"cross_source_comparisons",cmp}};
+        {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},{"coinmetrics_community",{{"assets",cm}}},{"cross_source_comparisons",cmp},{"reference_provider_comparisons",cmcmp},{"reference_provider_status","INCOMPLETE"},{"reference_provider_independence_status","PROVIDER_DISTINCT_UNDERLYING_CONSTITUENT_OVERLAP_NOT_VERIFIED"},{"production_eligible",false}};
 }
 
 nlohmann::json sample_contract(std::int64_t now_ms) {
