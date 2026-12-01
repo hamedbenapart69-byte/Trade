@@ -1,0 +1,89 @@
+name: C++ V21 Research Foundation V1
+
+on:
+  push:
+    branches:
+      - feat/v21-research-foundation-v1-20261201
+    paths:
+      - "cpp/include/cfss/research_registry.hpp"
+      - "cpp/apps/research_foundation/**"
+      - "cpp/tests/research_registry_test.cpp"
+      - "cpp/tests/fixtures/research_experiment.proxy.fixture.json"
+      - "cpp/CMakeLists.txt"
+      - ".github/workflows/cpp-research-foundation-v1.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "cpp/include/cfss/research_registry.hpp"
+      - "cpp/apps/research_foundation/**"
+      - "cpp/tests/research_registry_test.cpp"
+      - "cpp/tests/fixtures/research_experiment.proxy.fixture.json"
+      - "cpp/CMakeLists.txt"
+      - ".github/workflows/cpp-research-foundation-v1.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: research-foundation-v1-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  research-foundation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+
+      - name: Install C++ dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake g++ nlohmann-json3-dev libssl-dev
+
+      - name: Configure C++20
+        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build research foundation
+        run: cmake --build build --target research_foundation research_foundation_tests --parallel 2
+
+      - name: Run deterministic registry tests
+        run: ctest --test-dir build -R '^research_foundation_tests$' --output-on-failure --verbose
+
+      - name: Exercise CLI with explicitly non-market fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          ./build/research_foundation \
+            --register cpp/tests/fixtures/research_experiment.proxy.fixture.json \
+            artifacts/trial-ledger.jsonl | tee artifacts/registration.log
+          ./build/research_foundation \
+            --verify artifacts/trial-ledger.jsonl | tee artifacts/verification.log
+          grep -q 'EXECUTION_ELIGIBLE=false' artifacts/registration.log
+          grep -q 'LIFECYCLE=REGISTERED_NOT_EXECUTED' artifacts/registration.log
+          grep -q 'LEDGER_VERIFY=PASS' artifacts/verification.log
+          jq -n \
+            --arg status "CI_VERIFIED_FIXTURE_ONLY" \
+            --arg commit "${{ github.sha }}" \
+            --arg run_id "${{ github.run_id }}" \
+            '{
+              artifact_type: "cfss_research_foundation_ci_evidence_v1",
+              status: $status,
+              commit_sha: $commit,
+              workflow_run_id: $run_id,
+              input_class: "PROXY_TEST_FIXTURE_NOT_MARKET_DATA",
+              execution_eligible: false,
+              signals_enabled: false,
+              order_execution_enabled: false
+            }' > artifacts/research-foundation-summary.json
+
+      - name: Preserve registry and verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-foundation-v1-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7
