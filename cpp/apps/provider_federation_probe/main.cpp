@@ -601,6 +601,51 @@ int main(int argc, char** argv) {
                  {"reason","distinct provider organizations observed; constituent market overlap not audited"}}
             })}
         };
+        json route_records = json::array();
+        for (const auto& record : paprika.at("records")) route_records.push_back(record);
+        for (const auto& record : coinmetrics.at("records")) route_records.push_back(record);
+        json field_routing = json::array();
+        std::size_t routes_selected = 0U;
+        for (const auto& record : route_records) {
+            auto contract = record;
+            const auto preferred = record.value("provider_id", std::string{});
+            contract["preferred_provider_id"] = preferred;
+            const std::int64_t max_age_ms =
+                preferred == "coinmetrics_community" ? 180000LL : 600000LL;
+            const auto selected = cfss::federation::route_field(
+                route_records, registry, contract, retrieved_at, max_age_ms);
+            const bool qualified = cfss::federation::provider_is_qualified(registry, preferred);
+            const bool usable = cfss::federation::record_is_usable(record, retrieved_at, max_age_ms);
+            if (selected) ++routes_selected;
+            field_routing.push_back({
+                {"canonical_asset_id", record.value("canonical_asset_id", std::string{})},
+                {"canonical_symbol", record.value("canonical_symbol", std::string{})},
+                {"field", record.value("field", std::string{})},
+                {"market_scope", record.value("market_scope", std::string{})},
+                {"interval", record.value("interval", std::string{})},
+                {"methodology_id", record.value("methodology_id", std::string{})},
+                {"preferred_provider_id", preferred},
+                {"selected_provider_id", selected ? json(selected->value("provider_id", std::string{})) : json(nullptr)},
+                {"status", selected ? "ROUTED" : "UNAVAILABLE"},
+                {"reason", selected ? "QUALIFIED_PROVIDER_SELECTED" :
+                    (!qualified ? "PROVIDER_NOT_QUALIFIED" :
+                     (!usable ? "RECORD_NOT_VERIFIED_REAL_OR_FRESH" :
+                      "NO_VERIFIED_EQUIVALENT_INDEPENDENT_FALLBACK"))},
+                {"provider_qualified", qualified},
+                {"record_usable", usable}
+            });
+        }
+        const json field_routing_summary = {
+            {"routing_contract", "FIELD_LEVEL_FAIL_CLOSED_V1"},
+            {"records_evaluated", route_records.size()},
+            {"routes_selected", routes_selected},
+            {"routes_unavailable", route_records.size() - routes_selected},
+            {"status", routes_selected == route_records.size() && !route_records.empty()
+                ? "PASS" : "DEGRADED_NO_FULLY_QUALIFIED_FIELD_SOURCE"},
+            {"signals_enabled", false},
+            {"order_execution_enabled", false}
+        };
+
         const json result = {
             {"schema_version","1.0.0"},
             {"artifact_type","cfss_stage2_provider_reference_probe_v1"},
@@ -611,6 +656,8 @@ int main(int argc, char** argv) {
                                       sanitize_provider_for_artifact(cmc),
                                       sanitize_provider_for_artifact(coinmetrics)})},
             {"cross_source_comparisons",sanitize_comparisons_for_artifact(comparisons)},
+            {"field_routing",field_routing},
+            {"field_routing_summary",field_routing_summary},
             {"provider_capability_registry",registry},
             {"production_release_status","BLOCKED_PROVIDER_LICENSE_AND_INDEPENDENCE_NOT_VERIFIED"},
             {"independent_reference_pair_qualified",cfss::federation::independent_reference_pair_qualified(registry,"coinpaprika","coinmetrics_community")},
