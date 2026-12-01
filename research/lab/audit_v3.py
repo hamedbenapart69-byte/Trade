@@ -160,7 +160,7 @@ def verify_regression_log(path: Path) -> dict[str,Any]:
         return {"status":"MISSING","tests_run":0,"suite_count":0}
     content=path.read_text(encoding="utf-8",errors="replace")
     import re
-    counts=[int(x) for x in re.findall(r"^Ran (\d+) tests?$",content,re.MULTILINE)]
+    counts=[int(x) for x in re.findall(r"^Ran (\d+) tests?(?:\s+in .+)?$",content,re.MULTILINE)]
     ok_count=len(re.findall(r"^OK\s*$",content,re.MULTILINE))
     failed=bool(re.search(r"^(FAILED|ERROR):",content,re.MULTILINE))
     tests=sum(counts)
