@@ -86,7 +86,7 @@
       "monthly_call_limit": 20000,
       "max_update_interval_seconds": 600,
       "history_limit": "1_year_daily_price;latest_full_day_ohlcv",
-      "runtime_status": "NOT_TESTED_IN_STAGE2_V1",
+      "runtime_status": "LIVE_9_OF_9_REFERENCE_2026-12-01",
       "free_tier_status": "DOCUMENTED_FREE_PERSONAL",
       "license_status": "OWNER_REVIEW_REQUIRED_PERSONAL_USE_ONLY",
       "geography_status": "NO_EXPLICIT_RESTRICTION_FOUND_NOT_PROVIDER_CONFIRMED",
@@ -98,7 +98,15 @@
         "spot_price_usd",
         "spot_volume_24h_usd",
         "market_cap_usd"
-      ]
+      ],
+      "last_probe": {
+        "workflow_run_id": 46676682358,
+        "artifact_id": 15505085001,
+        "assets_live": 9,
+        "record_age_ms": 240853,
+        "price_deviation_vs_coinmetrics_pct_min": 0.31475473165057954,
+        "price_deviation_vs_coinmetrics_pct_max": 0.4951189500351881
+      }
     },
     {
       "provider_id": "coinmarketcap_keyless",
@@ -112,7 +120,7 @@
       "monthly_call_limit": null,
       "rate_limit": "NOT_PUBLISHED_IN_KEYLESS_GUIDE",
       "usage_scope": "PROTOTYPE_AND_ONE_OFF_EVALUATION",
-      "runtime_status": "NOT_TESTED_IN_STAGE2_V1",
+      "runtime_status": "LIVE_SCHEMA_INVALID_OPTIONAL_2026-12-01",
       "free_tier_status": "KEYLESS_ENDPOINT_DOCUMENTED",
       "license_status": "NOT_VERIFIED",
       "geography_status": "NOT_VERIFIED",
@@ -144,7 +152,15 @@
       "probe_enabled": true,
       "fields": [
         "market_wide_reference_price_usd"
-      ]
+      ],
+      "runtime_status": "LIVE_9_OF_9_REFERENCE_PRICE_2026-12-01",
+      "last_probe": {
+        "workflow_run_id": 46676682358,
+        "artifact_id": 15505085001,
+        "assets_live": 9,
+        "record_age_ms": 5853,
+        "timestamp_skew_vs_coinpaprika_ms": 235000
+      }
     },
     {
       "provider_id": "coingecko",
@@ -264,9 +280,12 @@
       "provider_a": "coinpaprika",
       "provider_b": "coinmetrics_community",
       "status": "NOT_VERIFIED",
-      "methodology_id": "underlying_constituent_overlap_audit_not_run",
-      "verification_evidence_id": "NOT_AVAILABLE",
-      "reason": "Distinct provider organizations observed; underlying constituent market overlap has not been independently audited."
+      "methodology_id": "constituent_exchange_overlap_not_disclosed_or_audited",
+      "verification_evidence_id": "stage2-provider-federation-v2-46676682358",
+      "reason": "Coin Metrics documents ReferenceRateUSD as a volume-weighted median across a subset of highly liquid markets; CoinPaprika's exact underlying constituent set for the observed ticker price was not established. Distinct organizations and close prices do not prove independent source constituents.",
+      "observed_timestamp_skew_ms": 235000,
+      "observed_deviation_pct_min": 0.31475473165057954,
+      "observed_deviation_pct_max": 0.4951189500351881
     }
   ]
 }
