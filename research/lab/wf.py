@@ -130,7 +130,7 @@ def persist_fixed_evidence(fixed, trade_rows, runners, evidence_dir, cost_basis)
         "evidence_class":"SENSITIVITY_OR_RESEARCH_ONLY_NOT_STRATEGY_ACCEPTANCE",
         "cost_basis":cost_basis,
         "date_start":str(matrix.index.min()) if len(matrix.index) else None,
-        "date_end_exclusive":str(matrix.index.max()+pd.Timedelta(days=1)) if len(matrix.index) else None,
+        "date_last_inclusive":str(matrix.index.max()) if len(matrix.index) else None,
         "config_count":int(matrix.shape[1]),
         "daily_rows":int(matrix.shape[0]),
         "missing_cells":int(matrix.isna().sum().sum()),
@@ -158,10 +158,13 @@ def evaluate(D4,D1,runners,fams,wins,btc,N,evidence_dir=None,cost_basis=None):
         fixed_cols[i]=daily_compound(dr)
         for t in trades:
             raw_return=float(t[3])
+            verified_trade_return=(family!="relstrength" and math.isfinite(raw_return))
             fixed_trade_rows.append({
                 "config_id":i,"config_name":name,"family":family,
                 "entry_time":str(t[0]),"exit_time":str(t[1]),
-                "side":int(t[2]),"net_return":raw_return if math.isfinite(raw_return) else None,
+                "side":int(t[2]),
+                "net_return":raw_return if verified_trade_return else None,
+                "return_status":"VERIFIED_ENGINE_TRADE_RETURN" if verified_trade_return else "NOT_VERIFIED_WEIGHTED_LEG_PNL",
                 "symbol":str(t[4]) if len(t)>4 and t[4] is not None else None
             })
     fixed=pd.DataFrame(fixed_cols).replace([np.inf,-np.inf],np.nan)
