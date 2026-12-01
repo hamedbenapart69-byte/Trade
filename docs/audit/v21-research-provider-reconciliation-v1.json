@@ -1,0 +1,176 @@
+{
+  "schema_version": "1.0.0",
+  "artifact_type": "cfss_v21_research_provider_reconciliation_v1",
+  "as_of_utc_date": "2026-12-01",
+  "base_commit": "7fa5d071bfa2a31b9dfd468afb55f059ac10b899",
+  "status": "PARTIAL_RECONCILIATION_PROVIDER_GATE_BLOCKED",
+  "policy": {
+    "production_signals_enabled": false,
+    "order_execution_enabled": false,
+    "global_pbo_pooling": "PROHIBITED_WITH_CURRENT_EVIDENCE",
+    "global_dsr": "NOT_COMPUTABLE",
+    "final_holdout": "COMPROMISED_DO_NOT_REUSE_AS_UNSEEN",
+    "cost_model": {
+      "commission_pct": 0.04,
+      "slippage_pct": 0.02,
+      "basis": "UNRESOLVED",
+      "execution_eligibility": false
+    }
+  },
+  "historical_research": {
+    "lab_v3": {
+      "v1_configurations": 24,
+      "v2_h4_configurations": 6,
+      "v2_h5_configurations": 8,
+      "source_confirmed_total": 38,
+      "historical_report_label": "ALL36",
+      "omitted_h5_configuration_ids": [36, 37],
+      "historical_report_error": "The V2 report label/range omitted two H5 configurations while the V3 source grid and registry count 38. Preserve the original report and record this discrepancy; do not silently rewrite history.",
+      "all_historical_strategy_gates": "FAILED",
+      "reproduction_status": "NOT_FINALIZED_UNTIL_CORRECTED_WF_REBUILD_AND_OUTPUTS_ARE_RETAINED"
+    },
+    "legacy_vtm": {
+      "candidate_parameter_combinations": 27,
+      "status": "REJECTED_AND_QUARANTINED",
+      "metrics": {
+        "trades": 347,
+        "win_rate": 0.36023054755043227,
+        "profit_factor": 0.9975873940490381,
+        "max_drawdown": -0.104578941030398,
+        "net_return": -0.00145292423207255,
+        "sharpe": 0.09448424724473284,
+        "pbo": 0.65,
+        "dsr_z": -31.01086359303213
+      },
+      "pool_with_lab_v3": false
+    },
+    "alpha_discovery_pit_2023": {
+      "requested_features": 12,
+      "thresholds_in_pbo_proxy": 4,
+      "status": "RESEARCH_ONLY_REPORT_METRICS_NOT_RETRIEVED",
+      "execution_assumption": "CLOSE_TO_CLOSE_3_CALENDAR_DAYS_PROXY_NOT_EXECUTABLE",
+      "pbo_scope": "FOUR_THRESHOLD_PROXY_NOT_FULL_STRATEGY_SELECTION_PBO",
+      "pool_with_lab_v3": false
+    },
+    "rank_ic": {
+      "simple_2023": {"symbol_feature_pairs": 2, "status": "SOURCE_PRESENT_OUTPUT_NOT_RETRIEVED"},
+      "multifactor_2023": {"symbol_feature_pairs": 40, "status": "SOURCE_PRESENT_OUTPUT_NOT_RETRIEVED"},
+      "multifactor_2024": {"symbol_feature_pairs": 40, "status": "SOURCE_PRESENT_OUTPUT_NOT_RETRIEVED"},
+      "alpha_discovery_cross_sectional": {"requested_features": 12, "status": "DESCRIPTIVE_DIAGNOSTIC_OUTPUT_NOT_RETRIEVED"}
+    },
+    "multiple_testing": {
+      "effective_global_trial_count": "UNAVAILABLE",
+      "global_pbo": "NOT_COMPUTABLE",
+      "global_dsr": "NOT_COMPUTABLE",
+      "reason": "Different markets, universes, targets, execution semantics, and statistical objects; incomplete output and decision chronology; cross-trial dependence unavailable."
+    }
+  },
+  "provider_qualification": {
+    "required_gates": [
+      "LIVE_RUNTIME_PROBE",
+      "VERIFIED_FREE_TIER",
+      "VERIFIED_LICENSE",
+      "VERIFIED_GEOGRAPHY",
+      "FIELD_SCOPE_COMPATIBILITY",
+      "FRESHNESS_AND_COVERAGE"
+    ],
+    "providers": [
+      {
+        "id": "okx",
+        "fields": ["perpetual_ohlcv", "funding_rate", "open_interest", "exchange_index"],
+        "probe_status": "PRIOR_LIVE_EVIDENCE",
+        "license_status": "NOT_VERIFIED",
+        "geography_status": "GITHUB_RUNNER_ONLY_IRAN_NOT_TESTED",
+        "production_eligible": false
+      },
+      {
+        "id": "kucoin",
+        "fields": ["perpetual_ohlcv", "funding_rate", "open_interest_7d"],
+        "probe_status": "PARTIAL_LIVE_EVIDENCE",
+        "limitation": "Hourly OI history observed for 7 days; 30-day requirement not met.",
+        "production_eligible": false
+      },
+      {
+        "id": "coinpaprika",
+        "fields": ["spot_price_usd", "spot_volume_24h_usd", "market_cap_usd"],
+        "probe_status": "HTTP_200_VALID_9_OF_9",
+        "license_status": "PERSONAL_USE_ONLY_OWNER_REVIEW_REQUIRED",
+        "geography_status": "NOT_VERIFIED",
+        "production_eligible": false
+      },
+      {
+        "id": "coinmetrics_community",
+        "fields": ["market_wide_reference_price_usd"],
+        "probe_status": "HTTP_200_VALID_9_OF_9",
+        "license_status": "CC_BY_NC_4_0_OWNER_CONFIRMATION_REQUIRED",
+        "geography_status": "NOT_VERIFIED",
+        "independence_status": "NOT_VERIFIED",
+        "scope_limit": "ReferenceRateUSD is not a perpetual futures contract execution price.",
+        "production_eligible": false
+      },
+      {
+        "id": "coinmarketcap_keyless",
+        "fields": ["spot_price_usd", "spot_volume_24h_usd", "market_cap_usd"],
+        "probe_status": "HTTP_429_VALID_0_OF_9",
+        "role": "OPTIONAL_DIAGNOSTIC_ONLY",
+        "production_eligible": false
+      },
+      {
+        "id": "coingecko",
+        "probe_status": "EXCLUDED_BY_RECORDED_OFFICIAL_TERMS_RESTRICTION",
+        "production_eligible": false
+      },
+      {
+        "id": "coinlore",
+        "probe_status": "NOT_QUALIFIED",
+        "limitation": "Inspected ticker response did not expose a source timestamp.",
+        "production_eligible": false
+      },
+      {
+        "id": "binance_vision",
+        "probe_status": "HISTORICAL_ARCHIVE_REACHABLE_FROM_GITHUB_RUNNER",
+        "license_status": "NOT_VERIFIED",
+        "geography_status": "GITHUB_RUNNER_ONLY",
+        "production_eligible": false
+      }
+    ],
+    "concordance_sample": {
+      "assets": 9,
+      "coinpaprika_coinmetrics_price_deviation_pct_range": [0.042, 0.183],
+      "timestamp_skew_seconds": 55,
+      "meaning": "Single observed sample only; not a calibrated tolerance or long-run independence/reliability proof."
+    },
+    "qualification_result": "BLOCKED_NO_PROVIDER_SET_MEETS_ALL_REQUIRED_GATES"
+  },
+  "known_reproduction_defects": [
+    "Historical WF position state crossed test-window boundaries.",
+    "Funding settlement timing and position eligibility were misapplied in historical execution.",
+    "Four-hour returns were summed rather than compounded in daily aggregation.",
+    "PBO tie ranking used biased ordinal ranks and a non-strict lambda condition.",
+    "Two H5 configurations were omitted from historical selection/report loops.",
+    "Historical survivorship protection lacks a complete point-in-time delisted/perpetual-status series.",
+    "Historical slippage was not calibrated from order-book or market-impact observations.",
+    "Processed Parquet hashes and exact gap intervals were not retained in the original run."
+  ],
+  "next_actions": [
+    "Recover missing Alpha Discovery and Rank IC output artifacts; retain exact source hashes and run IDs.",
+    "Rebuild corrected Lab V3 only on data ending no later than 2026-03-31; do not download or inspect the compromised 2026-04-01 through 2026-10-31 holdout as an unseen sample.",
+    "Persist per-window isolated position state, settlement-time funding cashflows, compounded daily returns, and all 38 configuration outputs.",
+    "Recompute PBO/DSR only for statistically comparable trial families; keep unrelated research streams separate.",
+    "Run a fresh provider qualification workflow from the current integration branch, with field-level contract tests and evidence retention checks.",
+    "Keep production routing and signal activation disabled until license, geography, field scope, coverage, freshness, and provider-independence requirements are verified."
+  ],
+  "source_artifacts": [
+    {"path": "docs/audit/research-trial-registry.json", "branch": "audit/research-trial-registry-20261201", "blob_sha": "895ddd86f37beae3613cba653b6ab488b91380c2"},
+    {"path": "docs/audit/lab-v3-independent-audit.md", "branch": "audit/lab-v3-evidence-ledger-20261201", "blob_sha": "bed682034e9411bdf1d02c9949e2de4b9278f019"},
+    {"path": "docs/evidence/v21-stage2-provider-federation-v1.md", "branch": "feat/v21-research-foundation-v1-20261201", "blob_sha": "53d1fcef21dd47fb5c8bff0fd7bb19b4e7acd2fd"},
+    {"path": "config/provider-registry.v1.json", "branch": "feat/v21-research-foundation-v1-20261201", "blob_sha": "11ad984237991d10139e4c290ec180e0e76d83a3"},
+    {"path": "docs/evidence/research-foundation-v1-slrp.md", "branch": "feat/v21-research-foundation-v1-20261201", "blob_sha": "3c3fd622cb5959fd884db828217bf094e5e68b1b"}
+  ],
+  "safety": {
+    "production_eligible": false,
+    "signals_enabled": false,
+    "order_execution_enabled": false,
+    "exchange_trading_credentials_used": false
+  }
+}
