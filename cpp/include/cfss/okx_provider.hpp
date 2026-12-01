@@ -1673,6 +1673,15 @@ inline json make_market_cache_snapshot(const std::optional<json>& old_cache,
     };
 }
 
+inline json make_market_cache_snapshot(const json& old_cache,
+                                       const json& refreshed_instruments,
+                                       std::int64_t window_start_ms,
+                                       std::int64_t window_end_ms) {
+    return make_market_cache_snapshot(
+        std::optional<json>{old_cache}, refreshed_instruments,
+        window_start_ms, window_end_ms);
+}
+
 inline json collect(int symbol_count, int years,
                        const std::optional<json>& cached_crypto_universe = std::nullopt,
                        const std::optional<json>& cached_market_data = std::nullopt,
