@@ -381,6 +381,7 @@ inline json fetch_market_reference(const json& canonical_assets) {
         });
     }
     coinmetrics_provider["asset_count"] = canonical_assets.size();
+    coinmetrics_provider["asset_count"] = canonical_assets.size();
     coinmetrics_provider["valid_asset_count"] = 0;
     coinmetrics_provider["fresh_asset_count"] = 0;
 
@@ -678,8 +679,10 @@ inline json fetch_market_reference(const json& canonical_assets) {
         if (cp != coinpaprika_by_id.end() && cm != coinmetrics_by_id.end()) {
             const auto cp_price = number(cp->second.value("price_usd", json{}));
             const auto cm_price = number(cm->second.value("price_usd", json{}));
-            const auto cp_ts = timestamp(cp->second.value("source_timestamp_ms", json{}));
-            const auto cm_ts = timestamp(cm->second.value("source_timestamp_ms", json{}));
+            const auto cp_ts_value = cp->second.value("source_timestamp_ms", json{});
+            const auto cm_ts_value = cm->second.value("source_timestamp_ms", json{});
+            const auto cp_ts = cp_ts_value.is_number_integer() ? cp_ts_value.get<std::int64_t>() : 0LL;
+            const auto cm_ts = cm_ts_value.is_number_integer() ? cm_ts_value.get<std::int64_t>() : 0LL;
             if (cp_price && cm_price && *cp_price > 0.0 && *cm_price > 0.0) {
                 comparison["coinpaprika_price_usd"] = *cp_price;
                 comparison["coinmetrics_reference_price_usd"] = *cm_price;
