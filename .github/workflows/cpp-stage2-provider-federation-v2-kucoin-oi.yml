@@ -59,6 +59,9 @@ jobs:
             .universe_asset_count == 9 and
             (.providers | length == 3) and
             .production_release_status == "BLOCKED_PROVIDER_LICENSE_AND_INDEPENDENCE_NOT_VERIFIED" and
+            (.field_routing | length == 18) and
+            .field_routing_summary.routes_selected == 0 and
+            all(.field_routing[]; .status == "UNAVAILABLE" and .selected_provider_id == null) and
             .signals_enabled == false and
             .order_execution_enabled == false and
             all(.providers[]; .production_eligible == false)
