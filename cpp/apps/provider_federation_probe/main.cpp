@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cctype>
 #include <cstdlib>
 #include <cmath>
 #include <cstdint>
@@ -433,35 +434,43 @@ json parse_coinmetrics(const HttpResponse& response, const json& assets,
     return probe;
 }
 
-json compare_references(const json& paprika, const json& cmc, std::int64_t now) {
-    json comparisons = json::array();
-    std::map<std::string,json> cmc_by_symbol;
-    for (const auto& record : cmc.at("records")) {
-        cmc_by_symbol[record.value("canonical_symbol",std::string{})] = record;
-    }
-    for (const auto& left : paprika.at("records")) {
-        const auto symbol = left.value("canonical_symbol",std::string{});
-        if (!cmc_by_symbol.contains(symbol)) continue;
-        const auto& right = cmc_by_symbol.at(symbol);
-        const auto lp = number(left.value("value",json{}));
-        const auto rp = number(right.value("value",json{}));
-        const auto lt = left.value("event_timestamp_ms",std::int64_t{0});
-        const auto rt = right.value("event_timestamp_ms",std::int64_t{0});
-        if (!lp || !rp || *lp <= 0.0 || *rp <= 0.0 || lt <= 0 || rt <= 0) {
-            comparisons.push_back({{"symbol",symbol},{"status","UNAVAILABLE"},{"deviation_pct",nullptr}});
+json compare_references(const json& left_provider, const json& right_provider, std::int64_t now) {
+    json comparisons=json::array();
+    if(!left_provider.is_object() || !right_provider.is_object() ||
+       !left_provider.contains("records") || !right_provider.contains("records") ||
+       !left_provider.at("records").is_array() || !right_provider.at("records").is_array())
+        return comparisons;
+    std::map<std::string,json> right_by_symbol;
+    for(const auto& record:right_provider.at("records"))
+        right_by_symbol[record.value("canonical_symbol",std::string{})]=record;
+    for(const auto& left:left_provider.at("records")) {
+        const auto symbol=left.value("canonical_symbol",std::string{});
+        if(!right_by_symbol.contains(symbol)) continue;
+        const auto& right=right_by_symbol.at(symbol);
+        const auto lp=number(left.value("value",json{}));
+        const auto rp=number(right.value("value",json{}));
+        const auto lt=left.value("event_timestamp_ms",std::int64_t{0});
+        const auto rt=right.value("event_timestamp_ms",std::int64_t{0});
+        if(!lp || !rp || *lp<=0.0 || *rp<=0.0 || lt<=0 || rt<=0) {
+            comparisons.push_back({
+                {"symbol",symbol},
+                {"provider_pair",left_provider.value("provider_id",std::string{})+"__"+right_provider.value("provider_id",std::string{})},
+                {"status","UNAVAILABLE"},
+                {"deviation_pct",nullptr}
+            });
             continue;
         }
-        const double deviation = std::abs(*lp - *rp) / ((std::abs(*lp) + std::abs(*rp)) / 2.0) * 100.0;
-        const auto skew = std::llabs(lt - rt);
+        const double deviation=std::abs(*lp-*rp)/((std::abs(*lp)+std::abs(*rp))/2.0)*100.0;
         comparisons.push_back({
             {"symbol",symbol},
+            {"provider_pair",left_provider.value("provider_id",std::string{})+"__"+right_provider.value("provider_id",std::string{})},
             {"status","DIAGNOSTIC_ONLY_NOT_CALIBRATED"},
-            {"coinpaprika_price_usd",*lp},
-            {"coinmarketcap_keyless_price_usd",*rp},
+            {"left_price_usd",*lp},
+            {"right_price_usd",*rp},
             {"deviation_pct",deviation},
-            {"timestamp_skew_ms",skew},
-            {"coinpaprika_age_ms",now-lt},
-            {"coinmarketcap_age_ms",now-rt},
+            {"timestamp_skew_ms",std::llabs(lt-rt)},
+            {"left_age_ms",now-lt},
+            {"right_age_ms",now-rt},
             {"fallback_equivalence","NOT_ESTABLISHED"}
         });
     }
@@ -519,6 +528,9 @@ int main(int argc, char** argv) {
                 {{"provider_id","coinmarketcap_keyless"},{"runtime_status",cmc.value("status",std::string{"UNKNOWN"})},
                  {"free_tier_status","KEYLESS_PUBLIC_LIMITED"},{"license_status","NOT_VERIFIED"},
                  {"geography_status","NOT_VERIFIED"},{"production_eligible",false}},
+                {{"provider_id","coinmetrics_community"},{"runtime_status",coinmetrics.value("status",std::string{"UNKNOWN"})},
+                 {"free_tier_status","COMMUNITY_FREE_NONCOMMERCIAL"},{"license_status","OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"},
+                 {"geography_status","NOT_VERIFIED"},{"production_eligible",false}},
                 {{"provider_id","okx"},{"runtime_status","LIVE_PROBE_EVIDENCE_2026-11-30"},
                  {"free_tier_status","PUBLIC_ENDPOINT_NO_KEY"},{"license_status","NOT_VERIFIED"},
                  {"geography_status","GITHUB_RUNNER_LIVE_ONLY_IRAN_NOT_TESTED"},{"production_eligible",false}},
@@ -557,6 +569,7 @@ int main(int argc, char** argv) {
         std::cout << "STAGE2_PROVIDER_PROBE_COMPLETE"
                   << " coinpaprika=" << paprika.value("status",std::string{"UNKNOWN"})
                   << " cmc_keyless=" << cmc.value("status",std::string{"UNKNOWN"})
+                  << " coinmetrics_community=" << coinmetrics.value("status",std::string{"UNKNOWN"})
                   << " cross_source_rows=" << comparisons.size()
                   << " production_eligible=0"
                   << " signals_enabled=false\n";
