@@ -381,32 +381,7 @@ jobs:
             echo "STAGE1_MANIFEST_NOT_CREATED"
             exit 0
           fi
-          RUN_ID=$(jq -r .run_id artifacts/run-manifest.v2.json)
-          mkdir -p signals-state/cpp_runtime
-          cp artifacts/run-manifest.v2.json "signals-state/cpp_runtime/run-manifest-${RUN_ID}.json"
-          for pair in \
-            "universe_manifest.json:universe-manifest-${RUN_ID}.json" \
-            "release_manifest.json:release-manifest-${RUN_ID}.json" \
-            "l2-status.v1.json:l2-status-${RUN_ID}.json" \
-            "provider-health.v1.json:provider-health-${RUN_ID}.json" \
-            "market_reference.v1.json:market-reference-${RUN_ID}.json" \
-            "fear-greed.v1.json:fear-greed-${RUN_ID}.json" \
-            "signals.json:signals-${RUN_ID}.json" \
-            "history.csv:history-${RUN_ID}.csv" \
-            "performance.json:performance-${RUN_ID}.json" \
-            "coverage.json:coverage-${RUN_ID}.json" \
-            "system_status.json:system-status-${RUN_ID}.json"; do
-            src="${pair%%:*}"
-            dst="${pair#*:}"
-            if [ -s "artifacts/$src" ]; then cp "artifacts/$src" "signals-state/cpp_runtime/$dst"; fi
-          done
-          MARKET_REFERENCE_PATH="signals-state/cpp_runtime/market-reference-${RUN_ID}.json"
-          test -s "$MARKET_REFERENCE_PATH"
-          EXPECTED_MARKET_REFERENCE_SHA=$(jq -r '.artifact_manifest.market_reference.sha256' artifacts/run-manifest.v2.json)
-          ACTUAL_MARKET_REFERENCE_SHA=$(sha256sum "$MARKET_REFERENCE_PATH" | awk '{print $1}')
-          test "${#EXPECTED_MARKET_REFERENCE_SHA}" -eq 64
-          test "$ACTUAL_MARKET_REFERENCE_SHA" = "$EXPECTED_MARKET_REFERENCE_SHA"
-          echo "MARKET_REFERENCE_PERSISTENCE_VERIFIED run_id=$RUN_ID sha256=$ACTUAL_MARKET_REFERENCE_SHA"
+          bash scripts/persist_stage1_artifacts.sh artifacts signals-state
 
       - name: Persist Telegram delivery and inbound receipts
         id: persist_telegram_state
