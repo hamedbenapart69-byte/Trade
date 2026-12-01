@@ -7,6 +7,7 @@ on:
     paths:
       - "cpp/include/cfss/provider_federation.hpp"
       - "cpp/include/cfss/okx_provider.hpp"
+      - "cpp/include/cfss/l1_contract.hpp"
       - "cpp/tests/provider_federation_test.cpp"
       - "cpp/tests/test_main.cpp"
       - "cpp/apps/provider_federation_probe/**"
