@@ -28,7 +28,15 @@ json registry() {
              {"geography_status","NOT_VERIFIED"},{"production_eligible",false}},
             {{"provider_id","coinmarketcap_keyless"},{"priority",40},{"runtime_status","LIVE"},
              {"free_tier_status","VERIFIED"},{"license_status","NOT_VERIFIED"},
+             {"geography_status","NOT_VERIFIED"},{"production_eligible",false}},
+            {{"provider_id","coinmetrics_community"},{"priority",35},{"runtime_status","LIVE"},
+             {"free_tier_status","VERIFIED"},{"license_status","NOT_VERIFIED"},
              {"geography_status","NOT_VERIFIED"},{"production_eligible",false}}
+        })},
+        {"independence_assessments",json::array({
+            {{"provider_a","coinpaprika"},{"provider_b","coinmetrics_community"},
+             {"status","NOT_VERIFIED"},{"methodology_id","not_run"},
+             {"verification_evidence_id","NOT_AVAILABLE"}}
         })}
     };
 }
@@ -162,13 +170,38 @@ int main() {
     require(!cfss::federation::record_is_usable(bad_timestamp,now,600000),
             "future-dated provider observations are rejected");
 
+    require(!cfss::federation::independent_reference_pair_qualified(
+                approved,"coinpaprika","coinmetrics_community"),
+            "distinct provider names do not imply verified constituent independence");
+
+    auto independent_registry=approved;
+    for(auto& provider:independent_registry["providers"]) {
+        const auto id=provider["provider_id"].get<std::string>();
+        if(id=="coinpaprika" || id=="coinmetrics_community") {
+            provider["runtime_status"]="LIVE";
+            provider["free_tier_status"]="VERIFIED";
+            provider["license_status"]="VERIFIED";
+            provider["geography_status"]="VERIFIED";
+            provider["production_eligible"]=true;
+        }
+    }
+    independent_registry["independence_assessments"][0]["status"]="VERIFIED_ACCEPTABLE";
+    independent_registry["independence_assessments"][0]["methodology_id"]="source_constituent_overlap_audit_v1";
+    independent_registry["independence_assessments"][0]["verification_evidence_id"]="fixture:independence-audit";
+    require(cfss::federation::independent_reference_pair_qualified(
+                independent_registry,"coinpaprika","coinmetrics_community"),
+            "a documented and evidenced acceptable independence assessment qualifies the pair");
+    require(!cfss::federation::independent_reference_pair_qualified(
+                independent_registry,"coinpaprika","coinpaprika"),
+            "a provider cannot be independent from itself");
+
     const auto summary = cfss::federation::make_registry_summary(approved,now);
     require(summary.at("artifact_type") == "cfss_provider_capability_registry_v1" &&
-            summary.at("providers").size() == 4U &&
+            summary.at("providers").size() == 5U &&
             !summary.at("providers").at(2).at("production_eligible").get<bool>() &&
-            !summary.at("providers").at(3).at("production_eligible").get<bool>(),
+            !summary.at("providers").at(3).at("production_eligible").get<bool>() &&\n            !summary.at("providers").at(4).at("production_eligible").get<bool>(),
             "unverified personal-use and keyless providers remain non-production candidates");
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=13\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=16\n";
     return EXIT_SUCCESS;
 }
