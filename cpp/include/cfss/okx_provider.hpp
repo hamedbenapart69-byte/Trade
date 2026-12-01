@@ -552,7 +552,7 @@ inline json fetch_market_reference(const json& canonical_assets) {
                         }
                         if (price && *price > 0.0 && source_ms) {
                             record["price_usd"] = *price;
-                            record["data_quality"] = "REAL_SINGLE_SOURCE";
+                            record["data_quality"] = "REAL";
                             record["quality_status"] = "REAL_SINGLE_SOURCE";
                             record["data_class"] = "REAL";
                             ++valid_count;
