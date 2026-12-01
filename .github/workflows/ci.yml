@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Test Stage 1 artifact persistence contract
+        run: bash scripts/test_persist_stage1_artifacts.sh
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
