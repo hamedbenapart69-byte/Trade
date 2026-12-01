@@ -8,8 +8,11 @@ from lab import SYMS, sharpe, mdd, dsr_z, pbo_cscv
 
 TRAIN_M, TEST_M, STEP_M, EMBARGO_D = 12, 3, 3, 7
 FIRST_TEST = pd.Timestamp("2022-01-01")
-WF_END = pd.Timestamp("2026-04-01")
-HOLDOUT_START = WF_END
+# The prior V1/V2 OOS split began 2025-11-10. V2 was designed after that OOS
+# was observed, so all data from that date onward is excluded from this replay.
+KNOWN_CONTAMINATION_START = pd.Timestamp("2025-11-10")
+WF_END = pd.Timestamp("2025-10-01")  # exclusive; last clean 3-month test ends here
+PROSPECTIVE_HOLDOUT_START = pd.Timestamp("2026-12-01")  # no observations from this period are loaded
 
 def load_proc(d):
     D4={s:pd.read_parquet(f"{d}/{s}USDT_4h.parquet") for s in SYMS}
@@ -43,7 +46,8 @@ def names_and_runners(D4,D1):
     return out
 
 def daily_compound(bar_returns):
-    return (1.0+bar_returns).resample("1D").prod(min_count=6)-1.0
+    daily=(1.0+bar_returns).resample("1D").prod(min_count=6)-1.0
+    return daily.replace([np.inf,-np.inf],np.nan)
 
 def trade_metrics(trades):
     raw=np.asarray([float(t[3]) for t in trades],dtype=float)
@@ -74,10 +78,23 @@ def exposure_turnover(trades,days,family):
     return dict(exposure=exposure,turnover=turnover,exposure_status="ESTIMATED_FROM_EQUAL_WEIGHT_TRADE_INTERVALS")
 
 def window_metrics(daily,trades,family):
-    tm=trade_metrics(trades); et=exposure_turnover(trades,len(daily),family)
-    return dict(days=int(len(daily)),ret=float((1+daily).prod()-1),
-        sharpe=sharpe(daily),sortino=sortino(daily),mdd=mdd(daily),
-        trades=tm["n"],raw_trade_count=tm["raw_trade_count"],invalid_trades=tm["invalid_trades"],WR=tm["wr"],PF=tm["pf"],expectancy=tm["exp"],
+    raw=pd.Series(daily,dtype=float)
+    valid=raw[np.isfinite(raw.to_numpy(dtype=float))]
+    expected=int(len(raw)); observed=int(len(valid)); missing=expected-observed
+    tm=trade_metrics(trades)
+    if family=="relstrength":
+        # Existing leg trade returns omit rebalancing weights and funding cashflows.
+        tm.update(wr=None,pf=None,exp=None,avg_win=None,avg_loss=None)
+    et=exposure_turnover(trades,observed,family)
+    return dict(days=expected,valid_days=observed,missing_days=missing,
+        coverage_ratio=float(observed/expected) if expected else 0.0,
+        path_status="COMPLETE" if missing==0 else "INCOMPLETE_DATA",
+        ret=float((1+valid).prod()-1) if observed else None,
+        sharpe=sharpe(valid) if observed>1 else None,
+        sortino=sortino(valid) if observed else None,
+        mdd=mdd(valid) if observed else None,
+        trades=tm["n"],raw_trade_count=tm["raw_trade_count"],invalid_trades=tm["invalid_trades"],
+        WR=tm["wr"],PF=tm["pf"],expectancy=tm["exp"],
         avg_win=tm["avg_win"],avg_loss=tm["avg_loss"],**et)
 
 def evaluate(D4,D1,runners,fams,wins,btc,N):
@@ -86,8 +103,13 @@ def evaluate(D4,D1,runners,fams,wins,btc,N):
     for i,(_,_,fn) in enumerate(runners):
         dr,_=fn(True,FIRST_TEST,WF_END,True)
         fixed_cols[i]=daily_compound(dr)
-    fixed=pd.DataFrame(fixed_cols).fillna(0.0)
-    span=fixed[(fixed.index>=FIRST_TEST)&(fixed.index<WF_END)]
+    fixed=pd.DataFrame(fixed_cols).replace([np.inf,-np.inf],np.nan)
+    fixed=fixed[(fixed.index>=FIRST_TEST)&(fixed.index<WF_END)]
+    # CSCV requires identical observation dates for every trial. Never turn missing data into zero returns.
+    span=fixed.dropna(how="any")
+    if len(span)<16:
+        raise ValueError(f"Insufficient common complete days for CSCV: {len(span)}")
+    common_coverage=float(len(span)/len(fixed)) if len(fixed) else 0.0
     var_sr=float(np.var([sharpe(span[i])/math.sqrt(365) for i in span.columns]))
     results={}
     for family,ids in fams.items():
@@ -99,7 +121,11 @@ def evaluate(D4,D1,runners,fams,wins,btc,N):
                 td=daily_compound(dr)
                 td=td[(td.index>=w["train_start"])&(td.index<w["train_end"])]
                 train_candidates[i]=td
-            best=max(ids,key=lambda i:sharpe(train_candidates[i]))
+            # Select on the same complete training dates for every eligible configuration.
+            train_matrix=pd.DataFrame(train_candidates).replace([np.inf,-np.inf],np.nan).dropna(how="any")
+            if len(train_matrix)<2:
+                raise ValueError(f"Insufficient common training observations in window {w['test_start']}")
+            best=max(ids,key=lambda i:sharpe(train_matrix[i]))
             test_dr,test_trades=runners[best][2](True,w["test_start"],w["test_end"],True)
             test_daily=daily_compound(test_dr)
             test_daily=test_daily[(test_daily.index>=w["test_start"])&(test_daily.index<w["test_end"])]
@@ -111,27 +137,34 @@ def evaluate(D4,D1,runners,fams,wins,btc,N):
             wrows.append(dict(train_start=str(w["train_start"]),train_end_exclusive=str(w["train_end"]),
                 embargo_start=str(w["embargo_start"]),embargo_end_exclusive=str(w["embargo_end"]),
                 test_start=str(w["test_start"]),test_end_exclusive=str(w["test_end"]),
-                train_observations=int(len(train_candidates[best])),test_observations=int(len(test_daily)),
+                train_observations=int(len(train_matrix)),train_calendar_days=int(len(pd.date_range(w["train_start"],w["train_end"]-pd.Timedelta(days=1),freq="D"))),test_observations=int(test_daily.notna().sum()),test_calendar_days=int(len(test_daily)),test_missing_days=int(test_daily.isna().sum()),test_coverage_ratio=float(test_daily.notna().mean()) if len(test_daily) else 0.0,
                 selected=best,train_sharpe=sharpe(train_candidates[best]),
                 test_ret=float((1+test_daily).prod()-1),test_sharpe=sharpe(test_daily),
                 trades=tm["n"],wr=tm["wr"],pf=tm["pf"],btc_ret=btc_ret,regime=regime))
             regime_returns.setdefault(regime,[]).append((test_daily,test_trades))
         o=pd.concat(stitched).sort_index()
+        valid_o=o[np.isfinite(o.to_numpy(dtype=float))]
         tm=trade_metrics(all_trades)
-        z=dsr_z(o.mean()/o.std() if o.std()>0 else 0,len(o),N,max(var_sr,1e-9),
-            float(o.skew()),float(o.kurt()+3))
+        if family=="relstrength":
+            tm.update(wr=None,pf=None,exp=None,avg_win=None,avg_loss=None)
+        z=dsr_z(valid_o.mean()/valid_o.std() if len(valid_o)>1 and valid_o.std()>0 else 0,
+            len(valid_o),N,max(var_sr,1e-9),float(valid_o.skew()),float(valid_o.kurt()+3)) if len(valid_o)>1 else None
         pbo=pbo_cscv(span[ids].values)
         gates={"WR>0.5":bool(tm["wr"] is not None and tm["wr"]>0.5),
             "PF>1.4":bool(tm["pf"] is not None and tm["pf"]>1.4),
-            "PBO<0.4":bool(pbo<0.4),"DSR_Z>1":bool(z>1)}
+            "PBO<0.4":bool(pbo<0.4),"DSR_Z>1":bool(z is not None and z>1)}
         byreg={}
         for regime,items in regime_returns.items():
             rr=pd.concat([x[0] for x in items]).sort_index()
             tt=[t for x in items for t in x[1]]
             byreg[regime]=dict(windows=len(items),**window_metrics(rr,tt,family))
         overall=window_metrics(o,all_trades,family)
-        overall.update(DSR_Z=z,PBO=pbo,GATES=gates,PASS_ALL=all(gates.values()),
-            windows_profitable=f"{sum(x['test_ret']>0 for x in wrows)}/{len(wrows)}")
+        data_integrity_gate=bool(overall["missing_days"]==0)
+        overall.update(DSR_Z=z,PBO=pbo,GATES=gates,DATA_INTEGRITY_GATE=data_integrity_gate,
+            PBO_COMMON_DAYS=int(len(span)),PBO_CALENDAR_DAYS=int(len(fixed)),
+            PBO_COMMON_COVERAGE=common_coverage,
+            PASS_ALL=all(gates.values()) and data_integrity_gate,
+            windows_profitable=f"{sum(x['test_ret'] is not None and x['test_ret']>0 for x in wrows)}/{len(wrows)}")
         results[family]=dict(stitched=overall,by_regime=byreg,windows=wrows)
     return results
 
@@ -156,12 +189,14 @@ def main(d,out):
     anypass=[f for f,v in primary.items() if v["stitched"]["PASS_ALL"]]
     result=dict(protocol=dict(train_months=TRAIN_M,test_months=TEST_M,step_months=STEP_M,
         embargo_days=EMBARGO_D,first_test=FIRST_TEST,wf_end=WF_END,n_windows=len(wins),
-        costs="fees 0.06%/side; funding settled at 4h bar open on pre-existing positions; slippage NOT separately modelled",
+        costs="PROVISIONAL combined 0.06%/side assumption; commission/slippage decomposition and owner interpretation NOT_CONFIRMED; observed funding at 4h open; missing funding archives remain unavailable",
+        known_contamination_start=KNOWN_CONTAMINATION_START,prospective_holdout_start=PROSPECTIVE_HOLDOUT_START,
         n_trials=N,regime_rule="window BTC return >+20% bull, <-20% bear, else sideways"),
         registry=[dict(id=i,name=r[0],family=r[1]) for i,r in enumerate(runners)],
         primary_with_funding=primary,
-        holdout=dict(start=HOLDOUT_START,status="COMPROMISED_BY_PRIOR_V1_V2_OOS_USE",
-            families_passing_wf=anypass))
+        holdout=dict(start=PROSPECTIVE_HOLDOUT_START,status="PROSPECTIVE_NOT_YET_ESTABLISHED",
+            prior_oos_contamination_start=KNOWN_CONTAMINATION_START,
+            excluded_from_replay=True,families_passing_wf=anypass))
     json.dump(clean(result),open(out,"w"),indent=1)
     print("N windows",len(wins),"N trials",N)
     for f,v in primary.items():
