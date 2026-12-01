@@ -1427,7 +1427,7 @@ inline std::size_t normalize_open_interest_rows(json& rows) {
     return invalid_observations;
 }
 
-inline json probe_provider_health() {
+inline json probe_provider_health(const json& registry = json::object()) {
     const auto checked_at = utc_iso(now_ms());
     struct Probe { const char* id; const char* url; int rank; const char* adapter; };
     const std::vector<Probe> probes{
@@ -1440,9 +1440,23 @@ inline json probe_provider_health() {
     };
     json providers = json::array();
     for (const auto& probe : probes) {
+        const std::string provider_id{probe.id};
+        if (!cfss::federation::provider_is_qualified(registry, provider_id)) {
+            providers.push_back({
+                {"provider_id", probe.id}, {"fallback_rank", probe.rank},
+                {"endpoint", probe.url}, {"checked_at_utc", checked_at},
+                {"connectivity_status", "NOT_PROBED_NOT_QUALIFIED"},
+                {"http_status", nullptr}, {"transport_status", "NOT_PROBED"},
+                {"adapter_status", probe.adapter},
+                {"fallback_status", "BLOCKED_NOT_QUALIFIED"},
+                {"fallback_equivalence", "NOT_VERIFIED"},
+                {"fallback_reason", "provider_registry_requires_live_license_geography_and_production_qualification"},
+                {"circuit_breaker_state", "NOT_APPLICABLE"}
+            });
+            continue;
+        }
         const auto response = get(probe.url, 12L);
         const bool reachable = response.transport == CURLE_OK && response.status == 200;
-        const std::string provider_id{probe.id};
         std::string fallback_status = provider_id == "okx" ? "PRIMARY" :
             (std::string{probe.adapter} == "REFERENCE_ONLY" ? "REFERENCE_ONLY" : "UNAVAILABLE");
         std::string fallback_equivalence = "NOT_PROVEN";
@@ -1953,7 +1967,7 @@ inline json collect(int symbol_count, int years,
         std::this_thread::sleep_for(std::chrono::milliseconds(120));
     }
     const char* commit = std::getenv("GITHUB_SHA");
-    const auto provider_health = probe_provider_health();
+    const auto provider_health = probe_provider_health(provider_registry);
     const auto fear_greed = fetch_fear_greed();
     json selected_ids = json::array();
     std::string scan_material = "1h|" + std::to_string(start_ms) + "|" + std::to_string(end_ms) + "|";
