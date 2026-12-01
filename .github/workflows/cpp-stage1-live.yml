@@ -389,6 +389,7 @@ jobs:
             "release_manifest.json:release-manifest-${RUN_ID}.json" \
             "l2-status.v1.json:l2-status-${RUN_ID}.json" \
             "provider-health.v1.json:provider-health-${RUN_ID}.json" \
+            "market_reference.v1.json:market-reference-${RUN_ID}.json" \
             "fear-greed.v1.json:fear-greed-${RUN_ID}.json" \
             "signals.json:signals-${RUN_ID}.json" \
             "history.csv:history-${RUN_ID}.csv" \
@@ -439,6 +440,12 @@ jobs:
           git -C signals-state cat-file -e "origin/signals:$MANIFEST_PATH"
           git -C signals-state show "origin/signals:$MANIFEST_PATH" > artifacts/signals-branch-current-manifest.json
           cmp artifacts/run-manifest.v2.json artifacts/signals-branch-current-manifest.json
+          MARKET_REFERENCE_PATH="cpp_runtime/market-reference-${RUN_ID}.json"
+          git -C signals-state cat-file -e "origin/signals:$MARKET_REFERENCE_PATH"
+          git -C signals-state show "origin/signals:$MARKET_REFERENCE_PATH" > artifacts/signals-branch-market-reference.json
+          EXPECTED_MARKET_REFERENCE_SHA=$(jq -r '.artifact_manifest.market_reference.sha256' artifacts/run-manifest.v2.json)
+          ACTUAL_MARKET_REFERENCE_SHA=$(sha256sum artifacts/signals-branch-market-reference.json | awk '{print $1}')
+          test "$EXPECTED_MARKET_REFERENCE_SHA" = "$ACTUAL_MARKET_REFERENCE_SHA"
           git -C signals-state cat-file -e "origin/signals:cpp_runtime/telegram_outbox.v1.json"
           git -C signals-state show "origin/signals:cpp_runtime/telegram_outbox.v1.json" > artifacts/signals-branch-telegram-outbox.v1.json
           SCAN_ID=$(jq -r '.scan_id' artifacts/run-manifest.v2.json)
@@ -449,7 +456,7 @@ jobs:
                 (.value.telegram_message_id | type) == "number" and
                 .value.telegram_message_id > 0)
           ' artifacts/signals-branch-telegram-outbox.v1.json >/dev/null
-          for path in             "l2-status-${RUN_ID}.json"             "provider-health-${RUN_ID}.json"             "fear-greed-${RUN_ID}.json"             "universe-manifest-${RUN_ID}.json"             "release-manifest-${RUN_ID}.json"             "signals-${RUN_ID}.json"             "history-${RUN_ID}.csv"             "performance-${RUN_ID}.json"             "coverage-${RUN_ID}.json"             "system-status-${RUN_ID}.json"; do
+          for path in             "l2-status-${RUN_ID}.json"             "provider-health-${RUN_ID}.json"             "market-reference-${RUN_ID}.json"             "fear-greed-${RUN_ID}.json"             "universe-manifest-${RUN_ID}.json"             "release-manifest-${RUN_ID}.json"             "signals-${RUN_ID}.json"             "history-${RUN_ID}.csv"             "performance-${RUN_ID}.json"             "coverage-${RUN_ID}.json"             "system-status-${RUN_ID}.json"; do
             git -C signals-state cat-file -e "origin/signals:cpp_runtime/$path"
           done
           echo "SIGNALS_BRANCH_REMOTE_PERSISTENCE_PASS run_id=$RUN_ID"
@@ -555,6 +562,7 @@ jobs:
               .artifact_manifest.l1_market_data.bytes > 0 and
               .artifact_manifest.l2_status.retained_in_signals_branch == true and
               .artifact_manifest.provider_health.retained_in_signals_branch == true and
+              .artifact_manifest.market_reference.retained_in_signals_branch == true and
               .artifact_manifest.crypto_universe.retained_in_signals_branch == true and
               .artifact_manifest.universe_manifest.retained_in_signals_branch == true and
               .artifact_manifest.release_manifest.retained_in_signals_branch == true and
@@ -631,6 +639,7 @@ jobs:
                 symbol_target: .profile.symbol_target,
                 l1_sha256: .artifact_manifest.l1_market_data.sha256,
                 l2_sha256: .artifact_manifest.l2_status.sha256,
+                market_reference_sha256: .artifact_manifest.market_reference.sha256,
                 universe_sha256: .artifact_manifest.universe_manifest.sha256,
                 release_sha256: .artifact_manifest.release_manifest.sha256
               })),
