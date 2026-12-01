@@ -68,3 +68,41 @@ Implemented as a C++20 header-only registry contract, CLI and deterministic test
 ## SLRP result
 
 Pending actual GitHub Actions execution. Do not mark PASS based on code creation or successful commit alone.
+
+## Execution evidence — 2026-12-01
+
+**Current implementation commit:** 6979dc9bc699f2db2e204f2d52d17aac7b1d399b  
+**Base provider-federation commit:** a02a3cc4ec06fa40335b2eb12e6dbf6a2a6f8b1d  
+**Dedicated C++ workflow:** run 46642230439 — SUCCESS  
+**Repository CI:** run 46642230202 — SUCCESS  
+**C++ compiler:** GNU 13.3.0  
+**CMake-reported libcurl:** 8.5.0  
+**CTest:** 1/1 passed; 20 deterministic assertions reported by the test executable  
+**CLI:** registration accepted; execution_eligible=false; lifecycle REGISTERED_NOT_EXECUTED; ledger verification PASS  
+**Artifact:** research-foundation-v1-46642230439, ID 15486103456  
+**Artifact ZIP SHA-256:** 3d28d012df5dda5584f1724f00a2b0085bb27c6706ffc0198db91c72e791c4bd
+
+### Initial failure and diagnosis
+
+The first dedicated workflow run (46642107649) failed during CMake configuration because the workflow omitted libcurl development headers/libraries, while the repository-level CMake configuration requires CURL globally. This is **D3 — implementation/build-environment integration**, not a data or statistical failure. The same V1 was corrected by installing libcurl4-openssl-dev and initializing the evidence directory before build steps. No V2 or V3 was created.
+
+### SLRP disposition
+
+- V1 initial attempt: FAIL — D3, missing CMake dependency.
+- V1 corrected attempt: PASS — build, 20 assertions, CLI registration, hash-chain verification and artifact upload all succeeded.
+- V2: NOT BUILT — R11; corrected V1 passed.
+- V3: NOT BUILT — R11.
+- Active: V1.
+- Technical acceptance: PASS for the Research Foundation registry slice.
+- Owner stage acceptance: PENDING.
+- Handoff: stop here; no strategy research, provider promotion, production signal activation or next stage is started without owner approval.
+
+### Remaining limitations
+
+1. The CI input is a PROXY test fixture, not market data; no live data ingestion or market-data quality claim is made by this stage.
+2. The registry validates the shape and declared status of provenance fields. It does not independently fetch or hash arbitrary snapshot URIs; upstream snapshot-hash verification must be implemented and tested at the data-ingestion boundary.
+3. The owner_approval_ref field is recorded but this V1 does not authenticate the referenced approval.
+4. SHA-256 hash chaining is tamper-evident, not signature-backed immutability.
+5. Commission/slippage basis remains UNRESOLVED; no experiment is execution-eligible.
+6. No Telegram notification was sent because this stage emits no trading signal and does not require Telegram credentials.
+
