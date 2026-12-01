@@ -1,0 +1,36 @@
+name: Lab V3 evidence ledger regression
+
+on:
+  push:
+    branches:
+      - audit/lab-v3-evidence-ledger-20261201
+    paths:
+      - 'research/lab/**'
+      - '.github/workflows/lab-v3-evidence-ledger.yml'
+  pull_request:
+    branches:
+      - audit/lab-v3-independent-20261130
+    paths:
+      - 'research/lab/**'
+      - '.github/workflows/lab-v3-evidence-ledger.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lab-v3-evidence-ledger-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install research dependencies
+        run: python -m pip install --disable-pip-version-check numpy pandas scipy pyarrow
+      - name: Run all Lab V3 regression tests
+        run: python -I -m unittest discover -s research/lab -p 'test_*.py' -v

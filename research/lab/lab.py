@@ -135,7 +135,7 @@ def run_cfg(D, cfg, fund=False,start_idx=1,end_idx=None,close_at_end=True):
                 elif prevw[j]!=0 and False: pass
                 else: pass
                 if prevw[j]!=0 and (wi[j]==0 or np.sign(wi[j])!=np.sign(prevw[j])):
-                    s0,px0=legs.pop(j); sg=np.sign(prevw[j]); tr.append((s0,i,sg,(Ov[i,j]/px0-1)*sg-2*COST))
+                    s0,px0=legs.pop(j); sg=np.sign(prevw[j]); tr.append((s0,i,sg,(Ov[i,j]/px0-1)*sg-2*COST,SYMS[j]))
                 if wi[j]!=0 and (prevw[j]==0 or np.sign(wi[j])!=np.sign(prevw[j])): legs[j]=(i,Ov[i,j])
             # symbols held across: close-to-close handled by mixing; approximate carried legs via close->open already above
             if fund:
@@ -150,15 +150,15 @@ def run_cfg(D, cfg, fund=False,start_idx=1,end_idx=None,close_at_end=True):
             last=stop_at-1
             for j in list(legs):
                 s0,px0=legs.pop(j); sg=np.sign(prevw[j])
-                tr.append((s0,last,sg,(Cv[last,j]/px0-1)*sg-2*COST))
+                tr.append((s0,last,sg,(Cv[last,j]/px0-1)*sg-2*COST,SYMS[j]))
             port[last]-=COST*np.abs(prevw).sum()
-        return pd.Series(port,idx), [(idx[a],idx[b],s,r_) for a,b,s,r_ in tr]
+        return pd.Series(port,idx), [(idx[a],idx[b],sg,r_,sym) for a,b,sg,r_,sym in tr]
     for s in SYMS:
         df=D[s]; o,h,l,c=[df[x].values for x in ("open","high","low","close")]; a=atr(h,l,c)
         pos = sig_ichimoku(df,p) if fam=="ichimoku" else sig_pullback(df,p)
         local_start,local_end=bar_bounds(df.index,start_idx,end_idx)
         br,tr=run_pos(o,h,l,c,pos,a,stp,mh,df['fund'].values if fund else None,local_start,local_end,close_at_end,df.index); BR[s]=pd.Series(br,df.index)
-        T+= [(df.index[a_],df.index[b_],sg,r_) for a_,b_,sg,r_ in tr]
+        T+= [(df.index[a_],df.index[b_],sg,r_,s) for a_,b_,sg,r_ in tr]
     return pd.DataFrame(BR).reindex(idx).sum(axis=1,min_count=len(SYMS))/len(SYMS), T
 def stats(trades):
     r=np.array([t[3] for t in trades]);
