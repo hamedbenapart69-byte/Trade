@@ -140,7 +140,7 @@ def persist_fixed_evidence(fixed, trade_rows, runners, evidence_dir, cost_basis)
         "trade_ledger_file":ledger_path.name,
         "trade_ledger_records":len(ordered),
         "trade_ledger_missing_symbol_records":sum(1 for x in ordered if not x.get("symbol")),
-        "trade_ledger_invalid_return_records":sum(1 for x in ordered if x.get("net_return") is None),
+        "trade_ledger_not_verified_return_records":sum(1 for x in ordered if x.get("net_return") is None),
         "trade_ledger_sha256":hashlib.sha256(ledger_bytes).hexdigest(),
         "trade_ledger_bytes":len(ledger_bytes),
         "registry":[{"id":i,"name":r[0],"family":r[1]} for i,r in enumerate(runners)]
@@ -168,9 +168,9 @@ def evaluate(D4,D1,runners,fams,wins,btc,N,evidence_dir=None,cost_basis=None):
                 "symbol":str(t[4]) if len(t)>4 and t[4] is not None else None
             })
     fixed=pd.DataFrame(fixed_cols).replace([np.inf,-np.inf],np.nan)
+    fixed=fixed[(fixed.index>=FIRST_TEST)&(fixed.index<WF_END)]
     if evidence_dir is not None:
         persist_fixed_evidence(fixed,fixed_trade_rows,runners,evidence_dir,cost_basis)
-    fixed=fixed[(fixed.index>=FIRST_TEST)&(fixed.index<WF_END)]
     # CSCV requires identical observation dates for every trial. Never turn missing data into zero returns.
     span=fixed.dropna(how="any")
     if len(span)<16:
