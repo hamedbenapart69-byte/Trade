@@ -13,6 +13,8 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
+      - name: Test provider response normalization and qualification
+        run: python scripts/test_provider_discovery_probe.py
       - name: Probe additional public futures providers (read-only)
         if: github.ref == 'refs/heads/feat/v21-public-futures-provider-discovery-v1-20261201' || github.event.pull_request.head.ref == 'feat/v21-public-futures-provider-discovery-v1-20261201'
         run: |
@@ -20,15 +22,19 @@ jobs:
           python - <<'PY'
           import json
           p=json.load(open("provider-discovery-v1.json", encoding="utf-8"))
-          assert p["artifact_type"] == "cfss_public_futures_provider_discovery_v1"
+          assert p["artifact_type"] == "cfss_public_futures_provider_discovery_v2"
           assert p["credentials_used"] is False
           assert p["private_endpoints_used"] is False
           assert p["order_endpoints_used"] is False
           assert len(p["providers"]) == 17
+          assert all("transport_success" in row and "schema_valid" in row and "freshness_status" in row and "endpoint_usable" in row for row in p["providers"])
           print("PUBLIC_FUTURES_PROBE_ENVELOPE=PASS endpoints=17")
           for row in p["providers"]:
               print(row["endpoint"], "http=", row["http_status"],
                     "api_success=", row["api_success"],
+                    "schema_valid=", row["schema_valid"],
+                    "freshness=", row["freshness_status"],
+                    "usable=", row["endpoint_usable"],
                     "rows=", row["row_count"],
                     "span_days=", row["observed_span_days"])
           PY
