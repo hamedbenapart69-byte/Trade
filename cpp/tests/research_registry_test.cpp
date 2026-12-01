@@ -27,6 +27,9 @@ cfss::research::json valid_experiment() {
         {"created_at_utc", "2026-12-01T12:00:00Z"},
         {"hypothesis", {
             {"research_question", "Does extreme perp basis predict subsequent basis compression?"},
+            {"expected_direction", "POSITIVE"},
+            {"horizon", "4h"},
+            {"minimum_effect_bps", 2.0},
             {"market_mechanism", "Funding and basis dislocation under constrained arbitrage capital"},
             {"measurable_prediction", "Top decile absolute basis predicts positive 4h basis convergence after costs"},
             {"falsification_condition", "No positive net basis convergence in untouched OOS windows"},
@@ -35,14 +38,16 @@ cfss::research::json valid_experiment() {
             {"expected_failure_regime", "Disorderly volatility and impaired venue connectivity"}
         }},
         {"data", {
-            {"snapshot_id", "SNAPSHOT-UNVERIFIED-001"},
+            {"snapshot_id", "SNAPSHOT-TEST-FIXTURE-001"},
+            {"snapshot_uri", "fixture://not-market-data"},
             {"snapshot_sha256", std::string(64, 'b')},
-            {"data_class", "REAL"},
-            {"provider_ids", json::array({"provider_a", "provider_b"})},
+            {"snapshot_hash_status", "NOT_VERIFIED"},
+            {"data_class", "PROXY"},
+            {"provider_ids", json::array()},
             {"coverage_start_utc", "2024-01-01T00:00:00Z"},
             {"coverage_end_utc", "2025-01-01T00:00:00Z"},
-            {"provenance_status", "VERIFIED"},
-            {"limitations", "Synthetic test fixture only; not a live market dataset."}
+            {"provenance_status", "NOT_VERIFIED"},
+            {"limitations", "TEST_FIXTURE_ONLY; synthetic schema fixture, not market data."}
         }},
         {"execution", {
             {"signal_confirmation", "CLOSED_BAR_ONLY"},
@@ -81,7 +86,7 @@ int main() {
     auto valid = valid_experiment();
     const auto v = validate_experiment(valid);
     check(v.valid, "valid_experiment");
-    check(!v.execution_eligible, "unresolved_cost_basis_blocks_execution");
+    check(!v.execution_eligible, "proxy_fixture_blocks_execution");
 
     auto bad_hypothesis = valid;
     bad_hypothesis["hypothesis"].erase("falsification_condition");
@@ -92,8 +97,15 @@ int main() {
     check(!validate_experiment(bad_hash).valid, "snapshot_hash_format");
 
     auto missing_provider = valid;
+    missing_provider["data"]["data_class"] = "REAL";
+    missing_provider["data"]["provenance_status"] = "VERIFIED";
+    missing_provider["data"]["snapshot_hash_status"] = "VERIFIED";
     missing_provider["data"]["provider_ids"] = json::array();
     check(!validate_experiment(missing_provider).valid, "real_requires_provider_identity");
+
+    auto unverified_real = valid;
+    unverified_real["data"]["data_class"] = "REAL";
+    check(!validate_experiment(unverified_real).valid, "real_requires_verified_provenance");
 
     auto proxy = valid;
     proxy["data"]["data_class"] = "PROXY";
@@ -157,6 +169,6 @@ int main() {
         std::cerr << "RESEARCH_FOUNDATION_TESTS=FAIL count=" << failures << "\n";
         return 1;
     }
-    std::cout << "RESEARCH_FOUNDATION_TESTS=PASS cases=16\n";
+    std::cout << "RESEARCH_FOUNDATION_TESTS=PASS cases=20\n";
     return 0;
 }
