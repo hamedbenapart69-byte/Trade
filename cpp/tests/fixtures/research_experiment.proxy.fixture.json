@@ -1,0 +1,57 @@
+{
+  "artifact_type": "cfss_research_experiment_v1",
+  "experiment_id": "CFSS-EXP-CI-FIXTURE-0001",
+  "research_family": "schema_validation_fixture",
+  "mechanism_id": "FIXTURE_ONLY_NO_MARKET_HYPOTHESIS",
+  "asset_universe_id": "fixture-universe-not-production",
+  "code_commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "owner_approval_ref": "TEST_FIXTURE_NOT_AN_OWNER_APPROVAL",
+  "created_at_utc": "2026-12-01T12:00:00Z",
+  "hypothesis": {
+    "research_question": "Does the registry reject incomplete and non-falsifiable experiment definitions?",
+    "market_mechanism": "No market mechanism; schema test only",
+    "measurable_prediction": "Invalid records are rejected before ledger append",
+    "falsification_condition": "Any invalid fixture is accepted by the validator",
+    "expected_direction": "POSITIVE",
+    "horizon": "TEST_ONLY",
+    "minimum_effect_bps": 1.0,
+    "primary_metric": "VALIDATION_REJECTION_RATE",
+    "expected_success_regime": "Deterministic CI",
+    "expected_failure_regime": "Malformed or incomplete test input"
+  },
+  "data": {
+    "snapshot_id": "SNAPSHOT-CI-FIXTURE-ONLY",
+    "snapshot_uri": "fixture://not-market-data",
+    "snapshot_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "snapshot_hash_status": "NOT_VERIFIED",
+    "data_class": "PROXY",
+    "provider_ids": [],
+    "coverage_start_utc": "2024-01-01T00:00:00Z",
+    "coverage_end_utc": "2025-01-01T00:00:00Z",
+    "provenance_status": "NOT_VERIFIED",
+    "limitations": "TEST_FIXTURE_ONLY; no market observations are contained in this artifact."
+  },
+  "execution": {
+    "signal_confirmation": "CLOSED_BAR_ONLY",
+    "entry_rule": "NEXT_BAR_OPEN",
+    "commission_pct": 0.04,
+    "slippage_pct": 0.02,
+    "cost_basis": "UNRESOLVED",
+    "funding_cost_status": "NOT_TESTED"
+  },
+  "validation_plan": {
+    "walk_forward": true,
+    "out_of_sample": true,
+    "parameter_stability": true,
+    "cost_sensitivity": true,
+    "pbo": true,
+    "deflated_sharpe": true,
+    "regime_analysis": true,
+    "benchmark_comparison": true,
+    "final_holdout_policy": "PRESERVE_UNTOUCHED"
+  },
+  "lifecycle_status": "REGISTERED_NOT_EXECUTED",
+  "production_eligible": false,
+  "signals_enabled": false,
+  "order_execution_enabled": false
+}
