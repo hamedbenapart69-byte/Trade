@@ -517,16 +517,42 @@ int main(int argc, char** argv) {
             throw std::runtime_error("curl_global_init_failed");
         const auto retrieved_at = now_ms();
 
+        const auto safe_parse = [](const std::string& provider_id, const auto& parser) -> json {
+            try {
+                auto parsed = parser();
+                if (!parsed.is_object()) throw std::runtime_error("provider_parser_non_object_result");
+                if (!parsed.contains("records") || !parsed.at("records").is_array())
+                    parsed["records"] = json::array();
+                return parsed;
+            } catch (const std::exception& error) {
+                return json{
+                    {"provider_id",provider_id},
+                    {"status","SCHEMA_INVALID_OPTIONAL"},
+                    {"error_code","provider_parser_exception"},
+                    {"parser_error",error.what()},
+                    {"records",json::array()},
+                    {"valid_asset_count",0},
+                    {"production_eligible",false}
+                };
+            }
+        };
+
         const auto paprika_response = get("https://api.coinpaprika.com/v1/tickers");
-        const auto paprika = parse_coinpaprika(paprika_response,universe.at("assets"),retrieved_at);
+        const auto paprika = safe_parse("coinpaprika",[&] {
+            return parse_coinpaprika(paprika_response,universe.at("assets"),retrieved_at);
+        });
 
         const auto cmc_response = get(
             "https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest?start=1&limit=5000&convert=USD");
-        const auto cmc = parse_cmc(cmc_response,universe.at("assets"),now_ms());
+        const auto cmc = safe_parse("coinmarketcap_keyless",[&] {
+            return parse_cmc(cmc_response,universe.at("assets"),now_ms());
+        });
 
         const auto cm_response = get(
             "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc,eth,sol,bnb,xrp,doge,ada,link,avax&metrics=ReferenceRateUSD&frequency=1m&limit_per_asset=1");
-        const auto coinmetrics = parse_coinmetrics(cm_response,universe.at("assets"),now_ms());
+        const auto coinmetrics = safe_parse("coinmetrics_community",[&] {
+            return parse_coinmetrics(cm_response,universe.at("assets"),now_ms());
+        });
 
         json comparisons=json::array();
         for(const auto& item:compare_references(paprika,cmc,now_ms())) comparisons.push_back(item);
