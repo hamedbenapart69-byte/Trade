@@ -389,6 +389,7 @@ jobs:
             "release_manifest.json:release-manifest-${RUN_ID}.json" \
             "l2-status.v1.json:l2-status-${RUN_ID}.json" \
             "provider-health.v1.json:provider-health-${RUN_ID}.json" \
+            "market_reference.v1.json:market-reference-${RUN_ID}.json" \
             "fear-greed.v1.json:fear-greed-${RUN_ID}.json" \
             "signals.json:signals-${RUN_ID}.json" \
             "history.csv:history-${RUN_ID}.csv" \
@@ -399,6 +400,13 @@ jobs:
             dst="${pair#*:}"
             if [ -s "artifacts/$src" ]; then cp "artifacts/$src" "signals-state/cpp_runtime/$dst"; fi
           done
+          MARKET_REFERENCE_PATH="signals-state/cpp_runtime/market-reference-${RUN_ID}.json"
+          test -s "$MARKET_REFERENCE_PATH"
+          EXPECTED_MARKET_REFERENCE_SHA=$(jq -r '.artifact_manifest.market_reference.sha256' artifacts/run-manifest.v2.json)
+          ACTUAL_MARKET_REFERENCE_SHA=$(sha256sum "$MARKET_REFERENCE_PATH" | awk '{print $1}')
+          test "${#EXPECTED_MARKET_REFERENCE_SHA}" -eq 64
+          test "$ACTUAL_MARKET_REFERENCE_SHA" = "$EXPECTED_MARKET_REFERENCE_SHA"
+          echo "MARKET_REFERENCE_PERSISTENCE_VERIFIED run_id=$RUN_ID sha256=$ACTUAL_MARKET_REFERENCE_SHA"
 
       - name: Persist Telegram delivery and inbound receipts
         id: persist_telegram_state
@@ -555,6 +563,7 @@ jobs:
               .artifact_manifest.l1_market_data.bytes > 0 and
               .artifact_manifest.l2_status.retained_in_signals_branch == true and
               .artifact_manifest.provider_health.retained_in_signals_branch == true and
+              .artifact_manifest.market_reference.retained_in_signals_branch == true and
               .artifact_manifest.crypto_universe.retained_in_signals_branch == true and
               .artifact_manifest.universe_manifest.retained_in_signals_branch == true and
               .artifact_manifest.release_manifest.retained_in_signals_branch == true and
