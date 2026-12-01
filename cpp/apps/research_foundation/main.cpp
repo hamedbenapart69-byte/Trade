@@ -1,19 +1,19 @@
 #include "cfss/research_registry.hpp"
 
 #include <iostream>
+#include <fstream>
 #include <string>
 
 int main(int argc, char** argv) {
-    if (argc != 4 || (std::string(argv[1]) != "--register" &&
-                      std::string(argv[1]) != "--verify")) {
+    const std::string mode = argc > 1 ? argv[1] : "";
+    if (!((mode == "--register" && argc == 4) || (mode == "--verify" && argc == 3))) {
         std::cerr << "Usage: research_foundation --register <experiment.json> <ledger.jsonl>\n"
                      "   or: research_foundation --verify <ledger.jsonl> <unused>\n";
         return 2;
     }
 
-    const std::string mode = argv[1];
     const std::string input_path = argv[2];
-    const std::string ledger_path = argv[3];
+    const std::string ledger_path = mode == "--register" ? argv[3] : argv[2];
 
     if (mode == "--register") {
         try {
