@@ -63,11 +63,13 @@ def attach_funding(k, fdf, available_months):
     if len(fdf):
         f4=(fdf.assign(bar=(fdf.calc_time//(4*3600000))*(4*3600000))
             .groupby("bar").rate.sum())
+        event_months=set(pd.to_datetime(fdf.calc_time,unit="ms").dt.strftime("%Y-%m"))
     else:
         f4=pd.Series(dtype=float)
-    mapped=out.bar.map(f4).fillna(0.0)  # zero only means no event inside an available archive month
+        event_months=set()
+    mapped=out.bar.map(f4).fillna(0.0)  # zero only means no event inside a month with observed funding events
     months=pd.to_datetime(out.open_time,unit="ms").dt.strftime("%Y-%m")
-    available=months.isin(set(available_months))
+    available=months.isin(set(available_months).intersection(event_months))
     out["fund"]=mapped.where(available,np.nan)
     return out, {"funding_coverage_ratio":float(available.mean()) if len(available) else 0.0,
         "funding_unavailable_bars":int((~available).sum())}
