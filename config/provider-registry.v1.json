@@ -196,13 +196,13 @@
       "authentication_required": false,
       "account_required": false,
       "rate_limit": "60 files per minute per IP",
-      "publication_delay": "approximately 15 minutes after each UTC hour closes",
+      "publication_delay": "hourly archive; conservative 17-minute safety buffer; actual availability latency not yet measured",
       "history_start": "2025-06-28",
       "history_resolution": "hourly Parquet files",
       "real_time_feed": false,
-      "license_status": "DOCUMENTED_PERSONAL_AND_INTERNAL_USE_ONLY_NO_RAW_DATA_REDISTRIBUTION",
+      "license_status": "CONFLICTING_PUBLISHED_TERMS_PRIVATE_TELEGRAM_DERIVED_SIGNAL_SCOPE_UNRESOLVED",
       "geography_status": "NO_EXPLICIT_COUNTRY_RESTRICTION_FOUND_IN_REVIEWED_TERMS_NOT_PROVIDER_CONFIRMED",
-      "runtime_status": "LIVE_PROBE_PENDING",
+      "runtime_status": "LIVE_AUXILIARY_PROBE_24H_ARCHIVE_COVERAGE_VERIFIED",
       "production_eligible": false,
       "probe_enabled": true,
       "fields": [
@@ -225,7 +225,22 @@
         "https://www.cryptohftdata.com/terms",
         "https://www.cryptohftdata.com/docs/rest-introduction",
         "https://www.cryptohftdata.com/docs/data-gaps-and-corrections"
-      ]
+      ],
+      "free_tier_status": "LIVE_ANONYMOUS_NO_KEY_CONFIRMED; 60_FILES_PER_MINUTE_DOCUMENTED_NOT_STRESS_TESTED",
+      "funding_rate_semantics": "PROXY_CURRENT_ESTIMATED_RATE_NOT_SETTLED_FUNDING_HISTORY",
+      "oi_alignment_rule": "deduplicate by (symbol,timestamp); align by snapshot timestamp, not file partition hour",
+      "mark_price_quality": "documented intermittent 1-2 minute gaps; live gap quantification pending",
+      "trade_quality": "trade-ID continuity checks required; order_type=NA rows with zero price/quantity excluded from OHLCV but retained for ID continuity",
+      "private_telegram_signal_scope": "NEEDS_PROVIDER_CONFIRMATION",
+      "last_probe": {
+        "run_id": 46666631990,
+        "artifact_id": 15500465430,
+        "valid_files": 441,
+        "failed_files": 0,
+        "not_found_files": 0,
+        "requests": 444,
+        "coverage": "24h mark_price and open_interest all 9 symbols; latest-hour trades all 9 symbols"
+      }
     }
   ],
   "independence_assessments": [
