@@ -37,10 +37,15 @@ jobs:
       - name: Checkout exact revision
         uses: actions/checkout@v4
 
+      - name: Initialize evidence directory
+        run: |
+          mkdir -p artifacts
+          echo "WORKFLOW_STARTED commit=${{ github.sha }}" > artifacts/workflow-start.log
+
       - name: Install C++ dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes cmake g++ nlohmann-json3-dev libssl-dev
+          sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev
 
       - name: Configure C++20
         run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
