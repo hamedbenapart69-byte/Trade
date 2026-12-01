@@ -34,6 +34,30 @@ inline bool provider_is_qualified(const json& registry, const std::string& provi
     return false;
 }
 
+inline bool independent_reference_pair_qualified(const json& registry,
+                                                  const std::string& left_provider_id,
+                                                  const std::string& right_provider_id) {
+    if (left_provider_id.empty() || right_provider_id.empty() ||
+        left_provider_id == right_provider_id ||
+        !provider_is_qualified(registry,left_provider_id) ||
+        !provider_is_qualified(registry,right_provider_id) ||
+        !registry.contains("independence_assessments") ||
+        !registry.at("independence_assessments").is_array()) return false;
+
+    for (const auto& assessment : registry.at("independence_assessments")) {
+        if (!assessment.is_object()) continue;
+        const auto a=assessment.value("provider_a",std::string{});
+        const auto b=assessment.value("provider_b",std::string{});
+        const bool pair_matches=(a==left_provider_id && b==right_provider_id) ||
+                                (a==right_provider_id && b==left_provider_id);
+        if (!pair_matches) continue;
+        return assessment.value("status",std::string{})=="VERIFIED_ACCEPTABLE" &&
+               has_text(assessment,"methodology_id") &&
+               has_text(assessment,"verification_evidence_id");
+    }
+    return false;
+}
+
 inline bool record_is_usable(const json& record, std::int64_t now_ms,
                              std::int64_t max_age_ms) {
     if (!record.is_object() || !has_text(record, "provider_id") ||
@@ -163,7 +187,8 @@ inline json make_registry_summary(const json& registry, std::int64_t checked_at_
         {"schema_version", "1.0.0"},
         {"artifact_type", "cfss_provider_capability_registry_v1"},
         {"checked_at_ms", checked_at_ms},
-        {"providers", summary}
+        {"providers", summary},
+        {"independence_assessments", registry.value("independence_assessments",json::array())}
     };
 }
 
