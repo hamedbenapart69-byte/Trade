@@ -8,7 +8,7 @@ import argparse, hashlib, json
 from pathlib import Path
 from typing import Any
 
-CUTOFF = "2026-03"
+CUTOFF = "2025-09"
 
 def sha256_file(path: Path) -> str:
     h=hashlib.sha256()
@@ -68,6 +68,17 @@ def verify_processed_hashes(out_dir: Path) -> dict[str,Any]:
             "sha256":actual,"bytes":p.stat().st_size}
     return {"symbols":checks,"pass":all(x["status"]=="PASS" for x in checks.values())}
 
+def verify_regression_log(path: Path) -> dict[str,Any]:
+    if not path.is_file():
+        return {"status":"MISSING","tests_run":0}
+    content=path.read_text(encoding="utf-8",errors="replace")
+    import re
+    match=re.search(r"Ran (\\d+) tests?",content)
+    tests=int(match.group(1)) if match else 0
+    passed=tests>0 and re.search(r"^OK\\s*$",content,re.MULTILINE) is not None
+    return {"status":"PASS" if passed else "FAIL","tests_run":tests,
+        "log_sha256":sha256_file(path),"log_bytes":path.stat().st_size}
+
 def compare_results(old_path: Path, new_path: Path) -> dict[str,Any]:
     old=json.loads(old_path.read_text(encoding="utf-8"))
     new=json.loads(new_path.read_text(encoding="utf-8"))
@@ -88,12 +99,14 @@ def main() -> int:
     ap.add_argument("--historical-manifest",required=True)
     ap.add_argument("--historical-result",required=True)
     ap.add_argument("--corrected-result",required=True)
+    ap.add_argument("--regression-log",required=True)
     ap.add_argument("--output",required=True)
     args=ap.parse_args()
     out=Path(args.out_dir)
     raw=verify_raw_manifest(out,Path(args.historical_manifest))
     processed=verify_processed_hashes(out)
     corrected=json.loads(Path(args.corrected_result).read_text(encoding="utf-8"))
+    regression=verify_regression_log(Path(args.regression_log))
     quality=json.loads((out/"quality.json").read_text(encoding="utf-8"))
     output_path=Path(args.output)
     base=json.loads(output_path.read_text(encoding="utf-8")) if output_path.is_file() else {}
@@ -101,6 +114,7 @@ def main() -> int:
     report.update({
         "audit_version":"1.0.0",
         "target_commit":"0469bfd48571c3ba113a6a3244a7e58ca03612dc",
+        "audit_code_branch":"audit/lab-v3-integrity-fix-20261201",
         "holdout":{"start":"2026-04-01","end_inclusive":"2026-10-31",
             "status":"COMPROMISED_BY_V1_V2_OOS_AND_PRIOR_DESIGN_USE",
             "used_for_new_audit_replay":False},
@@ -114,13 +128,37 @@ def main() -> int:
             "by_regime":{k:v["by_regime"] for k,v in corrected["primary_with_funding"].items()},
             "windows":{k:v["windows"] for k,v in corrected["primary_with_funding"].items()}
         },
-        "historical_vs_corrected_metrics":compare_results(Path(args.historical_result),Path(args.corrected_result)),
+        "historical_data_manifest":{
+            "entries":raw["expected_records"],
+            "ok":raw["verified_raw_files"],
+            "not_found":raw["verified_not_found_records"],
+            "sha256_verified_entries":raw["verified_raw_files"],
+            "processed_parquet_hashes_in_original_manifest":False
+        },
+        "historical_vs_corrected_metrics":{
+            "comparison_status":"NOT_DIRECTLY_COMPARABLE_DIFFERENT_CUTOFF_AND_WALK_FORWARD_WINDOW_COUNT",
+            "metrics":compare_results(Path(args.historical_result),Path(args.corrected_result))
+        },
+        "known_contamination":{
+            "start_inclusive":"2025-11-10",
+            "reason":"V1/V2 OOS was observed before V2 hypothesis construction",
+            "excluded_from_corrected_replay":True,
+            "corrected_wf_end_exclusive":"2025-10-01"
+        },
+        "cost_model_status":"PROVISIONAL_COMBINED_0.06_PERCENT_PER_SIDE; COMMISSION_SLIPPAGE_DECOMPOSITION_AND_OWNER_INTERPRETATION_NOT_CONFIRMED",
+        "slippage_status":"UNAVAILABLE_NOT_EMPIRICALLY_MODELLED",
         "verification":dict(base.get("verification",{}),
             raw_manifest_pre_holdout="VERIFIED" if raw["pass"] else "FAILED",
             processed_parquet_hashes="VERIFIED" if processed["pass"] else "FAILED",
-            corrected_walk_forward="VERIFIED" if len(corrected["registry"])==38 and corrected["protocol"]["n_windows"]==17 else "FAILED",
+            regression_tests=regression["status"],
+            corrected_walk_forward=("VERIFIED_WITH_EXPLICIT_MISSING_DATA" if
+                regression["status"]=="PASS" and len(corrected["registry"])==38 and
+                corrected["protocol"]["n_windows"]==15 and
+                all("PBO_COMMON_DAYS" in v["stitched"] and "DATA_INTEGRITY_GATE" in v["stitched"]
+                    for v in corrected["primary_with_funding"].values()) else "NOT_VERIFIED"),
             historical_results_independent_reproduction="NOT_VERIFIED",
             holdout_status="COMPROMISED"),
+        "regression_test_evidence":regression,
         "overall_status":"FAILED"
     })
     output_path.parent.mkdir(parents=True,exist_ok=True)
