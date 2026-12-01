@@ -33,13 +33,22 @@ def h4(D4,D1,e,lb,fund=False,start_idx=1,end_idx=None,close_at_end=True):
         T += [(bars.index[a],bars.index[b],sg,r_) for a,b,sg,r_ in tr]
     idx=D4["BTC"].index
     return pd.DataFrame(BR).reindex(idx).sum(axis=1,min_count=len(SYMS))/len(SYMS),T
+def h5_signal(df,N,comp,atr_values=None):
+    """Causal Donchian breakout signal used by H5; all thresholds are shifted one bar."""
+    c=df.close.values; h=df.high.values; l=df.low.values
+    a=lab.atr(h,l,c) if atr_values is None else np.asarray(atr_values,dtype=float)
+    hi=pd.Series(h).rolling(N).max().shift(1).values
+    lo=pd.Series(l).rolling(N).min().shift(1).values
+    v=pd.Series(a/c)
+    cp=(v.rolling(20).min()<0.8*v.rolling(180).median()).shift(1).fillna(False).values if comp else np.ones(len(c),bool)
+    sig=np.where((c>hi)&cp,1.0,np.where((c<lo)&cp,-1.0,np.nan))
+    return pd.Series(sig,index=df.index).ffill().fillna(0).values
+
 def h5(D4,N,stp,comp,fund=False,start_idx=1,end_idx=None,close_at_end=True):
     BR={}; T=[]
     for s in SYMS:
         df=D4[s]; o,h,l,c=[df[x].values for x in ("open","high","low","close")]; a=atr(h,l,c)
-        hi=pd.Series(h).rolling(N).max().shift(1).values; lo=pd.Series(l).rolling(N).min().shift(1).values
-        v=pd.Series(a/c); cp=(v.rolling(20).min()<0.8*v.rolling(180).median()).shift(1).fillna(False).values if comp else np.ones(len(c),bool)
-        sig=np.where((c>hi)&cp,1.0,np.where((c<lo)&cp,-1.0,np.nan)); pos=pd.Series(sig).ffill().fillna(0).values
+        pos=h5_signal(df,N,comp,a)
         local_start,local_end=lab.bar_bounds(df.index,start_idx,end_idx)
         br,tr=lab.run_pos(o,h,l,c,pos,a,stp,None,df['fund'].values if fund else None,local_start,local_end,close_at_end,df.index); BR[s]=pd.Series(br,df.index); T+=[(df.index[a_],df.index[b_],sg,r) for a_,b_,sg,r in tr]
     return pd.DataFrame(BR).sum(axis=1,min_count=len(SYMS))/len(SYMS),T
