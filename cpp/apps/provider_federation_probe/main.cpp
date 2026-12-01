@@ -101,12 +101,6 @@ std::optional<double> number(const json& value) {
     return std::nullopt;
 }
 
-std::string string_value(const json& object, const char* key) {
-    if (!object.is_object() || !object.contains(key) || object.at(key).is_null()) return {};
-    if (object.at(key).is_string()) return object.at(key).get<std::string>();
-    return {};
-}
-
 json make_asset_record(const json& asset, const std::string& provider_id,
                        std::int64_t retrieved_at_ms) {
     return {
