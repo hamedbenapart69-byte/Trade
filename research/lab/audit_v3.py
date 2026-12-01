@@ -251,7 +251,8 @@ def main() -> int:
             "corrected_wf_end_exclusive":"2025-10-01"
         },
         "cost_model_status":("OWNER_APPROVED_V21_BASIS_A_APPLIED" if cost_basis=="A" else "NOT_APPLIED"),
-        "cost_basis_selection":{"basis":cost_basis,"commission_per_side":0.0004 if cost_basis=="A" else None,"slippage_per_side_proxy":0.0002 if cost_basis=="A" else None,"total_cost_per_side":0.0006 if cost_basis=="A" else None,"funding":"OBSERVED_WHERE_VALID; MISSING_EVENTS_NOT_IMPUTED"},\n        "fixed_evidence_verification":fixed_evidence,
+        "cost_basis_selection":{"basis":cost_basis,"commission_per_side":0.0004 if cost_basis=="A" else None,"slippage_per_side_proxy":0.0002 if cost_basis=="A" else None,"total_cost_per_side":0.0006 if cost_basis=="A" else None,"funding":"OBSERVED_WHERE_VALID; MISSING_EVENTS_NOT_IMPUTED"},
+        "fixed_evidence_verification":fixed_evidence,
         "slippage_status":("PROXY_ASSUMPTION_INCLUDED_NOT_EMPIRICALLY_CALIBRATED" if cost_basis=="A" else "NOT_APPLIED"),
         "verification":dict(base.get("verification",{}),
             raw_manifest_pre_holdout="VERIFIED" if raw["pass"] else "FAILED",
