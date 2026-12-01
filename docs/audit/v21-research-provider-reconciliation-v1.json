@@ -3,7 +3,7 @@
   "artifact_type": "cfss_v21_research_provider_reconciliation_v1",
   "as_of_utc_date": "2026-12-01",
   "base_commit": "7fa5d071bfa2a31b9dfd468afb55f059ac10b899",
-  "status": "PARTIAL_RECONCILIATION_PROVIDER_GATE_BLOCKED",
+  "status": "IMPLEMENTATION_AND_LIVE_PROBE_PASS_PROVIDER_QUALIFICATION_BLOCKED",
   "policy": {
     "production_signals_enabled": false,
     "order_execution_enabled": false,
@@ -24,7 +24,10 @@
       "v2_h5_configurations": 8,
       "source_confirmed_total": 38,
       "historical_report_label": "ALL36",
-      "omitted_h5_configuration_ids": [36, 37],
+      "omitted_h5_configuration_ids": [
+        36,
+        37
+      ],
       "historical_report_error": "The V2 report label/range omitted two H5 configurations while the V3 source grid and registry count 38. Preserve the original report and record this discrepancy; do not silently rewrite history.",
       "all_historical_strategy_gates": "FAILED",
       "reproduction_status": "NOT_FINALIZED_UNTIL_CORRECTED_WF_REBUILD_AND_OUTPUTS_ARE_RETAINED"
@@ -53,10 +56,22 @@
       "pool_with_lab_v3": false
     },
     "rank_ic": {
-      "simple_2023": {"symbol_feature_pairs": 2, "status": "SOURCE_PRESENT_OUTPUT_NOT_RETRIEVED"},
-      "multifactor_2023": {"symbol_feature_pairs": 40, "status": "SOURCE_PRESENT_OUTPUT_NOT_RETRIEVED"},
-      "multifactor_2024": {"symbol_feature_pairs": 40, "status": "SOURCE_PRESENT_OUTPUT_NOT_RETRIEVED"},
-      "alpha_discovery_cross_sectional": {"requested_features": 12, "status": "DESCRIPTIVE_DIAGNOSTIC_OUTPUT_NOT_RETRIEVED"}
+      "simple_2023": {
+        "symbol_feature_pairs": 2,
+        "status": "SOURCE_PRESENT_OUTPUT_NOT_RETRIEVED"
+      },
+      "multifactor_2023": {
+        "symbol_feature_pairs": 40,
+        "status": "SOURCE_PRESENT_OUTPUT_NOT_RETRIEVED"
+      },
+      "multifactor_2024": {
+        "symbol_feature_pairs": 40,
+        "status": "SOURCE_PRESENT_OUTPUT_NOT_RETRIEVED"
+      },
+      "alpha_discovery_cross_sectional": {
+        "requested_features": 12,
+        "status": "DESCRIPTIVE_DIAGNOSTIC_OUTPUT_NOT_RETRIEVED"
+      }
     },
     "multiple_testing": {
       "effective_global_trial_count": "UNAVAILABLE",
@@ -77,7 +92,12 @@
     "providers": [
       {
         "id": "okx",
-        "fields": ["perpetual_ohlcv", "funding_rate", "open_interest", "exchange_index"],
+        "fields": [
+          "perpetual_ohlcv",
+          "funding_rate",
+          "open_interest",
+          "exchange_index"
+        ],
         "probe_status": "PRIOR_LIVE_EVIDENCE",
         "license_status": "NOT_VERIFIED",
         "geography_status": "GITHUB_RUNNER_ONLY_IRAN_NOT_TESTED",
@@ -85,14 +105,22 @@
       },
       {
         "id": "kucoin",
-        "fields": ["perpetual_ohlcv", "funding_rate", "open_interest_7d"],
+        "fields": [
+          "perpetual_ohlcv",
+          "funding_rate",
+          "open_interest_7d"
+        ],
         "probe_status": "PARTIAL_LIVE_EVIDENCE",
         "limitation": "Hourly OI history observed for 7 days; 30-day requirement not met.",
         "production_eligible": false
       },
       {
         "id": "coinpaprika",
-        "fields": ["spot_price_usd", "spot_volume_24h_usd", "market_cap_usd"],
+        "fields": [
+          "spot_price_usd",
+          "spot_volume_24h_usd",
+          "market_cap_usd"
+        ],
         "probe_status": "HTTP_200_VALID_9_OF_9",
         "license_status": "PERSONAL_USE_ONLY_OWNER_REVIEW_REQUIRED",
         "geography_status": "NOT_VERIFIED",
@@ -100,7 +128,9 @@
       },
       {
         "id": "coinmetrics_community",
-        "fields": ["market_wide_reference_price_usd"],
+        "fields": [
+          "market_wide_reference_price_usd"
+        ],
         "probe_status": "HTTP_200_VALID_9_OF_9",
         "license_status": "CC_BY_NC_4_0_OWNER_CONFIRMATION_REQUIRED",
         "geography_status": "NOT_VERIFIED",
@@ -110,7 +140,11 @@
       },
       {
         "id": "coinmarketcap_keyless",
-        "fields": ["spot_price_usd", "spot_volume_24h_usd", "market_cap_usd"],
+        "fields": [
+          "spot_price_usd",
+          "spot_volume_24h_usd",
+          "market_cap_usd"
+        ],
         "probe_status": "HTTP_429_VALID_0_OF_9",
         "role": "OPTIONAL_DIAGNOSTIC_ONLY",
         "production_eligible": false
@@ -136,7 +170,10 @@
     ],
     "concordance_sample": {
       "assets": 9,
-      "coinpaprika_coinmetrics_price_deviation_pct_range": [0.042, 0.183],
+      "coinpaprika_coinmetrics_price_deviation_pct_range": [
+        0.042,
+        0.183
+      ],
       "timestamp_skew_seconds": 55,
       "meaning": "Single observed sample only; not a calibrated tolerance or long-run independence/reliability proof."
     },
@@ -161,16 +198,88 @@
     "Keep production routing and signal activation disabled until license, geography, field scope, coverage, freshness, and provider-independence requirements are verified."
   ],
   "source_artifacts": [
-    {"path": "docs/audit/research-trial-registry.json", "branch": "audit/research-trial-registry-20261201", "blob_sha": "895ddd86f37beae3613cba653b6ab488b91380c2"},
-    {"path": "docs/audit/lab-v3-independent-audit.md", "branch": "audit/lab-v3-evidence-ledger-20261201", "blob_sha": "bed682034e9411bdf1d02c9949e2de4b9278f019"},
-    {"path": "docs/evidence/v21-stage2-provider-federation-v1.md", "branch": "feat/v21-research-foundation-v1-20261201", "blob_sha": "53d1fcef21dd47fb5c8bff0fd7bb19b4e7acd2fd"},
-    {"path": "config/provider-registry.v1.json", "branch": "feat/v21-research-foundation-v1-20261201", "blob_sha": "11ad984237991d10139e4c290ec180e0e76d83a3"},
-    {"path": "docs/evidence/research-foundation-v1-slrp.md", "branch": "feat/v21-research-foundation-v1-20261201", "blob_sha": "3c3fd622cb5959fd884db828217bf094e5e68b1b"}
+    {
+      "path": "docs/audit/research-trial-registry.json",
+      "branch": "audit/research-trial-registry-20261201",
+      "blob_sha": "895ddd86f37beae3613cba653b6ab488b91380c2"
+    },
+    {
+      "path": "docs/audit/lab-v3-independent-audit.md",
+      "branch": "audit/lab-v3-evidence-ledger-20261201",
+      "blob_sha": "bed682034e9411bdf1d02c9949e2de4b9278f019"
+    },
+    {
+      "path": "docs/evidence/v21-stage2-provider-federation-v1.md",
+      "branch": "feat/v21-research-foundation-v1-20261201",
+      "blob_sha": "53d1fcef21dd47fb5c8bff0fd7bb19b4e7acd2fd"
+    },
+    {
+      "path": "config/provider-registry.v1.json",
+      "branch": "feat/v21-research-foundation-v1-20261201",
+      "blob_sha": "11ad984237991d10139e4c290ec180e0e76d83a3"
+    },
+    {
+      "path": "docs/evidence/research-foundation-v1-slrp.md",
+      "branch": "feat/v21-research-foundation-v1-20261201",
+      "blob_sha": "3c3fd622cb5959fd884db828217bf094e5e68b1b"
+    }
   ],
   "safety": {
     "production_eligible": false,
     "signals_enabled": false,
     "order_execution_enabled": false,
     "exchange_trading_credentials_used": false
+  },
+  "live_probe_latest": {
+    "workflow_run_id": 46658253707,
+    "commit": "eed8d208006b94cfe62341f9bc852314f4e65457",
+    "workflow_conclusion": "SUCCESS",
+    "artifact_id": 15493456625,
+    "artifact_sha256": "699717fb54568d3f15e3b86c4a2fdbd3de2f8beddf26fd2e76e10038853ed7e3",
+    "build_status": "PASS",
+    "contract_tests": {
+      "status": "PASS",
+      "suites": 3,
+      "provider_federation_cases": 20
+    },
+    "providers": {
+      "coinpaprika": {
+        "status": "LIVE_9_OF_9",
+        "production_eligible": false,
+        "blocking": [
+          "PERSONAL_USE_TERMS_OWNER_REVIEW",
+          "GEOGRAPHY_NOT_VERIFIED"
+        ]
+      },
+      "coinmarketcap_keyless": {
+        "status": "PARTIAL_DIAGNOSTIC_ONLY",
+        "mandatory": false,
+        "production_eligible": false
+      },
+      "coinmetrics_community": {
+        "status": "LIVE_9_OF_9_REFERENCE_PRICE",
+        "production_eligible": false,
+        "blocking": [
+          "CC_BY_NC_4_0_OWNER_CONFIRMATION",
+          "GEOGRAPHY_NOT_VERIFIED",
+          "UNDERLYING_CONSTITUENT_INDEPENDENCE_NOT_VERIFIED"
+        ],
+        "scope_limit": "ReferenceRateUSD only; not a perpetual execution price"
+      }
+    },
+    "cross_source_comparison_rows": 18,
+    "production_eligible_provider_count": 0,
+    "signals_enabled": false,
+    "order_execution_enabled": false,
+    "initial_failure": {
+      "run_id": 46644446652,
+      "error": "nlohmann::json type_error.306: cannot use value() with array",
+      "diagnosis": "Nested quotes/quote payloads were assumed to be JSON objects without validating their runtime type."
+    },
+    "correction": {
+      "helper": "cfss::federation::object_member_or_empty",
+      "behavior": "Non-object, null, or array nested values return an empty JSON object; parser does not abort the full optional provider probe.",
+      "regression_cases": 4
+    }
   }
 }
