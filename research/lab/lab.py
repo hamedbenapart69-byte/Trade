@@ -158,7 +158,7 @@ def run_cfg(D, cfg, fund=False,start_idx=1,end_idx=None,close_at_end=True):
         pos = sig_ichimoku(df,p) if fam=="ichimoku" else sig_pullback(df,p)
         local_start,local_end=bar_bounds(df.index,start_idx,end_idx)
         br,tr=run_pos(o,h,l,c,pos,a,stp,mh,df['fund'].values if fund else None,local_start,local_end,close_at_end,df.index); BR[s]=pd.Series(br,df.index)
-        T+= [(df.index[a_],df.index[b_],sg,r_) for a_,b_,sg,r_ in tr]
+        T+= [(df.index[a_],df.index[b_],sg,r_,s) for a_,b_,sg,r_ in tr]
     return pd.DataFrame(BR).reindex(idx).sum(axis=1,min_count=len(SYMS))/len(SYMS), T
 def stats(trades):
     r=np.array([t[3] for t in trades]);
