@@ -234,6 +234,6 @@ int main() {
             !summary.at("providers").at(4).at("production_eligible").get<bool>(),
             "unverified personal-use and keyless providers remain non-production candidates");
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=22\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=21\n";
     return EXIT_SUCCESS;
 }
