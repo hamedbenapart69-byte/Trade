@@ -1,0 +1,58 @@
+name: CryptoHFTData Public Provider Probe V2 — All Nine Trade Continuity
+
+on:
+  push:
+    branches:
+      - research/cryptohftdata-provider-probe-v2-all-nine-trades-20261201
+    paths:
+      - "research/cryptohftdata_probe.py"
+      - ".github/workflows/cryptohftdata-provider-probe-v2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cryptohftdata-provider-probe-v2
+  cancel-in-progress: false
+
+jobs:
+  live-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+
+      - name: Set up Python for auxiliary Parquet inspection
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned Parquet reader
+        run: python -m pip install --disable-pip-version-check "pyarrow==21.0.0"
+
+      - name: Run all-nine live archive and trade-continuity probe
+        run: python research/cryptohftdata_probe.py
+
+      - name: Validate sanitized V2 evidence contract
+        run: |
+          set -euo pipefail
+          jq -e '
+            .artifact_type == "cryptohftdata_provider_live_probe_v2" and
+            .trade_continuity_scope == "ALL_NINE_PRODUCTION_ASSETS" and
+            (.target_symbols | length == 9) and
+            (.trade_continuity | length == 9) and
+            .production_eligible == false and
+            .raw_data_persisted == false
+          ' cryptohftdata-provider-probe.json >/dev/null
+          jq '{archive_coverage_status,data_quality_status,expected_files,valid_files,failed_files,not_found_files,request_count,trade_continuity,data_quality_flags}' cryptohftdata-provider-probe.json
+
+      - name: Preserve sanitized metadata only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cryptohftdata-provider-probe-v2-${{ github.run_id }}
+          path: cryptohftdata-provider-probe.json
+          if-no-files-found: warn
+          retention-days: 14
