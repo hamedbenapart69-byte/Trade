@@ -296,6 +296,7 @@ inline json fetch_market_reference(const json& canonical_assets) {
     const auto retrieved_at = now_ms();
     json coinpaprika_rows = json::array();
     json okx_rows = json::array();
+    json coinmetrics_rows = json::array();
     json coinpaprika_provider{
         {"provider_id", "coinpaprika"},
         {"source_class", "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR"},
@@ -324,6 +325,26 @@ inline json fetch_market_reference(const json& canonical_assets) {
         {"transport_status", "NOT_TESTED"},
         {"status", "UNAVAILABLE"}
     };
+    json coinmetrics_provider{
+        {"provider_id", "coinmetrics_community"},
+        {"source_class", "NON_EXCHANGE_MARKET_WIDE_REFERENCE_RATE"},
+        {"endpoint", "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics"},
+        {"access_tier", "COMMUNITY_FREE_NONCOMMERCIAL"},
+        {"authentication_required", false},
+        {"account_required", false},
+        {"rate_limit", "10 requests per 6 seconds per IP"},
+        {"reference_metric", "ReferenceRateUSD"},
+        {"reference_frequency", "1m"},
+        {"license_status", "OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"},
+        {"geography_status", "NOT_VERIFIED"},
+        {"attribution_required", true},
+        {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
+        {"production_eligible", false},
+        {"retrieved_at_ms", retrieved_at},
+        {"http_status", nullptr},
+        {"transport_status", "NOT_TESTED"},
+        {"status", "UNAVAILABLE"}
+    };
 
     for (const auto& asset : canonical_assets) {
         coinpaprika_rows.push_back({
@@ -338,6 +359,31 @@ inline json fetch_market_reference(const json& canonical_assets) {
             {"mapping_status", "NOT_TESTED"}
         });
     }
+    for (const auto& asset : canonical_assets) {
+        coinmetrics_rows.push_back({
+            {"canonical_id", asset.value("canonical_id", std::string{})},
+            {"symbol", asset.value("symbol", std::string{})},
+            {"provider_id", "coinmetrics_community"},
+            {"provider_asset_id", nullptr},
+            {"source_timestamp", nullptr},
+            {"source_timestamp_ms", nullptr},
+            {"retrieved_at_ms", retrieved_at},
+            {"source_age_ms", nullptr},
+            {"price_usd", nullptr},
+            {"freshness_status", "UNAVAILABLE"},
+            {"data_quality", "UNAVAILABLE"},
+            {"mapping_status", "NOT_TESTED"},
+            {"market_scope", "MARKET_WIDE_REFERENCE_RATE"},
+            {"methodology_id", "coinmetrics_reference_rate_1m_v1"},
+            {"interval", "1m"},
+            {"license_status", "OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"},
+            {"geography_status", "NOT_VERIFIED"}
+        });
+    }
+    coinmetrics_provider["asset_count"] = canonical_assets.size();
+    coinmetrics_provider["valid_asset_count"] = 0;
+    coinmetrics_provider["fresh_asset_count"] = 0;
+
     coinpaprika_provider["asset_count"] = canonical_assets.size();
     coinpaprika_provider["valid_asset_count"] = 0;
     coinpaprika_provider["fresh_asset_count"] = 0;
@@ -421,6 +467,90 @@ inline json fetch_market_reference(const json& canonical_assets) {
         coinpaprika_provider["error_code"] = "COINPAPRIKA_FETCH_FAILED";
     }
 
+    // Coin Metrics Community is an optional non-exchange reference-price cross-check.
+    // Its CC BY-NC 4.0 terms require owner confirmation; it is never promoted to production here.
+    try {
+        const std::string endpoint =
+            "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc,eth,sol,bnb,xrp,doge,ada,link,avax&metrics=ReferenceRateUSD&frequency=1m&limit_per_asset=1";
+        const auto response = get(endpoint);
+        coinmetrics_provider["http_status"] = response.status;
+        coinmetrics_provider["transport_status"] =
+            response.transport == CURLE_OK ? "OK" : curl_easy_strerror(response.transport);
+        if (response.transport == CURLE_OK && response.status == 200L) {
+            const auto parsed = json::parse(response.body);
+            if (parsed.is_object() && parsed.contains("data") && parsed.at("data").is_array()) {
+                std::size_t valid_count = 0U;
+                std::size_t fresh_count = 0U;
+                std::size_t asset_index = 0U;
+                for (const auto& asset : canonical_assets) {
+                    auto base = asset.value("base_symbol", std::string{});
+                    std::transform(base.begin(), base.end(), base.begin(),
+                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                    std::vector<json> matches;
+                    for (const auto& row : parsed.at("data")) {
+                        if (row.is_object() && row.value("asset", std::string{}) == base)
+                            matches.push_back(row);
+                    }
+                    json record{
+                        {"canonical_id", asset.value("canonical_id", std::string{})},
+                        {"symbol", asset.value("symbol", std::string{})},
+                        {"provider_id", "coinmetrics_community"},
+                        {"provider_asset_id", base},
+                        {"source_timestamp", nullptr},
+                        {"source_timestamp_ms", nullptr},
+                        {"retrieved_at_ms", retrieved_at},
+                        {"source_age_ms", nullptr},
+                        {"price_usd", nullptr},
+                        {"freshness_status", "UNAVAILABLE"},
+                        {"data_quality", "UNAVAILABLE"},
+                        {"mapping_status", matches.empty() ? "NOT_FOUND" :
+                            (matches.size() == 1U ? "MATCHED" : "AMBIGUOUS")},
+                        {"market_scope", "MARKET_WIDE_REFERENCE_RATE"},
+                        {"methodology_id", "coinmetrics_reference_rate_1m_v1"},
+                        {"interval", "1m"},
+                        {"license_status", "OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"},
+                        {"geography_status", "NOT_VERIFIED"}
+                    };
+                    if (matches.size() == 1U) {
+                        const auto& row = matches.front();
+                        const auto source_timestamp = row.value("time", std::string{});
+                        const auto source_ms = parse_iso_utc_ms(source_timestamp);
+                        const auto price = number(row.value("ReferenceRateUSD", json{}));
+                        record["source_timestamp"] = source_timestamp;
+                        if (source_ms) {
+                            const auto age = retrieved_at - *source_ms;
+                            record["source_timestamp_ms"] = *source_ms;
+                            record["source_age_ms"] = age;
+                            record["freshness_status"] =
+                                (age >= 0 && age <= 180000LL) ? "LIVE" :
+                                (age < 0 ? "FUTURE_TIMESTAMP" : "STALE");
+                        } else {
+                            record["freshness_status"] = "INVALID_TIMESTAMP";
+                        }
+                        if (price && *price > 0.0 && source_ms) {
+                            record["price_usd"] = *price;
+                            record["data_quality"] = "REAL_SINGLE_SOURCE";
+                            ++valid_count;
+                            if (record["freshness_status"] == "LIVE") ++fresh_count;
+                        }
+                    }
+                    coinmetrics_rows[asset_index++] = std::move(record);
+                }
+                coinmetrics_provider["valid_asset_count"] = valid_count;
+                coinmetrics_provider["fresh_asset_count"] = fresh_count;
+                coinmetrics_provider["status"] =
+                    (valid_count == canonical_assets.size() && fresh_count == canonical_assets.size())
+                        ? "LIVE" : "DEGRADED";
+            } else {
+                coinmetrics_provider["error_code"] = "COINMETRICS_SCHEMA_INVALID";
+            }
+        } else {
+            coinmetrics_provider["error_code"] = "COINMETRICS_HTTP_OR_TRANSPORT_FAILURE";
+        }
+    } catch (const std::exception&) {
+        coinmetrics_provider["error_code"] = "COINMETRICS_FETCH_FAILED";
+    }
+
     for (const auto& asset : canonical_assets) {
         const auto base = asset.value("base_symbol", std::string{});
         okx_rows.push_back({
@@ -499,8 +629,10 @@ inline json fetch_market_reference(const json& canonical_assets) {
 
     std::map<std::string, json> coinpaprika_by_id;
     std::map<std::string, json> okx_by_id;
+    std::map<std::string, json> coinmetrics_by_id;
     for (const auto& row : coinpaprika_rows) coinpaprika_by_id[row.value("canonical_id", std::string{})] = row;
     for (const auto& row : okx_rows) okx_by_id[row.value("canonical_id", std::string{})] = row;
+    for (const auto& row : coinmetrics_rows) coinmetrics_by_id[row.value("canonical_id", std::string{})] = row;
     json comparisons = json::array();
     for (const auto& asset : canonical_assets) {
         const auto id = asset.value("canonical_id", std::string{});
@@ -526,9 +658,45 @@ inline json fetch_market_reference(const json& canonical_assets) {
         comparisons.push_back(std::move(comparison));
     }
 
+    json reference_provider_comparisons = json::array();
+    for (const auto& asset : canonical_assets) {
+        const auto id = asset.value("canonical_id", std::string{});
+        const auto cp = coinpaprika_by_id.find(id);
+        const auto cm = coinmetrics_by_id.find(id);
+        json comparison{
+            {"canonical_id", id},
+            {"symbol", asset.value("symbol", std::string{})},
+            {"provider_pair", "coinpaprika__coinmetrics_community"},
+            {"coinpaprika_price_usd", nullptr},
+            {"coinmetrics_reference_price_usd", nullptr},
+            {"price_deviation_pct", nullptr},
+            {"timestamp_skew_ms", nullptr},
+            {"deviation_status", "NOT_CALIBRATED"},
+            {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
+            {"fallback_equivalence", "NOT_ESTABLISHED"}
+        };
+        if (cp != coinpaprika_by_id.end() && cm != coinmetrics_by_id.end()) {
+            const auto cp_price = number(cp->second.value("price_usd", json{}));
+            const auto cm_price = number(cm->second.value("price_usd", json{}));
+            const auto cp_ts = timestamp(cp->second.value("source_timestamp_ms", json{}));
+            const auto cm_ts = timestamp(cm->second.value("source_timestamp_ms", json{}));
+            if (cp_price && cm_price && *cp_price > 0.0 && *cm_price > 0.0) {
+                comparison["coinpaprika_price_usd"] = *cp_price;
+                comparison["coinmetrics_reference_price_usd"] = *cm_price;
+                comparison["price_deviation_pct"] =
+                    std::abs(*cp_price - *cm_price) / ((std::abs(*cp_price) + std::abs(*cm_price)) / 2.0) * 100.0;
+                if (cp_ts > 0 && cm_ts > 0) {
+                    comparison["timestamp_skew_ms"] = std::llabs(cp_ts - cm_ts);
+                    comparison["deviation_status"] = "DIAGNOSTIC_ONLY_NOT_CALIBRATED";
+                }
+            }
+        }
+        reference_provider_comparisons.push_back(std::move(comparison));
+    }
+
     const bool technical_pass =
         coinpaprika_provider.value("status", std::string{}) == "LIVE" &&
-        okx_provider.value("status", std::string{}) == "LIVE";
+        coinmetrics_provider.value("status", std::string{}) == "LIVE";
     return {
         {"schema_version", "1.0.0"},
         {"artifact_type", "cfss_market_reference_v1"},
@@ -539,10 +707,15 @@ inline json fetch_market_reference(const json& canonical_assets) {
         {"eligibility_status", "NOT_VERIFIED"},
         {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
         {"price_deviation_calibration_status", "NOT_CALIBRATED"},
-        {"providers", json::array({coinpaprika_provider, okx_provider})},
+        {"providers", json::array({coinpaprika_provider, okx_provider, coinmetrics_provider})},
         {"coinpaprika", {{"assets", coinpaprika_rows}}},
         {"okx_index", {{"assets", okx_rows}}},
-        {"cross_source_comparisons", comparisons}
+        {"coinmetrics_community", {{"assets", coinmetrics_rows}}},
+        {"cross_source_comparisons", comparisons},
+        {"reference_provider_comparisons", reference_provider_comparisons},
+        {"reference_provider_status", technical_pass ? "TWO_DISTINCT_NON_EXCHANGE_PROVIDERS_LIVE" : "INCOMPLETE"},
+        {"reference_provider_independence_status", "PROVIDER_DISTINCT_UNDERLYING_CONSTITUENT_OVERLAP_NOT_VERIFIED"},
+        {"production_eligible", false}
     };
 }
 
