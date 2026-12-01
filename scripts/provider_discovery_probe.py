@@ -19,6 +19,11 @@ FRESHNESS_LIMIT_HOURS = {
     "open_interest": 2.5,
     "contract_stats": 2.5,
 }
+REQUIRED_30D_COVERAGE_ENDPOINTS = {
+    "funding_30d", "contract_stats_30d", "history_candles_30d",
+    "funding_history", "open_interest_history_1h", "funding_history_30d",
+}
+MIN_30D_COVERAGE_DAYS = 29.0
 
 
 def request_json(name: str, url: str, method: str = "GET", body: dict | None = None) -> dict:
@@ -163,9 +168,23 @@ def summarize(provider: str, result: dict, expected_fields: list[str]) -> dict:
         freshness = "FRESH" if -0.1 <= newest_age_hours <= threshold else "STALE"
 
     api_success = transport_success and envelope_ok and schema_valid
+    requires_30d = endpoint in REQUIRED_30D_COVERAGE_ENDPOINTS
+    if not rows:
+        coverage = "NO_DATA" if requires_30d else "NOT_REQUIRED"
+    elif not requires_30d:
+        coverage = "NOT_REQUIRED"
+    elif len(timestamps) < 2:
+        coverage = "UNKNOWN"
+    elif span_days >= MIN_30D_COVERAGE_DAYS:
+        coverage = "SUFFICIENT"
+    else:
+        coverage = "PARTIAL"
+
     endpoint_usable = api_success and freshness not in ("STALE", "UNKNOWN", "NOT_EVALUATED")
+    if requires_30d and coverage != "SUFFICIENT":
+        endpoint_usable = False
     if api_success and freshness == "NOT_APPLICABLE":
-        endpoint_usable = True
+        endpoint_usable = not requires_30d or coverage == "SUFFICIENT"
 
     return {
         **result,
@@ -181,6 +200,8 @@ def summarize(provider: str, result: dict, expected_fields: list[str]) -> dict:
         "observed_span_days": round(span_days, 3),
         "newest_record_age_hours": round(newest_age_hours, 3) if newest_age_hours is not None else None,
         "freshness_status": freshness,
+        "coverage_status": coverage,
+        "coverage_required_days": MIN_30D_COVERAGE_DAYS if requires_30d else None,
         "sample_row_keys": sorted(k for k in first.keys() if k.lower() not in SENSITIVE_KEYS)[:40],
         "payload_shape": "array" if isinstance(payload, list) else type(payload).__name__,
     }
