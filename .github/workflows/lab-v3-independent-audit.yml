@@ -1,4 +1,5 @@
 name: Lab V3 Independent Audit (holdout-safe)
+
 on:
   push:
     branches: [audit/lab-v3-independent-20261130]
@@ -6,34 +7,51 @@ on:
       - "research/lab/**"
       - ".github/workflows/lab-v3-independent-audit.yml"
   workflow_dispatch:
+
 permissions:
   contents: write
+
+concurrency:
+  group: lab-v3-audit-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
       - name: Install research dependencies
         run: python -m pip install --disable-pip-version-check pandas numpy scipy pyarrow
+
       - name: Run deterministic regression tests
         run: |
           set -euo pipefail
+          mkdir -p audit-out
+          : > audit-out/regression.log
           for t in research/lab/test_lab.py research/lab/test_ingest.py research/lab/test_wf.py research/lab/test_audit_v3.py; do
-            python -I "$t"
+            echo "TEST_FILE=$t" | tee -a audit-out/regression.log
+            python -I "$t" 2>&1 | tee -a audit-out/regression.log
           done
-      - name: Re-ingest immutable historical raw data (stop before holdout)
+
+      - name: Re-ingest immutable historical raw data (pre-contamination cutoff only)
         run: |
           set -euo pipefail
-          python research/lab/ingest_vision.py audit-out 2020-01 2026-03
+          # Raw evidence ends at 2025-09 inclusive; 2025-11-10 onward is excluded.
+          python research/lab/ingest_vision.py audit-out 2020-01 2025-09
+
       - name: Run corrected isolated-window walk-forward (38 fixed historical configs only)
         run: |
           set -euo pipefail
-          # Owner-approved V21 cost convention: 0.04% commission + 0.02% slippage proxy per side.\n          python -I research/lab/wf.py audit-out/proc audit-out/corrected_wf_result.json A
-      - name: Verify raw checksums, processed hashes, and compare historical results
+          # Owner-approved V21 cost convention: 0.04% commission + 0.02% slippage proxy per side.
+          python -I research/lab/wf.py audit-out/proc audit-out/corrected_wf_result.json A
+
+      - name: Verify raw checksums, processed hashes, return matrix and trade ledger
         run: |
           set -euo pipefail
           mkdir -p docs/audit
@@ -42,6 +60,7 @@ jobs:
             --historical-manifest docs/evidence/research-lab-v3/raw_manifest.json \
             --historical-result docs/evidence/research-lab-v3/wf_result.json \
             --corrected-result audit-out/corrected_wf_result.json \
+            --regression-log audit-out/regression.log \
             --output docs/audit/lab-v3-audit.json
           python - <<'PY'
           import json
@@ -49,27 +68,40 @@ jobs:
           print("AUDIT_STATUS",r["overall_status"])
           print("RAW_MANIFEST_PASS",r["raw_manifest_verification"]["pass"])
           print("PROCESSED_HASHES_PASS",r["processed_dataset_hash_verification"]["pass"])
+          print("REGRESSION",r["regression_test_evidence"])
+          print("FIXED_EVIDENCE",r["fixed_evidence_verification"])
           for family,metrics in r["corrected_walk_forward"]["families"].items():
               print("FAMILY",family,{k:metrics.get(k) for k in ("ret","sharpe","mdd","trades","WR","PF","DSR_Z","PBO","PASS_ALL")})
+          if r["overall_status"] not in ("PASS","STRATEGY_ACCEPTANCE_FAILED"):
+              raise SystemExit("AUDIT_EVIDENCE_NOT_VERIFIED")
           PY
-      - name: Commit machine-readable audit evidence
+
+      - name: Persist machine-readable audit and immutable replay evidence
         run: |
           set -euo pipefail
+          mkdir -p docs/audit/lab-v3-evidence/cost-basis-A
+          cp audit-out/corrected_wf_result_evidence_A/evidence_manifest.json docs/audit/lab-v3-evidence/cost-basis-A/
+          cp audit-out/corrected_wf_result_evidence_A/fixed_config_daily_returns.parquet docs/audit/lab-v3-evidence/cost-basis-A/
+          cp audit-out/corrected_wf_result_evidence_A/fixed_config_trade_ledger.jsonl docs/audit/lab-v3-evidence/cost-basis-A/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/audit/lab-v3-audit.json
+          git add docs/audit/lab-v3-audit.json docs/audit/lab-v3-evidence/cost-basis-A/
           if ! git diff --cached --quiet; then
-            git commit -m "docs(audit): persist verified Lab V3 audit evidence"
+            git commit -m "docs(audit): persist verified Lab V3 replay evidence"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
-      - name: Upload audit evidence (pre-holdout only)
+
+      - name: Upload audit evidence (pre-contamination only)
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: lab-v3-independent-audit-preholdout
           path: |
+            audit-out/regression.log
             audit-out/raw_manifest.json
             audit-out/quality.json
             audit-out/corrected_wf_result.json
+            audit-out/corrected_wf_result_evidence_A/**
             docs/audit/lab-v3-audit.json
           if-no-files-found: warn
+          retention-days: 7
