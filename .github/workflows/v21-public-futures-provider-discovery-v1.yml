@@ -1,0 +1,48 @@
+name: V21 Public Futures Provider Discovery V1
+
+on:
+  push:
+    branches:
+      - feat/v21-public-futures-provider-discovery-v1-20261201
+    paths:
+      - "scripts/provider_discovery_probe.py"
+      - ".github/workflows/v21-public-futures-provider-discovery-v1.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Probe public read-only futures endpoints
+        run: python scripts/provider_discovery_probe.py > provider-discovery-v1.json
+      - name: Validate probe evidence envelope
+        run: |
+          python - <<'PY'
+          import json
+          p=json.load(open("provider-discovery-v1.json", encoding="utf-8"))
+          assert p["artifact_type"] == "cfss_public_futures_provider_discovery_v1"
+          assert p["credentials_used"] is False
+          assert p["private_endpoints_used"] is False
+          assert p["order_endpoints_used"] is False
+          assert len(p["providers"]) == 13
+          assert all("http_status" in row and "api_success" in row for row in p["providers"])
+          print("PUBLIC_FUTURES_PROBE_ENVELOPE=PASS endpoints=13")
+          for row in p["providers"]:
+              print(row["endpoint"], "http=", row["http_status"],
+                    "api_success=", row["api_success"],
+                    "rows=", row["row_count"],
+                    "span_days=", row["observed_span_days"])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v21-public-futures-provider-discovery-${{ github.run_id }}
+          path: provider-discovery-v1.json
+          retention-days: 14
