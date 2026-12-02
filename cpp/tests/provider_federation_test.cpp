@@ -172,6 +172,18 @@ int main() {
     require(!routed.has_value(),
             "route_field rejects a fallback with a mismatched methodology");
 
+    auto mismatched_scope = kucoin_funding;
+    mismatched_scope["market_scope"] = "LINEAR_PERPETUAL:KUCOIN:XBTUSDTM";
+    routed = cfss::federation::route_field(
+        json::array({mismatched_scope}),verified_fallback_registry,canonical_contract,now,600000);
+    require(!routed.has_value(),
+            "route_field rejects a different venue/instrument scope even when the asset and field name match");
+
+    auto no_pair_assessment = approved;
+    no_pair_assessment["independence_assessments"][1]["status"] = "NOT_VERIFIED";
+    require(cfss::federation::provider_is_qualified(no_pair_assessment,"okx"),
+            "primary provider qualification must not depend on a secondary provider's independence assessment");
+
     auto no_license_registry = approved;
     for (auto& provider : no_license_registry["providers"]) {
         if (provider["provider_id"] == "kucoin") {
