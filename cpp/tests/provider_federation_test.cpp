@@ -284,6 +284,8 @@ int main() {
                     "blocked or unevidenced providers do not qualify in the committed registry");
         require(!cfss::federation::independent_reference_pair_qualified(reg,"coinpaprika","coinmetrics_community"),
                 "CoinPaprika/Coin Metrics independence stays NOT_VERIFIED despite the owner decision");
+        require(cfss::federation::independent_reference_pair_qualified(reg,"okx","kucoin"),
+                "OKX/KuCoin venue pair is qualified for primary/fallback collection");
         for (const auto& provider : reg.at("providers"))
             if (provider.value("license_status",std::string{})=="OWNER_ACCEPTED")
                 require(provider.contains("provider_license_status"),

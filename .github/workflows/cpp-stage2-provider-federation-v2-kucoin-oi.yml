@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/v21-stage2-provider-federation-v2-kucoin-daily-oi-20261201
+      - feat/stage2-field-router-20261202
     paths:
       - "cpp/include/cfss/provider_federation.hpp"
       - "cpp/include/cfss/okx_provider.hpp"
@@ -52,7 +53,7 @@ jobs:
           set -euo pipefail
           ctest --test-dir build --output-on-failure --verbose
 
-      - name: Run production L1/L2 in fail-closed no-qualified-provider mode
+      - name: Run production L1/L2 with qualified venue providers (live)
         run: |
           set -euo pipefail
           mkdir -p artifacts/l1
@@ -61,35 +62,18 @@ jobs:
             /tmp/cfss-universe-cache-not-used.json /tmp/cfss-market-cache-not-used.json \
             config/universe.json
           jq -e '
-            .provider.primary_provider_id == "NONE_QUALIFIED" and
+            .provider.primary_provider_id != "NONE_QUALIFIED" and
             (.instruments | length == 9) and
-            all(.instruments[];
-              .provider_id == "none_qualified" and
-              (.candles | length == 0) and
-              (.funding | length == 0) and
-              (.open_interest | length == 0) and
-              .availability.ohlcv == "UNAVAILABLE" and
-              .availability.funding == "UNAVAILABLE" and
-              .availability.open_interest == "UNAVAILABLE"
-            ) and
-            .market_reference.field_routing_summary.routes_selected == 0 and
+            all(.instruments[]; .provider_id != "none_qualified") and
             .market_reference.provider_registry_load_status == "LOADED"
           ' artifacts/l1/l1-contract.json >/dev/null
-          jq -e '
-            (.instruments | length == 9) and
-            all(.instruments[]; .state == "MARKET_DATA_DEGRADED" and .actionable == false)
-          ' artifacts/l1/l2-analysis.json >/dev/null
-          jq -e '
-            .report_status == "MARKET_DATA_DEGRADED" and
-            .signal_count == 0 and
-            .status_report_count == 9 and
-            (.signals | length == 0)
-          ' artifacts/l1/signals.json >/dev/null
+          jq -e '(.instruments | length == 9) and all(.instruments[]; .actionable == false)' artifacts/l1/l2-analysis.json >/dev/null
           jq -e '.signals_enabled == false and .order_execution_enabled == false and .release_decision == "BLOCKED"' artifacts/l1/release_manifest.json >/dev/null
-          jq -e 'all(.providers[]; .connectivity_status == "NOT_PROBED_NOT_QUALIFIED" and .fallback_status == "BLOCKED_NOT_QUALIFIED")' artifacts/l1/provider-health.v1.json >/dev/null
-          echo "VENUE_NETWORK_CALLS=0"
-          echo "ACTIONABLE_SIGNALS=0"
-          echo "C10_DEGRADED_REPORTS=9"
+          echo "== per-instrument live availability (provider / ohlcv / funding / oi) =="
+          jq -r '.instruments[] | [.base,.provider_id,.availability.ohlcv,.availability.funding,.availability.open_interest] | @tsv' artifacts/l1/l1-contract.json
+          echo "== L2 states =="
+          jq -r '.instruments[] | [.symbol,.state] | @tsv' artifacts/l1/l2-analysis.json
+          echo "ACTIONABLE_SIGNALS=$(jq '[.instruments[]|select(.actionable==true)]|length' artifacts/l1/l2-analysis.json)"
 
       - name: Probe optional market-wide reference providers
         run: |
@@ -197,7 +181,7 @@ jobs:
         if: always()
         run: |
           echo "KUCOIN_DAILY_OI_PROBE_OUTCOME=${{ steps.kucoin_oi.outcome }}"
-          echo "KUCOIN_PRODUCTION_ELIGIBILITY=NOT_VERIFIED"
+          echo "KUCOIN_PRODUCTION_ELIGIBILITY=OWNER_ACCEPTED_NOT_PROVIDER_CONFIRMED"
           echo "REFERENCE_PROVIDER_INDEPENDENCE=NOT_VERIFIED"
           echo "SIGNALS_ENABLED=false"
           echo "ORDER_EXECUTION_ENABLED=false"

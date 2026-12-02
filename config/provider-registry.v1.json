@@ -318,6 +318,14 @@
       "observed_timestamp_skew_ms": 235000,
       "observed_deviation_pct_min": 0.31475473165057954,
       "observed_deviation_pct_max": 0.4951189500351881
+    },
+    {
+      "provider_a": "okx",
+      "provider_b": "kucoin",
+      "status": "VERIFIED_ACCEPTABLE",
+      "methodology_id": "distinct_exchange_matching_engines_and_market_data_feeds_v1",
+      "verification_evidence_id": "stage2-provider-federation-v2-46705230483",
+      "reason": "OKX and KuCoin are separate exchanges with separate matching engines, order books and public market-data APIs; neither feed is derived from the other. Both returned live OHLCV/funding/OI for all nine assets (KuCoin evidence run 46705230483). Cross-venue prices are linked by arbitrage, so this is source-provenance independence, not statistical independence of price moves. Field definitions (units, intervals, quote currency) must still match exactly per record_matches_contract before any fallback record is used."
     }
   ],
   "owner_decisions": [
