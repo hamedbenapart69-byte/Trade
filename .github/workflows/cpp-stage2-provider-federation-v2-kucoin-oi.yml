@@ -65,12 +65,19 @@ jobs:
             .provider.primary_provider_id != "NONE_QUALIFIED" and
             (.instruments | length == 9) and
             all(.instruments[]; .provider_id != "none_qualified") and
+            all(.instruments[];
+              .field_providers.ohlcv.status == "ROUTED" and
+              .field_providers.funding.status == "ROUTED" and
+              .field_providers.open_interest.status == "ROUTED" and
+              .field_providers.ohlcv.provider_id == .provider_id and
+              .field_providers.funding.provider_id == .provider_id and
+              .field_providers.open_interest.provider_id == .provider_id) and
             .market_reference.provider_registry_load_status == "LOADED"
           ' artifacts/l1/l1-contract.json >/dev/null
           jq -e '(.instruments | length == 9) and all(.instruments[]; .actionable == false)' artifacts/l1/l2-analysis.json >/dev/null
           jq -e '.signals_enabled == false and .order_execution_enabled == false and .release_decision == "BLOCKED"' artifacts/l1/release_manifest.json >/dev/null
           echo "== per-instrument live availability (provider / ohlcv / funding / oi) =="
-          jq -r '.instruments[] | [.base,.provider_id,.availability.ohlcv,.availability.funding,.availability.open_interest] | @tsv' artifacts/l1/l1-contract.json
+          jq -r '.instruments[] | [.base,.provider_id,.field_providers.ohlcv.provider_id,.field_providers.ohlcv.status,.field_providers.funding.provider_id,.field_providers.funding.status,.field_providers.open_interest.provider_id,.field_providers.open_interest.status,.availability.ohlcv,.availability.funding,.availability.open_interest] | @tsv' artifacts/l1/l1-contract.json
           echo "FEDERATION=$(jq -c "{s:.market_reference.provider_federation_status,e:.market_reference.eligibility_status,d:.market_reference.federation_decision}" artifacts/l1/l1-contract.json)"
           echo "== L2 states =="
           jq -r '.instruments[] | [.symbol,.state] | @tsv' artifacts/l1/l2-analysis.json
