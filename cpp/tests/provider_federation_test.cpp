@@ -292,6 +292,33 @@ int main() {
                         "owner-accepted providers retain the original provider-terms status");
     }
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=21 owner_decision_cases=7 registry_cases=4\n";
+    // Reference-price federation decision.
+    {
+        std::ifstream in(CFSS_REGISTRY_PATH);
+        const auto reg = json::parse(in);
+        const json live{{"status","LIVE"},{"asset_count",9},{"valid_asset_count",9},{"fresh_asset_count",9}};
+        json cmp = json::array();
+        for (int i = 0; i < 9; ++i) cmp.push_back({{"price_deviation_pct", 0.2 + 0.05 * i}});
+        const auto ok = cfss::federation::evaluate_reference_federation(reg,cmp,live,live,"coinpaprika","okx");
+        require(ok.at("status")=="PASS" && ok.at("reasons").empty() &&
+                ok.at("basis").at("independence_status")=="NOT_VERIFIED_NOT_CLAIMED" &&
+                ok.at("basis").at("deviation_threshold_status")=="GROSS_ERROR_SANITY_BOUND_NOT_STATISTICALLY_CALIBRATED",
+                "live complete qualified sources within the bound pass without claiming independence or calibration");
+        auto bad = cmp; bad[3]["price_deviation_pct"]=2.5;
+        require(cfss::federation::evaluate_reference_federation(reg,bad,live,live,"coinpaprika","okx").at("status")=="INCOMPLETE",
+                "one asset above the sanity bound keeps federation INCOMPLETE");
+        auto missing = cmp; missing[0]["price_deviation_pct"]=nullptr;
+        require(cfss::federation::evaluate_reference_federation(reg,missing,live,live,"coinpaprika","okx").at("status")=="INCOMPLETE",
+                "a missing deviation keeps federation INCOMPLETE");
+        const json partial{{"status","LIVE"},{"asset_count",9},{"valid_asset_count",8},{"fresh_asset_count",9}};
+        require(cfss::federation::evaluate_reference_federation(reg,cmp,partial,live,"coinpaprika","okx").at("status")=="INCOMPLETE",
+                "partial valid coverage keeps federation INCOMPLETE");
+        require(cfss::federation::evaluate_reference_federation(reg,cmp,live,live,"coingecko","okx").at("status")=="INCOMPLETE",
+                "an unqualified provider keeps federation INCOMPLETE");
+        require(cfss::federation::evaluate_reference_federation(reg,json::array(),live,live,"coinpaprika","okx").at("status")=="INCOMPLETE",
+                "no comparisons keeps federation INCOMPLETE");
+    }
+
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=21 owner_decision_cases=7 registry_cases=5 federation_cases=6\n";
     return EXIT_SUCCESS;
 }

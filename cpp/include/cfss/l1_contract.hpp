@@ -113,8 +113,15 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
         throw std::invalid_argument("market_reference_contract_missing");
     const auto& market_reference = contract.at("market_reference");
     if (market_reference.value("artifact_type", std::string{}) != "cfss_market_reference_v1" ||
-        market_reference.value("provider_federation_status", std::string{}) != "INCOMPLETE" ||
-        market_reference.value("eligibility_status", std::string{}) != "NOT_VERIFIED" ||
+        (market_reference.value("provider_federation_status", std::string{}) != "INCOMPLETE" &&
+         !(market_reference.value("provider_federation_status", std::string{}) == "PASS" &&
+           market_reference.value("eligibility_status", std::string{}) == "OWNER_ACCEPTED" &&
+           market_reference.contains("federation_decision") &&
+           market_reference.at("federation_decision").is_object() &&
+           market_reference.at("federation_decision").value("status", std::string{}) == "PASS" &&
+           market_reference.at("federation_decision").contains("basis"))) ||
+        (market_reference.value("provider_federation_status", std::string{}) == "INCOMPLETE" &&
+         market_reference.value("eligibility_status", std::string{}) != "NOT_VERIFIED") ||
         !market_reference.contains("providers") || !market_reference.at("providers").is_array() ||
         market_reference.at("providers").size() != 3U ||
         !market_reference.contains("coinpaprika") || !market_reference.at("coinpaprika").is_object() ||

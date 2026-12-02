@@ -831,14 +831,17 @@ inline json fetch_market_reference(const json& canonical_assets, const json& pro
     const bool technical_pass =
         coinpaprika_provider.value("status", std::string{}) == "LIVE" &&
         coinmetrics_provider.value("status", std::string{}) == "LIVE";
+    const auto federation = cfss::federation::evaluate_reference_federation(
+        provider_registry, comparisons, coinpaprika_provider, okx_provider, "coinpaprika", "okx");
     return {
         {"schema_version", "1.0.0"},
         {"artifact_type", "cfss_market_reference_v1"},
         {"generated_at_ms", retrieved_at},
         {"overlapping_fields", json::array({"price_usd"})},
         {"technical_status", technical_pass ? "PASS" : "INCOMPLETE"},
-        {"provider_federation_status", "INCOMPLETE"},
-        {"eligibility_status", "NOT_VERIFIED"},
+        {"provider_federation_status", federation.at("status")},
+        {"federation_decision", federation},
+        {"eligibility_status", federation.at("status") == "PASS" ? "OWNER_ACCEPTED" : "NOT_VERIFIED"},
         {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
         {"price_deviation_calibration_status", "NOT_CALIBRATED"},
         {"providers", json::array({coinpaprika_provider, okx_provider, coinmetrics_provider})},

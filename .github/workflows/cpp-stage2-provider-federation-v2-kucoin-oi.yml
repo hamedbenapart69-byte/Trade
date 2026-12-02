@@ -71,6 +71,7 @@ jobs:
           jq -e '.signals_enabled == false and .order_execution_enabled == false and .release_decision == "BLOCKED"' artifacts/l1/release_manifest.json >/dev/null
           echo "== per-instrument live availability (provider / ohlcv / funding / oi) =="
           jq -r '.instruments[] | [.base,.provider_id,.availability.ohlcv,.availability.funding,.availability.open_interest] | @tsv' artifacts/l1/l1-contract.json
+          echo "FEDERATION=$(jq -c "{s:.market_reference.provider_federation_status,e:.market_reference.eligibility_status,d:.market_reference.federation_decision}" artifacts/l1/l1-contract.json)"
           echo "== L2 states =="
           jq -r '.instruments[] | [.symbol,.state] | @tsv' artifacts/l1/l2-analysis.json
           echo "ACTIONABLE_SIGNALS=$(jq '[.instruments[]|select(.actionable==true)]|length' artifacts/l1/l2-analysis.json)"

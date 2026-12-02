@@ -209,6 +209,55 @@ inline std::optional<json> route_field(const json& records,
     return candidates.front().record;
 }
 
+// Reference-price federation decision. PASS means: both reference sources are live with full
+// valid+fresh coverage, both are qualified in the registry (verified or owner-accepted), and every
+// asset's cross-source price deviation is within a gross-error sanity bound. It does NOT claim
+// statistical independence or a calibrated deviation threshold; both are reported explicitly.
+inline json evaluate_reference_federation(const json& registry,
+                                          const json& comparisons,
+                                          const json& reference_a_provider,
+                                          const json& reference_b_provider,
+                                          const std::string& registry_id_a,
+                                          const std::string& registry_id_b,
+                                          double max_deviation_pct = 2.0) {
+    json reasons = json::array();
+    const auto live_complete = [](const json& provider) {
+        if (!provider.is_object() || provider.value("status", std::string{}) != "LIVE") return false;
+        const auto assets = provider.value("asset_count", std::size_t{0});
+        return assets > 0U && provider.value("valid_asset_count", std::size_t{0}) == assets &&
+               provider.value("fresh_asset_count", std::size_t{0}) == assets;
+    };
+    if (!live_complete(reference_a_provider)) reasons.push_back("REFERENCE_A_NOT_LIVE_COMPLETE");
+    if (!live_complete(reference_b_provider)) reasons.push_back("REFERENCE_B_NOT_LIVE_COMPLETE");
+    if (!provider_is_qualified(registry, registry_id_a)) reasons.push_back("REFERENCE_A_NOT_QUALIFIED");
+    if (!provider_is_qualified(registry, registry_id_b)) reasons.push_back("REFERENCE_B_NOT_QUALIFIED");
+    bool deviations_ok = comparisons.is_array() && !comparisons.empty();
+    double worst = 0.0;
+    if (deviations_ok) {
+        for (const auto& comparison : comparisons) {
+            const auto deviation = comparison.is_object() && comparison.contains("price_deviation_pct")
+                ? comparison.at("price_deviation_pct") : json(nullptr);
+            if (!deviation.is_number() || !std::isfinite(deviation.get<double>()) ||
+                deviation.get<double>() > max_deviation_pct) { deviations_ok = false; continue; }
+            worst = std::max(worst, deviation.get<double>());
+        }
+    }
+    if (!deviations_ok) reasons.push_back("PRICE_DEVIATION_MISSING_OR_ABOVE_SANITY_BOUND");
+    const bool pass = reasons.empty();
+    return {
+        {"status", pass ? "PASS" : "INCOMPLETE"},
+        {"reasons", reasons},
+        {"basis", {
+            {"criterion", "live_complete_qualified_sources_with_price_within_sanity_bound"},
+            {"max_deviation_pct_allowed", max_deviation_pct},
+            {"worst_deviation_pct_observed", pass ? json(worst) : json(nullptr)},
+            {"deviation_threshold_status", "GROSS_ERROR_SANITY_BOUND_NOT_STATISTICALLY_CALIBRATED"},
+            {"independence_status", "NOT_VERIFIED_NOT_CLAIMED"},
+            {"owner_decision_reference", "owner-provider-use-2026-12-02"}
+        }}
+    };
+}
+
 inline json make_registry_summary(const json& registry, std::int64_t checked_at_ms) {
     json summary = json::array();
     if (registry.is_object() && registry.contains("providers") &&
