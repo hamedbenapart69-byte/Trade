@@ -1749,7 +1749,7 @@ inline json collect(int symbol_count, int years,
     const bool discovery_fallback_used=selected_uses_kucoin;
     bool fallback_used_any = discovery_fallback_used;
     std::set<std::string> fallback_provider_ids;
-    if (discovery_fallback_used) fallback_provider_ids.insert(selected.front().provider_id);
+    if (selected_uses_kucoin) fallback_provider_ids.insert("kucoin");
     json instruments = json::array();
     std::size_t instrument_index = 0U;
     for (const auto& item : selected) {
@@ -1761,7 +1761,7 @@ inline json collect(int symbol_count, int years,
         std::string provider_instrument_id = item.provider_id == "none_qualified"
             ? "UNAVAILABLE" : (item.provider_symbol.empty() ? item.id : item.provider_symbol);
         std::string primary_provider_error = item.provider_id == "none_qualified"
-            ? "no_fully_qualified_independent_provider_pair" : std::string{};
+            ? "no_qualified_venue_provider" : std::string{};
         bool item_fallback_used = item.provider_id != "okx" && item.provider_id != "none_qualified";
         const json* cached_instrument = nullptr;
         if (item.provider_id == "okx" && cached_market_data && cached_market_data->is_object() &&
