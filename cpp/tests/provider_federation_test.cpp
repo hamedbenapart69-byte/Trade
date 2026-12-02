@@ -331,6 +331,6 @@ int main() {
                 "no comparisons keeps federation INCOMPLETE");
     }
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=21 owner_decision_cases=7 registry_cases=5 federation_cases=6\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=23 owner_decision_cases=7 registry_cases=5 federation_cases=6\n";
     return EXIT_SUCCESS;
 }
