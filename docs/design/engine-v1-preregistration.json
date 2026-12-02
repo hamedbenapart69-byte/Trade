@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0.0",
+  "artifact_type": "cfss_engine_preregistration_v1",
+  "registered_on": "2026-12-02",
+  "status": "PREREGISTERED_NOT_EVALUATED",
+  "evidence_label": "NOT_TESTED",
+  "purpose": "Fix hypotheses, parameter grids, evaluation protocol and kill criteria BEFORE any evaluation data is examined, so that no hypothesis is designed after seeing results (the H4/H5 defect).",
+  "inherits": {
+    "walk_forward": {"train_months": 12, "embargo_days": 7, "test_months": 3, "step_months": 3, "first_test_start": "2022-01-01", "last_test_end": "2026-03-31", "windows": 17},
+    "gates_unchanged": {"win_rate_gt": 0.5, "profit_factor_gt": 1.40, "pbo_lt": 0.40, "pbo_method": "CSCV S=16", "dsr_z_gt": 1.00},
+    "cost_per_side_pct": 0.06,
+    "execution": "signal on bar close, entry at next bar open, funding per project convention (paid on position held before bar open, not on entry bar), windows reset and force-closed at window end",
+    "universe": "BTC ETH SOL BNB XRP DOGE ADA LINK AVAX (survivor universe: results are NOT generalisable beyond it, finding F-011)"
+  },
+  "holdout_policy": {
+    "2026-04-01..2026-10-31": "COMPROMISED (prior v1/v2 OOS use); never used as clean holdout",
+    "clean_holdout": "NONE_EXISTS_YET",
+    "replacement": "forward shadow period starting at registration commit; code and parameters frozen by hash; only data produced after the freeze counts"
+  },
+  "banned": ["LRT", "NMT", "VTM", "Ichimoku", "Pullback", "RelStrength", "H4", "H5", "any re-parameterisation or renaming of these"],
+  "engines": [
+    {
+      "id": "E1_FUNDING_CROWDING_UNWIND",
+      "information_source": "perpetual funding rate (crowding of leveraged positioning); independent of the trend/price-structure families that failed",
+      "hypothesis": "When funding is extreme versus its own 30-day history, leveraged positioning is one-sided and subsequent 1-3 day return skews against the crowd.",
+      "signal": "z = (funding_8h_mean_24h - mean_30d) / std_30d ; short if z >= Z, long if z <= -Z ; evaluated on 4h bar close",
+      "grid": {"Z": [2.0, 2.5, 3.0], "hold_bars": [6, 18]},
+      "configs": 6,
+      "data_required": ["4h OHLCV", "funding per 4h bar"],
+      "data_status": "AVAILABLE (project proc dataset)",
+      "falsification": "pooled stitched OOS fails any unchanged gate, or fewer than 150 OOS trades"
+    },
+    {
+      "id": "E2_VOLATILITY_COMPRESSION_EXPANSION",
+      "information_source": "realised-volatility regime (ratio of short to long realised vol) and daily-trend sign as direction filter",
+      "hypothesis": "After volatility compression relative to its own history, the first close beyond the compression range resolves in the direction of the daily trend more often than chance.",
+      "signal": "ratio = RV_24bars / RV_120bars <= R at bar t-1 ; long if close > max(high of prior 24 bars) and daily EMA50 slope > 0 ; short symmetric ; ATR stop",
+      "grid": {"R": [0.5, 0.65], "stop_atr": [2.0, 3.0], "max_hold_bars": [18]},
+      "configs": 4,
+      "data_required": ["4h OHLCV", "daily OHLC derived from 4h"],
+      "data_status": "AVAILABLE",
+      "falsification": "pooled stitched OOS fails any unchanged gate, or fewer than 150 OOS trades"
+    },
+    {
+      "id": "E3_BTC_LEADLAG_LAGGARD_CATCHUP",
+      "information_source": "cross-asset information flow: BTC impulse transmitted to altcoins with delay",
+      "hypothesis": "A large BTC 4h move is followed by a same-direction move in alts that have not yet moved, over the next 1-3 bars.",
+      "signal": "BTC 4h return r_btc with |r_btc| >= K * sigma_30d ; trade each alt whose same-bar return in the BTC direction is below 0.3 * r_btc ; hold H bars",
+      "grid": {"K": [2.0, 2.5], "hold_bars": [2, 4]},
+      "configs": 4,
+      "data_required": ["4h OHLCV"],
+      "data_status": "AVAILABLE",
+      "falsification": "pooled stitched OOS fails any unchanged gate, or fewer than 150 OOS trades"
+    }
+  ],
+  "meta_layers": {
+    "regime_gate": {"role": "may only REMOVE trades of the engines above; it cannot create signals", "method": "walk-forward trained classifier on lagged features, trained inside each training window only", "must_beat": "same engine without gate, on identical windows; otherwise discarded"},
+    "calibration": "probability outputs reported with reliability curve; confidence stays NOT_CALIBRATED until forward shadow data supports it",
+    "risk_qualification": "existing risk_gate pipeline; no new thresholds introduced by this document"
+  },
+  "multiple_testing": {
+    "new_configs": 14,
+    "lab_v3_configs": 38,
+    "dsr_N_used": 52,
+    "note": "Global project-wide trial count is UNAVAILABLE (finding F-014: Alpha Discovery and Rank-IC outputs not recovered). N=52 is a LOWER BOUND; DSR_Z reported with this caveat. PBO is computed per family and never pooled across streams."
+  },
+  "robustness_requirements_added": {
+    "note": "These are additional requirements; no existing gate is relaxed.",
+    "slippage_stress": "PF must stay > 1.20 at +0.03% extra cost per side",
+    "regime_breadth": "profit must not come from a single regime: return in each of bull/sideways/bear windows must not all-but-one be negative",
+    "trade_concentration": "top 5% of trades must contribute < 60% of gross profit",
+    "survivorship": "result statements restricted to the 9-symbol survivor universe"
+  },
+  "forward_validation": {
+    "start": "registration commit freeze",
+    "minimum": {"calendar_days": 90, "closed_shadow_trades": 100},
+    "requirement": "shadow results must not contradict the walk-forward verdict (PF > 1.0 and win rate within 10 points of OOS)",
+    "signals_enabled": false,
+    "release_requires": "separate owner approval after walk-forward PASS and forward validation PASS"
+  },
+  "execution_order": ["freeze this file hash", "implement engines as deterministic functions with unit tests (causality, window reset, cost, funding)", "run walk-forward once per engine, all configs retained", "report ALL results including failures", "no re-tuning after the run; any change = new registered version with N increased"]
+}
