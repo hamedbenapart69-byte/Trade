@@ -1950,7 +1950,7 @@ inline json collect(int symbol_count, int years,
                 {"market_scope",exact_market_scope},{"field",field},{"unit",unit},{"quote_currency",item.quote},
                 {"interval",interval},{"methodology_id",methodology},{"history_start_ms",history_start_ms},
                 {"history_end_ms",end_ms},{"value",rows.size()},{"data_class","REAL"},
-                {"quality_status","VERIFIED_REAL"},{"event_timestamp_ms",latest_ms},{"retrieved_at_ms",now_epoch_ms()},
+                {"quality_status","VERIFIED_REAL"},{"event_timestamp_ms",latest_ms},{"retrieved_at_ms",now_ms()},
                 {"license_status",registry_field_status(active_provider,"license_status")},
                 {"geography_status",registry_field_status(active_provider,"geography_status")}};
             const json contract={{"preferred_provider_id",active_provider},{"canonical_asset_id",canonical_asset_id},
@@ -1958,13 +1958,13 @@ inline json collect(int symbol_count, int years,
                 {"interval",interval},{"methodology_id",methodology},{"history_start_ms",history_start_ms},
                 {"history_end_ms",end_ms}};
             const auto chosen=cfss::federation::route_field(json::array({record}),provider_registry,
-                contract,now_epoch_ms(),max_age_ms);
+                contract,now_ms(),max_age_ms);
             if(!chosen) {result["reason"]="PROVIDER_NOT_QUALIFIED_OR_RECORD_NOT_USABLE";return result;}
             result["selected_provider_id"]=chosen->value("provider_id",std::string{});
             result["status"]="ROUTED"; result["reason"]="EXACT_SCOPE_PROVIDER_SELECTED"; return result;
         };
         const auto latest_candle_ms=candles.empty()?0LL:candles.back().value("timestamp_ms",std::int64_t{0});
-        const auto route_now_ms=now_epoch_ms();
+        const auto route_now_ms=now_ms();
         const bool candles_fresh=latest_candle_ms>0 && route_now_ms>=latest_candle_ms &&
             route_now_ms-latest_candle_ms<=3LL*3'600'000LL;
         const bool ohlcv_route_valid=ohlcv_complete&&candles_fresh;
@@ -2078,13 +2078,49 @@ inline json collect(int symbol_count, int years,
                 : json{
                     {"schema_version", "1.0.0"},
                     {"cache_contract_version", "1.0.0"},
-                    {"provider", {{"primary_provider_id", selected_uses_okx ? "okx" :
+                    {"provider", {{"primary_provider_id", "NONE_QUALIFIED"}}},
+                    {"cache_policy", {{"venue", "NONE_QUALIFIED"},
+                                      {"window_policy", "NO_CACHE_WITHOUT_QUALIFIED_PROVIDER"}}},
+                    {"cache_entries", json::object()},
+                    {"instruments", json::array()}
+                };
+            cfss::write_file_atomic(*market_cache_path, snapshot.dump(2) + "\n", false);
+            std::cout << "L1_CACHE_CHECKPOINT instruments="
+                      << snapshot.at("instruments").size() << std::endl;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(120));
+    }
+    const char* commit = std::getenv("GITHUB_SHA");
+    const auto provider_health = probe_provider_health(provider_registry);
+    const auto fear_greed = fetch_fear_greed();
+    json selected_ids = json::array();
+    std::string scan_material = "1h|" + std::to_string(start_ms) + "|" + std::to_string(end_ms) + "|";
+    for (const auto& item : selected) {
+        selected_ids.push_back(item.id);
+        scan_material += item.id + ":" + item.provider_id + ":" + item.provider_symbol + ";";
+    }
+    const std::string run_id = "cfss-cpp-" + std::to_string(acquired_ms);
+    const char* workflow_run_id_env = std::getenv("GITHUB_RUN_ID");
+    const char* workflow_run_attempt_env = std::getenv("GITHUB_RUN_ATTEMPT");
+    const std::string scan_id = make_scan_id(
+        scan_material, run_id,
+        workflow_run_id_env ? std::string{workflow_run_id_env} : std::string{},
+        workflow_run_attempt_env ? std::string{workflow_run_attempt_env} : std::string{});
+    return {
+        {"schema_version", "1.2.0"},
+        {"run_id", run_id},
+        {"scan_id", scan_id},
+        {"producer", {{"name", "cfss-cpp-l1-collector"}, {"version", "1.0.0"},
+                      {"source_commit", commit ? json(commit) : json(nullptr)}}},
+        {"acquired_at_utc", acquired_text},
+        {"window", {{"timeframe", "1h"}, {"start_ms", start_ms}, {"end_ms", end_ms}}},
+        {"provider", {{"primary_provider_id", selected_uses_okx ? "okx" :
                                                        (selected_uses_kucoin ? "kucoin" : "NONE_QUALIFIED")},
-                       {"display_name", selected_uses_okx ? "Qualified OKX primary provider" :
-                           (selected_uses_kucoin ? "Qualified KuCoin primary provider; history may be partial"
-                                                  : "No qualified venue provider; fail closed")},
-                       {"fallback_used", fallback_used_any},
-                       {"fallback_provider_ids", json(std::vector<std::string>(fallback_provider_ids.begin(), fallback_provider_ids.end()))}}},
+                      {"display_name", selected_uses_okx ? "Qualified OKX primary provider" :
+                          (selected_uses_kucoin ? "Qualified KuCoin primary provider; field coverage may be partial"
+                                                 : "No qualified venue provider; fail closed")},
+                      {"fallback_used", fallback_used_any},
+                      {"fallback_provider_ids", json(std::vector<std::string>(fallback_provider_ids.begin(), fallback_provider_ids.end()))}}},
         {"provider_health", provider_health}, {"fear_greed", fear_greed},
         {"market_reference", market_reference},
         {"crypto_universe", crypto_universe.artifact},
@@ -2099,12 +2135,12 @@ inline json collect(int symbol_count, int years,
                       {"eligible_count", eligible_count},
                       {"selected_count", selected.size()}, {"target_count", symbol_count},
                       {"liquidity_threshold_usd", 10000000.0},
-                       {"selection_method", selected_uses_kucoin
-                           ? "owner_manifest_exact_nine_assets_with_kucoin_primary_after_okx_unavailable"
-                           : (selected_uses_okx
-                               ? "owner_manifest_exact_nine_assets_with_okx_primary"
-                               : "owner_manifest_exact_nine_assets_no_qualified_provider")},
-{"selection_timestamp_utc", acquired_text},
+                      {"selection_method", selected_uses_kucoin
+                          ? "owner_manifest_exact_nine_assets_with_kucoin_primary_after_okx_unavailable"
+                          : (selected_uses_okx
+                              ? "owner_manifest_exact_nine_assets_with_okx_primary"
+                              : "owner_manifest_exact_nine_assets_no_qualified_provider")},
+                      {"selection_timestamp_utc", acquired_text},
                       {"selected_instrument_ids", selected_ids}}},
         {"instruments", instruments}
     };
