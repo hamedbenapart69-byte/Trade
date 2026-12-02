@@ -1,6 +1,7 @@
 #include "cfss/provider_federation.hpp"
 
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -234,6 +235,61 @@ int main() {
             !summary.at("providers").at(4).at("production_eligible").get<bool>(),
             "unverified personal-use and keyless providers remain non-production candidates");
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=21\n";
+    // Owner decision (OWNER_ACCEPTED) is distinct from provider verification.
+    {
+        auto reg = registry();
+        for (auto& provider : reg["providers"]) {
+            if (provider.at("provider_id") == "coinpaprika") {
+                provider["license_status"]="OWNER_ACCEPTED";
+                provider["geography_status"]="OWNER_ACCEPTED";
+                provider["production_eligible"]=true;
+            }
+        }
+        require(!cfss::federation::provider_is_qualified(reg,"coinpaprika"),
+                "OWNER_ACCEPTED without an owner_decisions entry cannot self-qualify a provider");
+        reg["owner_decisions"]=json::array({
+            {{"decision_id","owner-2026-12-02"},{"status","OWNER_ACCEPTED"},
+             {"accepted_on","2026-12-02"},{"provider_ids",json::array({"coinpaprika"})}}});
+        require(cfss::federation::provider_is_qualified(reg,"coinpaprika"),
+                "an explicit owner decision covering the provider qualifies license and geography");
+        require(!cfss::federation::provider_is_qualified(reg,"coinmetrics_community"),
+                "an owner decision applies only to the providers it names");
+        reg["owner_decisions"][0]["status"]="PROPOSED";
+        require(!cfss::federation::provider_is_qualified(reg,"coinpaprika"),
+                "only decisions with status OWNER_ACCEPTED count");
+        reg["owner_decisions"][0]["status"]="OWNER_ACCEPTED";
+        for (auto& provider : reg["providers"])
+            if (provider.at("provider_id") == "coinpaprika") provider["runtime_status"]="NOT_TESTED";
+        require(!cfss::federation::provider_is_qualified(reg,"coinpaprika"),
+                "an owner decision never replaces the live runtime requirement");
+        auto rec = record("coinpaprika","SPOT","price","USD","ticker");
+        rec["license_status"]="OWNER_ACCEPTED"; rec["geography_status"]="OWNER_ACCEPTED";
+        require(cfss::federation::record_is_usable(rec,1000100,1000000),
+                "owner-accepted records are usable when real and fresh");
+        rec["license_status"]="NOT_VERIFIED";
+        require(!cfss::federation::record_is_usable(rec,1000100,1000000),
+                "unverified licence records stay unusable");
+    }
+
+    // The committed registry itself: owner-accepted providers qualify, blocked ones do not.
+    {
+        std::ifstream in(CFSS_REGISTRY_PATH);
+        require(static_cast<bool>(in),"committed provider registry is readable");
+        const auto reg = json::parse(in);
+        for (const char* id : {"okx","kucoin","coinpaprika","coinmetrics_community"})
+            require(cfss::federation::provider_is_qualified(reg,id),
+                    "owner-accepted live providers qualify in the committed registry");
+        for (const char* id : {"coingecko","cryptohftdata","coinmarketcap_keyless","coinlore","coinranking","binance_vision"})
+            require(!cfss::federation::provider_is_qualified(reg,id),
+                    "blocked or unevidenced providers do not qualify in the committed registry");
+        require(!cfss::federation::independent_reference_pair_qualified(reg,"coinpaprika","coinmetrics_community"),
+                "CoinPaprika/Coin Metrics independence stays NOT_VERIFIED despite the owner decision");
+        for (const auto& provider : reg.at("providers"))
+            if (provider.value("license_status",std::string{})=="OWNER_ACCEPTED")
+                require(provider.contains("provider_license_status"),
+                        "owner-accepted providers retain the original provider-terms status");
+    }
+
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=21 owner_decision_cases=7 registry_cases=4\n";
     return EXIT_SUCCESS;
 }

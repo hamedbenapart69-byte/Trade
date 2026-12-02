@@ -164,6 +164,7 @@ add_executable(provider_federation_tests tests/provider_federation_test.cpp)
 target_include_directories(provider_federation_tests PRIVATE include)
 target_compile_features(provider_federation_tests PRIVATE cxx_std_20)
 target_link_libraries(provider_federation_tests PRIVATE nlohmann_json::nlohmann_json)
+target_compile_definitions(provider_federation_tests PRIVATE CFSS_REGISTRY_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../config/provider-registry.v1.json")
 add_test(NAME provider_federation_tests COMMAND provider_federation_tests)
 
 add_executable(provider_federation_probe apps/provider_federation_probe/main.cpp)
