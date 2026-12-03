@@ -2005,6 +2005,7 @@ inline json collect(int symbol_count, int years,
                 result["candidate_provider_ids"].push_back(candidate.value("provider_id",std::string{}));
             const json contract={{"preferred_provider_id",active_provider},
                 {"canonical_asset_id",canonical_asset_id},{"market_scope","LINEAR_PERPETUAL"},
+                {"source_instrument_scope",exact_market_scope},
                 {"field",field},{"unit",unit},{"quote_currency",item.quote},
                 {"interval",interval},{"methodology_id",methodology},
                 {"history_start_ms",history_start_ms},{"history_end_ms",end_ms}};
