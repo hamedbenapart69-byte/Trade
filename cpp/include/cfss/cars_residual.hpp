@@ -397,8 +397,7 @@ inline json to_json(const Result& result) {
         json longs = json::array(), shorts = json::array();
         for (const auto& leg : trade.long_legs) {
             longs.push_back({{"symbol", leg.symbol}, {"beta", leg.beta},
-                {"notional_weight", leg.notional_weight}, {"entry_price", leg.entry_price},
-                {"exit_price", leg.exit_price}, {"simple_return", leg.simple_return}});
+                {"notional_weight", leg.notional_weight}, {"simple_return", leg.simple_return}});
         }
         for (const auto& leg : trade.short_legs) {
             shorts.push_back({{"symbol", leg.symbol}, {"beta", leg.beta},
