@@ -17,31 +17,14 @@ on:
       - "cpp/CMakeLists.txt"
       - "config/provider-registry.v1.json"
       - ".github/workflows/cpp-stage2-provider-federation-v2-kucoin-oi.yml"
-  push:
-    branches:
-      - feat/v21-stage2-provider-federation-v2-kucoin-daily-oi-20261201
-      - feat/stage2-field-router-20261202
-    paths:
-      - "cpp/include/cfss/provider_federation.hpp"
-      - "cpp/include/cfss/okx_provider.hpp"
-      - "cpp/include/cfss/kucoin_provider.hpp"
-      - "cpp/include/cfss/l1_contract.hpp"
-      - "cpp/tests/**"
-      - "cpp/apps/provider_federation_probe/**"
-      - "cpp/apps/kucoin_daily_oi_probe/**"
-      - "cpp/apps/kucoin_perpetual_bundle_probe/**"
-      - "cpp/apps/kucoin_2y_ohlcv_probe/**"
-      - "cpp/tests/kucoin_provider_test.cpp"
-      - "cpp/CMakeLists.txt"
-      - "config/provider-registry.v1.json"
-      - ".github/workflows/cpp-stage2-provider-federation-v2-kucoin-oi.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: cfss-stage2-provider-federation-v2-kucoin-oi
+  # Isolate independent PRs/branches; a push and its PR update share the PR head ref.
+  group: cfss-stage2-provider-federation-v2-kucoin-oi-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
