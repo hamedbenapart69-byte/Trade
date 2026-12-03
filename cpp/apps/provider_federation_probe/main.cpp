@@ -410,8 +410,11 @@ json parse_coinmetrics(const HttpResponse& response, const json& assets,
                 record["history_start_ms"]=*timestamp;
                 record["history_end_ms"]=*timestamp;
                 record["source_age_ms"]=age;
-                record["freshness_status"]=age>=0 && age<=180000LL ?
-                    "WITHIN_LOCAL_3_MINUTE_THRESHOLD" : (age<0?"FUTURE_TIMESTAMP":"STALE");
+                record["freshness_status"]=age>=0 && age<=180000LL
+                    ? "WITHIN_LOCAL_3_MINUTE_THRESHOLD"
+                    : (age<0 && age>=-10000LL
+                        ? "WITHIN_CLOCK_SKEW_TOLERANCE"
+                        : (age< -10000LL ? "FUTURE_TIMESTAMP" : "STALE"));
             } else {
                 record["freshness_status"]="INVALID_TIMESTAMP";
             }
