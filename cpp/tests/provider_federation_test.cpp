@@ -79,8 +79,13 @@ int main() {
     constexpr std::int64_t now = 1001000;
     const auto approved = registry();
 
-    const auto okx_funding = record("okx","USDT_PERPETUAL","funding_rate","fraction","8h");
-    const auto kucoin_funding = record("kucoin","USDT_PERPETUAL","funding_rate","fraction","8h",1000100);
+    auto okx_funding = record("okx","LINEAR_PERPETUAL","funding_rate","fraction","8h");
+    auto kucoin_funding = record("kucoin","LINEAR_PERPETUAL","funding_rate","fraction","8h",1000100);
+    // Canonical field scope is shared; venue-specific instrument identity remains explicit.
+    okx_funding["provider_instrument_id"]="BTC-USDT-SWAP";
+    okx_funding["source_instrument_scope"]="LINEAR_PERPETUAL:okx:BTC-USDT-SWAP";
+    kucoin_funding["provider_instrument_id"]="XBTUSDTM";
+    kucoin_funding["source_instrument_scope"]="LINEAR_PERPETUAL:kucoin:XBTUSDTM";
     require(cfss::federation::fallback_equivalent(
                 okx_funding,kucoin_funding,now,600000,300000),
             "same canonical asset, perpetual scope, funding field, unit and interval permits equivalent fallback");
@@ -159,6 +164,9 @@ int main() {
         candidate_records,verified_fallback_registry,canonical_contract,now,600000);
     require(routed.has_value() && routed->at("provider_id") == "kucoin",
             "primary outage selects fallback only after a verified independence assessment");
+    require(routed->at("source_instrument_scope")=="LINEAR_PERPETUAL:kucoin:XBTUSDTM" &&
+            routed->at("provider_instrument_id")=="XBTUSDTM",
+            "cross-venue fallback preserves the exact source instrument identity separately from canonical field scope");
 
     auto mismatched_unit_records = json::array({wrong_unit});
     routed = cfss::federation::route_field(
@@ -331,6 +339,6 @@ int main() {
                 "no comparisons keeps federation INCOMPLETE");
     }
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=23 owner_decision_cases=7 registry_cases=5 federation_cases=6\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=24 owner_decision_cases=7 registry_cases=5 federation_cases=6\n";
     return EXIT_SUCCESS;
 }
