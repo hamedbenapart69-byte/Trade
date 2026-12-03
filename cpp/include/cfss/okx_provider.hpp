@@ -1926,7 +1926,7 @@ inline json collect(int symbol_count, int years,
             candles, start_ms, end_ms, effective_item.listing_time_ms);
         const bool ohlcv_complete = ohlcv_series_complete(
             candles, start_ms, end_ms, effective_item.listing_time_ms);
-        const auto funding_freshness = evaluate_series_freshness(
+        auto funding_freshness = evaluate_series_freshness(
             funding, end_ms, 2LL, 24LL * 60LL * 60LL * 1000LL);
         const auto oi_freshness = evaluate_series_freshness(
             oi, end_ms, 3LL, 3LL * 60LL * 60LL * 1000LL);
@@ -1953,50 +1953,119 @@ inline json collect(int symbol_count, int years,
                 canonical_asset_id=asset.value("canonical_id",item.base); break;
             }
         const std::string exact_market_scope="LINEAR_PERPETUAL:"+active_provider+":"+provider_instrument_id;
-        const auto route_series=[&](const std::string& field,const std::string& unit,
-            const std::string& interval,const std::string& methodology,std::int64_t history_start_ms,
-            std::int64_t max_age_ms,const json& rows,bool valid) {
-            json result={{"field",field},{"observed_provider_id",active_provider},{"selected_provider_id",nullptr},
-                {"status",rows.is_array()&&!rows.empty()?"PARTIAL":"UNAVAILABLE"},
-                {"reason","FIELD_COVERAGE_OR_FRESHNESS_NOT_ACCEPTABLE"},{"market_scope",exact_market_scope},
-                {"unit",unit},{"interval",interval}};
-            if(!valid||!rows.is_array()||rows.empty()) return result;
-            const auto latest_ms=rows.back().value("timestamp_ms",std::int64_t{0});
-            if(latest_ms<=0) {result["reason"]="FIELD_TIMESTAMP_MISSING";return result;}
-            const json record={{"provider_id",active_provider},{"canonical_asset_id",canonical_asset_id},
-                {"market_scope",exact_market_scope},{"field",field},{"unit",unit},{"quote_currency",item.quote},
-                {"interval",interval},{"methodology_id",methodology},{"history_start_ms",history_start_ms},
-                {"history_end_ms",end_ms},{"value",rows.size()},{"data_class","REAL"},
-                {"quality_status","VERIFIED_REAL"},{"event_timestamp_ms",latest_ms},{"retrieved_at_ms",now_ms()},
-                {"license_status",registry_field_status(active_provider,"license_status")},
-                {"geography_status",registry_field_status(active_provider,"geography_status")}};
-            const json contract={{"preferred_provider_id",active_provider},{"canonical_asset_id",canonical_asset_id},
-                {"market_scope",exact_market_scope},{"field",field},{"unit",unit},{"quote_currency",item.quote},
-                {"interval",interval},{"methodology_id",methodology},{"history_start_ms",history_start_ms},
-                {"history_end_ms",end_ms}};
-            const auto chosen=cfss::federation::route_field(json::array({record}),provider_registry,
+        const auto make_field_record = [&](const std::string& provider_id,
+            const std::string& source_instrument_id, const std::string& field,
+            const std::string& unit, const std::string& interval,
+            const std::string& methodology, std::int64_t history_start_ms,
+            const json& rows, bool valid, const char* value_key) -> json {
+            if (!valid || !rows.is_array() || rows.empty()) return nullptr;
+            const auto& latest = rows.back();
+            if (!latest.is_object() || !latest.contains("timestamp_ms") ||
+                !latest.at("timestamp_ms").is_number_integer() ||
+                !latest.contains(value_key) || !latest.at(value_key).is_number()) return nullptr;
+            const auto latest_ms = latest.at("timestamp_ms").get<std::int64_t>();
+            const double value = latest.at(value_key).get<double>();
+            if (latest_ms <= 0 || !std::isfinite(value)) return nullptr;
+            return json{
+                {"provider_id",provider_id},{"provider_instrument_id",source_instrument_id},
+                {"source_instrument_scope","LINEAR_PERPETUAL:"+provider_id+":"+source_instrument_id},
+                {"canonical_asset_id",canonical_asset_id},{"market_scope","LINEAR_PERPETUAL"},
+                {"field",field},{"unit",unit},{"quote_currency",item.quote},
+                {"interval",interval},{"methodology_id",methodology},
+                {"history_start_ms",history_start_ms},{"history_end_ms",end_ms},
+                {"value",value},{"data_class","REAL"},{"quality_status","VERIFIED_REAL"},
+                {"event_timestamp_ms",latest_ms},{"retrieved_at_ms",now_ms()},
+                {"license_status",registry_field_status(provider_id,"license_status")},
+                {"geography_status",registry_field_status(provider_id,"geography_status")}
+            };
+        };
+        const auto route_series = [&](const std::string& field,const std::string& unit,
+            const std::string& interval,const std::string& methodology,
+            std::int64_t history_start_ms,std::int64_t max_age_ms,
+            const json& primary_record,const json& fallback_record) {
+            json records=json::array();
+            if(primary_record.is_object()) records.push_back(primary_record);
+            if(fallback_record.is_object()) records.push_back(fallback_record);
+            json result={{"field",field},{"observed_provider_id",active_provider},
+                {"selected_provider_id",nullptr},{"provider_instrument_id",nullptr},
+                {"source_instrument_scope",nullptr},{"candidate_provider_ids",json::array()},
+                {"status",records.empty()?"UNAVAILABLE":"PARTIAL"},
+                {"reason","FIELD_COVERAGE_OR_FRESHNESS_NOT_ACCEPTABLE"},
+                {"market_scope","LINEAR_PERPETUAL"},{"unit",unit},{"interval",interval}};
+            for(const auto& candidate:records)
+                result["candidate_provider_ids"].push_back(candidate.value("provider_id",std::string{}));
+            const json contract={{"preferred_provider_id",active_provider},
+                {"canonical_asset_id",canonical_asset_id},{"market_scope","LINEAR_PERPETUAL"},
+                {"field",field},{"unit",unit},{"quote_currency",item.quote},
+                {"interval",interval},{"methodology_id",methodology},
+                {"history_start_ms",history_start_ms},{"history_end_ms",end_ms}};
+            const auto chosen=cfss::federation::route_field(records,provider_registry,
                 contract,now_ms(),max_age_ms);
-            if(!chosen) {result["reason"]="PROVIDER_NOT_QUALIFIED_OR_RECORD_NOT_USABLE";return result;}
+            if(!chosen) {
+                result["reason"]=records.empty()?"NO_VALID_PROVIDER_CANDIDATE":
+                    "NO_QUALIFIED_PROVIDER_OR_EXACT_FIELD_CONTRACT_MISMATCH";
+                return result;
+            }
             result["selected_provider_id"]=chosen->value("provider_id",std::string{});
-            result["status"]="ROUTED"; result["reason"]="EXACT_SCOPE_PROVIDER_SELECTED"; return result;
+            result["provider_instrument_id"]=chosen->value("provider_instrument_id",std::string{});
+            result["source_instrument_scope"]=chosen->value("source_instrument_scope",std::string{});
+            result["routing_mode"]=result["selected_provider_id"]==active_provider?"PRIMARY":"FALLBACK";
+            result["status"]="ROUTED";
+            result["reason"]="QUALIFIED_PROVIDER_SELECTED_FOR_EXACT_CANONICAL_FIELD_CONTRACT";
+            return result;
         };
         const auto latest_candle_ms=candles.empty()?0LL:candles.back().value("timestamp_ms",std::int64_t{0});
         const auto route_now_ms=now_ms();
         const bool candles_fresh=latest_candle_ms>0 && route_now_ms>=latest_candle_ms &&
             route_now_ms-latest_candle_ms<=3LL*3'600'000LL;
         const bool ohlcv_route_valid=ohlcv_complete&&candles_fresh;
+        auto kucoin_funding_freshness=evaluate_series_freshness(
+            kucoin_funding,end_ms,2LL,24LL*60LL*60LL*1000LL);
+        auto kucoin_funding_status=availability(kucoin_funding,"funding_rate",29.0);
+        if(kucoin_funding_status=="AVAILABLE" && kucoin_funding_freshness.status!="FRESH")
+            kucoin_funding_status="PARTIAL";
         const bool funding_route_valid=funding_status=="AVAILABLE"&&funding_freshness.status=="FRESH"&&
             median_series_interval_ms(funding)==8LL*60LL*60LL*1000LL;
+        const bool kucoin_funding_route_valid=kucoin_funding_status=="AVAILABLE"&&
+            kucoin_funding_freshness.status=="FRESH"&&
+            median_series_interval_ms(kucoin_funding)==8LL*60LL*60LL*1000LL;
         const bool oi_route_valid=oi_status=="AVAILABLE"&&oi_freshness.status=="FRESH"&&
             median_series_interval_ms(oi)==60LL*60LL*1000LL;
-        json field_routing=json::array({
-            route_series("perpetual_ohlcv","OHLCV_CONTRACTS_AND_QUOTE_VOLUME","1h",
-                "venue_closed_1h_ohlcv_v1",start_ms,3LL*60LL*60LL*1000LL,candles,ohlcv_route_valid),
-            route_series("funding_rate","fraction","8h","venue_funding_settlement_fraction_v1",
-                end_ms-30LL*86'400'000LL,24LL*60LL*60LL*1000LL,funding,funding_route_valid),
-            route_series("open_interest","contracts_base_usd","1h","venue_open_interest_contract_base_usd_v1",
-                end_ms-30LL*86'400'000LL,3LL*60LL*60LL*1000LL,oi,oi_route_valid)
-        });
+        const auto primary_ohlcv_record=make_field_record(active_provider,provider_instrument_id,
+            "perpetual_ohlcv","OHLCV_CONTRACTS_AND_QUOTE_VOLUME","1h",
+            "venue_closed_1h_ohlcv_v1",start_ms,candles,ohlcv_route_valid,"close");
+        const auto primary_funding_record=make_field_record(active_provider,provider_instrument_id,
+            "funding_rate","fraction","8h","venue_funding_settlement_fraction_v1",
+            end_ms-30LL*86'400'000LL,funding,funding_route_valid,"funding_rate");
+        const auto kucoin_funding_record=make_field_record("kucoin",kucoin_funding_instrument_id,
+            "funding_rate","fraction","8h","venue_funding_settlement_fraction_v1",
+            end_ms-30LL*86'400'000LL,kucoin_funding,kucoin_funding_route_valid,"funding_rate");
+        const auto primary_oi_record=make_field_record(active_provider,provider_instrument_id,
+            "open_interest","contracts_base_usd","1h","venue_open_interest_contract_base_usd_v1",
+            end_ms-30LL*86'400'000LL,oi,oi_route_valid,"open_interest_value_usd");
+        const auto ohlcv_route=route_series("perpetual_ohlcv","OHLCV_CONTRACTS_AND_QUOTE_VOLUME",
+            "1h","venue_closed_1h_ohlcv_v1",start_ms,3LL*60LL*60LL*1000LL,
+            primary_ohlcv_record,nullptr);
+        const auto funding_route=route_series("funding_rate","fraction","8h",
+            "venue_funding_settlement_fraction_v1",end_ms-30LL*86'400'000LL,
+            24LL*60LL*60LL*1000LL,primary_funding_record,kucoin_funding_record);
+        if(funding_route.at("selected_provider_id").is_string() &&
+           funding_route.at("selected_provider_id").get<std::string>()=="kucoin" &&
+           active_provider!="kucoin") {
+            funding=kucoin_funding;
+            funding_freshness=evaluate_series_freshness(
+                funding,end_ms,2LL,24LL*60LL*60LL*1000LL);
+            funding_status=availability(funding,"funding_rate",29.0);
+            if(funding_status=="AVAILABLE" && funding_freshness.status!="FRESH")
+                funding_status="PARTIAL";
+            item_fallback_used=true;
+            fallback_used_any=true;
+            fallback_provider_ids.insert("kucoin");
+        }
+        const auto oi_route=route_series("open_interest","contracts_base_usd","1h",
+            "venue_open_interest_contract_base_usd_v1",end_ms-30LL*86'400'000LL,
+            3LL*60LL*60LL*1000LL,primary_oi_record,nullptr);
+        json field_routing=json::array({ohlcv_route,funding_route,oi_route});
         const auto routed_provider=[&](std::size_t index) {
             const auto& route=field_routing.at(index);
             return route.at("selected_provider_id").is_string()
