@@ -1,0 +1,82 @@
+name: C++ V21 PBC Basis Data Qualification
+
+on:
+  push:
+    branches:
+      - research/pbc-basis-data-qualification-20261203
+    paths:
+      - "cpp/apps/pbc_data_qualification_probe/**"
+      - "cpp/CMakeLists.txt"
+      - ".github/workflows/cpp-pbc-data-qualification.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cfss-pbc-data-qualification
+  cancel-in-progress: false
+
+jobs:
+  pbc-data-qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout exact research revision
+        uses: actions/checkout@v4
+
+      - name: Install free C++ dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev jq
+
+      - name: Configure C++20
+        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build C++ targets
+        run: cmake --build build --parallel 2
+
+      - name: Run regression suite
+        run: ctest --test-dir build --output-on-failure --no-tests=error
+
+      - name: Collect current L1 instrument identity and two-year OHLCV
+        run: |
+          set -euo pipefail
+          mkdir -p pbc-run
+          ./build/market_pipeline --collect-okx 9 2 \
+            pbc-run/l1-market-data.json pbc-run/l2-status.json \
+            /tmp/cfss-pbc-universe-cache-not-used.json \
+            /tmp/cfss-pbc-market-cache-not-used.json \
+            config/universe.json
+          jq -e '(.instruments | length == 9) and all(.instruments[]; .candles | length > 10000)' \
+            pbc-run/l1-market-data.json >/dev/null
+
+      - name: Probe one-year funding, mark-price and index history
+        run: |
+          set -euo pipefail
+          ./build/pbc_data_qualification_probe pbc-run/l1-market-data.json pbc-run/pbc-coverage.json
+          jq -e '
+            .artifact_type == "cfss_pbc_basis_data_qualification_v1" and
+            .status == "DIAGNOSTIC_ONLY" and
+            (.funding_history | length == 9) and
+            (.mark_price_history | length == 9) and
+            (.index_price_history | length == 9) and
+            .raw_market_data_persisted == false and
+            .actionable == false and
+            .signals_enabled == false and
+            .order_execution_enabled == false and
+            .production_eligible == false
+          ' pbc-run/pbc-coverage.json >/dev/null
+          echo "FIELD INSTRUMENT STATUS ROWS COVERAGE_DAYS MAX_GAP_H"
+          jq -r '
+            ([.funding_history[],.mark_price_history[],.index_price_history[]][])
+            | [.field,.instrument_id,.status,(.rows|tostring),(.coverage_days|tostring),(.max_gap_hours|tostring)]
+            | @tsv
+          ' pbc-run/pbc-coverage.json
+
+      - name: Remove raw market data from runner workspace
+        run: |
+          rm -rf pbc-run
+          echo "PBC_RAW_MARKET_DATA_RETAINED=false"
+          echo "PBC_STRATEGY_BACKTEST_RUN=false"
+          echo "PBC_SIGNALS_ENABLED=false"
