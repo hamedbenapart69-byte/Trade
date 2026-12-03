@@ -47,7 +47,7 @@ struct Leg {
     double notional_weight{};
     double entry_price{};
     double exit_price{};
-    double log_return{};
+    double simple_return{};
 };
 
 struct Trade {
@@ -58,7 +58,7 @@ struct Trade {
     std::vector<Leg> short_legs;
     double long_beta{};
     double short_beta{};
-    double gross_log_return{};
+    double gross_return{};
     double net_cost_a{};
     double net_cost_b{};
 };
@@ -274,7 +274,11 @@ inline Result run(const std::map<std::string, std::vector<Bar>>& series, const S
     std::vector<std::array<double, 9>> returns(aligned.size());
     for (std::size_t i = 1U; i < aligned.size(); ++i) {
         for (std::size_t asset = 0U; asset < universe.size(); ++asset) {
-            returns[i][asset] = std::log(aligned[i].close[asset] / aligned[i - 1U].close[asset]);
+            if (aligned[i].timestamp_ms - aligned[i - 1U].timestamp_ms != 3'600'000LL) {
+                returns[i][asset] = std::numeric_limits<double>::quiet_NaN();
+            } else {
+                returns[i][asset] = std::log(aligned[i].close[asset] / aligned[i - 1U].close[asset]);
+            }
             if (!std::isfinite(returns[i][asset])) {
                 result.reason = "CARS_NONFINITE_RETURN";
                 return result;
@@ -340,22 +344,22 @@ inline Result run(const std::map<std::string, std::vector<Bar>>& series, const S
             const double entry = aligned[entry_index].open[item.index];
             const double exit = aligned[exit_index].open[item.index];
             if (!finite_positive(entry) || !finite_positive(exit)) { valid = false; break; }
-            const double log_return = std::log(exit / entry);
+            const double simple_return = (exit / entry) - 1.0;
             trade.long_legs.push_back({universe[item.index], item.beta, per_leg_weight_long,
-                                       entry, exit, log_return});
-            trade.gross_log_return += per_leg_weight_long * log_return;
+                                       entry, exit, simple_return});
+            trade.gross_return += per_leg_weight_long * simple_return;
         }
         for (std::size_t i = 0U; valid && i < k; ++i) {
             const auto& item = ranked[ranked.size() - 1U - i];
             const double entry = aligned[entry_index].open[item.index];
             const double exit = aligned[exit_index].open[item.index];
             if (!finite_positive(entry) || !finite_positive(exit)) { valid = false; break; }
-            const double log_return = std::log(exit / entry);
+            const double simple_return = (exit / entry) - 1.0;
             trade.short_legs.push_back({universe[item.index], item.beta, per_leg_weight_short,
-                                        entry, exit, log_return});
-            trade.gross_log_return -= per_leg_weight_short * log_return;
+                                        entry, exit, simple_return});
+            trade.gross_return -= per_leg_weight_short * simple_return;
         }
-        if (!valid || !std::isfinite(trade.gross_log_return)) {
+        if (!valid || !std::isfinite(trade.gross_return)) {
             ++result.skipped_decisions;
             continue;
         }
@@ -363,8 +367,8 @@ inline Result run(const std::map<std::string, std::vector<Bar>>& series, const S
         // تفسیر A: نرخ‌های هزینه کل رفت‌وبرگشت هستند؛ تفسیر B: نرخ‌ها برای هر سمت هستند.
         constexpr double cost_a = 0.0006;
         constexpr double cost_b = 0.0012;
-        trade.net_cost_a = trade.gross_log_return - cost_a;
-        trade.net_cost_b = trade.gross_log_return - cost_b;
+        trade.net_cost_a = trade.gross_return - cost_a;
+        trade.net_cost_b = trade.gross_return - cost_b;
         result.trades.push_back(std::move(trade));
         next_allowed_signal_index = t + spec.hold_hours;
     }
@@ -384,7 +388,7 @@ inline json to_json(const Result& result) {
         for (const auto& leg : trade.long_legs) {
             longs.push_back({{"symbol", leg.symbol}, {"beta", leg.beta},
                 {"notional_weight", leg.notional_weight}, {"entry_price", leg.entry_price},
-                {"exit_price", leg.exit_price}, {"log_return", leg.log_return}});
+                {"exit_price", leg.exit_price}, {"simple_return", leg.simple_return}});
         }
         for (const auto& leg : trade.short_legs) {
             shorts.push_back({{"symbol", leg.symbol}, {"beta", leg.beta},
@@ -395,7 +399,7 @@ inline json to_json(const Result& result) {
             {"entry_time_ms", trade.entry_time_ms}, {"exit_time_ms", trade.exit_time_ms},
             {"long_beta", trade.long_beta}, {"short_beta", trade.short_beta},
             {"long_legs", longs}, {"short_legs", shorts},
-            {"gross_log_return", trade.gross_log_return},
+            {"gross_return", trade.gross_return},
             {"net_cost_a", trade.net_cost_a}, {"net_cost_b", trade.net_cost_b},
             {"funding_status", "UNAVAILABLE_NOT_INCLUDED"}});
     }
