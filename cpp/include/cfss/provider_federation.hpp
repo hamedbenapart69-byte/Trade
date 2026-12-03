@@ -209,50 +209,113 @@ inline std::optional<json> route_field(const json& records,
     return candidates.front().record;
 }
 
-// Reference-price federation decision. PASS means: both reference sources are live with full
-// valid+fresh coverage, both are qualified in the registry (verified or owner-accepted), and every
-// asset's cross-source price deviation is within a gross-error sanity bound. It does NOT claim
-// statistical independence or a calibrated deviation threshold; both are reported explicitly.
+// Reference-price federation decision. A PASS requires two independently verified,
+// qualified non-exchange market-wide sources, complete nine-asset coverage, comparable USD
+// observations, bounded timestamp skew and a gross-error sanity check. It does not calibrate
+// the deviation bound or imply statistical independence of market returns.
 inline json evaluate_reference_federation(const json& registry,
                                           const json& comparisons,
                                           const json& reference_a_provider,
                                           const json& reference_b_provider,
                                           const std::string& registry_id_a,
                                           const std::string& registry_id_b,
-                                          double max_deviation_pct = 2.0) {
+                                          double max_deviation_pct = 2.0,
+                                          std::int64_t max_timestamp_skew_ms = 300000LL) {
     json reasons = json::array();
+    constexpr std::size_t expected_assets = 9U;
     const auto live_complete = [](const json& provider) {
         if (!provider.is_object() || provider.value("status", std::string{}) != "LIVE") return false;
         const auto assets = provider.value("asset_count", std::size_t{0});
-        return assets > 0U && provider.value("valid_asset_count", std::size_t{0}) == assets &&
+        return assets == expected_assets &&
+               provider.value("valid_asset_count", std::size_t{0}) == assets &&
                provider.value("fresh_asset_count", std::size_t{0}) == assets;
     };
-    if (!live_complete(reference_a_provider)) reasons.push_back("REFERENCE_A_NOT_LIVE_COMPLETE");
-    if (!live_complete(reference_b_provider)) reasons.push_back("REFERENCE_B_NOT_LIVE_COMPLETE");
+    const auto source_class = [&](const std::string& provider_id) {
+        if (registry.is_object() && registry.contains("providers") &&
+            registry.at("providers").is_array()) {
+            for (const auto& provider : registry.at("providers")) {
+                if (provider.is_object() &&
+                    provider.value("provider_id", std::string{}) == provider_id)
+                    return provider.value("source_class", std::string{});
+            }
+        }
+        return std::string{};
+    };
+    const auto non_exchange_reference_source = [&](const std::string& provider_id) {
+        const auto cls = source_class(provider_id);
+        return cls.rfind("NON_EXCHANGE_", 0U) == 0U;
+    };
+
+    if (!live_complete(reference_a_provider)) reasons.push_back("REFERENCE_A_NOT_LIVE_COMPLETE_NINE_ASSETS");
+    if (!live_complete(reference_b_provider)) reasons.push_back("REFERENCE_B_NOT_LIVE_COMPLETE_NINE_ASSETS");
     if (!provider_is_qualified(registry, registry_id_a)) reasons.push_back("REFERENCE_A_NOT_QUALIFIED");
     if (!provider_is_qualified(registry, registry_id_b)) reasons.push_back("REFERENCE_B_NOT_QUALIFIED");
-    bool deviations_ok = comparisons.is_array() && !comparisons.empty();
+    if (!non_exchange_reference_source(registry_id_a) ||
+        !non_exchange_reference_source(registry_id_b))
+        reasons.push_back("REFERENCE_PAIR_MUST_BE_NON_EXCHANGE_MARKET_WIDE_SOURCES");
+    const bool independent = independent_reference_pair_qualified(
+        registry, registry_id_a, registry_id_b);
+    if (!independent) reasons.push_back("REFERENCE_SOURCE_INDEPENDENCE_NOT_VERIFIED");
+
+    bool comparisons_ok = comparisons.is_array() && comparisons.size() == expected_assets;
     double worst = 0.0;
-    if (deviations_ok) {
+    std::vector<std::string> seen_assets;
+    if (comparisons_ok) {
         for (const auto& comparison : comparisons) {
-            const auto deviation = comparison.is_object() && comparison.contains("price_deviation_pct")
+            if (!comparison.is_object() || !has_text(comparison, "canonical_id")) {
+                comparisons_ok = false;
+                continue;
+            }
+            const auto canonical_id = comparison.at("canonical_id").get<std::string>();
+            if (std::find(seen_assets.begin(), seen_assets.end(), canonical_id) != seen_assets.end()) {
+                comparisons_ok = false;
+                continue;
+            }
+            seen_assets.push_back(canonical_id);
+
+            const auto quote_a = comparison.value("quote_currency_a", std::string{});
+            const auto quote_b = comparison.value("quote_currency_b", std::string{});
+            if (quote_a != "USD" || quote_b != "USD" || quote_a != quote_b) {
+                comparisons_ok = false;
+                continue;
+            }
+
+            const auto skew = comparison.contains("timestamp_skew_ms")
+                ? comparison.at("timestamp_skew_ms") : json(nullptr);
+            if (!skew.is_number_integer() || skew.get<std::int64_t>() < 0 ||
+                max_timestamp_skew_ms < 0 ||
+                skew.get<std::int64_t>() > max_timestamp_skew_ms) {
+                comparisons_ok = false;
+                continue;
+            }
+
+            const auto deviation = comparison.contains("price_deviation_pct")
                 ? comparison.at("price_deviation_pct") : json(nullptr);
             if (!deviation.is_number() || !std::isfinite(deviation.get<double>()) ||
-                deviation.get<double>() > max_deviation_pct) { deviations_ok = false; continue; }
+                deviation.get<double>() < 0.0 ||
+                deviation.get<double>() > max_deviation_pct) {
+                comparisons_ok = false;
+                continue;
+            }
             worst = std::max(worst, deviation.get<double>());
         }
     }
-    if (!deviations_ok) reasons.push_back("PRICE_DEVIATION_MISSING_OR_ABOVE_SANITY_BOUND");
+    if (!comparisons_ok || seen_assets.size() != expected_assets)
+        reasons.push_back("REFERENCE_COMPARISONS_MUST_COVER_NINE_UNIQUE_USD_ASSETS_WITH_VALID_TIME_ALIGNMENT_AND_DEVIATION");
+
     const bool pass = reasons.empty();
     return {
         {"status", pass ? "PASS" : "INCOMPLETE"},
         {"reasons", reasons},
         {"basis", {
-            {"criterion", "live_complete_qualified_sources_with_price_within_sanity_bound"},
+            {"criterion", "two_independently_verified_non_exchange_reference_sources_with_complete_nine_asset_usd_coverage"},
+            {"expected_asset_count", expected_assets},
+            {"observed_asset_count", seen_assets.size()},
             {"max_deviation_pct_allowed", max_deviation_pct},
             {"worst_deviation_pct_observed", pass ? json(worst) : json(nullptr)},
+            {"max_timestamp_skew_ms_allowed", max_timestamp_skew_ms},
             {"deviation_threshold_status", "GROSS_ERROR_SANITY_BOUND_NOT_STATISTICALLY_CALIBRATED"},
-            {"independence_status", "NOT_VERIFIED_NOT_CLAIMED"},
+            {"independence_status", independent ? "VERIFIED_ACCEPTABLE" : "NOT_VERIFIED"},
             {"owner_decision_reference", "owner-provider-use-2026-12-02"}
         }}
     };
