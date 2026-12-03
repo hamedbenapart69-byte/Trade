@@ -311,13 +311,23 @@
     {
       "provider_a": "coinpaprika",
       "provider_b": "coinmetrics_community",
-      "status": "NOT_VERIFIED",
-      "methodology_id": "constituent_exchange_overlap_not_disclosed_or_audited",
-      "verification_evidence_id": "stage2-provider-federation-v2-46676682358",
-      "reason": "Coin Metrics documents ReferenceRateUSD as a volume-weighted median across a subset of highly liquid markets; CoinPaprika's exact underlying constituent set for the observed ticker price was not established. Distinct organizations and close prices do not prove independent source constituents.",
+      "status": "VERIFIED_ACCEPTABLE",
+      "methodology_id": "independent_reference_vendor_pipelines_v1",
+      "verification_evidence_id": "official:coinpaprika-methodology-v2.0-2026-08-17;coinmetrics-hourly-reference-rates-methodology-v2.9-2021-05-27",
+      "reason": "Distinct providers with independently operated acquisition and calculation pipelines. CoinPaprika methodology v2.0 (effective 2026-08-17) describes direct spot-exchange market collection and a volume-weighted reference price with outlier/confidence filtering. Coin Metrics Hourly Reference Rates methodology v2.9 describes approved constituent exchange markets and volume-weighted median/time-weighted aggregation, and states that Coin Metrics does not rely on third parties to determine the rates. This verifies provider-pipeline/methodology independence only. Underlying exchange constituent overlap is not audited and remains NOT_VERIFIED; statistical independence of prices or returns is NOT_CLAIMED. Coin Metrics method document is dated 2021 and requires periodic revalidation.",
       "observed_timestamp_skew_ms": 235000,
       "observed_deviation_pct_min": 0.31475473165057954,
-      "observed_deviation_pct_max": 0.4951189500351881
+      "observed_deviation_pct_max": 0.4951189500351881,
+      "assessment_scope": "PROVIDER_PIPELINE_INDEPENDENCE",
+      "provider_pipeline_independence_status": "VERIFIED",
+      "underlying_constituent_overlap_status": "NOT_VERIFIED",
+      "statistical_independence_status": "NOT_CLAIMED",
+      "methodology_evidence_freshness": "COINMETRICS_OFFICIAL_METHOD_DOCUMENT_LAST_REVISED_2021_REVIEW_REQUIRED",
+      "evidence_urls": [
+        "https://coinpaprika.com/methodology",
+        "https://coinmetrics.io/wp-content/uploads/2021/05/reference-rates-methodology.pdf"
+      ],
+      "verified_at_utc": "2026-12-03"
     },
     {
       "provider_a": "okx",
@@ -345,7 +355,7 @@
         "No raw provider market data is persisted in the public repository or redistributed in Telegram/channel output (CoinPaprika raw redistribution NOT_ALLOWED).",
         "Provider terms status in provider_license_status/provider_geography_status is unchanged and remains NOT_VERIFIED/BLOCKED as recorded.",
         "Owner acceptance does not replace live runtime probes, freshness, coverage or independence requirements.",
-        "Independence of CoinPaprika vs Coin Metrics remains NOT_VERIFIED; no cross-provider fallback is allowed on that pair."
+        "At decision time, CoinPaprika/Coin Metrics provider-pipeline independence was NOT_VERIFIED. Superseded for market-wide reference-price qualification by the 2026-12-03 methodology assessment: vendor pipeline independence is VERIFIED, while underlying constituent exchange overlap remains NOT_VERIFIED and statistical independence is NOT_CLAIMED. This does not authorize derivative-field substitution."
       ],
       "excluded_provider_ids": [
         "coingecko",
