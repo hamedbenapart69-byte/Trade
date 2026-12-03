@@ -19,6 +19,7 @@ std::map<std::string, std::vector<cfss::cars::Bar>> fixture(std::size_t count,
                                                             bool shock = false) {
     using namespace cfss::cars;
     constexpr std::int64_t hour = 3'600'000LL;
+    constexpr std::int64_t base_time = 1'700'000'000'000LL;
     std::map<std::string, std::vector<Bar>> result;
     std::array<double, 9> previous{};
     previous.fill(100.0);
@@ -42,7 +43,7 @@ std::map<std::string, std::vector<cfss::cars::Bar>> fixture(std::size_t count,
             const double open = previous[asset];
             const double close = i == 0U ? open : open * std::exp(value_return);
             result[universe[asset]].push_back({
-                static_cast<std::int64_t>(i) * hour, open, close, true
+                base_time + static_cast<std::int64_t>(i) * hour, open, close, true
             });
             previous[asset] = close;
         }
@@ -61,6 +62,7 @@ const cfss::cars::Trade* find_trade(const cfss::cars::Result& result,
 int main() {
     using namespace cfss::cars;
     constexpr std::int64_t hour = 3'600'000LL;
+    constexpr std::int64_t base_time = 1'700'000'000'000LL;
 
     // ۱) برآورد بتا فقط از ۱۶۸ بازده قبل از زمان تصمیم استفاده می‌کند.
     std::vector<std::array<double, 9>> returns(220U);
@@ -91,7 +93,7 @@ int main() {
             "research probe emits preliminary trades without claiming final acceptance");
     require(result.aligned_bar_count == 260U, "all nine assets align over the complete fixture");
 
-    const auto* shock_trade = find_trade(result, 221LL * hour);
+    const auto* shock_trade = find_trade(result, base_time + 221LL * hour);
     require(shock_trade != nullptr, "pre-registered non-overlapping scan observes the injected shock");
     require(shock_trade->long_legs.size() == 1U && shock_trade->short_legs.size() == 1U,
             "primary CARS specification uses exactly two legs");
