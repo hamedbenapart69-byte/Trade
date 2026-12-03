@@ -542,25 +542,22 @@ int main(int argc, char** argv) {
         };
 
         const auto paprika_response = get("https://api.coinpaprika.com/v1/tickers");
-        const auto paprika = safe_parse("coinpaprika",[&] {
+        auto paprika = safe_parse("coinpaprika",[&] {
             return parse_coinpaprika(paprika_response,universe.at("assets"),retrieved_at);
         });
 
         const auto cmc_response = get(
             "https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest?start=1&limit=5000&convert=USD");
-        const auto cmc = safe_parse("coinmarketcap_keyless",[&] {
+        auto cmc = safe_parse("coinmarketcap_keyless",[&] {
             return parse_cmc(cmc_response,universe.at("assets"),now_ms());
         });
 
         const auto cm_response = get(
             "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc,eth,sol,bnb,xrp,doge,ada,link,avax&metrics=ReferenceRateUSD&frequency=1m&limit_per_asset=1");
-        const auto coinmetrics = safe_parse("coinmetrics_community",[&] {
+        auto coinmetrics = safe_parse("coinmetrics_community",[&] {
             return parse_coinmetrics(cm_response,universe.at("assets"),now_ms());
         });
 
-        json comparisons=json::array();
-        for(const auto& item:compare_references(paprika,cmc,now_ms())) comparisons.push_back(item);
-        for(const auto& item:compare_references(paprika,coinmetrics,now_ms())) comparisons.push_back(item);
         json registry = read_json(provider_registry_path);
         if (!registry.is_object() || !registry.contains("providers") ||
             !registry.at("providers").is_array() || !registry.contains("independence_assessments") ||
@@ -570,6 +567,34 @@ int main(int argc, char** argv) {
         }
         registry["artifact_type"] = "cfss_provider_capability_registry_v1";
         registry["checked_at_ms"] = retrieved_at;
+        const auto apply_probe_registry_status = [&](json& probe) {
+            const auto provider_id = probe.value("provider_id", std::string{});
+            const json* provider = nullptr;
+            for (const auto& row : registry.at("providers")) {
+                if (row.is_object() && row.value("provider_id", std::string{}) == provider_id) {
+                    provider = &row;
+                    break;
+                }
+            }
+            if (provider) {
+                probe["license_status"] = provider->value("license_status", std::string{"NOT_VERIFIED"});
+                probe["geography_status"] = provider->value("geography_status", std::string{"NOT_VERIFIED"});
+                probe["registry_qualified"] =
+                    cfss::federation::provider_is_qualified(registry, provider_id);
+            }
+            if (probe.contains("records") && probe.at("records").is_array()) {
+                for (auto& record : probe["records"])
+                    record = cfss::federation::apply_registry_qualification(record, registry);
+            }
+        };
+        apply_probe_registry_status(paprika);
+        apply_probe_registry_status(cmc);
+        apply_probe_registry_status(coinmetrics);
+
+        json comparisons=json::array();
+        for(const auto& item:compare_references(paprika,cmc,now_ms())) comparisons.push_back(item);
+        for(const auto& item:compare_references(paprika,coinmetrics,now_ms())) comparisons.push_back(item);
+
         const bool reference_pair_qualified =
             cfss::federation::independent_reference_pair_qualified(
                 registry,"coinpaprika","coinmetrics_community");
