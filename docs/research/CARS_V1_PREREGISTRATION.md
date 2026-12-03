@@ -39,6 +39,8 @@ No threshold will be relaxed.
 - A provider or universe qualification failure blocks production promotion. Research outputs remain isolated from production.
 - Funding is a required cost input for a full acceptance backtest. If historical funding is unavailable or not aligned to settlement timestamps, report fee/slippage-only results as PRELIMINARY and set net EV / final gate status to NOT_CALCULATED. Do not assume funding cost is zero.
 
+**Liquidity and production admission:** the research screen does not silently infer USD liquidity from USDT quote turnover. Before any production promotion, every selected leg must pass the repository's verified USD-notional liquidity gate (>$10M) using a timestamp-aligned, qualified conversion. If verified USD notional is unavailable, the production risk gate must block the candidate. The current nine-asset list remains a candidate cohort until the V21.1 dated universe-freeze evidence is accepted.
+
 ## 4. Signal construction
 
 For each non-BTC asset (i) at decision time (t):
