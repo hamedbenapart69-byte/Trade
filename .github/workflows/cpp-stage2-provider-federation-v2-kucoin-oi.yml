@@ -1,9 +1,9 @@
 name: C++ V21 Stage 2 Provider Federation V2 — KuCoin Daily OI
 
 on:
-  pull_request:
+  push:
     branches:
-      - main
+      - feat/stage2-field-router-20261202
     paths:
       - "cpp/include/cfss/provider_federation.hpp"
       - "cpp/include/cfss/okx_provider.hpp"
