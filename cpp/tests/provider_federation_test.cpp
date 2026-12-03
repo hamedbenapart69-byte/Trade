@@ -319,8 +319,10 @@ int main() {
         const json live{{"status","LIVE"},{"asset_count",9},{"valid_asset_count",9},{"fresh_asset_count",9}};
         json cmp = json::array();
         for (int i = 0; i < 9; ++i) cmp.push_back({
+            {"canonical_id", "test-asset-" + std::to_string(i)},
             {"price_deviation_pct", 0.2 + 0.05 * i},
-            {"quote_currency_a","USD"},{"quote_currency_b","USD"}
+            {"quote_currency_a","USD"},{"quote_currency_b","USD"},
+            {"timestamp_skew_ms",1000}
         });
         const auto unverified = cfss::federation::evaluate_reference_federation(
             reg,cmp,live,live,"coinpaprika","coinmetrics_community");
@@ -365,6 +367,21 @@ int main() {
         require(cfss::federation::evaluate_reference_federation(
             verified_reg,quote_missing,live,live,"coinpaprika","coinmetrics_community").at("status")=="INCOMPLETE",
             "a comparison without explicit quote currencies is not accepted");
+        auto skewed=cmp; skewed[0]["timestamp_skew_ms"]=300001;
+        require(cfss::federation::evaluate_reference_federation(
+            verified_reg,skewed,live,live,"coinpaprika","coinmetrics_community").at("status")=="INCOMPLETE",
+            "reference observations outside the registered timestamp alignment window are rejected");
+        auto duplicate_asset=cmp; duplicate_asset[1]["canonical_id"]=duplicate_asset[0]["canonical_id"];
+        require(cfss::federation::evaluate_reference_federation(
+            verified_reg,duplicate_asset,live,live,"coinpaprika","coinmetrics_community").at("status")=="INCOMPLETE",
+            "duplicate canonical assets cannot satisfy exact-nine reference coverage");
+        auto short_coverage=cmp; short_coverage.erase(short_coverage.end()-1);
+        require(cfss::federation::evaluate_reference_federation(
+            verified_reg,short_coverage,live,live,"coinpaprika","coinmetrics_community").at("status")=="INCOMPLETE",
+            "reference federation requires all nine canonical assets");
+        require(cfss::federation::evaluate_reference_federation(
+            verified_reg,cmp,live,live,"coinpaprika","okx").at("status")=="INCOMPLETE",
+            "an exchange index cannot be substituted for a second non-exchange market-wide reference source");
         const json partial{{"status","LIVE"},{"asset_count",9},{"valid_asset_count",8},{"fresh_asset_count",9}};
         require(cfss::federation::evaluate_reference_federation(
             verified_reg,cmp,partial,live,"coinpaprika","coinmetrics_community").at("status")=="INCOMPLETE",
@@ -377,6 +394,6 @@ int main() {
             "no comparisons keeps federation INCOMPLETE");
     }
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=29 owner_decision_cases=7 registry_cases=5 federation_cases=11\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=34 owner_decision_cases=7 registry_cases=5 federation_cases=16\n";
     return EXIT_SUCCESS;
 }
