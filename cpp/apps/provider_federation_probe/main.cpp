@@ -509,6 +509,8 @@ int main(int argc, char** argv) {
     try {
         const std::filesystem::path universe_path = argc > 1 ? argv[1] : "config/universe.json";
         const std::filesystem::path output_dir = argc > 2 ? argv[2] : "artifacts";
+        const std::filesystem::path provider_registry_path =
+            argc > 3 ? argv[3] : "config/provider-registry.v1.json";
         const auto universe = read_json(universe_path);
         if (!universe.is_object() || universe.value("version",std::string{}) != "V21.1-PRODUCTION-9-V1" ||
             !universe.contains("assets") || !universe.at("assets").is_array() ||
@@ -559,48 +561,27 @@ int main(int argc, char** argv) {
         json comparisons=json::array();
         for(const auto& item:compare_references(paprika,cmc,now_ms())) comparisons.push_back(item);
         for(const auto& item:compare_references(paprika,coinmetrics,now_ms())) comparisons.push_back(item);
-        const json registry = {
-            {"schema_version","1.0.0"},
-            {"artifact_type","cfss_provider_capability_registry_v1"},
-            {"checked_at_ms",retrieved_at},
-            {"providers",json::array({
-                {{"provider_id","coinpaprika"},{"runtime_status",paprika.value("status",std::string{"UNKNOWN"})},
-                 {"free_tier_status","DOCUMENTED_FREE_PERSONAL"},{"license_status","OWNER_REVIEW_REQUIRED_PERSONAL_USE_ONLY"},
-                 {"geography_status","NO_EXPLICIT_RESTRICTION_FOUND_NOT_PROVIDER_CONFIRMED"},{"production_eligible",false}},
-                {{"provider_id","coinmarketcap_keyless"},{"runtime_status",cmc.value("status",std::string{"UNKNOWN"})},
-                 {"free_tier_status","KEYLESS_PUBLIC_LIMITED"},{"license_status","NOT_VERIFIED"},
-                 {"geography_status","NOT_VERIFIED"},{"production_eligible",false}},
-                {{"provider_id","coinmetrics_community"},{"runtime_status",coinmetrics.value("status",std::string{"UNKNOWN"})},
-                 {"free_tier_status","COMMUNITY_FREE_NONCOMMERCIAL"},{"license_status","OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"},
-                 {"geography_status","NOT_VERIFIED"},{"production_eligible",false}},
-                {{"provider_id","okx"},{"runtime_status","LIVE_TECHNICAL_PROBE_EVIDENCE_2026-11-30"},
-                 {"free_tier_status","PUBLIC_ENDPOINT_NO_KEY"},{"license_status","PUBLIC_API_DATA_SUBJECT_TO_OKX_API_AGREEMENT_SCOPE_REVIEW_REQUIRED"},
-                 {"geography_status","BLOCKED_BY_OFFICIAL_TERMS_IRAN"},{"production_eligible",false}},
-                {{"provider_id","kucoin"},{"runtime_status","LIVE_PARTIAL_PROBE_EVIDENCE_2026-11-30"},
-                 {"free_tier_status","PUBLIC_ENDPOINT_NO_KEY"},{"license_status","NOT_VERIFIED"},
-                 {"geography_status","NOT_VERIFIED"},{"production_eligible",false}},                {{"provider_id","cryptohftdata"},{"runtime_status","LIVE_AUXILIARY_PROBE_24H_ARCHIVE_COVERAGE_VERIFIED"},
-                  {"free_tier_status","LIVE_ANONYMOUS_NO_KEY_CONFIRMED_60_FILES_PER_MINUTE_DOCUMENTED"},
-                  {"license_status","CONFLICTING_PUBLISHED_TERMS_PRIVATE_TELEGRAM_DERIVED_SIGNAL_SCOPE_UNRESOLVED"},
-                  {"geography_status","NO_EXPLICIT_RESTRICTION_FOUND_NOT_PROVIDER_CONFIRMED"},
-                  {"production_eligible",false}},
-                {{"provider_id","coingecko"},{"runtime_status","NOT_USED"},
-                 {"free_tier_status","DOCUMENTED_FREE_DEMO"},{"license_status","LICENSE_BLOCKED_IRAN_RESTRICTION"},
-                 {"geography_status","BLOCKED_BY_OFFICIAL_TERMS"},{"production_eligible",false}},
-                {{"provider_id","coinlore"},{"runtime_status","NOT_QUALIFIED"},
-                 {"free_tier_status","PUBLIC_NO_KEY"},{"license_status","NOT_VERIFIED"},
-                 {"geography_status","NOT_VERIFIED"},{"production_eligible",false}},
-                {{"provider_id","coinranking"},{"runtime_status","NOT_TESTED"},
-                 {"free_tier_status","NOT_VERIFIED"},{"license_status","NOT_VERIFIED"},
-                 {"geography_status","NOT_VERIFIED"},{"production_eligible",false}}
-            })},
-            {"independence_assessments",json::array({
-                {{"provider_a","coinpaprika"},{"provider_b","coinmetrics_community"},
-                 {"status","NOT_VERIFIED"},
-                 {"methodology_id","underlying_constituent_overlap_audit_not_run"},
-                 {"verification_evidence_id","NOT_AVAILABLE"},
-                 {"reason","distinct provider organizations observed; constituent market overlap not audited"}}
-            })}
-        };
+        json registry = read_json(provider_registry_path);
+        if (!registry.is_object() || !registry.contains("providers") ||
+            !registry.at("providers").is_array() || !registry.contains("independence_assessments") ||
+            !registry.at("independence_assessments").is_array() ||
+            !registry.contains("owner_decisions") || !registry.at("owner_decisions").is_array()) {
+            throw std::runtime_error("provider_registry_schema_invalid");
+        }
+        registry["artifact_type"] = "cfss_provider_capability_registry_v1";
+        registry["checked_at_ms"] = retrieved_at;
+        const bool reference_pair_qualified =
+            cfss::federation::independent_reference_pair_qualified(
+                registry,"coinpaprika","coinmetrics_community");
+        const std::string reference_independence_status = reference_pair_qualified
+            ? "PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED_OVERLAP_NOT_VERIFIED_STATISTICAL_NOT_CLAIMED"
+            : "PROVIDER_PIPELINE_INDEPENDENCE_NOT_VERIFIED";
+        for (auto& comparison : comparisons) {
+            if (comparison.is_object() &&
+                comparison.value("provider_pair",std::string{})=="coinpaprika__coinmetrics_community") {
+                comparison["independence_status"] = reference_independence_status;
+            }
+        }
         json route_records = json::array();
         for (const auto& record : paprika.at("records")) route_records.push_back(record);
         for (const auto& record : coinmetrics.at("records")) route_records.push_back(record);
@@ -659,13 +640,11 @@ int main(int argc, char** argv) {
             {"field_routing",field_routing},
             {"field_routing_summary",field_routing_summary},
             {"provider_capability_registry",registry},
-            {"production_release_status",
-                cfss::federation::independent_reference_pair_qualified(
-                    registry,"coinpaprika","coinmetrics_community")
-                    ? "REFERENCE_PAIR_QUALIFIED_PENDING_LIVE_PIPELINE_VALIDATION"
-                    : "BLOCKED_REFERENCE_INDEPENDENCE_NOT_VERIFIED"},
-            {"independent_reference_pair_qualified",cfss::federation::independent_reference_pair_qualified(registry,"coinpaprika","coinmetrics_community")},
-            {"reference_pair_independence_status","PROVIDER_DISTINCT_UNDERLYING_CONSTITUENT_OVERLAP_NOT_VERIFIED"},
+            {"production_release_status", reference_pair_qualified
+                ? "REFERENCE_PAIR_QUALIFIED_PENDING_LIVE_PIPELINE_VALIDATION"
+                : "BLOCKED_REFERENCE_INDEPENDENCE_NOT_VERIFIED"},
+            {"independent_reference_pair_qualified",reference_pair_qualified},
+            {"reference_pair_independence_status",reference_independence_status},
             {"signals_enabled",false},
             {"order_execution_enabled",false}
         };
@@ -679,7 +658,7 @@ int main(int argc, char** argv) {
                   << " cmc_keyless=" << cmc.value("status",std::string{"UNKNOWN"})
                   << " coinmetrics_community=" << coinmetrics.value("status",std::string{"UNKNOWN"})
                   << " cross_source_rows=" << comparisons.size()
-                  << " reference_pair_qualified=0"
+                  << " reference_pair_qualified=" << (reference_pair_qualified ? 1 : 0)
                   << " signals_enabled=false\n";
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
