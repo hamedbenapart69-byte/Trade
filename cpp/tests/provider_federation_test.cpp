@@ -89,6 +89,8 @@ int main() {
     require(!cfss::federation::fallback_equivalent(
                 okx_funding,kucoin_funding,now,600000,300000),
             "cross-venue funding is not an equivalent fallback even when canonical asset and interval match");
+    require(!cfss::federation::record_matches_contract(kucoin_funding,okx_funding),
+            "cross-venue derivative records cannot satisfy the exact source instrument contract");
     auto same_instrument_other_adapter=kucoin_funding;
     same_instrument_other_adapter["provider_id"]="okx_secondary_adapter";
     same_instrument_other_adapter["source_instrument_scope"]=okx_funding["source_instrument_scope"];
@@ -396,6 +398,6 @@ int main() {
             "no comparisons keeps federation INCOMPLETE");
     }
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=36 owner_decision_cases=7 registry_cases=5 federation_cases=18\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=37 owner_decision_cases=7 registry_cases=5 federation_cases=19\n";
     return EXIT_SUCCESS;
 }
