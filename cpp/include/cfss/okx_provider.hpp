@@ -2078,21 +2078,31 @@ inline json collect(int symbol_count, int years,
         };
         const bool kucoin_active=active_provider=="kucoin";
         const bool provider_unavailable = active_provider == "none_qualified";
+        const auto routed_provider_for = [&](std::size_t index) {
+            const auto& route=field_routing.at(index);
+            return route.at("selected_provider_id").is_string()
+                ? route.at("selected_provider_id").get<std::string>() : std::string{"UNAVAILABLE"};
+        };
+        const auto field_endpoint = [&](std::size_t index,const std::string& okx_path,
+                                        const std::string& kucoin_url) {
+            const auto selected_provider=routed_provider_for(index);
+            if(selected_provider=="kucoin") return kucoin_url;
+            if(selected_provider=="okx") return okx_path;
+            return std::string{"UNAVAILABLE_NO_QUALIFIED_FIELD_PROVIDER"};
+        };
         const std::string instrument_endpoint = provider_unavailable ? "UNAVAILABLE_NO_QUALIFIED_PROVIDER" :
             (kucoin_active ? "https://api-futures.kucoin.com/api/v1/contracts/active"
                            : "/api/v5/public/instruments?instType=SWAP");
         const std::string ticker_endpoint = provider_unavailable ? "UNAVAILABLE_NO_QUALIFIED_PROVIDER" :
             (kucoin_active ? "https://api-futures.kucoin.com/api/v1/contracts/active"
                            : "/api/v5/market/tickers?instType=SWAP");
-        const std::string ohlcv_endpoint = provider_unavailable ? "UNAVAILABLE_NO_QUALIFIED_PROVIDER" :
-            (kucoin_active ? "https://api-futures.kucoin.com/api/v1/kline/query"
-                           : "/api/v5/market/history-candles");
-        const std::string funding_endpoint = provider_unavailable ? "UNAVAILABLE_NO_QUALIFIED_PROVIDER" :
-            (kucoin_active ? "https://api-futures.kucoin.com/api/v1/contract/funding-rates"
-                           : "/api/v5/public/funding-rate-history");
-        const std::string open_interest_endpoint = provider_unavailable ? "UNAVAILABLE_NO_QUALIFIED_PROVIDER" :
-            (kucoin_active ? "https://api.kucoin.com/api/ua/v2/market/open-interest"
-                           : "/api/v5/rubik/stat/contracts/open-interest-history");
+        const std::string ohlcv_endpoint = field_endpoint(0,"/api/v5/market/history-candles",
+            "https://api-futures.kucoin.com/api/v1/kline/query");
+        const std::string funding_endpoint = field_endpoint(1,"/api/v5/public/funding-rate-history",
+            "https://api-futures.kucoin.com/api/v1/contract/funding-rates");
+        const std::string open_interest_endpoint = field_endpoint(2,
+            "/api/v5/rubik/stat/contracts/open-interest-history",
+            "https://api.kucoin.com/api/ua/v2/market/open-interest");
         json provenance = {
             {"instrument_endpoint", instrument_endpoint},
             {"ticker_endpoint", ticker_endpoint},
