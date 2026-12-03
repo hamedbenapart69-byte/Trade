@@ -4,7 +4,6 @@ on:
   pull_request:
     branches:
       - main
-      - feat/v21-stage2-provider-federation-v2-kucoin-daily-oi-20261201
     paths:
       - "cpp/include/cfss/provider_federation.hpp"
       - "cpp/include/cfss/okx_provider.hpp"
@@ -25,7 +24,7 @@ permissions:
 
 concurrency:
   # Isolate independent PRs/branches; a push and its PR update share the PR head ref.
-  group: cfss-stage2-provider-federation-v2-kucoin-oi-${{ github.event.pull_request.head.ref || github.ref }}
+  group: cfss-stage2-provider-federation-v2-kucoin-oi-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
