@@ -222,6 +222,47 @@ int main() {
     require(!cfss::federation::record_is_usable(impossible_clock,now,600000),
             "retrieval timestamp cannot precede the provider event timestamp");
 
+    auto reference_registry=approved;
+    for(auto& provider:reference_registry["providers"]) {
+        const auto id=provider.value("provider_id",std::string{});
+        if(id=="coinpaprika" || id=="coinmetrics_community") {
+            provider["license_status"]="OWNER_ACCEPTED";
+            provider["geography_status"]="OWNER_ACCEPTED";
+            provider["production_eligible"]=true;
+        }
+    }
+    reference_registry["owner_decisions"]=json::array({
+        {{"decision_id","owner-reference-probe-test"},{"status","OWNER_ACCEPTED"},
+         {"accepted_on","2026-12-03"},
+         {"provider_ids",json::array({"coinpaprika","coinmetrics_community"})}}
+    });
+    auto raw_reference_record=record("coinpaprika","MARKET_WIDE_SPOT_AGGREGATE",
+                                     "price_usd","USD","ticker",now-1000);
+    raw_reference_record["quote_currency"]="USD";
+    raw_reference_record["methodology_id"]="coinpaprika_spot_aggregate_v1";
+    raw_reference_record["quality_status"]="REAL_SINGLE_SOURCE";
+    raw_reference_record["license_status"]="NOT_VERIFIED";
+    raw_reference_record["geography_status"]="NOT_VERIFIED";
+    raw_reference_record["mapping_status"]="MATCHED";
+    raw_reference_record["retrieved_at_ms"]=now;
+    auto qualified_reference_record=cfss::federation::apply_registry_qualification(
+        raw_reference_record,reference_registry);
+    require(qualified_reference_record.value("quality_status",std::string{})=="VERIFIED_REAL" &&
+            qualified_reference_record.value("license_status",std::string{})=="OWNER_ACCEPTED" &&
+            qualified_reference_record.value("geography_status",std::string{})=="OWNER_ACCEPTED" &&
+            qualified_reference_record.value("registry_qualification_status",std::string{})=="QUALIFIED" &&
+            cfss::federation::record_is_usable(qualified_reference_record,now,600000),
+            "live source record becomes routable only after registry-backed provider qualification");
+
+    auto unqualified_reference_record=raw_reference_record;
+    unqualified_reference_record["provider_id"]="coinmarketcap_keyless";
+    unqualified_reference_record=cfss::federation::apply_registry_qualification(
+        unqualified_reference_record,reference_registry);
+    require(unqualified_reference_record.value("quality_status",std::string{})=="NOT_VERIFIED" &&
+            unqualified_reference_record.value("registry_qualification_status",std::string{})=="NOT_QUALIFIED" &&
+            !cfss::federation::record_is_usable(unqualified_reference_record,now,600000),
+            "keyless unqualified provider records remain unavailable to field routing");
+
     require(!cfss::federation::route_field(
                 candidate_records,approved,okx_funding,now,600000).has_value(),
             "route_field fails closed when the canonical contract lacks a preferred provider id");
@@ -406,6 +447,6 @@ int main() {
             "no comparisons keeps federation INCOMPLETE");
     }
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=39 owner_decision_cases=7 registry_cases=6 federation_cases=21\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=41 owner_decision_cases=7 registry_cases=6 federation_cases=23\n";
     return EXIT_SUCCESS;
 }
