@@ -6,11 +6,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <tuple>
 #include <vector>
+#include <utility>
 
 #include <nlohmann/json.hpp>
 
@@ -330,6 +332,14 @@ inline Result run(const std::map<std::string, std::vector<Bar>>& series, const S
         const double short_total_weight = long_beta / beta_sum;
         const std::size_t entry_index = t + 1U;
         const std::size_t exit_index = entry_index + spec.hold_hours;
+        const auto expected_entry = aligned[t].timestamp_ms + 3'600'000LL;
+        const auto expected_exit = expected_entry +
+            static_cast<std::int64_t>(spec.hold_hours) * 3'600'000LL;
+        if (aligned[entry_index].timestamp_ms != expected_entry ||
+            aligned[exit_index].timestamp_ms != expected_exit) {
+            ++result.skipped_decisions;
+            continue;
+        }
         Trade trade{};
         trade.signal_time_ms = aligned[t].timestamp_ms;
         trade.entry_time_ms = aligned[entry_index].timestamp_ms;
