@@ -713,6 +713,8 @@ inline json fetch_market_reference(const json& canonical_assets, const json& pro
             {"coinpaprika_price_usd", nullptr},
             {"coinmetrics_reference_price_usd", nullptr},
             {"price_deviation_pct", nullptr},
+            {"quote_currency_a", "USD"},
+            {"quote_currency_b", "USD"},
             {"timestamp_skew_ms", nullptr},
             {"deviation_status", "NOT_CALIBRATED"},
             {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
@@ -831,8 +833,11 @@ inline json fetch_market_reference(const json& canonical_assets, const json& pro
     const bool technical_pass =
         coinpaprika_provider.value("status", std::string{}) == "LIVE" &&
         coinmetrics_provider.value("status", std::string{}) == "LIVE";
+    // Stage 2 federation is between two non-exchange market-wide reference sources.
+    // The OKX index remains a separate venue-published diagnostic and cannot satisfy this gate.
     const auto federation = cfss::federation::evaluate_reference_federation(
-        provider_registry, comparisons, coinpaprika_provider, okx_provider, "coinpaprika", "okx");
+        provider_registry, reference_provider_comparisons,
+        coinpaprika_provider, coinmetrics_provider, "coinpaprika", "coinmetrics_community");
     return {
         {"schema_version", "1.0.0"},
         {"artifact_type", "cfss_market_reference_v1"},
@@ -850,8 +855,12 @@ inline json fetch_market_reference(const json& canonical_assets, const json& pro
         {"coinmetrics_community", {{"assets", coinmetrics_rows}}},
         {"cross_source_comparisons", comparisons},
         {"reference_provider_comparisons", reference_provider_comparisons},
-        {"reference_provider_status", technical_pass ? "TWO_DISTINCT_NON_EXCHANGE_PROVIDERS_LIVE" : "INCOMPLETE"},
-        {"reference_provider_independence_status", "PROVIDER_DISTINCT_UNDERLYING_CONSTITUENT_OVERLAP_NOT_VERIFIED"},
+        {"reference_provider_status", federation.at("status") == "PASS"
+            ? "TWO_INDEPENDENT_NON_EXCHANGE_PROVIDERS_LIVE"
+            : (technical_pass ? "TWO_NON_EXCHANGE_PROVIDERS_LIVE_INDEPENDENCE_OR_ALIGNMENT_UNVERIFIED"
+                              : "INCOMPLETE")},
+        {"reference_provider_independence_status",
+            federation.at("basis").value("independence_status", std::string{"NOT_VERIFIED"})},
         {"field_routing", field_routing},
         {"field_routing_summary", field_routing_summary},
         {"production_eligible", false}
