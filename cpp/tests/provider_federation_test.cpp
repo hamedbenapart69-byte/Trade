@@ -86,9 +86,15 @@ int main() {
     okx_funding["source_instrument_scope"]="LINEAR_PERPETUAL:okx:BTC-USDT-SWAP";
     kucoin_funding["provider_instrument_id"]="XBTUSDTM";
     kucoin_funding["source_instrument_scope"]="LINEAR_PERPETUAL:kucoin:XBTUSDTM";
-    require(cfss::federation::fallback_equivalent(
+    require(!cfss::federation::fallback_equivalent(
                 okx_funding,kucoin_funding,now,600000,300000),
-            "same canonical asset, perpetual scope, funding field, unit and interval permits equivalent fallback");
+            "cross-venue funding is not an equivalent fallback even when canonical asset and interval match");
+    auto same_instrument_other_adapter=kucoin_funding;
+    same_instrument_other_adapter["provider_id"]="okx_secondary_adapter";
+    same_instrument_other_adapter["source_instrument_scope"]=okx_funding["source_instrument_scope"];
+    require(cfss::federation::fallback_equivalent(
+                okx_funding,same_instrument_other_adapter,now,600000,300000),
+            "same exact venue and instrument scope may be compared as an adapter fallback");
 
     auto spot_price = record("coinpaprika","MARKET_WIDE_SPOT","price","USD","ticker");
     spot_price["methodology_id"] = "aggregated_spot_v1";
@@ -162,11 +168,24 @@ int main() {
     verified_fallback_registry["independence_assessments"][1]["verification_evidence_id"] = "fixture:okx-kucoin-independence";
     routed = cfss::federation::route_field(
         candidate_records,verified_fallback_registry,canonical_contract,now,600000);
-    require(routed.has_value() && routed->at("provider_id") == "kucoin",
-            "primary outage selects fallback only after a verified independence assessment");
-    require(routed->at("source_instrument_scope")=="LINEAR_PERPETUAL:kucoin:XBTUSDTM" &&
-            routed->at("provider_instrument_id")=="XBTUSDTM",
-            "cross-venue fallback preserves the exact source instrument identity separately from canonical field scope");
+    require(!routed.has_value(),
+            "verified exchange independence does not make a different venue's funding series equivalent");
+    auto same_scope_records=json::array({okx_funding,same_instrument_other_adapter});
+    auto same_scope_registry=verified_fallback_registry;
+    same_scope_registry["providers"].push_back({
+        {"provider_id","okx_secondary_adapter"},{"priority",30},{"runtime_status","LIVE"},
+        {"free_tier_status","VERIFIED"},{"license_status","VERIFIED"},
+        {"geography_status","VERIFIED"},{"production_eligible",true}
+    });
+    same_scope_registry["independence_assessments"].push_back({
+        {"provider_a","okx"},{"provider_b","okx_secondary_adapter"},
+        {"status","VERIFIED_ACCEPTABLE"},{"methodology_id","same_venue_adapter_identity_v1"},
+        {"verification_evidence_id","fixture:same-venue-adapter"}
+    });
+    routed=cfss::federation::route_field(
+        same_scope_records,same_scope_registry,canonical_contract,now,600000);
+    require(routed.has_value() && routed->at("provider_id")=="okx",
+            "preferred exact-scope provider remains selected deterministically");
 
     auto mismatched_unit_records = json::array({wrong_unit});
     routed = cfss::federation::route_field(
@@ -394,6 +413,6 @@ int main() {
             "no comparisons keeps federation INCOMPLETE");
     }
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=34 owner_decision_cases=7 registry_cases=5 federation_cases=16\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=36 owner_decision_cases=7 registry_cases=5 federation_cases=18\n";
     return EXIT_SUCCESS;
 }
