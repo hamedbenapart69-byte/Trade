@@ -37,6 +37,17 @@ target_compile_features(cfss_unit_tests PRIVATE cxx_std_20)
 target_link_libraries(cfss_unit_tests PRIVATE nlohmann_json::nlohmann_json CURL::libcurl OpenSSL::Crypto)
 add_test(NAME cfss_unit_tests COMMAND cfss_unit_tests)
 
+add_executable(cars_research_probe apps/cars_research_probe/main.cpp)
+target_include_directories(cars_research_probe PRIVATE include)
+target_compile_features(cars_research_probe PRIVATE cxx_std_20)
+target_link_libraries(cars_research_probe PRIVATE nlohmann_json::nlohmann_json OpenSSL::Crypto)
+
+add_executable(cars_research_tests tests/cars_residual_test.cpp)
+target_include_directories(cars_research_tests PRIVATE include)
+target_compile_features(cars_research_tests PRIVATE cxx_std_20)
+target_link_libraries(cars_research_tests PRIVATE nlohmann_json::nlohmann_json)
+add_test(NAME cars_research_tests COMMAND cars_research_tests)
+
 add_executable(lfs_telegram_report apps/lfs_telegram_report/main.cpp)
 target_include_directories(lfs_telegram_report PRIVATE include)
 target_compile_features(lfs_telegram_report PRIVATE cxx_std_20)
