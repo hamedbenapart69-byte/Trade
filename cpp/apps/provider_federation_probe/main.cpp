@@ -335,7 +335,7 @@ json parse_cmc(const HttpResponse& response, const json& assets,
 json parse_coinmetrics(const HttpResponse& response, const json& assets,
                           std::int64_t retrieved_at_ms) {
     const std::string endpoint =
-        "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc,eth,sol,bnb,xrp,doge,ada,link,avax&metrics=ReferenceRateUSD&frequency=1m&limit_per_asset=1";
+        "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc,eth,sol,bnb,xrp,doge,ada,link,avax&metrics=ReferenceRateUSD&frequency=1m&limit_per_asset=2";
     json probe = {
         {"provider_id","coinmetrics_community"},
         {"endpoint",endpoint},
@@ -397,28 +397,36 @@ json parse_coinmetrics(const HttpResponse& response, const json& assets,
         record["unit"]="USD";
         record["license_status"]="OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0";
         record["geography_status"]="NOT_VERIFIED";
-        record["mapping_status"]=matches.empty()?"NOT_FOUND":(matches.size()==1U?"MATCHED":"AMBIGUOUS");
-        if(matches.size()==1U) {
-            const auto& row=matches.front();
+        const json* selected_row=nullptr;
+        std::int64_t selected_timestamp_ms=0;
+        for(const auto& candidate:matches) {
+            const auto candidate_ms=parse_iso_utc_ms(candidate.value("time",std::string{}));
+            if(candidate_ms && *candidate_ms<=retrieved_at_ms && *candidate_ms>selected_timestamp_ms) {
+                selected_row=&candidate;
+                selected_timestamp_ms=*candidate_ms;
+            }
+        }
+        record["provider_candidate_rows"]=matches.size();
+        record["mapping_status"]=selected_row?"MATCHED":
+            (matches.empty()?"NOT_FOUND":"NO_NON_FUTURE_REFERENCE_ROW");
+        if(selected_row) {
+            const auto& row=*selected_row;
             const auto timestamp=parse_iso_utc_ms(row.value("time",std::string{}));
             const auto price=number(row.value("ReferenceRateUSD",json{}));
             record["provider_asset_id"]=asset_id;
-            if(timestamp) {
+            if(timestamp && *timestamp<=retrieved_at_ms) {
                 const auto age=retrieved_at_ms-*timestamp;
                 record["event_timestamp_ms"]=*timestamp;
                 record["provider_timestamp_ms"]=*timestamp;
                 record["history_start_ms"]=*timestamp;
                 record["history_end_ms"]=*timestamp;
                 record["source_age_ms"]=age;
-                record["freshness_status"]=age>=0 && age<=180000LL
-                    ? "WITHIN_LOCAL_3_MINUTE_THRESHOLD"
-                    : (age<0 && age>=-10000LL
-                        ? "WITHIN_CLOCK_SKEW_TOLERANCE"
-                        : (age< -10000LL ? "FUTURE_TIMESTAMP" : "STALE"));
+                record["freshness_status"]=age<=180000LL
+                    ? "WITHIN_LOCAL_3_MINUTE_THRESHOLD" : "STALE";
             } else {
-                record["freshness_status"]="INVALID_TIMESTAMP";
+                record["freshness_status"]="FUTURE_TIMESTAMP";
             }
-            if(price && *price>0.0 && timestamp) {
+            if(price && *price>0.0 && timestamp && *timestamp<=retrieved_at_ms) {
                 record["value"]=*price;
                 record["quality_status"]="REAL_SINGLE_SOURCE";
                 record["data_class"]="REAL";
