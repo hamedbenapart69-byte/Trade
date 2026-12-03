@@ -93,15 +93,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p artifacts
-          ./build/provider_federation_probe config/universe.json artifacts
+          ./build/provider_federation_probe config/universe.json artifacts config/provider-registry.v1.json
           jq -e '
             .artifact_type == "cfss_stage2_provider_reference_probe_v1" and
             .universe_asset_count == 9 and
             (.providers | length == 3) and
-            .production_release_status == "BLOCKED_PROVIDER_LICENSE_AND_INDEPENDENCE_NOT_VERIFIED" and
+            .production_release_status == "REFERENCE_PAIR_QUALIFIED_PENDING_LIVE_PIPELINE_VALIDATION" and
+            .independent_reference_pair_qualified == true and
+            .reference_pair_independence_status == "PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED_OVERLAP_NOT_VERIFIED_STATISTICAL_NOT_CLAIMED" and
             (.field_routing | length == 18) and
-            .field_routing_summary.routes_selected == 0 and
-            all(.field_routing[]; .status == "UNAVAILABLE" and .selected_provider_id == null) and
+            .field_routing_summary.status == "PASS" and
+            .field_routing_summary.routes_selected == 18 and
+            all(.field_routing[]; .status == "ROUTED" and .selected_provider_id == .preferred_provider_id) and
             .signals_enabled == false and
             .order_execution_enabled == false and
             all(.providers[]; .production_eligible == false)
