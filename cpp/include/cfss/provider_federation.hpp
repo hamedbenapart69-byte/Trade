@@ -139,6 +139,16 @@ inline bool record_matches_contract(const json& record, const json& contract) {
             record.at(field).is_null() || contract.at(field).is_null() ||
             record.at(field) != contract.at(field)) return false;
     }
+
+    // Derivatives are venue/contract-specific. A different exchange's funding or OI
+    // series is not an equivalent fallback merely because the canonical asset and
+    // interval match. Cross-venue aggregates need their own explicit market scope.
+    if (record.value("market_scope", std::string{}) == "LINEAR_PERPETUAL") {
+        if (!has_text(record, "source_instrument_scope") ||
+            !has_text(contract, "source_instrument_scope") ||
+            record.at("source_instrument_scope") != contract.at("source_instrument_scope"))
+            return false;
+    }
     return true;
 }
 
