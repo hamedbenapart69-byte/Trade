@@ -325,7 +325,11 @@ inline json evaluate_reference_federation(const json& registry,
             {"worst_deviation_pct_observed", pass ? json(worst) : json(nullptr)},
             {"max_timestamp_skew_ms_allowed", max_timestamp_skew_ms},
             {"deviation_threshold_status", "GROSS_ERROR_SANITY_BOUND_NOT_STATISTICALLY_CALIBRATED"},
-            {"independence_status", independent ? "VERIFIED_ACCEPTABLE" : "NOT_VERIFIED"},
+            {"independence_status", independent ? "PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED" : "NOT_VERIFIED"},
+            {"independence_scope", "PROVIDER_PIPELINE_AND_METHODOLOGY"},
+            {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
+            {"statistical_independence_status", "NOT_CLAIMED"},
+            {"methodology_evidence_freshness", "COINMETRICS_OFFICIAL_METHOD_DOCUMENT_LAST_REVISED_2021_REVIEW_REQUIRED"},
             {"owner_decision_reference", "owner-provider-use-2026-12-02"}
         }}
     };
