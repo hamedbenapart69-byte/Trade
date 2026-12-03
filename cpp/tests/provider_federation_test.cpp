@@ -312,33 +312,71 @@ int main() {
                         "owner-accepted providers retain the original provider-terms status");
     }
 
-    // Reference-price federation decision.
+    // Reference-price federation must fail closed on quote mismatch or unverified source independence.
     {
         std::ifstream in(CFSS_REGISTRY_PATH);
         const auto reg = json::parse(in);
         const json live{{"status","LIVE"},{"asset_count",9},{"valid_asset_count",9},{"fresh_asset_count",9}};
         json cmp = json::array();
-        for (int i = 0; i < 9; ++i) cmp.push_back({{"price_deviation_pct", 0.2 + 0.05 * i}});
-        const auto ok = cfss::federation::evaluate_reference_federation(reg,cmp,live,live,"coinpaprika","okx");
+        for (int i = 0; i < 9; ++i) cmp.push_back({
+            {"price_deviation_pct", 0.2 + 0.05 * i},
+            {"quote_currency_a","USD"},{"quote_currency_b","USD"}
+        });
+        const auto unverified = cfss::federation::evaluate_reference_federation(
+            reg,cmp,live,live,"coinpaprika","coinmetrics_community");
+        require(unverified.at("status")=="INCOMPLETE" &&
+                unverified.at("basis").at("independence_status")=="NOT_VERIFIED",
+                "different provider names do not qualify as an independent reference pair without verified evidence");
+
+        auto verified_reg=reg;
+        bool pair_found=false;
+        for(auto& assessment:verified_reg["independence_assessments"]) {
+            const auto a=assessment.value("provider_a",std::string{});
+            const auto b=assessment.value("provider_b",std::string{});
+            if((a=="coinpaprika"&&b=="coinmetrics_community")||
+               (a=="coinmetrics_community"&&b=="coinpaprika")) {
+                assessment["status"]="VERIFIED_ACCEPTABLE";
+                assessment["methodology_id"]="test_distinct_reference_methodologies_v1";
+                assessment["verification_evidence_id"]="TEST_FIXTURE_SOURCE_INDEPENDENCE";
+                pair_found=true;
+            }
+        }
+        require(pair_found,"reference independence fixture exists for the configured provider pair");
+        const auto ok=cfss::federation::evaluate_reference_federation(
+            verified_reg,cmp,live,live,"coinpaprika","coinmetrics_community");
         require(ok.at("status")=="PASS" && ok.at("reasons").empty() &&
-                ok.at("basis").at("independence_status")=="NOT_VERIFIED_NOT_CLAIMED" &&
+                ok.at("basis").at("independence_status")=="VERIFIED_ACCEPTABLE" &&
                 ok.at("basis").at("deviation_threshold_status")=="GROSS_ERROR_SANITY_BOUND_NOT_STATISTICALLY_CALIBRATED",
-                "live complete qualified sources within the bound pass without claiming independence or calibration");
-        auto bad = cmp; bad[3]["price_deviation_pct"]=2.5;
-        require(cfss::federation::evaluate_reference_federation(reg,bad,live,live,"coinpaprika","okx").at("status")=="INCOMPLETE",
-                "one asset above the sanity bound keeps federation INCOMPLETE");
-        auto missing = cmp; missing[0]["price_deviation_pct"]=nullptr;
-        require(cfss::federation::evaluate_reference_federation(reg,missing,live,live,"coinpaprika","okx").at("status")=="INCOMPLETE",
-                "a missing deviation keeps federation INCOMPLETE");
+                "verified independent USD reference providers within the bound pass without claiming statistical calibration");
+
+        auto bad=cmp; bad[3]["price_deviation_pct"]=2.5;
+        require(cfss::federation::evaluate_reference_federation(
+            verified_reg,bad,live,live,"coinpaprika","coinmetrics_community").at("status")=="INCOMPLETE",
+            "one asset above the sanity bound keeps federation INCOMPLETE");
+        auto missing=cmp; missing[0]["price_deviation_pct"]=nullptr;
+        require(cfss::federation::evaluate_reference_federation(
+            verified_reg,missing,live,live,"coinpaprika","coinmetrics_community").at("status")=="INCOMPLETE",
+            "a missing deviation keeps federation INCOMPLETE");
+        auto quote_mismatch=cmp; quote_mismatch[0]["quote_currency_b"]="USDT";
+        require(cfss::federation::evaluate_reference_federation(
+            verified_reg,quote_mismatch,live,live,"coinpaprika","coinmetrics_community").at("status")=="INCOMPLETE",
+            "USD and USDT comparisons cannot pass without an explicit verified conversion");
+        auto quote_missing=cmp; quote_missing[0].erase("quote_currency_b");
+        require(cfss::federation::evaluate_reference_federation(
+            verified_reg,quote_missing,live,live,"coinpaprika","coinmetrics_community").at("status")=="INCOMPLETE",
+            "a comparison without explicit quote currencies is not accepted");
         const json partial{{"status","LIVE"},{"asset_count",9},{"valid_asset_count",8},{"fresh_asset_count",9}};
-        require(cfss::federation::evaluate_reference_federation(reg,cmp,partial,live,"coinpaprika","okx").at("status")=="INCOMPLETE",
-                "partial valid coverage keeps federation INCOMPLETE");
-        require(cfss::federation::evaluate_reference_federation(reg,cmp,live,live,"coingecko","okx").at("status")=="INCOMPLETE",
-                "an unqualified provider keeps federation INCOMPLETE");
-        require(cfss::federation::evaluate_reference_federation(reg,json::array(),live,live,"coinpaprika","okx").at("status")=="INCOMPLETE",
-                "no comparisons keeps federation INCOMPLETE");
+        require(cfss::federation::evaluate_reference_federation(
+            verified_reg,cmp,partial,live,"coinpaprika","coinmetrics_community").at("status")=="INCOMPLETE",
+            "partial valid coverage keeps federation INCOMPLETE");
+        require(cfss::federation::evaluate_reference_federation(
+            verified_reg,cmp,live,live,"coingecko","coinmetrics_community").at("status")=="INCOMPLETE",
+            "an unqualified provider keeps federation INCOMPLETE");
+        require(cfss::federation::evaluate_reference_federation(
+            verified_reg,json::array(),live,live,"coinpaprika","coinmetrics_community").at("status")=="INCOMPLETE",
+            "no comparisons keeps federation INCOMPLETE");
     }
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=24 owner_decision_cases=7 registry_cases=5 federation_cases=6\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=29 owner_decision_cases=7 registry_cases=5 federation_cases=11\n";
     return EXIT_SUCCESS;
 }
