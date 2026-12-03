@@ -124,6 +124,54 @@ inline bool record_is_usable(const json& record, std::int64_t now_ms,
     return true;
 }
 
+inline json apply_registry_qualification(json record, const json& registry) {
+    if (!record.is_object()) return record;
+    const auto provider_id = record.value("provider_id", std::string{});
+    const json* provider = nullptr;
+    if (registry.is_object() && registry.contains("providers") &&
+        registry.at("providers").is_array()) {
+        for (const auto& row : registry.at("providers")) {
+            if (row.is_object() &&
+                row.value("provider_id", std::string{}) == provider_id) {
+                provider = &row;
+                break;
+            }
+        }
+    }
+    if (!provider) {
+        record["registry_qualification_status"] = "NOT_QUALIFIED";
+        record["license_status"] = "NOT_VERIFIED";
+        record["geography_status"] = "NOT_VERIFIED";
+        record["quality_status"] = "NOT_VERIFIED";
+        return record;
+    }
+
+    record["license_status"] = provider->value("license_status", std::string{"NOT_VERIFIED"});
+    record["geography_status"] = provider->value("geography_status", std::string{"NOT_VERIFIED"});
+    const bool provider_qualified = provider_is_qualified(registry, provider_id);
+    bool source_record_valid = record.value("data_class", std::string{}) == "REAL" &&
+        record.contains("value") && record.at("value").is_number() &&
+        std::isfinite(record.at("value").get<double>()) &&
+        record.contains("event_timestamp_ms") && record.at("event_timestamp_ms").is_number_integer() &&
+        record.contains("retrieved_at_ms") && record.at("retrieved_at_ms").is_number_integer();
+    if (source_record_valid) {
+        const auto event_ms = record.at("event_timestamp_ms").get<std::int64_t>();
+        const auto retrieved_ms = record.at("retrieved_at_ms").get<std::int64_t>();
+        source_record_valid = event_ms > 0 && retrieved_ms >= event_ms;
+    }
+    if (record.contains("mapping_status") &&
+        record.value("mapping_status", std::string{}) != "MATCHED") source_record_valid = false;
+    const auto freshness = record.value("freshness_status", std::string{});
+    if (freshness == "STALE" || freshness == "FUTURE_TIMESTAMP" ||
+        freshness == "INVALID_TIMESTAMP" || freshness == "SOURCE_TIMESTAMP_UNAVAILABLE")
+        source_record_valid = false;
+
+    record["registry_qualification_status"] = provider_qualified ? "QUALIFIED" : "NOT_QUALIFIED";
+    record["quality_status"] = provider_qualified && source_record_valid
+        ? "VERIFIED_REAL" : "NOT_VERIFIED";
+    return record;
+}
+
 inline bool record_matches_contract(const json& record, const json& contract) {
     if (!record.is_object() || !contract.is_object()) return false;
 
