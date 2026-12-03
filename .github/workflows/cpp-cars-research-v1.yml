@@ -81,7 +81,6 @@ jobs:
       - name: Confirm research-only and raw-data retention boundaries
         run: |
           set -euo pipefail
-          grep -Fq 'V21 rejects and forbids recycling' docs/research/CARS_V1_PREREGISTRATION.md || true
           test "$(jq -r .actionable cars-run/cars-research.json)" = "false"
           test "$(jq -r .signals_enabled cars-run/cars-research.json)" = "false"
           test "$(jq -r .order_execution_enabled cars-run/cars-research.json)" = "false"
