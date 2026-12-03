@@ -254,6 +254,10 @@
     },
     "production_eligible": {
       "const": false
+    },
+    "provider_registry_load_status": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "$defs": {
@@ -358,6 +362,42 @@
             "NOT_FOUND",
             "AMBIGUOUS"
           ]
+        },
+        "data_class": {
+          "type": "string",
+          "minLength": 1
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "geography_status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license_status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "market_scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "methodology_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quality_status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quote_currency": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -428,6 +468,42 @@
             "REAL",
             "UNAVAILABLE"
           ]
+        },
+        "data_class": {
+          "type": "string",
+          "minLength": 1
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "geography_status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license_status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "market_scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "methodology_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quality_status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quote_currency": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
