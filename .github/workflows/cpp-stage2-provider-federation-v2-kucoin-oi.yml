@@ -82,12 +82,19 @@ jobs:
             (.instruments | length == 9) and
             all(.instruments[]; .provider_id != "none_qualified") and
             all(.instruments[];
+              (.field_routing | length == 3) and
               .field_providers.ohlcv.status == "ROUTED" and
               .field_providers.funding.status == "ROUTED" and
               .field_providers.open_interest.status == "ROUTED" and
-              .field_providers.ohlcv.provider_id == .provider_id and
-              .field_providers.funding.provider_id == .provider_id and
-              .field_providers.open_interest.provider_id == .provider_id) and
+              .field_providers.ohlcv.provider_id == .field_routing[0].selected_provider_id and
+              .field_providers.funding.provider_id == .field_routing[1].selected_provider_id and
+              .field_providers.open_interest.provider_id == .field_routing[2].selected_provider_id and
+              all(.field_routing[];
+                .status == "ROUTED" and
+                (.selected_provider_id | type == "string") and
+                (.provider_instrument_id | type == "string") and
+                (.source_instrument_scope | startswith("LINEAR_PERPETUAL:")) and
+                (.routing_mode == "PRIMARY" or .routing_mode == "FALLBACK"))) and
             .market_reference.provider_registry_load_status == "LOADED"
           ' artifacts/l1/l1-contract.json >/dev/null
           jq -e '(.instruments | length == 9) and all(.instruments[]; .actionable == false)' artifacts/l1/l2-analysis.json >/dev/null
