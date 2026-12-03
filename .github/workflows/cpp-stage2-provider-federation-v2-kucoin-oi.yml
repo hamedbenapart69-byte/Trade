@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - feat/v21-stage2-provider-federation-v2-kucoin-daily-oi-20261201
     paths:
       - "cpp/include/cfss/provider_federation.hpp"
       - "cpp/include/cfss/okx_provider.hpp"
