@@ -112,9 +112,7 @@ inline bool record_is_usable(const json& record, std::int64_t now_ms,
     if (!record.contains("retrieved_at_ms") ||
         !record.at("retrieved_at_ms").is_number_integer()) return false;
     const auto retrieved_ms = record.at("retrieved_at_ms").get<std::int64_t>();
-    constexpr std::int64_t kMaxEventAheadOfReceiveMs = 10000LL;
-    if (retrieved_ms <= 0 || retrieved_ms > now_ms ||
-        retrieved_ms + kMaxEventAheadOfReceiveMs < event_ms) return false;
+    if (retrieved_ms <= 0 || retrieved_ms > now_ms || retrieved_ms < event_ms) return false;
 
     // Record-level statuses: VERIFIED, or OWNER_ACCEPTED (registry-checked in route_field and
     // provider_is_qualified; a record alone cannot establish an owner decision).
@@ -159,9 +157,7 @@ inline json apply_registry_qualification(json record, const json& registry) {
     if (source_record_valid) {
         const auto event_ms = record.at("event_timestamp_ms").get<std::int64_t>();
         const auto retrieved_ms = record.at("retrieved_at_ms").get<std::int64_t>();
-        constexpr std::int64_t kMaxEventAheadOfReceiveMs = 10000LL;
-        source_record_valid = event_ms > 0 && retrieved_ms > 0 &&
-            retrieved_ms + kMaxEventAheadOfReceiveMs >= event_ms;
+        source_record_valid = event_ms > 0 && retrieved_ms >= event_ms;
     }
     if (record.contains("mapping_status") &&
         record.value("mapping_status", std::string{}) != "MATCHED") source_record_valid = false;
