@@ -659,7 +659,11 @@ int main(int argc, char** argv) {
             {"field_routing",field_routing},
             {"field_routing_summary",field_routing_summary},
             {"provider_capability_registry",registry},
-            {"production_release_status","BLOCKED_PROVIDER_LICENSE_AND_INDEPENDENCE_NOT_VERIFIED"},
+            {"production_release_status",
+                cfss::federation::independent_reference_pair_qualified(
+                    registry,"coinpaprika","coinmetrics_community")
+                    ? "REFERENCE_PAIR_QUALIFIED_PENDING_LIVE_PIPELINE_VALIDATION"
+                    : "BLOCKED_REFERENCE_INDEPENDENCE_NOT_VERIFIED"},
             {"independent_reference_pair_qualified",cfss::federation::independent_reference_pair_qualified(registry,"coinpaprika","coinmetrics_community")},
             {"reference_pair_independence_status","PROVIDER_DISTINCT_UNDERLYING_CONSTITUENT_OVERLAP_NOT_VERIFIED"},
             {"signals_enabled",false},
@@ -675,7 +679,7 @@ int main(int argc, char** argv) {
                   << " cmc_keyless=" << cmc.value("status",std::string{"UNKNOWN"})
                   << " coinmetrics_community=" << coinmetrics.value("status",std::string{"UNKNOWN"})
                   << " cross_source_rows=" << comparisons.size()
-                  << " production_eligible=0"
+                  << " reference_pair_qualified=0"
                   << " signals_enabled=false\n";
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
