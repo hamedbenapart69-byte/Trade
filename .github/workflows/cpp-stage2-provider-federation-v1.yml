@@ -72,7 +72,7 @@ jobs:
             .artifact_type == "cfss_stage2_provider_reference_probe_v1" and
             .universe_asset_count == 9 and
             (.providers | length == 3) and
-            .production_release_status == "BLOCKED_PROVIDER_LICENSE_AND_INDEPENDENCE_NOT_VERIFIED" and
+            .production_release_status == "BLOCKED_REFERENCE_INDEPENDENCE_NOT_VERIFIED" and
             .independent_reference_pair_qualified == false and
             .reference_pair_independence_status == "PROVIDER_DISTINCT_UNDERLYING_CONSTITUENT_OVERLAP_NOT_VERIFIED" and
             .signals_enabled == false and
