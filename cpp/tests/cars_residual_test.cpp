@@ -85,7 +85,7 @@ int main() {
 
     // ۳) موتور روی دادهٔ مصنوعی اجرا می‌شود، اما خروجی فقط تحقیقاتی است.
     const auto data = fixture(260U, true);
-    const Spec primary{"4h", 4U, 1U};
+    const Spec primary{4U, 1U, "CARS-4"};
     const auto result = run(data, primary);
     require(result.status == "PRELIMINARY_FUNDING_UNAVAILABLE" && !result.trades.empty(),
             "research probe emits preliminary trades without claiming final acceptance");
@@ -131,7 +131,7 @@ int main() {
     const auto short_history = run(fixture(120U), primary);
     require(short_history.status == "UNAVAILABLE" && short_history.trades.empty(),
             "insufficient history fails closed");
-    const auto invalid_spec = run(data, Spec{"bad", 2U, 1U});
+    const auto invalid_spec = run(data, Spec{2U, 1U, "CARS-BAD"});
     require(invalid_spec.status == "UNAVAILABLE" && invalid_spec.trades.empty(),
             "unregistered hold horizons are rejected");
 
