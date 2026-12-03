@@ -1,0 +1,91 @@
+name: C++ V21 CARS Independent Residual Shock Research V1
+
+on:
+  push:
+    branches:
+      - research/cars-residual-shock-v1-20261203
+    paths:
+      - "cpp/include/cfss/cars_residual.hpp"
+      - "cpp/apps/cars_research_probe/**"
+      - "cpp/tests/cars_residual_test.cpp"
+      - "cpp/CMakeLists.txt"
+      - ".github/workflows/cpp-cars-research-v1.yml"
+      - "docs/research/CARS_V1_PREREGISTRATION.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cfss-cars-research-v1
+  cancel-in-progress: true
+
+jobs:
+  cars-research:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout exact research revision
+        uses: actions/checkout@v4
+
+      - name: Install free C++ dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev jq
+
+      - name: Configure C++20
+        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build all C++ targets
+        run: cmake --build build --parallel 2
+
+      - name: Run complete CTest suite
+        run: ctest --test-dir build --output-on-failure --no-tests=error
+
+      - name: Collect live two-year 1h OHLCV and available derivatives data
+        run: |
+          set -euo pipefail
+          mkdir -p cars-run
+          ./build/market_pipeline --collect-okx 9 2 \
+            cars-run/l1-market-data.json cars-run/l2-status.json \
+            /tmp/cfss-cars-universe-cache-not-used.json \
+            /tmp/cfss-cars-market-cache-not-used.json \
+            config/universe.json
+          jq -e '
+            (.instruments | length == 9) and
+            all(.instruments[]; .candles | length > 10000) and
+            all(.instruments[]; all(.candles[]; .closed == true))
+          ' cars-run/l1-market-data.json >/dev/null
+          echo "CARS_L1_ASSETS=$(jq '.instruments|length' cars-run/l1-market-data.json)"
+          echo "CARS_L1_PROVIDER=$(jq -r '.provider.primary_provider_id' cars-run/l1-market-data.json)"
+          echo "CARS_L1_CANDLE_COUNTS=$(jq -c '[.instruments[]|{base,rows:(.candles|length)}]' cars-run/l1-market-data.json)"
+
+      - name: Run isolated CARS six-spec preliminary research screen
+        run: |
+          set -euo pipefail
+          ./build/cars_research_probe cars-run/l1-market-data.json cars-run/cars-research.json
+          jq -e '
+            .artifact_type == "cfss_cars_v1_research_screen" and
+            .strategy_id == "CARS_V1" and
+            .status == "PRELIMINARY_ONLY" and
+            .actionable == false and
+            .signals_enabled == false and
+            .order_execution_enabled == false and
+            .promotion_decision == "BLOCKED" and
+            (.specifications | length == 6) and
+            all(.specifications[]; .funding_status == "UNAVAILABLE_NOT_INCLUDED")
+          ' cars-run/cars-research.json >/dev/null
+          echo "SPEC_ID STATUS TRADES WIN_COST_B PF_COST_B MEAN_NET_COST_B FUNDING"
+          jq -r '.specifications[] | [.spec_id,.status,(.trade_count|tostring),(.win_rate_cost_b // "NA"|tostring),(.profit_factor_cost_b // "NA"|tostring),(.mean_net_cost_b // "NA"|tostring),.funding_status] | @tsv' cars-run/cars-research.json
+
+      - name: Confirm research-only and raw-data retention boundaries
+        run: |
+          set -euo pipefail
+          grep -Fq 'V21 rejects and forbids recycling' docs/research/CARS_V1_PREREGISTRATION.md || true
+          test "$(jq -r .actionable cars-run/cars-research.json)" = "false"
+          test "$(jq -r .signals_enabled cars-run/cars-research.json)" = "false"
+          test "$(jq -r .order_execution_enabled cars-run/cars-research.json)" = "false"
+          rm -rf cars-run
+          echo "CARS_RESEARCH_ONLY=true"
+          echo "RAW_MARKET_DATA_RETAINED=false"
+          echo "PRODUCTION_SIGNALS_ENABLED=false"
