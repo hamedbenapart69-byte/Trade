@@ -306,8 +306,13 @@ int main() {
         for (const char* id : {"coingecko","cryptohftdata","coinmarketcap_keyless","coinlore","coinranking","binance_vision"})
             require(!cfss::federation::provider_is_qualified(reg,id),
                     "blocked or unevidenced providers do not qualify in the committed registry");
-        require(!cfss::federation::independent_reference_pair_qualified(reg,"coinpaprika","coinmetrics_community"),
-                "CoinPaprika/Coin Metrics independence stays NOT_VERIFIED despite the owner decision");
+        require(cfss::federation::independent_reference_pair_qualified(reg,"coinpaprika","coinmetrics_community"),
+                "CoinPaprika/Coin Metrics vendor-pipeline independence is verified from distinct official methodologies");
+        const auto& reference_assessment = reg.at("independence_assessments").at(0);
+        require(reference_assessment.value("assessment_scope",std::string{})=="PROVIDER_PIPELINE_INDEPENDENCE" &&
+                reference_assessment.value("underlying_constituent_overlap_status",std::string{})=="NOT_VERIFIED" &&
+                reference_assessment.value("statistical_independence_status",std::string{})=="NOT_CLAIMED",
+                "vendor-pipeline independence must not be misrepresented as disjoint constituents or statistical independence");
         require(cfss::federation::independent_reference_pair_qualified(reg,"okx","kucoin"),
                 "OKX/KuCoin venue pair is qualified for primary/fallback collection");
         for (const auto& provider : reg.at("providers"))
@@ -328,32 +333,35 @@ int main() {
             {"quote_currency_a","USD"},{"quote_currency_b","USD"},
             {"timestamp_skew_ms",1000}
         });
-        const auto unverified = cfss::federation::evaluate_reference_federation(
-            reg,cmp,live,live,"coinpaprika","coinmetrics_community");
-        require(unverified.at("status")=="INCOMPLETE" &&
-                unverified.at("basis").at("independence_status")=="NOT_VERIFIED",
-                "different provider names do not qualify as an independent reference pair without verified evidence");
-
-        auto verified_reg=reg;
-        bool pair_found=false;
-        for(auto& assessment:verified_reg["independence_assessments"]) {
+        auto unverified_reg=reg;
+        for(auto& assessment:unverified_reg["independence_assessments"]) {
             const auto a=assessment.value("provider_a",std::string{});
             const auto b=assessment.value("provider_b",std::string{});
             if((a=="coinpaprika"&&b=="coinmetrics_community")||
                (a=="coinmetrics_community"&&b=="coinpaprika")) {
-                assessment["status"]="VERIFIED_ACCEPTABLE";
-                assessment["methodology_id"]="test_distinct_reference_methodologies_v1";
-                assessment["verification_evidence_id"]="TEST_FIXTURE_SOURCE_INDEPENDENCE";
-                pair_found=true;
+                assessment["status"]="NOT_VERIFIED";
+                assessment["methodology_id"]="unverified_provider_pipeline_fixture";
+                assessment["verification_evidence_id"]="NOT_AVAILABLE";
             }
         }
-        require(pair_found,"reference independence fixture exists for the configured provider pair");
+        const auto unverified = cfss::federation::evaluate_reference_federation(
+            unverified_reg,cmp,live,live,"coinpaprika","coinmetrics_community");
+        require(unverified.at("status")=="INCOMPLETE" &&
+                unverified.at("basis").at("independence_status")=="NOT_VERIFIED",
+                "a provider pair without verified pipeline evidence remains blocked");
+
+        const auto verified_reg=reg;
+        require(cfss::federation::independent_reference_pair_qualified(
+                    verified_reg,"coinpaprika","coinmetrics_community"),
+                "the committed registry carries verified vendor-pipeline independence evidence");
         const auto ok=cfss::federation::evaluate_reference_federation(
             verified_reg,cmp,live,live,"coinpaprika","coinmetrics_community");
         require(ok.at("status")=="PASS" && ok.at("reasons").empty() &&
-                ok.at("basis").at("independence_status")=="VERIFIED_ACCEPTABLE" &&
+                ok.at("basis").at("independence_status")=="PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED" &&
+                ok.at("basis").at("underlying_constituent_overlap_status")=="NOT_VERIFIED" &&
+                ok.at("basis").at("statistical_independence_status")=="NOT_CLAIMED" &&
                 ok.at("basis").at("deviation_threshold_status")=="GROSS_ERROR_SANITY_BOUND_NOT_STATISTICALLY_CALIBRATED",
-                "verified independent USD reference providers within the bound pass without claiming statistical calibration");
+                "vendor-pipeline federation passes without claiming disjoint constituents or statistical independence");
 
         auto bad=cmp; bad[3]["price_deviation_pct"]=2.5;
         require(cfss::federation::evaluate_reference_federation(
@@ -398,6 +406,6 @@ int main() {
             "no comparisons keeps federation INCOMPLETE");
     }
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=37 owner_decision_cases=7 registry_cases=5 federation_cases=19\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=39 owner_decision_cases=7 registry_cases=6 federation_cases=21\n";
     return EXIT_SUCCESS;
 }
