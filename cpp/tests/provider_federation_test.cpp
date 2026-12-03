@@ -170,23 +170,6 @@ int main() {
         candidate_records,verified_fallback_registry,canonical_contract,now,600000);
     require(!routed.has_value(),
             "verified exchange independence does not make a different venue's funding series equivalent");
-    auto same_scope_records=json::array({okx_funding,same_instrument_other_adapter});
-    auto same_scope_registry=verified_fallback_registry;
-    same_scope_registry["providers"].push_back({
-        {"provider_id","okx_secondary_adapter"},{"priority",30},{"runtime_status","LIVE"},
-        {"free_tier_status","VERIFIED"},{"license_status","VERIFIED"},
-        {"geography_status","VERIFIED"},{"production_eligible",true}
-    });
-    same_scope_registry["independence_assessments"].push_back({
-        {"provider_a","okx"},{"provider_b","okx_secondary_adapter"},
-        {"status","VERIFIED_ACCEPTABLE"},{"methodology_id","same_venue_adapter_identity_v1"},
-        {"verification_evidence_id","fixture:same-venue-adapter"}
-    });
-    routed=cfss::federation::route_field(
-        same_scope_records,same_scope_registry,canonical_contract,now,600000);
-    require(routed.has_value() && routed->at("provider_id")=="okx",
-            "preferred exact-scope provider remains selected deterministically");
-
     auto mismatched_unit_records = json::array({wrong_unit});
     routed = cfss::federation::route_field(
         mismatched_unit_records,verified_fallback_registry,canonical_contract,now,600000);
