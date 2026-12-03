@@ -263,6 +263,26 @@ int main() {
             !cfss::federation::record_is_usable(unqualified_reference_record,now,600000),
             "keyless unqualified provider records remain unavailable to field routing");
 
+    auto small_clock_skew_record=raw_reference_record;
+    small_clock_skew_record["event_timestamp_ms"]=now+5000;
+    small_clock_skew_record["retrieved_at_ms"]=now;
+    small_clock_skew_record["freshness_status"]="WITHIN_CLOCK_SKEW_TOLERANCE";
+    small_clock_skew_record=cfss::federation::apply_registry_qualification(
+        small_clock_skew_record,reference_registry);
+    require(small_clock_skew_record.value("quality_status",std::string{})=="VERIFIED_REAL" &&
+            cfss::federation::record_is_usable(small_clock_skew_record,now+6000,600000),
+            "a source timestamp up to 10 seconds ahead of receive time is tolerated only after it is no longer future at processing time");
+
+    auto excessive_clock_skew_record=raw_reference_record;
+    excessive_clock_skew_record["event_timestamp_ms"]=now+12000;
+    excessive_clock_skew_record["retrieved_at_ms"]=now;
+    excessive_clock_skew_record["freshness_status"]="FUTURE_TIMESTAMP";
+    excessive_clock_skew_record=cfss::federation::apply_registry_qualification(
+        excessive_clock_skew_record,reference_registry);
+    require(excessive_clock_skew_record.value("quality_status",std::string{})=="NOT_VERIFIED" &&
+            !cfss::federation::record_is_usable(excessive_clock_skew_record,now+13000,600000),
+            "source timestamps more than 10 seconds ahead of receive time remain blocked");
+
     require(!cfss::federation::route_field(
                 candidate_records,approved,okx_funding,now,600000).has_value(),
             "route_field fails closed when the canonical contract lacks a preferred provider id");
@@ -447,6 +467,6 @@ int main() {
             "no comparisons keeps federation INCOMPLETE");
     }
 
-    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=41 owner_decision_cases=7 registry_cases=6 federation_cases=23\n";
+    std::cout << "PROVIDER_FEDERATION_TESTS=PASS cases=43 owner_decision_cases=7 registry_cases=6 federation_cases=25\n";
     return EXIT_SUCCESS;
 }
