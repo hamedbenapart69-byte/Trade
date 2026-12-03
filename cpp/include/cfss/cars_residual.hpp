@@ -402,7 +402,7 @@ inline json to_json(const Result& result) {
         for (const auto& leg : trade.short_legs) {
             shorts.push_back({{"symbol", leg.symbol}, {"beta", leg.beta},
                 {"notional_weight", leg.notional_weight}, {"entry_price", leg.entry_price},
-                {"exit_price", leg.exit_price}, {"log_return", leg.log_return}});
+                {"simple_return", leg.simple_return}});
         }
         trades.push_back({{"signal_time_ms", trade.signal_time_ms},
             {"entry_time_ms", trade.entry_time_ms}, {"exit_time_ms", trade.exit_time_ms},
