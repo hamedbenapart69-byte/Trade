@@ -1038,7 +1038,7 @@ inline std::vector<Instrument> discover_okx(int target_count, const std::set<std
         const auto value_ccy = text(item, "ctValCcy");
         Instrument parsed{id, base, quote, "USDT", *ct, *mult,
                            *tick, *lot, *minimum, 0.0, listing, value_ccy,
-                           "okx", id};
+                           "okx", id, 0.0, "USDT"};
         parsed.turnover_quote = quote_turnover;
         parsed.turnover_quote_currency = "USDT";
         all_valid_crypto.push_back(parsed);
@@ -1077,7 +1077,8 @@ inline std::vector<Instrument> discover_kucoin(
             contract.base + "-USDT-SWAP", contract.base, "USDT", "USDT",
             contract.multiplier, 1.0, contract.tick_size, contract.lot_size,
             contract.min_size, 0.0, contract.listing_time_ms,
-            contract.base, "kucoin", contract.symbol
+            contract.base, "kucoin", contract.symbol,
+            contract.turnover_24h_quote, contract.quote
         };
         parsed.provider_id = "kucoin";
         parsed.provider_symbol = contract.symbol;
