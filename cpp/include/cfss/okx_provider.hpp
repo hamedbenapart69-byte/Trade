@@ -1755,6 +1755,8 @@ inline json collect(int symbol_count, int years,
     for (const auto& item : selected) {
         ++instrument_index;
         json candles = json::array(), funding = json::array(), oi = json::array();
+        json kucoin_funding = json::array();
+        std::string kucoin_funding_instrument_id;
         json errors = json::array();
         Instrument effective_item = item;
         std::string active_provider = item.provider_id;
@@ -1838,6 +1840,21 @@ inline json collect(int symbol_count, int years,
                 if (cached_instrument && cached_instrument->contains("funding") &&
                     cached_instrument->at("funding").is_array())
                     funding = cached_instrument->at("funding");
+            }
+            // A secondary funding candidate is fetched independently and routed only
+            // when the provider pair has a documented independence assessment.
+            if (kucoin_qualified &&
+                cfss::federation::independence_pair_verified(provider_registry, "okx", "kucoin")) {
+                try {
+                    const auto fallback_contract = cfss::kucoin::find_contract(item.base);
+                    if (fallback_contract) {
+                        kucoin_funding_instrument_id = fallback_contract->symbol;
+                        kucoin_funding = cfss::kucoin::fetch_funding(
+                            *fallback_contract, end_ms - 30LL * 86'400'000LL, end_ms);
+                    }
+                } catch (const std::exception& e) {
+                    errors.push_back(std::string{"funding_fallback:kucoin:"} + e.what());
+                }
             }
             try {
                 const auto fresh = fetch_open_interest(item, end_ms - 30LL * 86'400'000LL, end_ms,
