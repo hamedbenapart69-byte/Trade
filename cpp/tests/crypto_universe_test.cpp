@@ -86,7 +86,7 @@ int main() {
         return cfss::okx::Instrument{
             base + "-USDT-SWAP", base, "USDT", "USDT",
             1.0, 1.0, 0.1, 1.0, 1.0, turnover, 1,
-            base, "okx", base + "-USDT-SWAP"
+            base, "okx", base + "-USDT-SWAP", 0.0, "USDT"
         };
     };
     const std::set<std::string> production_nine{
