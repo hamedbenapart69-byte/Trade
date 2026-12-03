@@ -119,7 +119,8 @@
               "connectivity_status": {
                 "enum": [
                   "HTTP_REACHABLE",
-                  "UNAVAILABLE"
+                  "UNAVAILABLE",
+                  "NOT_PROBED_NOT_QUALIFIED"
                 ]
               },
               "fallback_status": {
@@ -128,7 +129,8 @@
                   "UNAVAILABLE",
                   "NOT_IMPLEMENTED",
                   "REFERENCE_ONLY",
-                  "AVAILABLE_PARTIAL"
+                  "AVAILABLE_PARTIAL",
+                  "BLOCKED_NOT_QUALIFIED"
                 ]
               },
               "fallback_reason": {
