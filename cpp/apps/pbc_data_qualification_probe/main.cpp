@@ -14,6 +14,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <utility>
 
 using json = nlohmann::json;
 
@@ -164,11 +165,11 @@ json coverage_json(const Coverage& c) {
         {"first_timestamp_ms", c.first_timestamp_ms},
         {"last_timestamp_ms", c.last_timestamp_ms},
         {"coverage_days", c.coverage_days},
-        {"expected_hourly_coverage", c.expected_hourly_coverage},
+        {"expected_hourly_coverage", c.field == "funding_rate" ? json(nullptr) : json(c.expected_hourly_coverage)},
         {"latest_age_hours", c.latest_age_hours},
         {"median_interval_hours", c.median_interval_hours},
         {"max_gap_hours", c.max_gap_hours},
-        {"gaps_over_one_hour", c.gaps_over_one_hour},
+        {"gaps_over_one_hour", c.field == "funding_rate" ? json(nullptr) : json(c.gaps_over_one_hour)},
         {"error", c.error}
     };
 }
