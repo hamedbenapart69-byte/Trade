@@ -649,7 +649,21 @@ int main(int argc, char** argv) {
                      (!usable ? "RECORD_NOT_VERIFIED_REAL_OR_FRESH" :
                       "NO_VERIFIED_EQUIVALENT_INDEPENDENT_FALLBACK"))},
                 {"provider_qualified", qualified},
-                {"record_usable", usable}
+                {"record_usable", usable},
+                {"diagnostic", {
+                    {"max_age_ms", max_age_ms},
+                    {"event_age_ms", record.contains("event_timestamp_ms") && record.at("event_timestamp_ms").is_number_integer()
+                        ? json(retrieved_at - record.at("event_timestamp_ms").get<std::int64_t>()) : json(nullptr)},
+                    {"retrieved_minus_event_ms", record.contains("retrieved_at_ms") && record.contains("event_timestamp_ms") &&
+                        record.at("retrieved_at_ms").is_number_integer() && record.at("event_timestamp_ms").is_number_integer()
+                        ? json(record.at("retrieved_at_ms").get<std::int64_t>() - record.at("event_timestamp_ms").get<std::int64_t>()) : json(nullptr)},
+                    {"data_class", record.value("data_class", std::string{})},
+                    {"quality_status", record.value("quality_status", std::string{})},
+                    {"license_status", record.value("license_status", std::string{})},
+                    {"geography_status", record.value("geography_status", std::string{})},
+                    {"unit", record.value("unit", std::string{})},
+                    {"interval", record.value("interval", std::string{})}
+                }}
             });
         }
         const json field_routing_summary = {
