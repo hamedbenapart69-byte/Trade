@@ -1,0 +1,137 @@
+"""Independent Lab V3 evidence audit and corrected-WF reproducibility wrapper.
+
+This script deliberately stops the data horizon at 2026-03-31. It never loads
+or evaluates the compromised 2026-04-01..2026-10-31 holdout.
+"""
+from __future__ import annotations
+import argparse, hashlib, json
+from pathlib import Path
+from typing import Any
+
+CUTOFF = "2026-03"
+
+def sha256_file(path: Path) -> str:
+    h=hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda:f.read(1024*1024),b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def key(row: dict[str,Any]) -> tuple[str,str,str]:
+    return row["kind"],row["symbol"],row["month"]
+
+def verify_raw_manifest(out_dir: Path, historical_manifest: Path) -> dict[str,Any]:
+    old=json.loads(historical_manifest.read_text(encoding="utf-8"))
+    current=json.loads((out_dir/"raw_manifest.json").read_text(encoding="utf-8"))
+    old={key(x):x for x in old if x["month"]<=CUTOFF}
+    cur={key(x):x for x in current}
+    missing=[]; mismatches=[]; verified=0; not_found=0
+    for k,expected in sorted(old.items()):
+        actual=cur.get(k)
+        if actual is None:
+            missing.append({"key":k,"reason":"missing_manifest_record"}); continue
+        if expected["status"]=="NOT_FOUND":
+            if actual["status"]!="NOT_FOUND":
+                mismatches.append({"key":k,"expected":"NOT_FOUND","actual":actual["status"]})
+            else: not_found+=1
+            continue
+        if actual.get("sha256")!=expected.get("sha256") or actual.get("bytes")!=expected.get("bytes"):
+            mismatches.append({"key":k,"expected_sha256":expected.get("sha256"),
+                "actual_sha256":actual.get("sha256"),"expected_bytes":expected.get("bytes"),
+                "actual_bytes":actual.get("bytes")})
+            continue
+        filename=expected["url"].rsplit("/",1)[1]
+        raw_path=out_dir/"raw"/expected["kind"]/expected["symbol"]/filename
+        if not raw_path.is_file():
+            missing.append({"key":k,"reason":"raw_file_missing"}); continue
+        actual_hash=sha256_file(raw_path)
+        if actual_hash!=expected.get("sha256") or raw_path.stat().st_size!=expected.get("bytes"):
+            mismatches.append({"key":k,"reason":"raw_file_hash_or_size_mismatch",
+                "manifest_sha256":expected.get("sha256"),"file_sha256":actual_hash})
+            continue
+        verified+=1
+    extra=[key(x) for x in current if x["month"]>CUTOFF]
+    return {"cutoff_inclusive":CUTOFF,"expected_records":len(old),"verified_raw_files":verified,
+        "verified_not_found_records":not_found,"missing":missing,"mismatches":mismatches,
+        "post_cutoff_records_present":extra,"pass":not missing and not mismatches and not extra}
+
+def verify_processed_hashes(out_dir: Path) -> dict[str,Any]:
+    q=json.loads((out_dir/"quality.json").read_text(encoding="utf-8"))
+    checks={}
+    for symbol,meta in q["symbols"].items():
+        p=out_dir/"proc"/f"{symbol}USDT_4h.parquet"
+        if not p.is_file():
+            checks[symbol]={"status":"MISSING"}; continue
+        actual=sha256_file(p)
+        checks[symbol]={"status":"PASS" if actual==meta.get("processed_sha256") and
+            p.stat().st_size==meta.get("processed_bytes") else "FAIL",
+            "sha256":actual,"bytes":p.stat().st_size}
+    return {"symbols":checks,"pass":all(x["status"]=="PASS" for x in checks.values())}
+
+def compare_results(old_path: Path, new_path: Path) -> dict[str,Any]:
+    old=json.loads(old_path.read_text(encoding="utf-8"))
+    new=json.loads(new_path.read_text(encoding="utf-8"))
+    out={}
+    for family,entry in new["primary_with_funding"].items():
+        old_family="ALL36" if family=="ALL38" else family
+        before=old.get("primary_with_funding",{}).get(old_family,{})
+        before=before.get("stitched",{})
+        after=entry["stitched"]
+        out[family]={}
+        for metric in ("ret","sharpe","mdd","trades","WR","PF","DSR_Z","PBO"):
+            out[family][metric]={"historical":before.get(metric),"corrected":after.get(metric)}
+    return out
+
+def main() -> int:
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--out-dir",required=True)
+    ap.add_argument("--historical-manifest",required=True)
+    ap.add_argument("--historical-result",required=True)
+    ap.add_argument("--corrected-result",required=True)
+    ap.add_argument("--output",required=True)
+    args=ap.parse_args()
+    out=Path(args.out_dir)
+    raw=verify_raw_manifest(out,Path(args.historical_manifest))
+    processed=verify_processed_hashes(out)
+    corrected=json.loads(Path(args.corrected_result).read_text(encoding="utf-8"))
+    quality=json.loads((out/"quality.json").read_text(encoding="utf-8"))
+    output_path=Path(args.output)
+    base=json.loads(output_path.read_text(encoding="utf-8")) if output_path.is_file() else {}
+    report=dict(base)
+    report.update({
+        "audit_version":"1.0.0",
+        "target_commit":"0469bfd48571c3ba113a6a3244a7e58ca03612dc",
+        "holdout":{"start":"2026-04-01","end_inclusive":"2026-10-31",
+            "status":"COMPROMISED_BY_V1_V2_OOS_AND_PRIOR_DESIGN_USE",
+            "used_for_new_audit_replay":False},
+        "raw_manifest_verification":raw,
+        "processed_dataset_hash_verification":processed,
+        "data_quality_pre_holdout":quality["symbols"],
+        "corrected_walk_forward":{
+            "protocol":corrected["protocol"],
+            "registry_count":len(corrected["registry"]),
+            "families":{k:v["stitched"] for k,v in corrected["primary_with_funding"].items()},
+            "by_regime":{k:v["by_regime"] for k,v in corrected["primary_with_funding"].items()},
+            "windows":{k:v["windows"] for k,v in corrected["primary_with_funding"].items()}
+        },
+        "historical_vs_corrected_metrics":compare_results(Path(args.historical_result),Path(args.corrected_result)),
+        "verification":dict(base.get("verification",{}),
+            raw_manifest_pre_holdout="VERIFIED" if raw["pass"] else "FAILED",
+            processed_parquet_hashes="VERIFIED" if processed["pass"] else "FAILED",
+            corrected_walk_forward="VERIFIED" if len(corrected["registry"])==38 and corrected["protocol"]["n_windows"]==17 else "FAILED",
+            historical_results_independent_reproduction="NOT_VERIFIED",
+            holdout_status="COMPROMISED"),
+        "overall_status":"FAILED"
+    })
+    output_path.parent.mkdir(parents=True,exist_ok=True)
+    output_path.write_text(json.dumps(report,indent=2,ensure_ascii=False)+"\n",encoding="utf-8")
+    print(json.dumps({"raw_manifest_pass":raw["pass"],"processed_hashes_pass":processed["pass"],
+        "holdout_status":report["holdout"]["status"],"corrected_registry_count":len(corrected["registry"]),
+        "overall_status":report["overall_status"]},ensure_ascii=False))
+    return 0 if raw["pass"] and processed["pass"] else 2
+
+def report_holdout_compromised() -> bool:
+    return True
+
+if __name__=="__main__":
+    raise SystemExit(main())

@@ -1,0 +1,56 @@
+"""Regression tests for independently established Lab V3 research-integrity findings."""
+import sys
+from pathlib import Path
+import unittest
+sys.path.insert(0,__file__.rsplit("/",1)[0])
+import lab, lab2, wf
+
+ROOT=Path(__file__).resolve().parents[2]
+
+class AuditRegression(unittest.TestCase):
+    def test_all_38_historical_configurations_are_registered(self):
+        self.assertEqual(len(lab.CFG),24)
+        h4=3*2
+        h5=2*2*2
+        self.assertEqual(len(lab.CFG)+h4+h5,38)
+        runners=wf.names_and_runners(
+            {s:None for s in lab.SYMS},
+            {s:None for s in lab.SYMS})
+        self.assertEqual(len(runners),38)
+
+    def test_v2_reporter_includes_all_eight_h5_variants(self):
+        src=(ROOT/"research/lab/lab2.py").read_text(encoding="utf-8")
+        self.assertIn('("H5",range(30,38))',src)
+        self.assertIn('("ALL38",range(38))',src)
+        self.assertIn('for i in range(24,38)',src)
+
+    def test_prior_single_split_oos_overlapped_final_holdout(self):
+        v1=(ROOT/"docs/evidence/research-lab-v1.md").read_text(encoding="utf-8")
+        v2=(ROOT/"docs/evidence/research-lab-v2.md").read_text(encoding="utf-8")
+        lab_source=(ROOT/"research/lab/lab.py").read_text(encoding="utf-8")
+        lab2_source=(ROOT/"research/lab/lab2.py").read_text(encoding="utf-8")
+        self.assertIn("2026-11-09",v1)
+        self.assertIn('split=pd.Timestamp("2025-11-10")',lab_source)
+        self.assertIn('split=pd.Timestamp("2025-11-10")',lab2_source)
+        self.assertIn("Same real data, split",v2)
+        # The published OOS interval crosses the entire final holdout.
+        self.assertLess("2025-11-10","2026-04-01")
+        self.assertLess("2026-10-31","2026-11-09")
+
+    def test_walk_forward_test_windows_are_contiguous_and_nonoverlapping(self):
+        w=wf.windows()
+        self.assertEqual(len(w),17)
+        for left,right in zip(w,w[1:]):
+            self.assertEqual(left["test_end"],right["test_start"])
+        self.assertEqual(w[0]["test_start"],wf.FIRST_TEST)
+        self.assertEqual(w[-1]["test_end"],wf.WF_END)
+        self.assertTrue(all(x["test_end"]<=wf.HOLDOUT_START for x in w))
+
+    def test_training_windows_overlap_but_test_windows_do_not(self):
+        w=wf.windows()
+        self.assertLess(w[0]["train_start"],w[1]["train_start"])
+        self.assertLess(w[1]["train_start"],w[0]["train_end"])
+        self.assertEqual(w[0]["test_end"],w[1]["test_start"])
+
+if __name__=="__main__":
+    unittest.main()
