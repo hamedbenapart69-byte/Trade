@@ -621,6 +621,9 @@ int main(int argc, char** argv) {
         json route_records = json::array();
         for (const auto& record : paprika.at("records")) route_records.push_back(record);
         for (const auto& record : coinmetrics.at("records")) route_records.push_back(record);
+        // Evaluate freshness at the real routing instant: records are fetched sequentially, so a
+        // probe-start timestamp would predate later retrievals and falsely fail retrieved<=now.
+        const auto routing_now_ms = now_ms();
         json field_routing = json::array();
         std::size_t routes_selected = 0U;
         for (const auto& record : route_records) {
@@ -630,9 +633,9 @@ int main(int argc, char** argv) {
             const std::int64_t max_age_ms =
                 preferred == "coinmetrics_community" ? 180000LL : 600000LL;
             const auto selected = cfss::federation::route_field(
-                route_records, registry, contract, retrieved_at, max_age_ms);
+                route_records, registry, contract, routing_now_ms, max_age_ms);
             const bool qualified = cfss::federation::provider_is_qualified(registry, preferred);
-            const bool usable = cfss::federation::record_is_usable(record, retrieved_at, max_age_ms);
+            const bool usable = cfss::federation::record_is_usable(record, routing_now_ms, max_age_ms);
             if (selected) ++routes_selected;
             field_routing.push_back({
                 {"canonical_asset_id", record.value("canonical_asset_id", std::string{})},
@@ -653,7 +656,7 @@ int main(int argc, char** argv) {
                 {"diagnostic", {
                     {"max_age_ms", max_age_ms},
                     {"event_age_ms", record.contains("event_timestamp_ms") && record.at("event_timestamp_ms").is_number_integer()
-                        ? json(retrieved_at - record.at("event_timestamp_ms").get<std::int64_t>()) : json(nullptr)},
+                        ? json(routing_now_ms - record.at("event_timestamp_ms").get<std::int64_t>()) : json(nullptr)},
                     {"retrieved_minus_event_ms", record.contains("retrieved_at_ms") && record.contains("event_timestamp_ms") &&
                         record.at("retrieved_at_ms").is_number_integer() && record.at("event_timestamp_ms").is_number_integer()
                         ? json(record.at("retrieved_at_ms").get<std::int64_t>() - record.at("event_timestamp_ms").get<std::int64_t>()) : json(nullptr)},
