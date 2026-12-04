@@ -1,0 +1,22 @@
+N windows 17 N configs 14 N trials (DSR) 52
+CONFIG E1:Z2.0_hold6 {'span_sharpe': -0.0801, 'span_ret': -0.1281, 'trades': 1507, 'WR': 0.505, 'PF': 1.0016, 'expectancy': 0.0}
+CONFIG E1:Z2.0_hold18 {'span_sharpe': -0.2192, 'span_ret': -0.3256, 'trades': 966, 'WR': 0.5176, 'PF': 0.9037, 'expectancy': -0.0027}
+CONFIG E1:Z2.5_hold6 {'span_sharpe': 0.0639, 'span_ret': -0.0105, 'trades': 958, 'WR': 0.5219, 'PF': 1.0496, 'expectancy': 0.0008}
+CONFIG E1:Z2.5_hold18 {'span_sharpe': -0.1825, 'span_ret': -0.249, 'trades': 637, 'WR': 0.5071, 'PF': 0.8818, 'expectancy': -0.0033}
+CONFIG E1:Z3.0_hold6 {'span_sharpe': -0.1255, 'span_ret': -0.1156, 'trades': 634, 'WR': 0.5205, 'PF': 0.95, 'expectancy': -0.0009}
+CONFIG E1:Z3.0_hold18 {'span_sharpe': -0.2877, 'span_ret': -0.2793, 'trades': 437, 'WR': 0.5011, 'PF': 0.7736, 'expectancy': -0.0068}
+CONFIG E2:R0.5_stop2.0_hold18 {'span_sharpe': -0.8939, 'span_ret': -0.1439, 'trades': 136, 'WR': 0.3309, 'PF': 0.5993, 'expectancy': -0.0096}
+CONFIG E2:R0.5_stop3.0_hold18 {'span_sharpe': -1.1207, 'span_ret': -0.1945, 'trades': 136, 'WR': 0.3603, 'PF': 0.5197, 'expectancy': -0.0136}
+CONFIG E2:R0.65_stop2.0_hold18 {'span_sharpe': -0.1761, 'span_ret': -0.0833, 'trades': 394, 'WR': 0.3782, 'PF': 0.9551, 'expectancy': -0.001}
+CONFIG E2:R0.65_stop3.0_hold18 {'span_sharpe': -0.4126, 'span_ret': -0.1885, 'trades': 394, 'WR': 0.4112, 'PF': 0.8591, 'expectancy': -0.0038}
+CONFIG E3:K2.0_hold2 {'span_sharpe': -0.3995, 'span_ret': -0.1052, 'trades': 288, 'WR': 0.5069, 'PF': 0.7646, 'expectancy': -0.0032}
+CONFIG E3:K2.0_hold4 {'span_sharpe': -0.0102, 'span_ret': -0.0198, 'trades': 285, 'WR': 0.5123, 'PF': 1.0141, 'expectancy': 0.0003}
+CONFIG E3:K2.5_hold2 {'span_sharpe': -0.2686, 'span_ret': -0.0436, 'trades': 134, 'WR': 0.5522, 'PF': 0.783, 'expectancy': -0.003}
+CONFIG E3:K2.5_hold4 {'span_sharpe': -0.1018, 'span_ret': -0.0347, 'trades': 133, 'WR': 0.5038, 'PF': 0.917, 'expectancy': -0.0017}
+FAMILY E1 trades 1025 WR 0.5102439024390244 PF 0.9298700239267801 PBO 0.4065268065268065 DSR_Z -1.9919902212363705 GATES {'WR>0.5': True, 'PF>1.4': False, 'PBO<0.4': False, 'DSR_Z>1': False} ROBUST {'trades>=150': True, 'slippage_stress_PF>1.2': False, 'regime_breadth(>=2_positive_regimes)': False, 'top5pct_trade_share<0.60': True} stressPF 0.8743780977086674 PASS_ALL False
+REGIMES E1 {'sideways': {'windows': 9, 'ret': -0.10082833357403964, 'trades': 463}, 'bear': {'windows': 3, 'ret': 0.004432380677939385, 'trades': 241}, 'bull': {'windows': 5, 'ret': -0.14942222820238016, 'trades': 321}}
+FAMILY E2 trades 361 WR 0.3767313019390582 PF 0.8836834028537026 PBO 0.13745143745143745 DSR_Z -2.3031823399950886 GATES {'WR>0.5': False, 'PF>1.4': False, 'PBO<0.4': True, 'DSR_Z>1': False} ROBUST {'trades>=150': True, 'slippage_stress_PF>1.2': False, 'regime_breadth(>=2_positive_regimes)': False, 'top5pct_trade_share<0.60': True} stressPF 0.8604900741205824 PASS_ALL False
+REGIMES E2 {'sideways': {'windows': 9, 'ret': -0.050125136441667606, 'trades': 228}, 'bear': {'windows': 3, 'ret': -0.1273654739104464, 'trades': 50}, 'bull': {'windows': 5, 'ret': 0.038851594758156915, 'trades': 83}}
+FAMILY E3 trades 197 WR 0.5431472081218274 PF 1.1639457773499744 PBO 0.7906759906759907 DSR_Z -0.9541360324522714 GATES {'WR>0.5': True, 'PF>1.4': False, 'PBO<0.4': False, 'DSR_Z>1': False} ROBUST {'trades>=150': True, 'slippage_stress_PF>1.2': False, 'regime_breadth(>=2_positive_regimes)': True, 'top5pct_trade_share<0.60': True} stressPF 1.1256059401913157 PASS_ALL False
+REGIMES E3 {'sideways': {'windows': 9, 'ret': -0.042945366706401256, 'trades': 87}, 'bear': {'windows': 3, 'ret': 0.0634751720013349, 'trades': 24}, 'bull': {'windows': 5, 'ret': 0.03921749317609291, 'trades': 86}}
+ENGINE_V1_VERDICT {'E1': False, 'E2': False, 'E3': False}
