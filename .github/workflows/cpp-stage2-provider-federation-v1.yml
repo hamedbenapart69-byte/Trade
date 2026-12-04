@@ -70,6 +70,7 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           ./build/provider_federation_probe config/universe.json artifacts config/provider-registry.v1.json
+          jq -c '{status:.production_release_status,pair:.independent_reference_pair_qualified,indep:.reference_pair_independence_status,routing:.field_routing_summary,provider_status:[.providers[]|{provider_id,status,production_eligible}],cmp_n:([.cross_source_comparisons[]|select(.provider_pair=="coinpaprika__coinmetrics_community")]|length),cmp_status:([.cross_source_comparisons[]|select(.provider_pair=="coinpaprika__coinmetrics_community")|.status]|unique),max_skew_ms:([.cross_source_comparisons[]|select(.provider_pair=="coinpaprika__coinmetrics_community")|.timestamp_skew_ms]|max),max_dev_pct:([.cross_source_comparisons[]|select(.provider_pair=="coinpaprika__coinmetrics_community")|.deviation_pct]|max),unrouted:[.field_routing[]|select(.status!="ROUTED")|{canonical_symbol,preferred_provider_id,reason,provider_qualified,record_usable}]}' artifacts/provider-reference-probe.v1.json | sed 's/^/PROBE_DIAGNOSTIC /'
           jq -e '
             .artifact_type == "cfss_stage2_provider_reference_probe_v1" and
             .universe_asset_count == 9 and
