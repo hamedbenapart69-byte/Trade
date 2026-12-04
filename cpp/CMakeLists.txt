@@ -160,6 +160,39 @@ target_compile_features(crypto_universe_tests PRIVATE cxx_std_20)
 target_link_libraries(crypto_universe_tests PRIVATE CURL::libcurl nlohmann_json::nlohmann_json OpenSSL::Crypto)
 add_test(NAME crypto_universe_tests COMMAND crypto_universe_tests)
 
+add_executable(provider_federation_tests tests/provider_federation_test.cpp)
+target_include_directories(provider_federation_tests PRIVATE include)
+target_compile_features(provider_federation_tests PRIVATE cxx_std_20)
+target_link_libraries(provider_federation_tests PRIVATE nlohmann_json::nlohmann_json)
+target_compile_definitions(provider_federation_tests PRIVATE CFSS_REGISTRY_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../config/provider-registry.v1.json")
+add_test(NAME provider_federation_tests COMMAND provider_federation_tests)
+
+add_executable(provider_federation_probe apps/provider_federation_probe/main.cpp)
+target_include_directories(provider_federation_probe PRIVATE include)
+target_compile_features(provider_federation_probe PRIVATE cxx_std_20)
+target_link_libraries(provider_federation_probe PRIVATE CURL::libcurl nlohmann_json::nlohmann_json OpenSSL::Crypto)
+
+add_executable(kucoin_daily_oi_probe apps/kucoin_daily_oi_probe/main.cpp)
+target_include_directories(kucoin_daily_oi_probe PRIVATE include)
+target_compile_features(kucoin_daily_oi_probe PRIVATE cxx_std_20)
+target_link_libraries(kucoin_daily_oi_probe PRIVATE CURL::libcurl nlohmann_json::nlohmann_json OpenSSL::Crypto)
+
+add_executable(kucoin_provider_tests tests/kucoin_provider_test.cpp)
+target_include_directories(kucoin_provider_tests PRIVATE include)
+target_compile_features(kucoin_provider_tests PRIVATE cxx_std_20)
+target_link_libraries(kucoin_provider_tests PRIVATE CURL::libcurl nlohmann_json::nlohmann_json OpenSSL::Crypto)
+add_test(NAME kucoin_provider_tests COMMAND kucoin_provider_tests)
+
+add_executable(kucoin_perpetual_bundle_probe apps/kucoin_perpetual_bundle_probe/main.cpp)
+target_include_directories(kucoin_perpetual_bundle_probe PRIVATE include)
+target_compile_features(kucoin_perpetual_bundle_probe PRIVATE cxx_std_20)
+target_link_libraries(kucoin_perpetual_bundle_probe PRIVATE CURL::libcurl nlohmann_json::nlohmann_json OpenSSL::Crypto)
+
+add_executable(kucoin_2y_ohlcv_probe apps/kucoin_2y_ohlcv_probe/main.cpp)
+target_include_directories(kucoin_2y_ohlcv_probe PRIVATE include)
+target_compile_features(kucoin_2y_ohlcv_probe PRIVATE cxx_std_20)
+target_link_libraries(kucoin_2y_ohlcv_probe PRIVATE CURL::libcurl nlohmann_json::nlohmann_json OpenSSL::Crypto)
+
 add_executable(dual_engine_v1_tests tests/dual_engine_v1_test.cpp)
 target_include_directories(dual_engine_v1_tests PRIVATE include)
 target_compile_features(dual_engine_v1_tests PRIVATE cxx_std_20)
@@ -197,7 +230,7 @@ target_link_libraries(shadow_risk_snapshot_tests PRIVATE nlohmann_json::nlohmann
 add_test(NAME shadow_risk_snapshot_tests COMMAND shadow_risk_snapshot_tests)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    foreach(target risk_gate_probe risk_gate_pipeline_tests stage7_risk_gate_tests intraday_15m_collector market_pipeline telegram_delivery telegram_inbound cfss_unit_tests lfs_telegram_report lfs_delivery_tests lfs_v2_probe lfs_v2_tests lfs_v1_probe lfs_v1_tests nss_v1_probe nss_v1_tests nss_basis_collector nss_v2_probe nss_basis_tests nss_v2_tests nss_telegram_report liquidity_phase_probe liquidity_phase_v1_tests liquidity_telegram_report dual_engine_probe dual_engine_v1_tests meta_calibration_v1_tests meta_cognition_probe meta_cognition_telegram_report shadow_outcome_tracker shadow_outcomes_tests shadow_risk_snapshot_probe shadow_risk_snapshot_tests crypto_universe_tests)
+    foreach(target risk_gate_probe risk_gate_pipeline_tests stage7_risk_gate_tests intraday_15m_collector market_pipeline telegram_delivery telegram_inbound cfss_unit_tests lfs_telegram_report lfs_delivery_tests lfs_v2_probe lfs_v2_tests lfs_v1_probe lfs_v1_tests nss_v1_probe nss_v1_tests nss_basis_collector nss_v2_probe nss_basis_tests nss_v2_tests nss_telegram_report liquidity_phase_probe liquidity_phase_v1_tests liquidity_telegram_report dual_engine_probe dual_engine_v1_tests meta_calibration_v1_tests meta_cognition_probe meta_cognition_telegram_report shadow_outcome_tracker shadow_outcomes_tests shadow_risk_snapshot_probe shadow_risk_snapshot_tests crypto_universe_tests provider_federation_tests provider_federation_probe kucoin_daily_oi_probe kucoin_provider_tests kucoin_perpetual_bundle_probe kucoin_2y_ohlcv_probe)
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion)
     endforeach()
 endif()
