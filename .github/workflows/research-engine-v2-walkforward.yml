@@ -1,0 +1,54 @@
+name: RESEARCH_ONLY Engine V2 walk-forward (E4-E5, pre-registered, run once)
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/engine-v1-impl-20261204]
+    paths:
+      - "docs/design/engine-v2-run-trigger.txt"
+permissions:
+  contents: write
+concurrency:
+  group: engine-v2-walkforward
+  cancel-in-progress: false
+jobs:
+  walkforward:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install pandas numpy scipy pyarrow
+      - name: Mechanics tests (synthetic data only; not performance evidence)
+        run: |
+          set -e
+          python -I research/engine_v2/test_engines_v2.py
+          python -I research/engine_v1/test_engines.py
+          python -I research/lab/test_lab.py
+          python -I research/lab/test_wf.py
+      - name: Fetch frozen Lab V3 processed dataset (public Binance Vision data, hashed)
+        run: |
+          set -e
+          git fetch --depth 1 origin research-data/v3-run-46500719065
+          mkdir -p data && git archive FETCH_HEAD proc | tar -x -C data
+          ls -l data/proc | head -12
+      - name: Walk-forward (all configs retained; no re-tuning)
+        run: |
+          set -e
+          mkdir -p out
+          python research/engine_v2/run_walkforward_v2.py data/proc out/engine_v2_wf_result.json | tee out/engine_v2_wf_summary.txt
+          printf '{"commit":"%s","run_id":"%s","run_attempt":"%s"}\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > out/run_info.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-v2-walkforward-${{ github.run_id }}
+          path: out
+      - name: Publish results to a new data branch (no force push)
+        run: |
+          set -e
+          cp -r out /tmp/out_copy; BR="research-data/engine-v2-run-${{ github.run_id }}"
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git checkout --orphan "$BR"; git rm -rf . -q; rm -rf out data; cp -r /tmp/out_copy/* .
+          git add -A; git commit -q -m "Engine V2 walk-forward results (run ${{ github.run_id }}, commit ${{ github.sha }})"; git push origin "$BR"
