@@ -1,0 +1,16 @@
+N windows 17 N configs 10 N trials (DSR) 62
+CONFIG E4:Z2.0_hold3 {'span_sharpe': -0.5598, 'span_ret': -0.0551, 'trades': 328, 'WR': 0.4512, 'PF': 0.803, 'expectancy': -0.0016}
+CONFIG E4:Z2.0_hold6 {'span_sharpe': -0.5678, 'span_ret': -0.0892, 'trades': 316, 'WR': 0.5, 'PF': 0.8107, 'expectancy': -0.0025}
+CONFIG E4:Z2.5_hold3 {'span_sharpe': -0.182, 'span_ret': -0.0104, 'trades': 105, 'WR': 0.4667, 'PF': 0.8803, 'expectancy': -0.0009}
+CONFIG E4:Z2.5_hold6 {'span_sharpe': -0.2928, 'span_ret': -0.0252, 'trades': 105, 'WR': 0.4762, 'PF': 0.848, 'expectancy': -0.002}
+CONFIG E4:Z3.0_hold3 {'span_sharpe': -0.103, 'span_ret': -0.0032, 'trades': 31, 'WR': 0.4839, 'PF': 0.8947, 'expectancy': -0.0008}
+CONFIG E4:Z3.0_hold6 {'span_sharpe': -0.4191, 'span_ret': -0.0229, 'trades': 31, 'WR': 0.5484, 'PF': 0.6099, 'expectancy': -0.0063}
+CONFIG E5:Z2.0_hold6 {'span_sharpe': -0.083, 'span_ret': -0.1348, 'trades': 972, 'WR': 0.4949, 'PF': 0.9614, 'expectancy': -0.0007}
+CONFIG E5:Z2.0_hold18 {'span_sharpe': -0.3705, 'span_ret': -0.5452, 'trades': 828, 'WR': 0.4928, 'PF': 0.8133, 'expectancy': -0.0061}
+CONFIG E5:Z2.5_hold6 {'span_sharpe': -0.078, 'span_ret': -0.071, 'trades': 342, 'WR': 0.5263, 'PF': 0.9441, 'expectancy': -0.0011}
+CONFIG E5:Z2.5_hold18 {'span_sharpe': -0.355, 'span_ret': -0.3578, 'trades': 324, 'WR': 0.5, 'PF': 0.7401, 'expectancy': -0.0091}
+FAMILY E4 trades 110 WR 0.41818181818181815 PF 0.5636759629537654 PBO 0.7945609945609946 DSR_Z -2.9864021928913465 GATES {'WR>0.5': False, 'PF>1.4': False, 'PBO<0.4': False, 'DSR_Z>1': False} ROBUST {'trades>=150': False, 'slippage_stress_PF>1.2': False, 'regime_breadth(>=2_positive_regimes)': False, 'top5pct_trade_share<0.60': True} stressPF 0.5247453040714936 PASS_ALL False
+REGIMES E4 {'sideways': {'windows': 9, 'ret': -0.012621862184893695, 'trades': 32}, 'bear': {'windows': 3, 'ret': -0.02134733436112579, 'trades': 19}, 'bull': {'windows': 5, 'ret': -0.025010484871221594, 'trades': 59}}
+FAMILY E5 trades 630 WR 0.5650793650793651 PF 1.0262643343891302 PBO 0.7515928515928516 DSR_Z -0.8297323899953652 GATES {'WR>0.5': True, 'PF>1.4': False, 'PBO<0.4': False, 'DSR_Z>1': False} ROBUST {'trades>=150': True, 'slippage_stress_PF>1.2': False, 'regime_breadth(>=2_positive_regimes)': False, 'top5pct_trade_share<0.60': True} stressPF 1.0009307003510042 PASS_ALL False
+REGIMES E5 {'sideways': {'windows': 9, 'ret': -0.2026233136965232, 'trades': 378}, 'bear': {'windows': 3, 'ret': -0.07309033001943677, 'trades': 81}, 'bull': {'windows': 5, 'ret': 0.1960467766498979, 'trades': 171}}
+ENGINE_V2_VERDICT {'E4': False, 'E5': False}
