@@ -1,0 +1,264 @@
+{
+  "active_strategy_engines": [],
+  "artifact_manifest": {
+    "coverage": {
+      "bytes": 8381,
+      "path": "artifacts/coverage.json",
+      "retained_in_signals_branch": true,
+      "retained_in_workflow_artifacts": false,
+      "retention_days": 0,
+      "sha256": "406d65e99b7ceadf54209210a4d75ac8ba096d66f586881aed95188c68f52de2"
+    },
+    "crypto_universe": {
+      "bytes": 2613,
+      "path": "artifacts/universe_manifest.json",
+      "retained_in_signals_branch": true,
+      "retained_in_workflow_artifacts": false,
+      "retention_days": 0,
+      "sha256": "9903d31d160c20245e4e06f4832cd6f9044b07d23467142d92f03b1daa97b20e"
+    },
+    "fear_greed": {
+      "bytes": 112200,
+      "path": "artifacts/fear-greed.v1.json",
+      "retained_in_signals_branch": true,
+      "retained_in_workflow_artifacts": false,
+      "retention_days": 0,
+      "sha256": "7017a1c170c44af0a954e522da19ace7662a1742b6bda9fe1884df30534c6a3c"
+    },
+    "history": {
+      "bytes": 2339,
+      "path": "artifacts/history.csv",
+      "retained_in_signals_branch": true,
+      "retained_in_workflow_artifacts": false,
+      "retention_days": 0,
+      "sha256": "e50b1ff989235dcd0ebbb3d0561891d11a5502636d37181713f4097059ba8425"
+    },
+    "l1_market_data": {
+      "bytes": 83488169,
+      "path": "artifacts/l1-market-data.v1.json",
+      "retained_in_signals_branch": false,
+      "retained_in_workflow_artifacts": false,
+      "retention_days": 0,
+      "sha256": "c6ea14c97e293f6407480f5573cd1eb4a5df82e294c4fef25673705c0a30b5a5"
+    },
+    "l2_status": {
+      "bytes": 3713,
+      "path": "artifacts/l2-status.v1.json",
+      "retained_in_signals_branch": true,
+      "retained_in_workflow_artifacts": false,
+      "retention_days": 0,
+      "sha256": "a9b1578bdfe5e35025a0b9ede008139593f235f6aada952ad45924e28497b533"
+    },
+    "market_reference": {
+      "bytes": 12726,
+      "path": "artifacts/market_reference.v1.json",
+      "retained_in_signals_branch": true,
+      "retained_in_workflow_artifacts": false,
+      "retention_days": 0,
+      "sha256": "0997ea59aac378fd5a20a138c34142ec365956a326dc548fde6a8689908e56f0"
+    },
+    "performance": {
+      "bytes": 453,
+      "path": "artifacts/performance.json",
+      "retained_in_signals_branch": true,
+      "retained_in_workflow_artifacts": false,
+      "retention_days": 0,
+      "sha256": "070211f2c5644d827731fe1c0311092190f061fd38863e6c3e945cb0796a437e"
+    },
+    "provider_health": {
+      "bytes": 3822,
+      "path": "artifacts/provider-health.v1.json",
+      "retained_in_signals_branch": true,
+      "retained_in_workflow_artifacts": false,
+      "retention_days": 0,
+      "sha256": "26095832743bb2481237d36ec176230b4fc79bec16ed117d3e2ec0695e9a9762"
+    },
+    "release_manifest": {
+      "bytes": 1776,
+      "path": "artifacts/release_manifest.json",
+      "retained_in_signals_branch": true,
+      "retained_in_workflow_artifacts": false,
+      "retention_days": 0,
+      "sha256": "ba4a15c4b971a91c79668a6b080ff523c7533f38dd9ca722f24ae36488efc5ec"
+    },
+    "signals": {
+      "bytes": 3813,
+      "path": "artifacts/signals.json",
+      "retained_in_signals_branch": true,
+      "retained_in_workflow_artifacts": false,
+      "retention_days": 0,
+      "sha256": "ce24244f2041a0a8423ec4a44c841b8d5b468663232ba8b078d9503f782f6dd3"
+    },
+    "system_status": {
+      "bytes": 5222,
+      "path": "artifacts/system_status.json",
+      "retained_in_signals_branch": true,
+      "retained_in_workflow_artifacts": false,
+      "retention_days": 0,
+      "sha256": "81cf825a8c5d3ed320a6fa02b582da1213a697df4fa2085b1b6658b8593fbcb2"
+    },
+    "universe_manifest": {
+      "bytes": 2613,
+      "path": "artifacts/universe_manifest.json",
+      "retained_in_signals_branch": true,
+      "retained_in_workflow_artifacts": false,
+      "retention_days": 0,
+      "sha256": "9903d31d160c20245e4e06f4832cd6f9044b07d23467142d92f03b1daa97b20e"
+    }
+  },
+  "branch": "main",
+  "build_id": "eb7b5db94249e850bed3272fb3ce9f5e476531c8ed780ee4cf51ddc0571adac8",
+  "compiler_id": "GCC",
+  "compiler_version": "13.3.0",
+  "configuration_hash": "ae4eb9052d54135391162867df180d47ee80759d81b9072dd05687f84e25ea73",
+  "configuration_version": "1.0.0",
+  "dataset_hash": "c6ea14c97e293f6407480f5573cd1eb4a5df82e294c4fef25673705c0a30b5a5",
+  "dataset_version": "1.2.0",
+  "document_version": "V21.0+V21.1",
+  "end_time_utc": "2026-12-05T16:44:54Z",
+  "error_summary": [
+    "bybit:provider_endpoint_unreachable",
+    "binance:provider_endpoint_unreachable",
+    "mexc:adapter_live_equivalence_not_proven",
+    "bitget:adapter_live_equivalence_not_proven"
+  ],
+  "profile": {
+    "liquidity_threshold_usd": 10000000.0,
+    "selected_symbols": 9,
+    "symbol_target": 9,
+    "timeframe": "1h",
+    "years": 2
+  },
+  "provider_status": {
+    "checked_at_utc": "2026-12-05T16:44:34Z",
+    "providers": [
+      {
+        "adapter_status": "IMPLEMENTED_PRIMARY",
+        "checked_at_utc": "2026-12-05T16:44:34Z",
+        "circuit_breaker_state": "CLOSED",
+        "connectivity_status": "HTTP_REACHABLE",
+        "endpoint": "https://www.okx.com/api/v5/public/time",
+        "fallback_equivalence": "NOT_PROVEN",
+        "fallback_rank": 1,
+        "fallback_reason": "primary_provider",
+        "fallback_status": "PRIMARY",
+        "http_status": 200,
+        "provider_id": "okx",
+        "transport_status": "No error"
+      },
+      {
+        "adapter_status": "NOT_IMPLEMENTED",
+        "checked_at_utc": "2026-12-05T16:44:34Z",
+        "circuit_breaker_state": "NOT_APPLICABLE",
+        "connectivity_status": "UNAVAILABLE",
+        "endpoint": "https://api.bybit.com/v5/market/time",
+        "fallback_equivalence": "NOT_PROVEN",
+        "fallback_rank": 2,
+        "fallback_reason": "provider_endpoint_unreachable",
+        "fallback_status": "UNAVAILABLE",
+        "http_status": 403,
+        "provider_id": "bybit",
+        "transport_status": "No error"
+      },
+      {
+        "adapter_status": "NOT_IMPLEMENTED",
+        "checked_at_utc": "2026-12-05T16:44:34Z",
+        "circuit_breaker_state": "NOT_APPLICABLE",
+        "connectivity_status": "UNAVAILABLE",
+        "endpoint": "https://fapi.binance.com/fapi/v1/ping",
+        "fallback_equivalence": "NOT_PROVEN",
+        "fallback_rank": 3,
+        "fallback_reason": "provider_endpoint_unreachable",
+        "fallback_status": "UNAVAILABLE",
+        "http_status": 451,
+        "provider_id": "binance",
+        "transport_status": "No error"
+      },
+      {
+        "adapter_status": "IMPLEMENTED_SECONDARY_PARTIAL",
+        "checked_at_utc": "2026-12-05T16:44:34Z",
+        "circuit_breaker_state": "CLOSED",
+        "connectivity_status": "HTTP_REACHABLE",
+        "endpoint": "https://api-futures.kucoin.com/api/v1/timestamp",
+        "fallback_equivalence": "PARTIAL",
+        "fallback_probe": {
+          "equivalence": "PARTIAL",
+          "errors": [],
+          "funding_rows": 90,
+          "limitation": "KuCoin hourly open-interest history is limited to 7 days; the 30-day OI requirement remains PARTIAL.",
+          "ohlcv_rows": 168,
+          "open_interest_coverage_days": 5.958333333333333,
+          "open_interest_hourly_retention_days": 7,
+          "open_interest_rows": 144,
+          "status": "PASS",
+          "symbol": "XBTUSDTM"
+        },
+        "fallback_rank": 4,
+        "fallback_reason": "public_live_probe_passed;OHLCV_and_funding_real;hourly_OI_retention_7d_days;30d_OI_remains_PARTIAL",
+        "fallback_status": "AVAILABLE_PARTIAL",
+        "http_status": 200,
+        "provider_id": "kucoin",
+        "transport_status": "No error"
+      },
+      {
+        "adapter_status": "NOT_IMPLEMENTED",
+        "checked_at_utc": "2026-12-05T16:44:34Z",
+        "circuit_breaker_state": "NOT_APPLICABLE",
+        "connectivity_status": "HTTP_REACHABLE",
+        "endpoint": "https://contract.mexc.com/api/v1/contract/detail",
+        "fallback_equivalence": "NOT_PROVEN",
+        "fallback_rank": 5,
+        "fallback_reason": "adapter_live_equivalence_not_proven",
+        "fallback_status": "UNAVAILABLE",
+        "http_status": 200,
+        "provider_id": "mexc",
+        "transport_status": "No error"
+      },
+      {
+        "adapter_status": "NOT_IMPLEMENTED",
+        "checked_at_utc": "2026-12-05T16:44:34Z",
+        "circuit_breaker_state": "NOT_APPLICABLE",
+        "connectivity_status": "HTTP_REACHABLE",
+        "endpoint": "https://api.bitget.com/api/v2/mix/market/ticker?productType=USDT-FUTURES&symbol=BTCUSDT",
+        "fallback_equivalence": "NOT_PROVEN",
+        "fallback_rank": 6,
+        "fallback_reason": "adapter_live_equivalence_not_proven",
+        "fallback_status": "UNAVAILABLE",
+        "http_status": 200,
+        "provider_id": "bitget",
+        "transport_status": "No error"
+      }
+    ],
+    "schema_version": "1.1.0"
+  },
+  "rejected_strategy_families": [
+    "LRT",
+    "NMT",
+    "VTM"
+  ],
+  "repository_commit": "7d4e2e0c5ac5b81a4437f968e670206bdf67ecf3",
+  "retry_summary": {
+    "exhausted_requests": 0,
+    "http_failed_attempts": 2,
+    "http_request_attempts": 38,
+    "http_retry_attempts": 0,
+    "telegram_inbound_polls": 0,
+    "telegram_retry_attempts_total_for_scan": 0,
+    "telegram_send_attempts_total_for_scan": 1
+  },
+  "run_id": "okx-cpp-1796489062391",
+  "run_status": "DATA_DEGRADED",
+  "run_timestamp_utc": "2026-12-05T16:44:22Z",
+  "scan_id": "scan-33dccebd0ea837a8f89bd00202e2a60de84c25fb86523592d88ee8e770df4064",
+  "start_time_utc": "2026-12-05T16:44:22Z",
+  "telegram_last_update_id": 0,
+  "telegram_message_ids": [
+    135
+  ],
+  "telegram_receive_test_status": "NOT_REQUESTED",
+  "telegram_replay_test_status": "NOT_REQUESTED",
+  "telegram_replay_test_update_id": 0,
+  "telegram_send_status": "DELIVERED",
+  "workflow_run_number": 907,
+  "production_source_hash": "9c10037cb451247686a91e3a150631698b4f84738c08d3cd15661baaa0019467"
+}
