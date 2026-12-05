@@ -1,0 +1,93 @@
+{
+ "artifact_type": "cfss_engine_v2_preregistration",
+ "banned": [
+  "LRT",
+  "NMT",
+  "VTM",
+  "H4",
+  "H5",
+  "Ichimoku",
+  "Pullback",
+  "RelStrength",
+  "E1",
+  "E2",
+  "E3 (rejected in Engine V1 run 47414757491; no retuned or renamed variants)"
+ ],
+ "engines": {
+  "E4_FLOW_ABSORPTION_REVERSAL": {
+   "configs": 6,
+   "grid": {
+    "Z": [
+     2.0,
+     2.5,
+     3.0
+    ],
+    "hold_bars_4h": [
+     3,
+     6
+    ]
+   },
+   "hypothesis": "Extreme aggressive taker flow that fails to move price in its own direction is absorbed by passive liquidity and tends to mean-revert.",
+   "kill": "family fails any unchanged gate or robustness requirement",
+   "rule": "short if z_imb>=Z and close<=open; long if z_imb<=-Z and close>=open (per symbol)"
+  },
+  "E5_MARKET_FLOW_CAPITULATION": {
+   "configs": 4,
+   "grid": {
+    "Z": [
+     2.0,
+     2.5
+    ],
+    "hold_bars_4h": [
+     6,
+     18
+    ]
+   },
+   "hypothesis": "Market-wide one-sided aggressive flow together with a same-direction market move marks exhaustion; the next hours mean-revert across assets.",
+   "kill": "family fails any unchanged gate or robustness requirement",
+   "rule": "M=mean over 9 symbols of imb; zM=(M-mean_180)/std_180 (baseline strictly prior). R6=mean over symbols of close_i/close_{i-6}-1; sigma6=std of R6 over the 180 bars strictly prior. Long ALL symbols if zM<=-Z and R6<=-1.0*sigma6; short ALL symbols if zM>=Z and R6>=+1.0*sigma6"
+  }
+ },
+ "evidence_label": "PROXY",
+ "execution_order": [
+  "commit this document and its SHA-256 first",
+  "implement engines + causality/cost/window tests (synthetic data only)",
+  "run the official walk-forward ONCE with all configs retained",
+  "report every result including failures",
+  "no re-tuning after the run; a new hypothesis needs a new pre-registration"
+ ],
+ "expectation_statement": "No edge is assumed. Prior V1 result: 0 of 3 engines passed. Passing all four unchanged gates plus robustness on public data is a high bar and failure is a legitimate outcome.",
+ "feature_definitions": {
+  "fill": "signal at close of bar i, fill at open of bar i+1; fixed hold; no overlapping trades; window reset; force-close at window end",
+  "imb": "(2*taker_buy_base - volume)/volume per bar (aggressive buy share minus sell share, in [-1,1]); decided from the completed bar only",
+  "z_imb": "(imb - mean_180)/std_180, baseline from the 180 bars STRICTLY BEFORE the current bar"
+ },
+ "holdout_policy": "2026-04-01..2026-10-31 COMPROMISED and not used. A forward shadow period is required before any promotion.",
+ "inherits": {
+  "gates_unchanged": {
+   "DSR_Z": ">1.0",
+   "PBO": "<0.40 (CSCV S=16, per family)",
+   "PF": ">1.40",
+   "WR": ">0.5"
+  },
+  "preregistration": "docs/design/engine-v1-preregistration.json",
+  "protocol": "17 walk-forward windows, train 12m, embargo 7d, test 3m, cost 0.06%/side, funding modelled, 9-symbol survivor universe, frozen dataset research-data/v3-run-46500719065 (Binance Vision, hashed)",
+  "robustness_unchanged": {
+   "min_oos_trades": 150,
+   "positive_regimes": ">=2",
+   "stress_PF_at_+0.03pct_per_side": ">1.20",
+   "top5pct_trade_share": "<0.60"
+  }
+ },
+ "meta_layers": "none in V2; a regime gate may only remove trades and is not applied here",
+ "multiple_testing": {
+  "dsr_N_used": 62,
+  "new_configs": 10,
+  "note": "Global project-wide trial count is UNAVAILABLE (F-014); N=62 is a LOWER BOUND. PBO per family, never pooled.",
+  "previous_dsr_N": 52
+ },
+ "purpose": "Two NEW order-flow hypotheses using the taker_buy_base column that Engine V1 never used. Registered before implementation or evaluation.",
+ "registered_on": "2026-12-05",
+ "schema_version": "1.0.0",
+ "status": "PRE_REGISTERED_BEFORE_ANY_V2_EVALUATION"
+}
