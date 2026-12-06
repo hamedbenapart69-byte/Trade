@@ -123,7 +123,8 @@ int main(int argc, char** argv) {
 
     auto ascending = append_legs(warmup(), {100, 120, 100, 120.1, 105, 120, 110, 125});
     check(has_pattern(run(ascending), "ASCENDING_TRIANGLE", "CONFIRMED"), "ascending triangle breakout");
-    auto descending = append_legs(warmup(), {100, 120, 100, 115, 100.1, 110, 100, 90});
+    auto descending = append_legs(warmup(), {100, 120, 100, 115, 100.1, 110, 100, 105});
+    descending = append_bar(std::move(descending), 105.0, 105.5, 88.0, 90.0);
     check(has_pattern(run(descending), "DESCENDING_TRIANGLE", "CONFIRMED"), "descending triangle breakout");
 
     auto rising_wedge = append_legs(warmup(), {100, 110, 100, 115, 106, 120, 113, 118});
