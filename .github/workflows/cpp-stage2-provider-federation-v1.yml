@@ -179,6 +179,8 @@ jobs:
               order_execution_enabled: false
             }
           ' > artifacts/stage2-l1-summary.v1.json
+          jq '.production_release_status = "REFERENCE_PAIR_QUALIFIED_L1_L2_VALIDATED_L3_PENDING"' artifacts/provider-reference-probe.v1.json > artifacts/provider-reference-probe.v1.tmp.json
+          mv artifacts/provider-reference-probe.v1.tmp.json artifacts/provider-reference-probe.v1.json
           echo "STAGE2_L1_L2_INTEGRATION_PASS assets=9 reference_pair=PASS routes=18/18"
 
       - name: Preserve live probe evidence
