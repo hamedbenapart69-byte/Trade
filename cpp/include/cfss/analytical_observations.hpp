@@ -48,6 +48,8 @@ struct Result {
     std::string input_fingerprint;
     std::vector<Observation> chart_patterns;
     std::vector<Observation> price_action;
+    std::vector<Evidence> fused_evidence;
+    std::string evidence_verdict{"INSUFFICIENT_EVIDENCE"};
 };
 
 namespace detail {
@@ -70,8 +72,10 @@ inline std::vector<Bar> completed_bars(const std::vector<Bar>& all, std::int64_t
     return out;
 }
 
-inline std::string swing_group(std::size_t first, std::size_t last) {
-    return "CHART_SWINGS:" + std::to_string(first) + ":" + std::to_string(last);
+inline std::string direction_group(const std::string& direction) {
+    if (direction == "BULLISH") return "STRUCTURE_DERIVED:U";
+    if (direction == "BEARISH") return "STRUCTURE_DERIVED:D";
+    return "STRUCTURE_DERIVED:UNCONFIRMED";
 }
 
 inline double line_value(double slope, double intercept, double x) {
@@ -128,10 +132,11 @@ inline void add_pattern(
     Result& out, const std::string& type, const std::string& direction,
     std::size_t start, std::size_t formed, std::optional<std::size_t> confirmed,
     double reference, double invalidation, std::size_t group_end) {
-    const std::string group = swing_group(start, group_end);
+    const std::string group = direction_group(confirmed ? direction : "NONE");
     const auto duplicate = std::find_if(out.chart_patterns.begin(), out.chart_patterns.end(),
-        [&](const Observation& x) { return x.type == type && x.evidence_group == group; });
+        [&](const Observation& x) { return x.type == type && x.start_idx == start && x.formed_idx == formed; });
     if (duplicate != out.chart_patterns.end()) return;
+    (void)group_end;
     out.chart_patterns.push_back({type, confirmed ? direction : "NONE",
         confirmed ? "CONFIRMED" : "FORMING", start, formed, confirmed,
         reference, invalidation, group, "OHLCV_DERIVED_PROXY"});
@@ -259,7 +264,7 @@ inline void detect_converging_patterns(
 inline void add_price_action(
     Result& out, const std::string& type, const std::string& direction,
     std::size_t start, std::size_t confirmed, double level, std::size_t swing_idx) {
-    const std::string group = "PRICE_LEVEL:" + std::to_string(swing_idx);
+    const std::string group = direction_group(direction);
     const auto duplicate = std::find_if(out.price_action.begin(), out.price_action.end(),
         [&](const Observation& x) { return x.type == type && x.confirmed_idx == confirmed && x.evidence_group == group; });
     if (duplicate != out.price_action.end()) return;
@@ -359,7 +364,7 @@ inline void detect_price_action(
             if (true_range >= 1.5 * *atr && body_ratio >= 0.6) {
                 const std::string direction = cur.c > cur.o ? "BULLISH" : (cur.c < cur.o ? "BEARISH" : "NONE");
                 if (direction != "NONE") {
-                    const std::string group = "PRICE_EVENT:" + std::to_string(t);
+                    const std::string group = "PRICE_EVENT:" + std::to_string(t) + (direction == "BULLISH" ? "U" : "D");
                     out.price_action.push_back({"IMPULSE_BAR", direction, "CONFIRMED", t, t, t,
                                                 cur.c, cur.c, group, "OHLCV_DERIVED_PROXY"});
                 }
@@ -369,6 +374,27 @@ inline void detect_price_action(
 }
 
 } // namespace detail
+
+inline void fuse_observations(const Analysis& core, Result& out) {
+    out.fused_evidence = core.evidence;
+    for (const auto& p : out.chart_patterns) {
+        if (p.status != "CONFIRMED" || p.direction == "NONE" || !p.confirmed_idx) continue;
+        out.fused_evidence.push_back({
+            "chart_pattern", p.type, p.direction, p.evidence_group,
+            p.start_idx, *p.confirmed_idx, 0.0
+        });
+    }
+    for (const auto& p : out.price_action) {
+        if (p.status != "CONFIRMED" || p.direction == "NONE" || !p.confirmed_idx) continue;
+        const std::string group = p.type == "IMPULSE_BAR"
+            ? p.evidence_group : direction_group(p.direction);
+        out.fused_evidence.push_back({
+            "price_action", p.type, p.direction, group,
+            p.start_idx, *p.confirmed_idx, 0.0
+        });
+    }
+    out.evidence_verdict = cfss::analytical::fuse_verdict(out.fused_evidence);
+}
 
 inline Result analyze(
     const std::vector<Bar>& all, const Analysis& core,
@@ -408,6 +434,7 @@ inline Result analyze(
     detail::detect_head_shoulders(bars, core, p, core_params, out);
     detail::detect_converging_patterns(bars, core, p, core_params, out);
     detail::detect_price_action(bars, core, p, core_params, out);
+    fuse_observations(core, out);
     std::stable_sort(out.chart_patterns.begin(), out.chart_patterns.end(),
         [](const Observation& a, const Observation& b) {
             if (a.formed_idx != b.formed_idx) return a.formed_idx < b.formed_idx;
@@ -435,8 +462,18 @@ inline nlohmann::json to_json(
         return j;
     };
     J patterns = J::array(), pa = J::array();
+    J bullish = J::array(), bearish = J::array();
     for (const auto& x : r.chart_patterns) patterns.push_back(serialize(x));
     for (const auto& x : r.price_action) pa.push_back(serialize(x));
+    for (const auto& e : r.fused_evidence) {
+        J item = {
+            {"module", e.module}, {"category", e.category},
+            {"independent_group", e.group}, {"detected_idx", e.detect_idx},
+            {"confirmed_idx", e.confirm_idx}, {"strength", e.strength}
+        };
+        (e.direction == "BULLISH" ? bullish : bearish).push_back(std::move(item));
+    }
+    const auto groups = cfss::analytical::independent_group_counts(r.fused_evidence);
     return {
         {"schema", "cfss.analytical_observations.v1"},
         {"engine_version", kVersion}, {"symbol", symbol}, {"timeframe", timeframe},
@@ -445,6 +482,9 @@ inline nlohmann::json to_json(
         {"data_error", r.data_error.empty() ? J(nullptr) : J(r.data_error)},
         {"bars_used", r.bars_used}, {"input_fingerprint", r.input_fingerprint}, {"chart_patterns", patterns},
         {"price_action_observations", pa},
+        {"bullish_evidence", bullish}, {"bearish_evidence", bearish},
+        {"independent_group_count", {{"bullish", groups.first}, {"bearish", groups.second}}},
+        {"evidence_verdict", r.evidence_verdict},
         {"calibration_status", "NOT_CALIBRATED"},
         {"analytical_score", nullptr}, {"actionable", false},
         {"trade_execution_allowed", false}
