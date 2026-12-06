@@ -1,25 +1,32 @@
 #pragma once
-// C10 daily reporting contract (V21 / V21.1 section 8): exactly nine canonical
-// assets, exactly one of seven states per asset, fail-closed by construction.
-// Pure computation, no I/O. Status: IMPLEMENTED + UNIT_TESTED only.
+
 #include <algorithm>
-#include <array>
 #include <cmath>
+#include <cstdint>
 #include <map>
-#include <nlohmann/json.hpp>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
+
+#include <nlohmann/json.hpp>
 
 namespace cfss::c10 {
 
+using json = nlohmann::json;
+
 enum class State {
-    BUY_NOW, SELL_NOW, CONDITIONAL_BUY, CONDITIONAL_SELL,
-    WATCHLIST, NO_QUALIFIED_SETUP, MARKET_DATA_DEGRADED
+    BUY_NOW,
+    SELL_NOW,
+    CONDITIONAL_BUY,
+    CONDITIONAL_SELL,
+    WATCHLIST,
+    NO_QUALIFIED_SETUP,
+    MARKET_DATA_DEGRADED
 };
 
-inline const char* to_string(State s) {
-    switch (s) {
+inline std::string state_to_string(State state) {
+    switch (state) {
         case State::BUY_NOW: return "BUY_NOW";
         case State::SELL_NOW: return "SELL_NOW";
         case State::CONDITIONAL_BUY: return "CONDITIONAL_BUY";
@@ -31,178 +38,338 @@ inline const char* to_string(State s) {
     return "MARKET_DATA_DEGRADED";
 }
 
-inline bool is_directional(State s) {
-    return s == State::BUY_NOW || s == State::SELL_NOW ||
-           s == State::CONDITIONAL_BUY || s == State::CONDITIONAL_SELL;
+inline bool is_valid_state(const std::string& value) {
+    static const std::set<std::string> allowed{
+        "BUY_NOW", "SELL_NOW", "CONDITIONAL_BUY", "CONDITIONAL_SELL",
+        "WATCHLIST", "NO_QUALIFIED_SETUP", "MARKET_DATA_DEGRADED"
+    };
+    return allowed.contains(value);
 }
-inline bool is_actionable_now(State s) {
-    return s == State::BUY_NOW || s == State::SELL_NOW;
-}
-
-constexpr std::size_t kProductionUniverseSize = 9;
-// Engineering data-quality parameter (not a statistical gate).
-constexpr double kMinCoverageRatio = 0.98;
-
-enum class Direction { NONE, LONG, SHORT };
-
-struct AssetInput {
-    std::string canonical_id;
-    std::string symbol;
-    bool data_healthy{false};            // run-level provider checks passed for this asset
-    std::string data_class{"UNAVAILABLE"}; // REAL | PROXY | UNAVAILABLE
-    double coverage_ratio{0.0};
-    std::string provider{"NONE"};
-    bool candidate_present{false};       // an independently validated engine produced a candidate
-    Direction direction{Direction::NONE};
-    bool entry_ready{false};             // true: immediate; false: conditional
-    bool risk_passed{false};             // Stage 7 RISK_CHECKS_PASSED_MANUAL_REVIEW_ONLY
-    std::string risk_reason{"RISK_INPUTS_UNAVAILABLE"};
-};
-
-struct ReleaseGate {
-    bool signals_enabled{false};
-    std::string status{"BLOCKED"};
-};
 
 struct Row {
-    std::string canonical_id, symbol, reason, provider, data_class;
+    std::string canonical_id;
+    std::string symbol;
     State state{State::MARKET_DATA_DEGRADED};
+    std::string reason_code{"L2_ROW_MISSING"};
+    std::string provider{"NONE"};
+    std::string data_class{"UNAVAILABLE"};
+    std::string data_quality{"UNAVAILABLE"};
     double coverage_ratio{0.0};
+    std::string confidence_status{"NOT_CALIBRATED"};
+    bool actionable{false};
+    std::int64_t latest_candle_timestamp_ms{0};
 };
 
 struct Report {
-    std::string run_id, universe_version;
-    ReleaseGate release;
-    std::vector<Row> rows;
-    std::vector<std::string> errors;     // structural defects (missing/duplicate/extra)
+    std::string schema{"cfss.c10_report.v1"};
+    std::string run_id;
+    std::int64_t generated_at_ms{0};
+    std::string universe_version;
+    std::string universe_freeze_status{"NOT_VERIFIED"};
+    std::vector<std::string> expected_asset_ids;
+    std::string data_status{"DEGRADED"};
+    bool signals_enabled{false};
+    std::string release_decision{"BLOCKED"};
     int actionable_signal_count{0};
+    bool manual_execution_only{true};
+    bool order_execution_enabled{false};
     bool complete{false};
-    static constexpr bool manual_execution_only = true;
-    static constexpr bool order_execution_enabled = false;
+    std::vector<std::string> errors;
+    std::vector<Row> rows;
 };
 
-inline Row classify(const AssetInput& in, const ReleaseGate& gate) {
-    Row r;
-    r.canonical_id = in.canonical_id;
-    r.symbol = in.symbol;
-    r.provider = in.provider;
-    r.data_class = in.data_class;
-    r.coverage_ratio = in.coverage_ratio;
-    const bool cov_ok = std::isfinite(in.coverage_ratio) && in.coverage_ratio >= kMinCoverageRatio &&
-                        in.coverage_ratio <= 1.0;
-    if (!in.data_healthy || in.data_class != "REAL" || !cov_ok) {
-        r.state = State::MARKET_DATA_DEGRADED;
-        r.reason = !in.data_healthy ? "DATA_NOT_HEALTHY"
-                   : in.data_class != "REAL" ? "DATA_CLASS_NOT_REAL"
-                                             : "COVERAGE_BELOW_MINIMUM";
-        return r;
-    }
-    if (!in.candidate_present || in.direction == Direction::NONE) {
-        r.state = State::NO_QUALIFIED_SETUP;
-        r.reason = "NO_VALIDATED_CANDIDATE";
-        return r;
-    }
-    if (!gate.signals_enabled || gate.status != "OPEN") {
-        r.state = State::WATCHLIST;           // observed only, never actionable
-        r.reason = "RELEASE_GATE_BLOCKED";
-        return r;
-    }
-    if (!in.risk_passed) {
-        r.state = State::NO_QUALIFIED_SETUP;
-        r.reason = in.risk_reason.empty() ? "RISK_GATE_NOT_PASSED" : in.risk_reason;
-        return r;
-    }
-    const bool buy = in.direction == Direction::LONG;
-    r.state = in.entry_ready ? (buy ? State::BUY_NOW : State::SELL_NOW)
-                             : (buy ? State::CONDITIONAL_BUY : State::CONDITIONAL_SELL);
-    r.reason = "ALL_GATES_PASSED_MANUAL_REVIEW_ONLY";
-    return r;
+inline bool is_directional_state(State state) {
+    return state == State::BUY_NOW || state == State::SELL_NOW;
 }
 
-// expected_ids: frozen universe (canonical ids, in manifest order).
-inline Report build_report(const std::vector<std::string>& expected_ids,
-                           const std::vector<AssetInput>& inputs, const ReleaseGate& gate,
-                           const std::string& run_id, const std::string& universe_version) {
-    Report rep;
-    rep.run_id = run_id;
-    rep.universe_version = universe_version;
-    rep.release = gate;
-    std::set<std::string> expected(expected_ids.begin(), expected_ids.end());
-    if (expected_ids.size() != kProductionUniverseSize || expected.size() != kProductionUniverseSize)
-        rep.errors.push_back("UNIVERSE_NOT_EXACTLY_NINE_UNIQUE");
-    std::map<std::string, AssetInput> by_id;
-    for (const auto& in : inputs) {
-        if (!expected.count(in.canonical_id)) { rep.errors.push_back("EXTRA_ASSET:" + in.canonical_id); continue; }
-        if (!by_id.emplace(in.canonical_id, in).second) rep.errors.push_back("DUPLICATE_ASSET:" + in.canonical_id);
+inline std::optional<double> coverage_ratio_from_l1(const json& instrument) {
+    const auto coverage = instrument.value("coverage", json::object());
+    const auto ratio = [&coverage](const char* key, double denominator,
+                                   bool percentage) -> std::optional<double> {
+        const auto it = coverage.find(key);
+        if (it == coverage.end() || !it->is_number()) return std::nullopt;
+        const double raw = it->get<double>();
+        if (!std::isfinite(raw) || raw < 0.0 || denominator <= 0.0) return std::nullopt;
+        return std::clamp(percentage ? raw / 100.0 : raw / denominator, 0.0, 1.0);
+    };
+    const auto ohlcv = ratio("ohlcv_coverage_pct", 100.0, true);
+    const auto funding = ratio("funding_coverage_days", 30.0, false);
+    const auto oi = ratio("open_interest_coverage_days", 30.0, false);
+    if (!ohlcv || !funding || !oi) return std::nullopt;
+    return std::min({*ohlcv, *funding, *oi});
+}
+
+inline bool l1_fields_are_real_and_routed(const json& instrument) {
+    const auto availability = instrument.value("availability", json::object());
+    const auto coverage = instrument.value("coverage", json::object());
+    const auto routes = instrument.value("field_routing", json::array());
+    if (availability.value("ohlcv", "") != "AVAILABLE" ||
+        availability.value("funding", "") != "AVAILABLE" ||
+        availability.value("open_interest", "") != "AVAILABLE" ||
+        coverage.value("funding_freshness_status", "") != "FRESH" ||
+        coverage.value("open_interest_freshness_status", "") != "FRESH" ||
+        !routes.is_array() || routes.size() != 3) {
+        return false;
     }
-    for (const auto& id : expected_ids) {
-        auto it = by_id.find(id);
-        if (it == by_id.end()) {
-            Row r;
-            r.canonical_id = id;
-            r.state = State::MARKET_DATA_DEGRADED;
-            r.reason = "ASSET_INPUT_MISSING";
-            rep.errors.push_back("MISSING_ASSET:" + id);
-            rep.rows.push_back(r);
-        } else if (std::count(rep.errors.begin(), rep.errors.end(), "DUPLICATE_ASSET:" + id) > 0) {
-            Row r = classify(it->second, gate);   // duplicates never yield an actionable row
-            r.state = State::MARKET_DATA_DEGRADED;
-            r.reason = "DUPLICATE_ASSET_INPUT";
-            rep.rows.push_back(r);
-        } else {
-            rep.rows.push_back(classify(it->second, gate));
+
+    const std::set<std::string> required{
+        "perpetual_ohlcv", "funding_rate", "open_interest"
+    };
+    std::set<std::string> observed;
+    for (const auto& route : routes) {
+        const std::string field = route.value("field", "");
+        if (!required.contains(field) || !observed.insert(field).second ||
+            route.value("status", "") != "ROUTED" ||
+            route.value("selected_provider_id", "").empty()) {
+            return false;
         }
     }
-    for (const auto& r : rep.rows) if (is_actionable_now(r.state)) ++rep.actionable_signal_count;
-    rep.complete = rep.errors.empty() && rep.rows.size() == kProductionUniverseSize;
-    // Structural defect => no row may be actionable.
-    if (!rep.complete)
-        for (auto& r : rep.rows)
-            if (is_directional(r.state)) { r.state = State::MARKET_DATA_DEGRADED; r.reason = "REPORT_INCOMPLETE"; }
-    rep.actionable_signal_count = 0;
-    for (const auto& r : rep.rows) if (is_actionable_now(r.state)) ++rep.actionable_signal_count;
-    return rep;
+    return observed == required;
 }
 
-// Independent invariant check; returns violations (empty = contract holds).
-inline std::vector<std::string> validate_report(const Report& rep) {
-    std::vector<std::string> v;
-    if (rep.rows.size() != kProductionUniverseSize) v.push_back("ROW_COUNT_NOT_NINE");
-    std::set<std::string> ids;
-    for (const auto& r : rep.rows) {
-        if (!ids.insert(r.canonical_id).second) v.push_back("DUPLICATE_ROW:" + r.canonical_id);
-        if (r.reason.empty()) v.push_back("EMPTY_REASON:" + r.canonical_id);
-        if (is_directional(r.state) && (!rep.release.signals_enabled || rep.release.status != "OPEN"))
-            v.push_back("DIRECTIONAL_WHILE_RELEASE_BLOCKED:" + r.canonical_id);
-        if (is_directional(r.state) && (r.data_class != "REAL" || r.coverage_ratio < kMinCoverageRatio))
-            v.push_back("DIRECTIONAL_ON_NON_REAL_DATA:" + r.canonical_id);
+inline Report build_report_from_l2(const json& universe,
+                                   const json& l1,
+                                   const json& l2,
+                                   const json& release_gate,
+                                   const std::string& run_id,
+                                   std::int64_t generated_at_ms) {
+    Report report;
+    report.run_id = run_id;
+    report.generated_at_ms = generated_at_ms;
+    report.universe_version = universe.value("version", "UNKNOWN");
+    report.universe_freeze_status =
+        universe.value("selection_freeze", json::object()).value("status", "NOT_VERIFIED");
+
+    const auto assets = universe.value("assets", json::array());
+    const auto l1_instruments = l1.value("instruments", json::array());
+    const auto l2_instruments = l2.value("instruments", json::array());
+
+    std::map<std::string, std::vector<const json*>> l2_by_symbol;
+    for (const auto& item : l2_instruments) {
+        const auto symbol = item.value("symbol", "");
+        if (!symbol.empty()) l2_by_symbol[symbol].push_back(&item);
     }
-    int n = 0;
-    for (const auto& r : rep.rows) if (is_actionable_now(r.state)) ++n;
-    if (n != rep.actionable_signal_count) v.push_back("ACTIONABLE_COUNT_MISMATCH");
-    if (!rep.release.signals_enabled && rep.actionable_signal_count != 0) v.push_back("ACTIONABLE_WHILE_DISABLED");
-    return v;
+
+    report.expected_asset_ids.reserve(assets.size());
+    report.rows.reserve(assets.size());
+    std::set<std::string> expected_seen;
+
+    for (const auto& asset : assets) {
+        const std::string canonical_id = asset.value("canonical_id", "");
+        const std::string base = asset.value("base_symbol", "");
+        const std::string quote = asset.value("quote_symbol", "");
+        const std::string unified_symbol = base.empty() || quote.empty()
+            ? "" : base + "/" + quote + ":" + quote;
+
+        if (canonical_id.empty() || !expected_seen.insert(canonical_id).second) {
+            report.errors.push_back("INVALID_OR_DUPLICATE_UNIVERSE_CANONICAL_ID");
+            continue;
+        }
+        report.expected_asset_ids.push_back(canonical_id);
+
+        Row row;
+        row.canonical_id = canonical_id;
+        row.symbol = unified_symbol.empty() ? asset.value("symbol", "") : unified_symbol;
+
+        const auto l2_it = l2_by_symbol.find(unified_symbol);
+        if (l2_it == l2_by_symbol.end() || l2_it->second.size() != 1) {
+            row.reason_code = l2_it == l2_by_symbol.end()
+                ? "L2_ROW_MISSING" : "L2_ROW_DUPLICATE";
+            report.errors.push_back(row.reason_code + ":" + canonical_id);
+            report.rows.push_back(std::move(row));
+            continue;
+        }
+
+        const auto& l2_row = *l2_it->second.front();
+        const std::string state_text = l2_row.value("state", "");
+        if (!is_valid_state(state_text)) {
+            report.errors.push_back("INVALID_C10_STATE:" + canonical_id);
+            row.state = State::MARKET_DATA_DEGRADED;
+        } else {
+            if (state_text == "BUY_NOW") row.state = State::BUY_NOW;
+            else if (state_text == "SELL_NOW") row.state = State::SELL_NOW;
+            else if (state_text == "CONDITIONAL_BUY") row.state = State::CONDITIONAL_BUY;
+            else if (state_text == "CONDITIONAL_SELL") row.state = State::CONDITIONAL_SELL;
+            else if (state_text == "WATCHLIST") row.state = State::WATCHLIST;
+            else if (state_text == "NO_QUALIFIED_SETUP") row.state = State::NO_QUALIFIED_SETUP;
+            else row.state = State::MARKET_DATA_DEGRADED;
+        }
+
+        row.symbol = l2_row.value("symbol", row.symbol);
+        row.reason_code = l2_row.value("reason_code", "L2_REASON_MISSING");
+        row.provider = l2_row.value("provider_id", "NONE");
+        row.data_quality = l2_row.value("data_quality", "UNAVAILABLE");
+        row.confidence_status = l2_row.value("confidence_status", "NOT_CALIBRATED");
+        row.actionable = l2_row.value("actionable", false);
+        row.latest_candle_timestamp_ms = l2_row.value("latest_candle_timestamp_ms", std::int64_t{0});
+
+        std::vector<const json*> l1_matches;
+        for (const auto& instrument : l1_instruments) {
+            if (instrument.value("base", "") == base &&
+                instrument.value("quote", "") == quote &&
+                instrument.value("settle", "") == quote &&
+                instrument.value("contract_type", "") == "linear_perpetual" &&
+                instrument.value("timeframe", "") == "1h" &&
+                instrument.value("unified_symbol", "") == unified_symbol) {
+                l1_matches.push_back(&instrument);
+            }
+        }
+        if (l1_matches.size() == 1) {
+            const auto& l1_row = *l1_matches.front();
+            row.data_class = l1_fields_are_real_and_routed(l1_row) ? "REAL" : "UNAVAILABLE";
+            const auto coverage = coverage_ratio_from_l1(l1_row);
+            row.coverage_ratio = coverage.value_or(0.0);
+        }
+
+        report.rows.push_back(std::move(row));
+    }
+
+    const bool freeze_verified = report.universe_freeze_status == "VERIFIED";
+    const std::string configured_release = release_gate.value("status", "BLOCKED");
+    report.release_decision = configured_release;
+    if (!freeze_verified && configured_release == "OPEN") {
+        report.release_decision = "BLOCKED_UNIVERSE_NOT_FROZEN";
+    }
+    report.signals_enabled =
+        release_gate.value("signals_enabled", false) &&
+        report.release_decision == "OPEN" &&
+        freeze_verified;
+
+    for (const auto& row : report.rows) {
+        if (row.actionable && is_directional_state(row.state)) {
+            ++report.actionable_signal_count;
+        }
+    }
+
+    const bool any_degraded = std::any_of(report.rows.begin(), report.rows.end(),
+        [](const Row& row) {
+            return row.state == State::MARKET_DATA_DEGRADED ||
+                   row.data_class != "REAL" ||
+                   row.data_quality != "REAL" ||
+                   !std::isfinite(row.coverage_ratio) ||
+                   row.coverage_ratio < 0.98;
+        });
+    report.data_status = any_degraded ? "DEGRADED" : "OK";
+    report.complete = report.expected_asset_ids.size() == 9 &&
+                      report.rows.size() == 9 &&
+                      report.errors.empty();
+    return report;
 }
 
-inline nlohmann::json to_json(const Report& rep) {
-    nlohmann::json j;
-    j["schema"] = "cfss.c10_report.v1";
-    j["run_id"] = rep.run_id;
-    j["universe_version"] = rep.universe_version;
-    j["signals_enabled"] = rep.release.signals_enabled;
-    j["release_decision"] = rep.release.status;
-    j["actionable_signal_count"] = rep.actionable_signal_count;
-    j["manual_execution_only"] = Report::manual_execution_only;
-    j["order_execution_enabled"] = Report::order_execution_enabled;
-    j["complete"] = rep.complete;
-    j["errors"] = rep.errors;
-    j["rows"] = nlohmann::json::array();
-    for (const auto& r : rep.rows)
-        j["rows"].push_back({{"canonical_id", r.canonical_id}, {"symbol", r.symbol},
-                             {"state", to_string(r.state)}, {"reason", r.reason},
-                             {"provider", r.provider}, {"data_class", r.data_class},
-                             {"coverage_ratio", r.coverage_ratio}});
-    return j;
+inline std::vector<std::string> validate_report(const Report& report) {
+    std::vector<std::string> errors;
+    if (report.schema != "cfss.c10_report.v1") errors.push_back("INVALID_SCHEMA");
+    if (report.run_id.empty()) errors.push_back("MISSING_RUN_ID");
+    if (report.generated_at_ms <= 0) errors.push_back("INVALID_GENERATED_AT");
+    if (report.universe_freeze_status != "VERIFIED" &&
+        report.universe_freeze_status != "NOT_VERIFIED") {
+        errors.push_back("INVALID_UNIVERSE_FREEZE_STATUS");
+    }
+    if (report.expected_asset_ids.size() != 9 || report.rows.size() != 9) {
+        errors.push_back("EXPECTED_EXACTLY_NINE_ASSETS");
+    }
+
+    std::set<std::string> expected(report.expected_asset_ids.begin(), report.expected_asset_ids.end());
+    std::set<std::string> observed;
+    int actionable = 0;
+    bool any_degraded = false;
+
+    for (const auto& row : report.rows) {
+        if (row.canonical_id.empty() || !observed.insert(row.canonical_id).second) {
+            errors.push_back("DUPLICATE_OR_EMPTY_CANONICAL_ID");
+        }
+        if (!expected.contains(row.canonical_id)) errors.push_back("UNEXPECTED_CANONICAL_ID");
+        if (row.symbol.empty() || row.reason_code.empty() || row.provider.empty()) {
+            errors.push_back("MISSING_ROW_METADATA");
+        }
+        if (row.data_class != "REAL" && row.data_class != "PROXY" &&
+            row.data_class != "UNAVAILABLE") {
+            errors.push_back("INVALID_DATA_CLASS");
+        }
+        if (row.data_quality != "REAL" && row.data_quality != "PARTIAL" &&
+            row.data_quality != "UNAVAILABLE") {
+            errors.push_back("INVALID_DATA_QUALITY");
+        }
+        if (!std::isfinite(row.coverage_ratio) ||
+            row.coverage_ratio < 0.0 || row.coverage_ratio > 1.0) {
+            errors.push_back("INVALID_COVERAGE_RATIO");
+        }
+        if (row.actionable && !is_directional_state(row.state)) {
+            errors.push_back("ACTIONABLE_WITH_NON_DIRECTIONAL_STATE");
+        }
+        if (row.actionable && is_directional_state(row.state)) ++actionable;
+        if (row.state == State::MARKET_DATA_DEGRADED ||
+            row.data_class != "REAL" || row.data_quality != "REAL" ||
+            row.coverage_ratio < 0.98) {
+            any_degraded = true;
+            if (row.state != State::MARKET_DATA_DEGRADED) {
+                errors.push_back("NON_DEGRADED_STATE_WITH_DEGRADED_DATA");
+            }
+        }
+        if (is_directional_state(row.state) &&
+            (!report.signals_enabled ||
+             report.release_decision != "OPEN" ||
+             report.universe_freeze_status != "VERIFIED")) {
+            errors.push_back("DIRECTIONAL_STATE_WHILE_RELEASE_BLOCKED");
+        }
+    }
+
+    if (observed != expected) errors.push_back("UNIVERSE_ROW_SET_MISMATCH");
+    if (actionable != report.actionable_signal_count) errors.push_back("ACTIONABLE_COUNT_MISMATCH");
+    if (!report.signals_enabled && report.actionable_signal_count != 0) {
+        errors.push_back("SIGNALS_DISABLED_WITH_ACTIONABLE_ROWS");
+    }
+    if (report.signals_enabled && report.universe_freeze_status != "VERIFIED") {
+        errors.push_back("SIGNALS_ENABLED_WITH_UNFROZEN_UNIVERSE");
+    }
+    if (report.manual_execution_only != true || report.order_execution_enabled != false) {
+        errors.push_back("EXECUTION_BOUNDARY_VIOLATION");
+    }
+    if (report.data_status != (any_degraded ? "DEGRADED" : "OK")) {
+        errors.push_back("DATA_STATUS_MISMATCH");
+    }
+    if (report.complete != (report.errors.empty() && report.expected_asset_ids.size() == 9 &&
+                            report.rows.size() == 9)) {
+        errors.push_back("COMPLETENESS_FLAG_MISMATCH");
+    }
+    errors.insert(errors.end(), report.errors.begin(), report.errors.end());
+    return errors;
+}
+
+inline json to_json(const Report& report) {
+    json rows = json::array();
+    for (const auto& row : report.rows) {
+        rows.push_back({
+            {"canonical_id", row.canonical_id},
+            {"symbol", row.symbol},
+            {"state", state_to_string(row.state)},
+            {"reason_code", row.reason_code},
+            {"provider", row.provider},
+            {"data_class", row.data_class},
+            {"data_quality", row.data_quality},
+            {"coverage_ratio", row.coverage_ratio},
+            {"confidence_status", row.confidence_status},
+            {"actionable", row.actionable},
+            {"latest_candle_timestamp_ms", row.latest_candle_timestamp_ms}
+        });
+    }
+    return {
+        {"schema", report.schema},
+        {"run_id", report.run_id},
+        {"generated_at_ms", report.generated_at_ms},
+        {"universe_version", report.universe_version},
+        {"universe_freeze_status", report.universe_freeze_status},
+        {"expected_asset_ids", report.expected_asset_ids},
+        {"data_status", report.data_status},
+        {"signals_enabled", report.signals_enabled},
+        {"release_decision", report.release_decision},
+        {"actionable_signal_count", report.actionable_signal_count},
+        {"manual_execution_only", report.manual_execution_only},
+        {"order_execution_enabled", report.order_execution_enabled},
+        {"complete", report.complete},
+        {"errors", report.errors},
+        {"rows", rows}
+    };
 }
 
 } // namespace cfss::c10
