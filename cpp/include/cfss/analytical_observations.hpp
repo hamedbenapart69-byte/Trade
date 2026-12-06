@@ -58,8 +58,8 @@ inline bool valid_params(const Params& p) {
     return std::isfinite(p.equal_level_tolerance_atr) &&
            p.equal_level_tolerance_atr > 0.0 &&
            p.equal_level_tolerance_atr <= 2.0 &&
-           p.max_lookback_bars >= 20 &&
-           p.min_swing_separation_bars >= 2 &&
+           p.max_lookback_bars >= 20 && p.max_lookback_bars <= 1000 &&
+           p.min_swing_separation_bars >= 2 && p.min_swing_separation_bars < p.max_lookback_bars &&
            std::isfinite(p.min_pattern_height_atr) &&
            p.min_pattern_height_atr > 0.0 &&
            p.min_pattern_height_atr <= 10.0 &&
@@ -149,7 +149,7 @@ inline void detect_double_patterns(
     for (std::size_t i = 0; i + 2 < s.size(); ++i) {
         const Swing& a = s[i]; const Swing& b = s[i + 1]; const Swing& c = s[i + 2];
         if (!alternating(a, b, c)) continue;
-        if (c.idx - a.idx > p.max_lookback_bars ||
+        if (c.idx - a.idx > p.max_lookback_bars || bars.size() - 1 - c.idx > p.max_lookback_bars ||
             b.idx - a.idx < p.min_swing_separation_bars ||
             c.idx - b.idx < p.min_swing_separation_bars) continue;
         const auto atr = atr_at(bars, c.confirm_idx, core_params.atr_period);
@@ -178,7 +178,7 @@ inline void detect_head_shoulders(
         const bool top = ls.high && !n1.high && head.high && !n2.high && rs.high;
         const bool bottom = !ls.high && n1.high && !head.high && n2.high && !rs.high;
         if (!top && !bottom) continue;
-        if (rs.idx - ls.idx > p.max_lookback_bars ||
+        if (rs.idx - ls.idx > p.max_lookback_bars || bars.size() - 1 - rs.idx > p.max_lookback_bars ||
             n1.idx - ls.idx < p.min_swing_separation_bars ||
             head.idx - n1.idx < p.min_swing_separation_bars ||
             n2.idx - head.idx < p.min_swing_separation_bars ||
@@ -286,6 +286,7 @@ struct BreakState {
 inline void detect_price_action(
     const std::vector<Bar>& bars, const Analysis& core, const Params& p,
     const cfss::analytical::Params& core_params, Result& out) {
+    const std::size_t emit_start = bars.size() > p.max_lookback_bars ? bars.size() - p.max_lookback_bars : 1;
     const Swing* active_high = nullptr;
     const Swing* active_low = nullptr;
     std::size_t next_swing = 0;
@@ -306,22 +307,22 @@ inline void detect_price_action(
 
         if (active_high && !high_swept && cur.h > active_high->price && cur.c < active_high->price) {
             high_swept = true;
-            add_price_action(out, "SWEEP_RECLAIM_HIGH", "BEARISH", active_high->idx, t,
+            if (t >= emit_start) add_price_action(out, "SWEEP_RECLAIM_HIGH", "BEARISH", active_high->idx, t,
                              active_high->price, active_high->idx);
         }
         if (active_low && !low_swept && cur.l < active_low->price && cur.c > active_low->price) {
             low_swept = true;
-            add_price_action(out, "SWEEP_RECLAIM_LOW", "BULLISH", active_low->idx, t,
+            if (t >= emit_start) add_price_action(out, "SWEEP_RECLAIM_LOW", "BULLISH", active_low->idx, t,
                              active_low->price, active_low->idx);
         }
         if (active_high && !high_broken && prev.c <= active_high->price && cur.c > active_high->price) {
             high_broken = true; up = {true, true, false, false, t, active_high->idx, active_high->price};
-            add_price_action(out, "BREAKOUT_UP", "BULLISH", active_high->idx, t,
+            if (t >= emit_start) add_price_action(out, "BREAKOUT_UP", "BULLISH", active_high->idx, t,
                              active_high->price, active_high->idx);
         }
         if (active_low && !low_broken && prev.c >= active_low->price && cur.c < active_low->price) {
             low_broken = true; down = {true, false, false, false, t, active_low->idx, active_low->price};
-            add_price_action(out, "BREAKOUT_DOWN", "BEARISH", active_low->idx, t,
+            if (t >= emit_start) add_price_action(out, "BREAKOUT_DOWN", "BEARISH", active_low->idx, t,
                              active_low->price, active_low->idx);
         }
 
@@ -330,28 +331,28 @@ inline void detect_price_action(
             if (t - state.breakout_idx > p.retest_window_bars) { state.active = false; return; }
             if (state.bullish) {
                 if (cur.c < state.level) {
-                    add_price_action(out, "FAILED_BREAKOUT", "BEARISH", state.swing_idx, t, state.level, state.swing_idx);
+                    if (t >= emit_start) add_price_action(out, "FAILED_BREAKOUT", "BEARISH", state.swing_idx, t, state.level, state.swing_idx);
                     state.active = false; return;
                 }
                 if (!state.retest_reported && cur.l <= state.level + tol && cur.l >= state.level - tol && cur.c > state.level) {
-                    add_price_action(out, "BREAKOUT_RETEST_HOLD", "BULLISH", state.swing_idx, t, state.level, state.swing_idx);
+                    if (t >= emit_start) add_price_action(out, "BREAKOUT_RETEST_HOLD", "BULLISH", state.swing_idx, t, state.level, state.swing_idx);
                     state.retest_reported = true;
                 }
                 if (!state.acceptance_reported && prev.c > state.level && cur.c > state.level) {
-                    add_price_action(out, "ACCEPTANCE_ABOVE_LEVEL", "BULLISH", state.swing_idx, t, state.level, state.swing_idx);
+                    if (t >= emit_start) add_price_action(out, "ACCEPTANCE_ABOVE_LEVEL", "BULLISH", state.swing_idx, t, state.level, state.swing_idx);
                     state.acceptance_reported = true;
                 }
             } else {
                 if (cur.c > state.level) {
-                    add_price_action(out, "FAILED_BREAKOUT", "BULLISH", state.swing_idx, t, state.level, state.swing_idx);
+                    if (t >= emit_start) add_price_action(out, "FAILED_BREAKOUT", "BULLISH", state.swing_idx, t, state.level, state.swing_idx);
                     state.active = false; return;
                 }
                 if (!state.retest_reported && cur.h >= state.level - tol && cur.h <= state.level + tol && cur.c < state.level) {
-                    add_price_action(out, "BREAKOUT_RETEST_HOLD", "BEARISH", state.swing_idx, t, state.level, state.swing_idx);
+                    if (t >= emit_start) add_price_action(out, "BREAKOUT_RETEST_HOLD", "BEARISH", state.swing_idx, t, state.level, state.swing_idx);
                     state.retest_reported = true;
                 }
                 if (!state.acceptance_reported && prev.c < state.level && cur.c < state.level) {
-                    add_price_action(out, "ACCEPTANCE_BELOW_LEVEL", "BEARISH", state.swing_idx, t, state.level, state.swing_idx);
+                    if (t >= emit_start) add_price_action(out, "ACCEPTANCE_BELOW_LEVEL", "BEARISH", state.swing_idx, t, state.level, state.swing_idx);
                     state.acceptance_reported = true;
                 }
             }
@@ -362,7 +363,7 @@ inline void detect_price_action(
         if (range > 0.0) {
             const double body_ratio = std::abs(cur.c - cur.o) / range;
             const double true_range = std::max({range, std::abs(cur.h - prev.c), std::abs(cur.l - prev.c)});
-            if (true_range >= 1.5 * *atr && body_ratio >= 0.6) {
+            if (t >= emit_start && true_range >= 1.5 * *atr && body_ratio >= 0.6) {
                 const std::string direction = cur.c > cur.o ? "BULLISH" : (cur.c < cur.o ? "BEARISH" : "NONE");
                 if (direction != "NONE") {
                     const std::string group = "PRICE_EVENT:" + std::to_string(t) + (direction == "BULLISH" ? "U" : "D");
