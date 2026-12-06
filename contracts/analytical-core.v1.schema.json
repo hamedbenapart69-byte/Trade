@@ -5,7 +5,7 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["schema", "engine_version", "symbol", "timeframe", "analysis_timestamp_ms", "latest_bar_open_ms",
-    "data_status", "data_error", "bars_used", "market_regime", "market_structure_state", "swings",
+    "data_status", "data_error", "bars_used", "input_fingerprint", "market_regime", "market_structure_state", "swings",
     "structural_events", "candlestick_patterns", "chart_patterns", "price_action_observations",
     "liquidity_observations", "multi_timeframe_alignment", "bullish_evidence", "bearish_evidence",
     "independent_group_count", "evidence_verdict", "analytical_score", "calibration_status",
@@ -20,6 +20,7 @@
     "data_status": {"enum": ["OK", "INVALID", "INSUFFICIENT"]},
     "data_error": {"type": ["string", "null"]},
     "bars_used": {"type": "integer", "minimum": 0},
+    "input_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
     "market_regime": {
       "type": "object", "additionalProperties": false, "required": ["label", "reason", "calibration_status"],
       "properties": {"label": {"enum": ["STRONG_UPTREND", "WEAK_UPTREND", "STRONG_DOWNTREND", "WEAK_DOWNTREND", "RANGE_BOUND", "VOLATILITY_COMPRESSION", "VOLATILITY_EXPANSION", "TRANSITIONING", "UNCERTAIN"]},

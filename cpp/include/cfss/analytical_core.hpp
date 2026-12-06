@@ -6,9 +6,12 @@
 // liquidity/OI/funding participation, historical validation, ablation.
 // All thresholds below are descriptive and NOT_CALIBRATED / NOT_VALIDATED.
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <iomanip>
+#include <sstream>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <set>
@@ -74,11 +77,38 @@ struct Analysis {
     std::string verdict{"INSUFFICIENT_EVIDENCE"};
     std::vector<std::string> missing_data;
     std::int64_t as_of_ms{}, latest_bar_ms{};
+    std::string input_fingerprint;
 };
 
 inline bool finite_bar(const Bar& b) {
     return std::isfinite(b.o) && std::isfinite(b.h) && std::isfinite(b.l) && std::isfinite(b.c) &&
            std::isfinite(b.v) && b.v >= 0.0 && b.h >= b.l && b.o <= b.h && b.o >= b.l && b.c <= b.h && b.c >= b.l && b.l > 0.0;
+}
+
+// Stable FNV-1a fingerprint of the exact completed input prefix and as-of boundary.
+inline std::string input_fingerprint(const std::vector<Bar>& bars, std::int64_t as_of_ms) {
+    std::uint64_t hash = 14695981039346656037ULL;
+    auto mix_u64 = [&hash](std::uint64_t value) {
+        for (int byte = 0; byte < 8; ++byte) {
+            hash ^= (value & 0xffULL);
+            hash *= 1099511628211ULL;
+            value >>= 8U;
+        }
+    };
+    mix_u64(static_cast<std::uint64_t>(as_of_ms));
+    mix_u64(static_cast<std::uint64_t>(bars.size()));
+    for (const auto& b : bars) {
+        mix_u64(static_cast<std::uint64_t>(b.open_ms));
+        mix_u64(static_cast<std::uint64_t>(b.available_at_ms));
+        mix_u64(std::bit_cast<std::uint64_t>(b.o));
+        mix_u64(std::bit_cast<std::uint64_t>(b.h));
+        mix_u64(std::bit_cast<std::uint64_t>(b.l));
+        mix_u64(std::bit_cast<std::uint64_t>(b.c));
+        mix_u64(std::bit_cast<std::uint64_t>(b.v));
+    }
+    std::ostringstream out;
+    out << std::hex << std::setw(16) << std::setfill('0') << hash;
+    return out.str();
 }
 
 // Wilder ATR at index t; nullopt if not enough history. Causal.
@@ -149,6 +179,7 @@ inline Analysis analyze(const std::vector<Bar>& all, std::int64_t as_of_ms, cons
     std::vector<Bar> b;
     for (const auto& x : all) if (x.available_at_ms <= as_of_ms) b.push_back(x);  // drop incomplete candles
     a.bars_used = b.size();
+    a.input_fingerprint = input_fingerprint(b, as_of_ms);
     if (p.swing_k == 0 || p.atr_period == 0) { a.data_status = "INVALID"; a.data_error = "INVALID_PARAMS"; return a; }
     for (std::size_t i = 0; i < b.size(); ++i) {
         if (!finite_bar(b[i])) { a.data_status = "INVALID"; a.data_error = "NON_FINITE_OR_INCONSISTENT_BAR"; return a; }
@@ -285,6 +316,7 @@ inline nlohmann::json to_json(const Analysis& a, const std::string& symbol, cons
     j["analysis_timestamp_ms"] = a.as_of_ms; j["latest_bar_open_ms"] = a.latest_bar_ms;
     j["data_status"] = a.data_status; j["data_error"] = a.data_error.empty() ? J(nullptr) : J(a.data_error);
     j["bars_used"] = a.bars_used;
+    j["input_fingerprint"] = a.input_fingerprint;
     j["market_regime"] = {{"label", a.regime}, {"reason", a.regime_reason}, {"calibration_status", "NOT_CALIBRATED"}};
     j["market_structure_state"] = a.structure_state;
     j["swings"] = J::array();

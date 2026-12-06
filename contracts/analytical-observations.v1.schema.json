@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cfss.local/contracts/analytical-observations.v1.schema.json",
+  "title": "CFSS Analytical Observations v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "engine_version", "symbol", "timeframe", "analysis_timestamp_ms",
+    "latest_bar_open_ms", "input_fingerprint", "data_status", "data_error", "bars_used",
+    "chart_patterns", "price_action_observations", "bullish_evidence", "bearish_evidence",
+    "independent_group_count", "evidence_verdict", "calibration_status",
+    "analytical_score", "actionable", "trade_execution_allowed"
+  ],
+  "properties": {
+    "schema": { "const": "cfss.analytical_observations.v1" },
+    "engine_version": { "const": "analytical-observations-0.2.0" },
+    "symbol": { "type": "string", "minLength": 1 },
+    "timeframe": { "type": "string", "minLength": 1 },
+    "analysis_timestamp_ms": { "type": "integer", "minimum": 0 },
+    "latest_bar_open_ms": { "type": "integer", "minimum": 0 },
+    "data_status": { "enum": ["OK", "INVALID", "INSUFFICIENT"] },
+    "data_error": { "type": ["string", "null"] },
+    "bars_used": { "type": "integer", "minimum": 0 },
+    "input_fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "chart_patterns": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/observation" }
+    },
+    "price_action_observations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/observation" }
+    },
+    "bullish_evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+    "bearish_evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+    "independent_group_count": {
+      "type": "object", "additionalProperties": false,
+      "required": ["bullish", "bearish"],
+      "properties": {
+        "bullish": { "type": "integer", "minimum": 0 },
+        "bearish": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "evidence_verdict": { "enum": ["BULLISH_EVIDENCE", "BEARISH_EVIDENCE", "CONFLICTING_EVIDENCE", "INSUFFICIENT_EVIDENCE"] },
+    "calibration_status": { "const": "NOT_CALIBRATED" },
+    "analytical_score": { "type": "null" },
+    "actionable": { "const": false },
+    "trade_execution_allowed": { "const": false }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["module", "category", "independent_group", "detected_idx", "confirmed_idx", "strength"],
+      "properties": {
+        "module": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "independent_group": { "type": "string", "minLength": 1 },
+        "detected_idx": { "type": "integer", "minimum": 0 },
+        "confirmed_idx": { "type": "integer", "minimum": 0 },
+        "strength": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type", "direction", "status", "start_idx", "formed_idx",
+        "confirmed_idx", "reference_level", "invalidation_level",
+        "evidence_group", "measurement_class"
+      ],
+      "properties": {
+        "type": { "type": "string", "minLength": 1 },
+        "direction": { "enum": ["BULLISH", "BEARISH", "NONE"] },
+        "status": { "enum": ["FORMING", "CONFIRMED"] },
+        "start_idx": { "type": "integer", "minimum": 0 },
+        "formed_idx": { "type": "integer", "minimum": 0 },
+        "confirmed_idx": { "type": ["integer", "null"], "minimum": 0 },
+        "reference_level": { "type": "number" },
+        "invalidation_level": { "type": "number" },
+        "evidence_group": { "type": "string", "minLength": 1 },
+        "measurement_class": { "const": "OHLCV_DERIVED_PROXY" }
+      }
+    }
+  }
+}
