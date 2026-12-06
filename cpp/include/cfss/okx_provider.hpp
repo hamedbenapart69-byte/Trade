@@ -771,12 +771,13 @@ inline json fetch_market_reference(const json& canonical_assets, const json& pro
                 {"license_status", row.value("license_status", std::string{"NOT_VERIFIED"})},
                 {"geography_status", row.value("geography_status", std::string{"NOT_VERIFIED"})}
             };
+            record = cfss::federation::apply_registry_qualification(std::move(record), provider_registry);
             routing_records.push_back(std::move(record));
         }
     };
     append_routing_records(coinpaprika_rows, "ticker");
     append_routing_records(coinmetrics_rows, "1m");
-    append_routing_records(okx_rows, "ticker");
+    // OKX index rows are optional venue diagnostics, not required independent market-wide references.
 
     json field_routing = json::array();
     std::size_t routed_count = 0U;
@@ -824,6 +825,8 @@ inline json fetch_market_reference(const json& canonical_assets, const json& pro
         {"records_evaluated", routing_records.size()},
         {"routes_selected", routed_count},
         {"routes_unavailable", unavailable_count},
+        {"optional_diagnostic_records_excluded", okx_rows.size()},
+        {"excluded_provider_ids", json::array({"okx_index"})},
         {"status", routed_count == routing_records.size() && !routing_records.empty()
             ? "PASS" : "DEGRADED_NO_FULLY_QUALIFIED_FIELD_SOURCE"},
         {"signals_enabled", false},
