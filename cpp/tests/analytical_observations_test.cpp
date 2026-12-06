@@ -119,8 +119,9 @@ int main() {
     // Causality: observations at an earlier as-of must be byte-identical with future bars appended.
     const std::size_t prefix_n = retest.size() - 2;
     const auto prefix_asof = retest[prefix_n - 1].available_at_ms;
-    const auto prefix_core = cfss::analytical::analyze(retest, prefix_asof);
-    const auto prefix_result = cfss::analytical::v02::analyze(retest, prefix_core, prefix_asof);
+    std::vector<Bar> prefix(retest.begin(), retest.begin() + static_cast<std::ptrdiff_t>(prefix_n));
+    const auto prefix_core = cfss::analytical::analyze(prefix, prefix_asof);
+    const auto prefix_result = cfss::analytical::v02::analyze(prefix, prefix_core, prefix_asof);
     const auto full_core = cfss::analytical::analyze(retest, prefix_asof);
     const auto full_result = cfss::analytical::v02::analyze(retest, full_core, prefix_asof);
     check(cfss::analytical::v02::to_json(prefix_result, "BTCUSDT", "4h") ==
@@ -135,7 +136,7 @@ int main() {
           "same-size modified input rejected");
 
     // Invalid parameters and incomplete core are fail-closed.
-    Params bad;
+    cfss::analytical::v02::Params bad;
     bad.equal_level_tolerance_atr = 0.0;
     const auto bad_core = cfss::analytical::analyze(retest, retest.back().available_at_ms);
     check(cfss::analytical::v02::analyze(retest, bad_core, retest.back().available_at_ms, bad).data_status == "INVALID",
