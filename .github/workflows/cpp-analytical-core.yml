@@ -35,5 +35,5 @@ jobs:
         run: |
           grep -Fq '"actionable"] = false' cpp/include/cfss/analytical_core.hpp
           grep -Fq 'NOT_CALIBRATED' cpp/include/cfss/analytical_core.hpp
-          grep -Fq 'trade_execution_allowed\"] = false' cpp/include/cfss/analytical_observations.hpp
+          grep -Fq 'trade_execution_allowed"] = false' cpp/include/cfss/analytical_observations.hpp
           grep -Fq 'NOT_CALIBRATED' cpp/include/cfss/analytical_observations.hpp
