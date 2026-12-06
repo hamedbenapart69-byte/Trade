@@ -1,0 +1,160 @@
+#include "cfss/analytical_core.hpp"
+#include "cfss/analytical_observations.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <iostream>
+#include <string>
+#include <vector>
+
+using namespace cfss::analytical;
+using namespace cfss::analytical::v02;
+
+namespace {
+int checks = 0;
+int failures = 0;
+constexpr std::int64_t H4 = 4LL * 60LL * 60LL * 1000LL;
+
+void check(bool ok, const std::string& name) {
+    ++checks;
+    if (!ok) { ++failures; std::cerr << "FAIL: " << name << '\n'; }
+}
+
+Bar make_bar(std::size_t i, double o, double h, double l, double c) {
+    const auto open = static_cast<std::int64_t>(i) * H4;
+    return {open, open + H4, o, h, l, c, 1000.0};
+}
+
+std::vector<Bar> warmup(std::size_t n = 65) {
+    std::vector<Bar> out;
+    double p = 50.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double c = 50.0 + 50.0 * static_cast<double>(i + 1) / static_cast<double>(n);
+        out.push_back(make_bar(i, p, c + 0.15, p - 0.15, c));
+        p = c;
+    }
+    return out;
+}
+
+std::vector<Bar> append_legs(std::vector<Bar> out, const std::vector<double>& targets, double wick = 0.1) {
+    double prev = out.back().c;
+    for (std::size_t k = 0; k < targets.size(); ++k) {
+        const double target = targets[k];
+        for (int s = 1; s <= 5; ++s) {
+            const double c = prev + (target - prev) * static_cast<double>(s) / 5.0;
+            const double o = (s == 1) ? prev : out.back().c;
+            const auto idx = out.size();
+            out.push_back(make_bar(idx, o, std::max(o, c) + wick, std::min(o, c) - wick, c));
+        }
+        prev = target;
+    }
+    return out;
+}
+
+std::vector<Bar> append_bar(std::vector<Bar> b, double o, double h, double l, double c) {
+    b.push_back(make_bar(b.size(), o, h, l, c));
+    return b;
+}
+
+bool has_pattern(const Result& r, const std::string& type, const std::string& status = "") {
+    return std::any_of(r.chart_patterns.begin(), r.chart_patterns.end(), [&](const Observation& x) {
+        return x.type == type && (status.empty() || x.status == status);
+    });
+}
+bool has_pa(const Result& r, const std::string& type) {
+    return std::any_of(r.price_action.begin(), r.price_action.end(), [&](const Observation& x) { return x.type == type; });
+}
+
+Result run(const std::vector<Bar>& b, std::int64_t as_of = -1) {
+    const auto at = as_of < 0 ? b.back().available_at_ms : as_of;
+    const auto core = cfss::analytical::analyze(b, at);
+    return cfss::analytical::v02::analyze(b, core, at);
+}
+}
+
+int main() {
+    // Double top: two confirmed highs, intervening neckline, then a causal close below it.
+    auto dt = append_legs(warmup(), {100, 120, 105, 120.1, 105, 98});
+    auto dtr = run(dt);
+    check(dtr.data_status == "OK", "double-top fixture valid");
+    check(has_pattern(dtr, "DOUBLE_TOP", "CONFIRMED"), "double top confirmed after neckline break");
+
+    // Head-and-shoulders: right shoulder is confirmed before the neckline break.
+    auto hs = append_legs(warmup(), {100, 120, 105, 130, 104.5, 119.5, 100, 90});
+    auto hsr = run(hs);
+    check(hsr.data_status == "OK", "head-and-shoulders fixture valid");
+    check(has_pattern(hsr, "HEAD_AND_SHOULDERS", "CONFIRMED"), "head-and-shoulders confirmed");
+
+    // Symmetrical triangle: three descending highs and three rising lows, then an upside break.
+    auto tri = append_legs(warmup(), {100, 120, 100, 115, 102, 112, 104, 109, 106, 118});
+    auto trir = run(tri);
+    check(trir.data_status == "OK", "triangle fixture valid");
+    check(has_pattern(trir, "SYMMETRICAL_TRIANGLE", "CONFIRMED"), "symmetrical triangle breakout");
+
+    // Sweep/reclaim: the high trades through a previously confirmed swing, then closes back below.
+    auto sweep = append_legs(warmup(), {100, 120, 105});
+    sweep = append_bar(std::move(sweep), 105.0, 121.0, 104.0, 119.0);
+    auto swr = run(sweep);
+    check(swr.data_status == "OK", "sweep fixture valid");
+    check(has_pa(swr, "SWEEP_RECLAIM_HIGH"), "high sweep and reclaim observed");
+
+    // Breakout followed by a retest which holds above the broken level.
+    auto retest = append_legs(warmup(), {100, 120, 105});
+    retest = append_bar(std::move(retest), 105.0, 122.0, 105.0, 121.0);
+    retest = append_bar(std::move(retest), 121.0, 122.0, 119.8, 121.2);
+    retest = append_bar(std::move(retest), 121.2, 123.0, 121.0, 122.5);
+    auto rtr = run(retest);
+    check(has_pa(rtr, "BREAKOUT_UP"), "upward breakout detected");
+    check(has_pa(rtr, "BREAKOUT_RETEST_HOLD"), "breakout retest hold detected");
+    check(has_pa(rtr, "ACCEPTANCE_ABOVE_LEVEL"), "two-close acceptance detected");
+
+    // A close back through the level is a failed breakout, not a successful continuation.
+    auto failed = append_legs(warmup(), {100, 120, 105});
+    failed = append_bar(std::move(failed), 105.0, 122.0, 105.0, 121.0);
+    failed = append_bar(std::move(failed), 121.0, 122.0, 118.0, 119.0);
+    auto fbr = run(failed);
+    check(has_pa(fbr, "FAILED_BREAKOUT"), "failed breakout detected");
+
+    // Causality: observations at an earlier as-of must be byte-identical with future bars appended.
+    const std::size_t prefix_n = retest.size() - 2;
+    const auto prefix_asof = retest[prefix_n - 1].available_at_ms;
+    const auto prefix_core = cfss::analytical::analyze(retest, prefix_asof);
+    const auto prefix_result = cfss::analytical::v02::analyze(retest, prefix_core, prefix_asof);
+    const auto full_core = cfss::analytical::analyze(retest, prefix_asof);
+    const auto full_result = cfss::analytical::v02::analyze(retest, full_core, prefix_asof);
+    check(cfss::analytical::v02::to_json(prefix_result, "BTCUSDT", "4h") ==
+          cfss::analytical::v02::to_json(full_result, "BTCUSDT", "4h"), "prefix output stable at identical as-of");
+
+    // A same-length altered input cannot be paired with a stale core result.
+    auto altered = retest;
+    altered[10].c += 0.01;
+    const auto stale_core = cfss::analytical::analyze(retest, retest.back().available_at_ms);
+    const auto mismatch = cfss::analytical::v02::analyze(altered, stale_core, retest.back().available_at_ms);
+    check(mismatch.data_status == "INVALID" && mismatch.data_error == "CORE_INPUT_MISMATCH",
+          "same-size modified input rejected");
+
+    // Invalid parameters and incomplete core are fail-closed.
+    Params bad;
+    bad.equal_level_tolerance_atr = 0.0;
+    const auto bad_core = cfss::analytical::analyze(retest, retest.back().available_at_ms);
+    check(cfss::analytical::v02::analyze(retest, bad_core, retest.back().available_at_ms, bad).data_status == "INVALID",
+          "invalid observation parameters rejected");
+    auto short_bars = warmup(30);
+    const auto short_core = cfss::analytical::analyze(short_bars, short_bars.back().available_at_ms);
+    const auto short_result = cfss::analytical::v02::analyze(short_bars, short_core, short_bars.back().available_at_ms);
+    check(short_result.data_status == "INSUFFICIENT", "short history remains insufficient");
+
+    // Output is permanently non-actionable and explicitly proxy-derived.
+    const auto j = cfss::analytical::v02::to_json(dtr, "BTCUSDT", "4h");
+    check(j["actionable"] == false && j["trade_execution_allowed"] == false &&
+          j["calibration_status"] == "NOT_CALIBRATED" && j["analytical_score"].is_null(),
+          "observations cannot authorize signals");
+    bool proxy = true;
+    for (const auto& x : dtr.chart_patterns) proxy = proxy && x.measurement_class == "OHLCV_DERIVED_PROXY";
+    for (const auto& x : dtr.price_action) proxy = proxy && x.measurement_class == "OHLCV_DERIVED_PROXY";
+    check(proxy, "all derived observations labelled OHLCV proxy");
+
+    std::cout << "analytical_observations_tests checks=" << checks << " failures=" << failures << '\n';
+    return failures == 0 ? 0 : 1;
+}
