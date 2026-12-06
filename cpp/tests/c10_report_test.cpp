@@ -1,149 +1,217 @@
-#include "cfss/c10_l1.hpp"
+#include "cfss/c10_report.hpp"
+
+#include <cmath>
 #include <iostream>
+#include <string>
+#include <vector>
+
 using namespace cfss::c10;
+using json = nlohmann::json;
+
 namespace {
-int checks = 0, failures = 0;
-void check(bool ok, const std::string& n) { ++checks; if (!ok) { ++failures; std::cerr << "FAIL: " << n << '\n'; } }
-const std::vector<std::string> ids = {"cfss:asset:BTC","cfss:asset:ETH","cfss:asset:SOL","cfss:asset:BNB","cfss:asset:XRP",
-                                       "cfss:asset:DOGE","cfss:asset:ADA","cfss:asset:LINK","cfss:asset:AVAX"};
-AssetInput good(const std::string& id) {
-    AssetInput a; a.canonical_id = id; a.symbol = id.substr(11) + "USDT"; a.data_healthy = true;
-    a.data_class = "REAL"; a.coverage_ratio = 1.0; a.provider = "FIXTURE";
-    return a;
-}
-std::vector<AssetInput> all_good() { std::vector<AssetInput> v; for (auto& i : ids) v.push_back(good(i)); return v; }
-ReleaseGate open_gate() { return {true, "OPEN"}; }
-}
-int main() {
-    // 1: no-signal day, blocked gate -> 9 rows, all NO_QUALIFIED_SETUP, valid
-    auto r = build_report(ids, all_good(), ReleaseGate{}, "run1", "V21.1-PRODUCTION-9-V1");
-    check(r.complete && r.rows.size() == 9, "complete nine rows");
-    check(validate_report(r).empty(), "invariants hold");
-    check(r.actionable_signal_count == 0, "zero actionable");
-    for (auto& row : r.rows) check(row.state == State::NO_QUALIFIED_SETUP, "no setup " + row.canonical_id);
-    // 2: candidates with release BLOCKED never become directional
-    auto in = all_good();
-    for (auto& a : in) { a.candidate_present = true; a.direction = Direction::LONG; a.entry_ready = true; a.risk_passed = true; }
-    r = build_report(ids, in, ReleaseGate{}, "run2", "v");
-    for (auto& row : r.rows) check(row.state == State::WATCHLIST && row.reason == "RELEASE_GATE_BLOCKED", "blocked->watchlist");
-    check(r.actionable_signal_count == 0 && validate_report(r).empty(), "blocked actionable zero");
-    // 3: gate open + all passed -> directional states
-    in = all_good();
-    in[0].candidate_present = true; in[0].direction = Direction::LONG;  in[0].entry_ready = true;  in[0].risk_passed = true;
-    in[1].candidate_present = true; in[1].direction = Direction::SHORT; in[1].entry_ready = true;  in[1].risk_passed = true;
-    in[2].candidate_present = true; in[2].direction = Direction::LONG;  in[2].entry_ready = false; in[2].risk_passed = true;
-    in[3].candidate_present = true; in[3].direction = Direction::SHORT; in[3].entry_ready = false; in[3].risk_passed = true;
-    in[4].candidate_present = true; in[4].direction = Direction::LONG;  in[4].entry_ready = true;  in[4].risk_passed = false; in[4].risk_reason = "G5_CORRELATED_EXPOSURE_CAP";
-    r = build_report(ids, in, open_gate(), "run3", "v");
-    check(r.rows[0].state == State::BUY_NOW, "BUY_NOW");
-    check(r.rows[1].state == State::SELL_NOW, "SELL_NOW");
-    check(r.rows[2].state == State::CONDITIONAL_BUY, "CONDITIONAL_BUY");
-    check(r.rows[3].state == State::CONDITIONAL_SELL, "CONDITIONAL_SELL");
-    check(r.rows[4].state == State::NO_QUALIFIED_SETUP && r.rows[4].reason == "G5_CORRELATED_EXPOSURE_CAP", "risk veto");
-    check(r.actionable_signal_count == 2 && validate_report(r).empty(), "count 2 valid");
-    // 4: degraded data variants
-    in = all_good(); in[0].data_healthy = false; in[1].data_class = "PROXY"; in[2].coverage_ratio = 0.5; in[3].coverage_ratio = std::nan("");
-    for (int i = 0; i < 4; ++i) { in[static_cast<std::size_t>(i)].candidate_present = true; in[static_cast<std::size_t>(i)].direction = Direction::LONG; in[static_cast<std::size_t>(i)].risk_passed = true; in[static_cast<std::size_t>(i)].entry_ready = true; }
-    r = build_report(ids, in, open_gate(), "run4", "v");
-    for (int i = 0; i < 4; ++i) check(r.rows[static_cast<std::size_t>(i)].state == State::MARKET_DATA_DEGRADED, "degraded " + std::to_string(i));
-    // 5: missing asset keeps nine rows, incomplete, nothing actionable
-    in = all_good(); in.pop_back();
-    for (auto& a : in) { a.candidate_present = true; a.direction = Direction::LONG; a.risk_passed = true; a.entry_ready = true; }
-    r = build_report(ids, in, open_gate(), "run5", "v");
-    check(r.rows.size() == 9 && !r.complete && r.actionable_signal_count == 0, "missing asset fail-closed");
-    check(r.rows[8].reason == "ASSET_INPUT_MISSING", "missing reason");
-    check(validate_report(r).empty(), "missing report still contract-valid");
-    // 6: duplicate and extra inputs
-    in = all_good(); in.push_back(good("cfss:asset:BTC")); in.push_back(good("cfss:asset:XYZ"));
-    r = build_report(ids, in, open_gate(), "run6", "v");
-    check(r.rows.size() == 9 && !r.complete, "dup/extra incomplete");
-    check(r.rows[0].reason == "DUPLICATE_ASSET_INPUT", "dup reason");
-    // 7: universe of wrong size
-    auto ten = ids; ten.push_back("cfss:asset:XYZ");
-    r = build_report(ten, all_good(), open_gate(), "run7", "v");
-    check(!r.complete, "ten-asset universe rejected");
-    // 8: validator catches a tampered report
-    r = build_report(ids, all_good(), ReleaseGate{}, "run8", "v");
-    r.rows[0].state = State::BUY_NOW; r.actionable_signal_count = 1;
-    check(!validate_report(r).empty(), "tampered report detected");
-    // 9: JSON invariants
-    r = build_report(ids, all_good(), ReleaseGate{}, "run9", "v");
-    auto j = to_json(r);
-    check(j["signals_enabled"] == false && j["release_decision"] == "BLOCKED" && j["order_execution_enabled"] == false &&
-          j["manual_execution_only"] == true && j["actionable_signal_count"] == 0 && j["rows"].size() == 9, "json fail-closed fields");
-    // 10: determinism
-    check(to_json(build_report(ids, all_good(), ReleaseGate{}, "run9", "v")) == j, "deterministic");
-    // 11: L1 mapping uses the actual V21.1 freshness and field-routing contract.
-    nlohmann::json uni = {{"version", "V21.1-PRODUCTION-9-V1"},
-                          {"selection_freeze", {{"status", "NOT_VERIFIED"}}},
-                          {"assets", nlohmann::json::array()}};
-    for (auto& id : ids) {
-        const auto base = id.substr(11);
-        uni["assets"].push_back({{"canonical_id", id}, {"base_symbol", base},
-                                 {"symbol", base + "USDT"}, {"quote_symbol", "USDT"}});
+int checks = 0;
+int failures = 0;
+
+void check(bool condition, const std::string& name) {
+    ++checks;
+    if (!condition) {
+        ++failures;
+        std::cerr << "FAIL: " << name << '\n';
     }
-    const auto make_instrument = [](const std::string& base) {
-        return nlohmann::json{
+}
+
+const std::vector<std::pair<std::string, std::string>> assets{
+    {"BTC", "Bitcoin"}, {"ETH", "Ethereum"}, {"SOL", "Solana"},
+    {"BNB", "BNB"}, {"XRP", "XRP"}, {"DOGE", "Dogecoin"},
+    {"ADA", "Cardano"}, {"LINK", "Chainlink"}, {"AVAX", "Avalanche"}
+};
+
+json make_universe(bool frozen = false) {
+    json universe{{"version", "V21.1-PRODUCTION-9-V1"},
+                  {"selection_freeze", {{"status", frozen ? "VERIFIED" : "NOT_VERIFIED"}}},
+                  {"assets", json::array()}};
+    for (const auto& [base, name] : assets) {
+        universe["assets"].push_back({
+            {"canonical_id", "cfss:asset:" + base},
+            {"canonical_name", name},
+            {"base_symbol", base},
+            {"quote_symbol", "USDT"},
+            {"symbol", base + "USDT"}
+        });
+    }
+    return universe;
+}
+
+json make_l1() {
+    json l1{{"instruments", json::array()}};
+    for (const auto& [base, name] : assets) {
+        (void)name;
+        l1["instruments"].push_back({
             {"base", base}, {"quote", "USDT"}, {"settle", "USDT"},
-            {"unified_symbol", base + "/USDT:USDT"}, {"contract_type", "linear_perpetual"},
-            {"timeframe", "1h"}, {"provider_id", "okx"},
-            {"availability", {{"ohlcv", "AVAILABLE"}, {"funding", "AVAILABLE"}, {"open_interest", "AVAILABLE"}}},
-            {"coverage", {{"ohlcv_coverage_pct", 100.0}, {"funding_coverage_days", 30.0},
-                          {"open_interest_coverage_days", 30.0}, {"funding_freshness_status", "FRESH"},
+            {"unified_symbol", base + "/USDT:USDT"},
+            {"contract_type", "linear_perpetual"}, {"timeframe", "1h"},
+            {"provider_id", "okx"},
+            {"availability", {{"ohlcv", "AVAILABLE"}, {"funding", "AVAILABLE"},
+                              {"open_interest", "AVAILABLE"}}},
+            {"coverage", {{"ohlcv_coverage_pct", 100.0},
+                          {"funding_coverage_days", 29.6666666667},
+                          {"open_interest_coverage_days", 29.9583333333},
+                          {"funding_freshness_status", "FRESH"},
                           {"open_interest_freshness_status", "FRESH"}}},
-            {"field_routing", nlohmann::json::array({
+            {"field_routing", json::array({
                 {{"field", "perpetual_ohlcv"}, {"status", "ROUTED"}, {"selected_provider_id", "okx"}},
                 {{"field", "funding_rate"}, {"status", "ROUTED"}, {"selected_provider_id", "okx"}},
                 {{"field", "open_interest"}, {"status", "ROUTED"}, {"selected_provider_id", "okx"}}
             })}
-        };
-    };
-    nlohmann::json l1 = {{"instruments", nlohmann::json::array()}};
-    for (auto& id : ids) l1["instruments"].push_back(make_instrument(id.substr(11)));
-    auto mapped = inputs_from_l1(uni, l1);
-    r = build_report(universe_ids(uni), mapped,
-                     gate_from_json({{"signals_enabled", false}, {"status", "BLOCKED_RESEARCH_NOT_VALIDATED"}}),
-                     "run11", "v");
-    check(r.complete && r.actionable_signal_count == 0 && validate_report(r).empty(), "L1 healthy -> complete");
-    for (auto& row : r.rows) check(row.state == State::NO_QUALIFIED_SETUP && row.provider == "okx", "L1 healthy row");
+        });
+    }
+    return l1;
+}
 
-    // 12: funding/OI coverage contributes to the minimum coverage ratio.
-    auto low_coverage = l1;
-    low_coverage["instruments"][0]["coverage"]["funding_coverage_days"] = 29.0;
-    mapped = inputs_from_l1(uni, low_coverage);
-    check(mapped[0].coverage_ratio < 0.98, "funding coverage included in minimum ratio");
-    r = build_report(universe_ids(uni), mapped, ReleaseGate{}, "run12", "v");
-    check(r.rows[0].state == State::MARKET_DATA_DEGRADED, "sub-threshold funding coverage degraded");
+json make_l2(const std::string& state = "NO_QUALIFIED_SETUP",
+             const std::string& data_quality = "REAL",
+             bool actionable = false) {
+    json l2{{"artifact_type", "cfss_l2_status_v1"},
+            {"run_id", "sample-run"},
+            {"instruments", json::array()}};
+    for (const auto& [base, name] : assets) {
+        (void)name;
+        l2["instruments"].push_back({
+            {"instrument_id", base + "-USDT-SWAP"},
+            {"symbol", base + "/USDT:USDT"},
+            {"state", state},
+            {"reason_code", state == "NO_QUALIFIED_SETUP" ? "NO_VALIDATED_STRATEGY" : "DATA_OR_GATE_STATUS"},
+            {"provider_id", "okx"},
+            {"data_quality", data_quality},
+            {"confidence_status", "NOT_CALIBRATED"},
+            {"actionable", actionable},
+            {"latest_candle_timestamp_ms", 1796554800000LL}
+        });
+    }
+    return l2;
+}
 
-    // 13: exact instrument identity and all required field routes are mandatory.
-    auto wrong_identity = l1;
-    wrong_identity["instruments"][0]["unified_symbol"] = "BTC/USDC:USDC";
-    mapped = inputs_from_l1(uni, wrong_identity);
-    check(!mapped[0].data_healthy && mapped[0].data_class == "UNAVAILABLE" && mapped[0].provider == "NONE", "wrong instrument identity rejected");
+json blocked_gate() {
+    return {{"signals_enabled", false}, {"status", "BLOCKED_RESEARCH_NOT_VALIDATED"}};
+}
 
-    auto missing_route = l1;
-    missing_route["instruments"][0]["field_routing"][1]["status"] = "UNAVAILABLE";
-    mapped = inputs_from_l1(uni, missing_route);
-    check(!mapped[0].data_healthy && mapped[0].provider == "NONE", "unrouted required field degraded");
+json open_gate() {
+    return {{"signals_enabled", true}, {"status", "OPEN"}};
+}
+} // namespace
 
-    // 14: ambiguous duplicate instrument mappings must not select the first row.
-    auto duplicate = l1;
-    duplicate["instruments"].push_back(duplicate["instruments"][0]);
-    mapped = inputs_from_l1(uni, duplicate);
-    check(!mapped[0].data_healthy && mapped[0].provider == "NONE", "duplicate instrument mapping rejected");
+int main() {
+    const auto universe = make_universe(false);
+    const auto l1 = make_l1();
+    const auto gate = blocked_gate();
 
-    // 15: missing and stale data remain fail-closed.
-    auto stale = l1;
-    stale["instruments"][0]["coverage"]["funding_freshness_status"] = "STALE";
-    mapped = inputs_from_l1(uni, stale);
-    check(!mapped[0].data_healthy, "stale funding degraded");
-    stale["instruments"].erase(1);
-    r = build_report(universe_ids(uni), inputs_from_l1(uni, stale), ReleaseGate{}, "run15", "v");
-    check(r.rows[1].state == State::MARKET_DATA_DEGRADED, "absent instrument degraded");
-    r = build_report(universe_ids(uni), inputs_from_l1(uni, nlohmann::json::object()), ReleaseGate{}, "run16", "v");
-    check(r.rows.size() == 9 && r.actionable_signal_count == 0, "no L1 -> nine degraded rows");
-    check(!gate_from_json({{"signals_enabled", true}, {"status", "BLOCKED"}}).signals_enabled, "gate needs OPEN");
-    check(!gate_from_json(nlohmann::json(nullptr)).signals_enabled, "bad gate blocked");
+    // 1. C10 is a read-only wrapper over the authoritative L2 state machine.
+    auto l2 = make_l2();
+    auto report = build_report_from_l2(universe, l1, l2, gate, "run-1", 1796561281459LL);
+    check(report.complete && report.rows.size() == 9, "complete nine-row report");
+    check(report.data_status == "OK", "healthy L1/L2 produces OK data status");
+    check(report.universe_freeze_status == "NOT_VERIFIED", "candidate universe remains explicitly unfrozen");
+    check(!report.signals_enabled && report.actionable_signal_count == 0, "blocked release cannot enable signals");
+    check(report.release_decision == "BLOCKED_RESEARCH_NOT_VALIDATED", "preserve exact release decision");
+    check(validate_report(report).empty(), "valid read-only C10 wrapper");
+    for (const auto& row : report.rows) {
+        check(row.state == State::NO_QUALIFIED_SETUP, "L2 state preserved without reclassification");
+        check(row.data_class == "REAL" && row.data_quality == "REAL", "real data class and quality preserved");
+        check(row.provider == "okx", "provider identity preserved");
+    }
+
+    // 2. A degraded L2 row remains degraded; the wrapper does not upgrade it.
+    l2 = make_l2("MARKET_DATA_DEGRADED", "PARTIAL");
+    report = build_report_from_l2(universe, l1, l2, gate, "run-2", 1796561281459LL);
+    check(report.complete && report.data_status == "DEGRADED", "degraded L2 status preserved");
+    check(report.rows[0].state == State::MARKET_DATA_DEGRADED, "degraded state preserved");
+    check(validate_report(report).empty(), "valid degraded report");
+
+    // 3. Coverage is the minimum of OHLCV, funding, and OI coverage.
+    auto low_coverage_l1 = l1;
+    low_coverage_l1["instruments"][0]["coverage"]["funding_coverage_days"] = 29.0;
+    l2 = make_l2("MARKET_DATA_DEGRADED", "PARTIAL");
+    report = build_report_from_l2(universe, low_coverage_l1, l2, gate, "run-3", 1796561281459LL);
+    check(std::fabs(report.rows[0].coverage_ratio - (29.0 / 30.0)) < 1e-9,
+          "coverage ratio uses minimum required field coverage");
+    check(report.data_status == "DEGRADED" && validate_report(report).empty(),
+          "low coverage remains a degraded but complete report");
+
+    // 4. Missing L2 rows are explicit errors, not silently dropped.
+    auto missing_l2 = make_l2();
+    missing_l2["instruments"].erase(1);
+    report = build_report_from_l2(universe, l1, missing_l2, gate, "run-4", 1796561281459LL);
+    check(!report.complete && report.rows.size() == 9, "missing L2 row retains nine-row envelope");
+    check(!validate_report(report).empty(), "missing L2 row rejected");
+
+    // 5. Duplicate L2 rows are explicit errors.
+    auto duplicate_l2 = make_l2();
+    duplicate_l2["instruments"].push_back(duplicate_l2["instruments"][0]);
+    report = build_report_from_l2(universe, l1, duplicate_l2, gate, "run-5", 1796561281459LL);
+    check(!report.complete && !validate_report(report).empty(), "duplicate L2 row rejected");
+
+    // 6. Unknown states are rejected; no fallback to a directional state.
+    auto invalid_state_l2 = make_l2();
+    invalid_state_l2["instruments"][0]["state"] = "WAIT";
+    report = build_report_from_l2(universe, l1, invalid_state_l2, gate, "run-6", 1796561281459LL);
+    check(!report.complete && report.rows[0].state == State::MARKET_DATA_DEGRADED,
+          "unknown L2 state fails closed");
+    check(!validate_report(report).empty(), "unknown L2 state is contract-invalid");
+
+    // 7. Wrong L1 identity or missing route cannot be reported as REAL.
+    auto wrong_identity_l1 = l1;
+    wrong_identity_l1["instruments"][0]["unified_symbol"] = "BTC/USDC:USDC";
+    l2 = make_l2("MARKET_DATA_DEGRADED", "PARTIAL");
+    report = build_report_from_l2(universe, wrong_identity_l1, l2, gate, "run-7", 1796561281459LL);
+    check(report.rows[0].data_class == "UNAVAILABLE" && report.rows[0].coverage_ratio == 0.0,
+          "wrong L1 identity rejected");
+
+    auto missing_route_l1 = l1;
+    missing_route_l1["instruments"][0]["field_routing"][1]["status"] = "UNAVAILABLE";
+    report = build_report_from_l2(universe, missing_route_l1, l2, gate, "run-8", 1796561281459LL);
+    check(report.rows[0].data_class == "UNAVAILABLE", "missing field route rejected");
+
+    // 8. Ambiguous duplicate L1 mappings are not selected.
+    auto duplicate_l1 = l1;
+    duplicate_l1["instruments"].push_back(duplicate_l1["instruments"][0]);
+    report = build_report_from_l2(universe, duplicate_l1, l2, gate, "run-9", 1796561281459LL);
+    check(report.rows[0].data_class == "UNAVAILABLE", "duplicate L1 mapping rejected");
+
+    // 9. A directional L2 state cannot pass while the universe is unfrozen.
+    auto directional_l2 = make_l2();
+    directional_l2["instruments"][0]["state"] = "BUY_NOW";
+    directional_l2["instruments"][0]["actionable"] = true;
+    report = build_report_from_l2(universe, l1, directional_l2, open_gate(), "run-10", 1796561281459LL);
+    check(!report.signals_enabled &&
+          report.release_decision == "BLOCKED_UNIVERSE_NOT_FROZEN",
+          "unfrozen universe blocks an otherwise open release gate");
+    check(!validate_report(report).empty(), "directional state blocked while universe unfrozen");
+
+    // 10. Directional state is representable only when release and universe are both open.
+    auto frozen_universe = make_universe(true);
+    report = build_report_from_l2(frozen_universe, l1, directional_l2, open_gate(),
+                                  "run-11", 1796561281459LL);
+    check(report.signals_enabled && report.actionable_signal_count == 1,
+          "frozen universe and open gate preserve qualified directional state");
+    check(validate_report(report).empty(), "valid directional report contract");
+
+    // 11. Deterministic serialization and immutable manual-execution boundary.
+    const auto serialized = to_json(report);
+    check(serialized["manual_execution_only"] == true &&
+          serialized["order_execution_enabled"] == false,
+          "manual-only boundary in JSON");
+    check(to_json(report) == serialized, "deterministic JSON serialization");
+
+    // 12. Wrong universe size is rejected.
+    auto ten_asset_universe = make_universe();
+    ten_asset_universe["assets"].push_back({
+        {"canonical_id", "cfss:asset:EXTRA"}, {"base_symbol", "EXTRA"},
+        {"quote_symbol", "USDT"}, {"symbol", "EXTRAUSDT"}
+    });
+    report = build_report_from_l2(ten_asset_universe, l1, make_l2(), gate,
+                                  "run-12", 1796561281459LL);
+    check(!report.complete && !validate_report(report).empty(), "ten-asset universe rejected");
+
     std::cout << "c10_report_tests checks=" << checks << " failures=" << failures << '\n';
     return failures == 0 ? 0 : 1;
 }
