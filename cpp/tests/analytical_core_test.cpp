@@ -1,4 +1,5 @@
 #include "cfss/analytical_core.hpp"
+#include <fstream>
 #include <iostream>
 using namespace cfss::analytical;
 namespace {
@@ -8,12 +9,12 @@ constexpr std::int64_t H4 = 4LL * 3600 * 1000;
 Bar bar(std::size_t i, double o, double h, double l, double c) { return {static_cast<std::int64_t>(i) * H4, static_cast<std::int64_t>(i + 1) * H4, o, h, l, c, 1000.0}; }
 std::int64_t end_of(const std::vector<Bar>& b) { return b.back().available_at_ms; }
 // Piecewise-linear close path, 5 bars per leg, tiny wicks (deterministic).
-std::vector<Bar> legs(const std::vector<double>& targets) {
+std::vector<Bar> legs(const std::vector<double>& targets, double w = 0.1) {
     std::vector<Bar> b; double prev = targets[0]; std::size_t i = 0;
     for (std::size_t k = 1; k < targets.size(); ++k)
         for (int s = 1; s <= 5; ++s) {
             double c = targets[k - 1] + (targets[k] - targets[k - 1]) * s / 5.0;
-            b.push_back(bar(i++, prev, std::max(prev, c) + 0.1, std::min(prev, c) - 0.1, c)); prev = c;
+            b.push_back(bar(i++, prev, std::max(prev, c) + w, std::min(prev, c) - w, c)); prev = c;
         }
     return b;
 }
@@ -24,7 +25,7 @@ std::vector<Bar> random_walk(std::size_t n, std::uint32_t seed) {
     return b;
 }
 }
-int main() {
+int main(int argc, char** argv) {
     // 1: non-repainting - prefix analysis equals prefix of full analysis (swings, labels, events)
     auto rw = random_walk(300, 7);
     auto full = analyze(rw, end_of(rw));
@@ -125,6 +126,73 @@ int main() {
           j1["analytical_score"].is_null() && j1["chart_patterns"]["status"] == "NOT_IMPLEMENTED", "output contract flags");
     // 13: non-vacuity of the stability test
     check(full.swings.size() > 20 && full.events.size() > 5, "random-walk fixture is non-trivial");
+    // ---- Audit regression tests (PR #205 audit) ----
+    // R1: gap in the series fails closed (also when created by dropping a mid bar as unavailable)
+    { auto g = zz; g.erase(g.begin() + 20, g.begin() + 25);
+      auto a = analyze(g, end_of(g)); check(a.data_status == "INVALID" && a.data_error == "GAP_OR_IRREGULAR_SPACING", "R1 gap rejected");
+      auto m = zz; m[30].available_at_ms = m.back().available_at_ms + H4;
+      auto b2 = analyze(m, end_of(m)); check(b2.data_status == "INVALID", "R1 mid-bar unavailable -> gap rejected");
+      Params pr; pr.interval_ms = 2 * H4; check(analyze(zz, end_of(zz), pr).data_status == "INVALID", "R1 explicit interval mismatch rejected"); }
+    // R2: a bar may never be available before its own close (lookahead guard)
+    { auto g = zz; g.back().available_at_ms = g.back().open_ms - 1;
+      check(analyze(g, g[g.size() - 2].available_at_ms).data_status == "INVALID", "R2 available_at < open rejected");
+      auto g2 = zz; g2.back().available_at_ms = g2.back().open_ms + H4 - 1;
+      check(analyze(g2, end_of(g2)).data_status == "INVALID", "R2 available before close rejected"); }
+    // R3: Infinity, NaN/negative volume, invalid params
+    { auto g = zz; g[7].h = INFINITY; check(analyze(g, end_of(g)).data_status == "INVALID", "R3 +Inf rejected");
+      g = zz; g[7].l = -INFINITY; check(analyze(g, end_of(g)).data_status == "INVALID", "R3 -Inf rejected");
+      g = zz; g[3].v = std::nan(""); check(analyze(g, end_of(g)).data_status == "INVALID", "R3 NaN volume rejected");
+      g = zz; g[3].v = -1.0; check(analyze(g, end_of(g)).data_status == "INVALID", "R3 negative volume rejected");
+      Params pk; pk.swing_k = 0; check(analyze(zz, end_of(zz), pk).data_error == "INVALID_PARAMS", "R3 k=0 rejected");
+      Params pa; pa.atr_period = 0; check(analyze(zz, end_of(zz), pa).data_error == "INVALID_PARAMS", "R3 atr=0 rejected"); }
+    // R4: equal highs/lows are neither HH/LH nor HL/LL
+    { auto e = legs({100, 110, 102, 110, 102, 110, 100, 105, 100, 104});
+      auto a = analyze(e, end_of(e)); int eqh = 0, lh = 0, hh = 0;
+      for (const auto& sw : a.swings) if (sw.high) { if (sw.label == "EQH") ++eqh; if (sw.label == "LH") ++lh; if (sw.label == "HH") ++hh; }
+      check(eqh >= 1, "R4 equal highs labelled EQH"); (void)lh; (void)hh;
+      check(a.structure_state != "UPTREND", "R4 EQH does not create uptrend"); }
+    // R5: structure events and the regime derived from the same swings are ONE independent group
+    { std::vector<Bar> b; double p = 100; std::uint32_t sd = 1;
+      for (std::size_t i = 0; i < 70; ++i) { sd = sd * 1664525u + 1013904223u; double r = static_cast<double>(sd >> 8) / 16777216.0 - 0.5; double c = p + r * 2 + 0.25;
+        b.push_back(bar(i, p, std::max(p, c) + 0.3, std::min(p, c) - 0.3, c)); p = c; }
+      auto a = analyze(b, end_of(b)); int items = 0; for (const auto& e : a.evidence) if (e.direction == "BULLISH") ++items;
+      auto gc = independent_group_counts(a.evidence);
+      check(items >= 2, "R5 fixture yields correlated bullish items"); check(gc.first == 1 && gc.second == 0, "R5 correlated items = one group");
+      check(to_json(a, "X", "4h")["independent_group_count"]["bullish"] == 1, "R5 json group count"); }
+    // R6: fusion unit tests (conflict is surfaced, absence is not a direction, duplicates collapse)
+    { std::vector<Evidence> ev;
+      check(fuse_verdict(ev) == "INSUFFICIENT_EVIDENCE", "R6 empty -> insufficient");
+      ev.push_back({"m", "c", "BULLISH", "G1", 1, 1, 0.0}); ev.push_back({"m", "c2", "BULLISH", "G1", 1, 1, 0.0});
+      check(independent_group_counts(ev).first == 1 && fuse_verdict(ev) == "BULLISH_EVIDENCE", "R6 same group counted once");
+      ev.push_back({"m", "c3", "BEARISH", "G2", 1, 1, 0.0});
+      check(fuse_verdict(ev) == "CONFLICTING_EVIDENCE", "R6 bull+bear -> conflicting, not averaged"); }
+    // R7: candle near both a swing low and a swing high is ambiguous, never directional
+    { auto t = legs({100, 100.4, 100, 100.4, 100, 100.4, 100, 100.4, 100, 100.4, 100, 100.4, 100, 100.4}, 0.05);
+      std::size_t m = t.size(); t[m - 1] = bar(m - 1, 100.38, 100.4, 100.0, 100.39);
+      auto a = analyze(t, end_of(t)); bool amb = false, anyctx = false;
+      for (const auto& c : a.candles) { if (c.context == "AMBIGUOUS") amb = true; if (c.bias != 0 && c.contextual) anyctx = true; }  // neutral patterns never carry direction
+      check(amb && !anyctx, "R7 ambiguous context is not contextual");
+      for (const auto& e : a.evidence) check(e.module != "candlestick", "R7 no candle evidence when ambiguous"); }
+    // R8: strengthened prefix stability - EVERY prefix, ALL fields of swings and events
+    { bool ok = true;
+      for (std::size_t m = 20; m <= rw.size(); ++m) {
+        auto pa = analyze(rw, rw[m - 1].available_at_ms); std::size_t c1 = 0, c2 = 0;
+        for (const auto& x : full.swings) { if (x.confirm_idx >= m) continue;
+          if (c1 >= pa.swings.size()) { ok = false; break; }
+          const auto& y = pa.swings[c1++]; if (y.idx != x.idx || y.confirm_idx != x.confirm_idx || y.high != x.high || y.price != x.price || y.label != x.label) ok = false; }
+        if (c1 != pa.swings.size()) ok = false;
+        for (const auto& x : full.events) { if (x.idx >= m) continue;
+          if (c2 >= pa.events.size()) { ok = false; break; }
+          const auto& y = pa.events[c2++]; if (y.idx != x.idx || y.type != x.type || y.bullish != x.bullish || y.level != x.level || y.swing_idx != x.swing_idx) ok = false; }
+        if (c2 != pa.events.size()) ok = false; }
+      check(ok, "R8 every prefix: swings+events identical (all fields)"); }
+    // R9: future candles cannot alter earlier output even when wildly different (append crash + spike)
+    { auto base2 = random_walk(200, 11); auto ext = base2;
+      for (std::size_t i = 200; i < 230; ++i) ext.push_back(bar(i, 100, i % 2 ? 500 : 101, i % 2 ? 99 : 1, i % 2 ? 400 : 50));
+      auto a0 = analyze(base2, end_of(base2)), a1 = analyze(ext, base2.back().available_at_ms);
+      check(to_json(a0, "S", "4h") == to_json(a1, "S", "4h"), "R9 as_of cut makes later candles invisible (byte-identical JSON)"); }
+    // R10: optional sample dump for schema validation in CI
+    if (argc > 1) { std::ofstream(argv[1]) << to_json(analyze(rw, end_of(rw)), "BTCUSDT", "4h").dump(2) << '\n'; }
     std::cout << "analytical_core_tests checks=" << checks << " failures=" << failures << '\n';
     return failures == 0 ? 0 : 1;
 }
