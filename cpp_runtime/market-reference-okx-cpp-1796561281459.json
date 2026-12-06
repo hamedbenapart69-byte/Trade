@@ -1,0 +1,383 @@
+{
+  "artifact_type": "cfss_market_reference_v1",
+  "coinpaprika": {
+    "assets": [
+      {
+        "canonical_id": "cfss:asset:BTC",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "mapping_status": "MATCHED",
+        "market_cap_usd": 948419369495.0,
+        "price_usd": 47133.674588073336,
+        "provider_asset_id": "btc-bitcoin",
+        "provider_id": "coinpaprika",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 236162,
+        "source_timestamp": "2026-12-06T12:44:05Z",
+        "source_timestamp_ms": 1796561045000,
+        "spot_volume_24h_usd": 42488965350.69978,
+        "symbol": "BTCUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:ETH",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "mapping_status": "MATCHED",
+        "market_cap_usd": 177243796969.0,
+        "price_usd": 1449.5002326105862,
+        "provider_asset_id": "eth-ethereum",
+        "provider_id": "coinpaprika",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 236162,
+        "source_timestamp": "2026-12-06T12:44:05Z",
+        "source_timestamp_ms": 1796561045000,
+        "spot_volume_24h_usd": 18624149869.7642,
+        "symbol": "ETHUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:SOL",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "mapping_status": "MATCHED",
+        "market_cap_usd": 36778516917.0,
+        "price_usd": 62.015155899625185,
+        "provider_asset_id": "sol-solana",
+        "provider_id": "coinpaprika",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 236162,
+        "source_timestamp": "2026-12-06T12:44:05Z",
+        "source_timestamp_ms": 1796561045000,
+        "spot_volume_24h_usd": 3954508819.381163,
+        "symbol": "SOLUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:BNB",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "mapping_status": "MATCHED",
+        "market_cap_usd": 60616292641.0,
+        "price_usd": 460.9285944912934,
+        "provider_asset_id": "bnb-binance-coin",
+        "provider_id": "coinpaprika",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 236162,
+        "source_timestamp": "2026-12-06T12:44:05Z",
+        "source_timestamp_ms": 1796561045000,
+        "spot_volume_24h_usd": 852932139.072955,
+        "symbol": "BNBUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:XRP",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "mapping_status": "MATCHED",
+        "market_cap_usd": 49594466674.0,
+        "price_usd": 0.7808110201945759,
+        "provider_asset_id": "xrp-xrp",
+        "provider_id": "coinpaprika",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 236162,
+        "source_timestamp": "2026-12-06T12:44:05Z",
+        "source_timestamp_ms": 1796561045000,
+        "spot_volume_24h_usd": 2572783793.697673,
+        "symbol": "XRPUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:DOGE",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "mapping_status": "MATCHED",
+        "market_cap_usd": 7706838271.0,
+        "price_usd": 0.04907414389071719,
+        "provider_asset_id": "doge-dogecoin",
+        "provider_id": "coinpaprika",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 236162,
+        "source_timestamp": "2026-12-06T12:44:05Z",
+        "source_timestamp_ms": 1796561045000,
+        "spot_volume_24h_usd": 696007316.5193672,
+        "symbol": "DOGEUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:ADA",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "mapping_status": "MATCHED",
+        "market_cap_usd": 5014263199.0,
+        "price_usd": 0.1284448236659014,
+        "provider_asset_id": "ada-cardano",
+        "provider_id": "coinpaprika",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 236162,
+        "source_timestamp": "2026-12-06T12:44:05Z",
+        "source_timestamp_ms": 1796561045000,
+        "spot_volume_24h_usd": 346825334.869743,
+        "symbol": "ADAUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:LINK",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "mapping_status": "MATCHED",
+        "market_cap_usd": 5867210042.0,
+        "price_usd": 7.651053363623411,
+        "provider_asset_id": "link-chainlink",
+        "provider_id": "coinpaprika",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 236162,
+        "source_timestamp": "2026-12-06T12:44:05Z",
+        "source_timestamp_ms": 1796561045000,
+        "spot_volume_24h_usd": 331490299.1357347,
+        "symbol": "LINKUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:AVAX",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "mapping_status": "MATCHED",
+        "market_cap_usd": 2402567562.0,
+        "price_usd": 5.689576559030129,
+        "provider_asset_id": "avax-avalanche",
+        "provider_id": "coinpaprika",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 236162,
+        "source_timestamp": "2026-12-06T12:44:05Z",
+        "source_timestamp_ms": 1796561045000,
+        "spot_volume_24h_usd": 171228417.68978932,
+        "symbol": "AVAXUSDT"
+      }
+    ]
+  },
+  "cross_source_comparisons": [
+    {
+      "canonical_id": "cfss:asset:BTC",
+      "coinpaprika_price_usd": 47133.674588073336,
+      "deviation_status": "NOT_CALIBRATED",
+      "okx_index_price_usd": 46839.2,
+      "price_deviation_pct": 0.6286926080576504,
+      "symbol": "BTCUSDT"
+    },
+    {
+      "canonical_id": "cfss:asset:ETH",
+      "coinpaprika_price_usd": 1449.5002326105862,
+      "deviation_status": "NOT_CALIBRATED",
+      "okx_index_price_usd": 1442.96,
+      "price_deviation_pct": 0.4532511372862827,
+      "symbol": "ETHUSDT"
+    },
+    {
+      "canonical_id": "cfss:asset:SOL",
+      "coinpaprika_price_usd": 62.015155899625185,
+      "deviation_status": "NOT_CALIBRATED",
+      "okx_index_price_usd": 61.4,
+      "price_deviation_pct": 1.0018825726794567,
+      "symbol": "SOLUSDT"
+    },
+    {
+      "canonical_id": "cfss:asset:BNB",
+      "coinpaprika_price_usd": 460.9285944912934,
+      "deviation_status": "NOT_CALIBRATED",
+      "okx_index_price_usd": 459.71,
+      "price_deviation_pct": 0.2650789609304566,
+      "symbol": "BNBUSDT"
+    },
+    {
+      "canonical_id": "cfss:asset:XRP",
+      "coinpaprika_price_usd": 0.7808110201945759,
+      "deviation_status": "NOT_CALIBRATED",
+      "okx_index_price_usd": 0.7758,
+      "price_deviation_pct": 0.6459164983985419,
+      "symbol": "XRPUSDT"
+    },
+    {
+      "canonical_id": "cfss:asset:DOGE",
+      "coinpaprika_price_usd": 0.04907414389071719,
+      "deviation_status": "NOT_CALIBRATED",
+      "okx_index_price_usd": 0.04864,
+      "price_deviation_pct": 0.8925655647968451,
+      "symbol": "DOGEUSDT"
+    },
+    {
+      "canonical_id": "cfss:asset:ADA",
+      "coinpaprika_price_usd": 0.1284448236659014,
+      "deviation_status": "NOT_CALIBRATED",
+      "okx_index_price_usd": 0.1272,
+      "price_deviation_pct": 0.9786349574696506,
+      "symbol": "ADAUSDT"
+    },
+    {
+      "canonical_id": "cfss:asset:LINK",
+      "coinpaprika_price_usd": 7.651053363623411,
+      "deviation_status": "NOT_CALIBRATED",
+      "okx_index_price_usd": 7.604,
+      "price_deviation_pct": 0.6187975226645253,
+      "symbol": "LINKUSDT"
+    },
+    {
+      "canonical_id": "cfss:asset:AVAX",
+      "coinpaprika_price_usd": 5.689576559030129,
+      "deviation_status": "NOT_CALIBRATED",
+      "okx_index_price_usd": 5.657,
+      "price_deviation_pct": 0.5758628076741836,
+      "symbol": "AVAXUSDT"
+    }
+  ],
+  "eligibility_status": "NOT_VERIFIED",
+  "generated_at_ms": 1796561281162,
+  "okx_index": {
+    "assets": [
+      {
+        "canonical_id": "cfss:asset:BTC",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "price_usd": 46839.2,
+        "provider_asset_id": "BTC-USDT",
+        "provider_id": "okx_index",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 24656,
+        "source_timestamp_ms": 1796561256506,
+        "symbol": "BTCUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:ETH",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "price_usd": 1442.96,
+        "provider_asset_id": "ETH-USDT",
+        "provider_id": "okx_index",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 24645,
+        "source_timestamp_ms": 1796561256517,
+        "symbol": "ETHUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:SOL",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "price_usd": 61.4,
+        "provider_asset_id": "SOL-USDT",
+        "provider_id": "okx_index",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 24930,
+        "source_timestamp_ms": 1796561256232,
+        "symbol": "SOLUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:BNB",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "price_usd": 459.71,
+        "provider_asset_id": "BNB-USDT",
+        "provider_id": "okx_index",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 24637,
+        "source_timestamp_ms": 1796561256525,
+        "symbol": "BNBUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:XRP",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "price_usd": 0.7758,
+        "provider_asset_id": "XRP-USDT",
+        "provider_id": "okx_index",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 24690,
+        "source_timestamp_ms": 1796561256472,
+        "symbol": "XRPUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:DOGE",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "price_usd": 0.04864,
+        "provider_asset_id": "DOGE-USDT",
+        "provider_id": "okx_index",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 24636,
+        "source_timestamp_ms": 1796561256526,
+        "symbol": "DOGEUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:ADA",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "price_usd": 0.1272,
+        "provider_asset_id": "ADA-USDT",
+        "provider_id": "okx_index",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 25050,
+        "source_timestamp_ms": 1796561256112,
+        "symbol": "ADAUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:LINK",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "price_usd": 7.604,
+        "provider_asset_id": "LINK-USDT",
+        "provider_id": "okx_index",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 24814,
+        "source_timestamp_ms": 1796561256348,
+        "symbol": "LINKUSDT"
+      },
+      {
+        "canonical_id": "cfss:asset:AVAX",
+        "data_quality": "REAL",
+        "freshness_status": "LIVE",
+        "price_usd": 5.657,
+        "provider_asset_id": "AVAX-USDT",
+        "provider_id": "okx_index",
+        "retrieved_at_ms": 1796561281162,
+        "source_age_ms": 25046,
+        "source_timestamp_ms": 1796561256116,
+        "symbol": "AVAXUSDT"
+      }
+    ]
+  },
+  "overlapping_fields": [
+    "price_usd"
+  ],
+  "price_deviation_calibration_status": "NOT_CALIBRATED",
+  "provider_federation_status": "INCOMPLETE",
+  "providers": [
+    {
+      "access_tier": "FREE_PERSONAL_NONCOMMERCIAL",
+      "asset_count": 9,
+      "attribution_status": "NOT_VERIFIED",
+      "authentication_required": false,
+      "calls_per_run": 1,
+      "endpoint": "https://api.coinpaprika.com/v1/tickers",
+      "fresh_asset_count": 9,
+      "http_status": 200,
+      "iran_eligibility": "NOT_VERIFIED",
+      "max_update_interval_seconds": 600,
+      "monthly_call_limit": 20000,
+      "provider_id": "coinpaprika",
+      "raw_data_redistribution": "NOT_ALLOWED",
+      "retrieved_at_ms": 1796561281162,
+      "source_class": "NON_EXCHANGE_MARKET_WIDE_AGGREGATOR",
+      "status": "LIVE",
+      "terms_eligibility": "NOT_VERIFIED",
+      "transport_status": "OK",
+      "valid_asset_count": 9
+    },
+    {
+      "asset_count": 9,
+      "authentication_required": false,
+      "endpoint": "https://www.okx.com/api/v5/market/index-tickers?quoteCcy=USDT",
+      "fresh_asset_count": 9,
+      "http_status": 200,
+      "provider_id": "okx_index",
+      "retrieved_at_ms": 1796561281162,
+      "source_class": "EXCHANGE_PUBLISHED_COMPOSITE_INDEX",
+      "status": "LIVE",
+      "transport_status": "OK",
+      "valid_asset_count": 9
+    }
+  ],
+  "schema_version": "1.0.0",
+  "technical_status": "PASS",
+  "underlying_constituent_overlap_status": "NOT_VERIFIED"
+}
