@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": [
     "schema", "engine_version", "symbol", "timeframe", "analysis_timestamp_ms",
-    "latest_bar_open_ms", "data_status", "data_error", "bars_used",
+    "latest_bar_open_ms", "input_fingerprint", "data_status", "data_error", "bars_used",
     "chart_patterns", "price_action_observations", "calibration_status",
     "analytical_score", "actionable", "trade_execution_allowed"
   ],
@@ -20,6 +20,7 @@
     "data_status": { "enum": ["OK", "INVALID", "INSUFFICIENT"] },
     "data_error": { "type": ["string", "null"] },
     "bars_used": { "type": "integer", "minimum": 0 },
+    "input_fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
     "chart_patterns": {
       "type": "array",
       "items": { "$ref": "#/$defs/observation" }
