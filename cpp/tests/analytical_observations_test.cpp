@@ -104,6 +104,17 @@ int main(int argc, char** argv) {
         if (e.module == "chart_pattern" && e.category == "DOUBLE_TOP") forming_promoted = true;
     check(!forming_promoted, "unconfirmed pattern cannot enter evidence fusion");
 
+    auto long_series = warmup();
+    for (int cycle = 0; cycle < 10; ++cycle)
+        long_series = append_legs(std::move(long_series), {100, 120, 105, 120.1, 105, 98});
+    const auto long_result = run(long_series);
+    const std::size_t recent_floor = long_series.size() > 120 ? long_series.size() - 120 : 0;
+    bool recent_only = true;
+    for (const auto& x : long_result.chart_patterns) recent_only = recent_only && x.start_idx >= recent_floor;
+    for (const auto& x : long_result.price_action)
+        recent_only = recent_only && x.confirmed_idx && *x.confirmed_idx >= recent_floor;
+    check(recent_only, "historical output is bounded to the recent lookback window");
+
     auto db = append_legs(warmup(), {100, 80, 95, 80.1, 95, 102});
     check(has_pattern(run(db), "DOUBLE_BOTTOM", "CONFIRMED"), "double bottom confirmed after neckline break");
 
