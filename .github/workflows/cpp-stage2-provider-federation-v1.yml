@@ -118,6 +118,20 @@ jobs:
         id: integrated_gate
         run: |
           set -euo pipefail
+          jq -c '{
+            market_reference: {
+              provider_federation_status: .market_reference.provider_federation_status,
+              reference_provider_status: .market_reference.reference_provider_status,
+              technical_status: .market_reference.technical_status,
+              eligibility_status: .market_reference.eligibility_status,
+              production_eligible: .market_reference.production_eligible,
+              field_routing_summary: .market_reference.field_routing_summary,
+              federation_decision: {status: .market_reference.federation_decision.status, basis: .market_reference.federation_decision.basis},
+              providers: [.market_reference.providers[] | {provider_id, status, valid_asset_count, fresh_asset_count}]
+            },
+            instruments: [.instruments[] | {symbol, availability, field_routing}]
+          }' work/l1-market-data.v1.json | sed 's/^/STAGE2_L1_DIAGNOSTIC /'
+          jq -c . work/release_manifest.json | sed 's/^/STAGE2_RELEASE_DIAGNOSTIC /'
           jq -e '
             .market_reference.provider_federation_status == "PASS" and
             .market_reference.reference_provider_status == "TWO_INDEPENDENT_NON_EXCHANGE_PROVIDERS_LIVE" and
