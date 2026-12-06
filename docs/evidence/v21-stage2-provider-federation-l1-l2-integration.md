@@ -84,6 +84,9 @@ v1 with the registry-qualification correction.
 ### Handoff
 Complete spot-volume/liquidity provider qualification and universe freeze; then prove L3 Telegram delivery and main-branch revalidation. Full Stage 2 remains pending until those requirements pass.
 
+### Budget
+Zero paid services were used. The repository is public, and these validation runs used public GitHub-hosted Actions and public provider endpoints. No paid API, trial entitlement, or exchange credential was used.
+
 ## 6. Safety boundary
 
 The provider pair remains reference-only. production_eligible=false remains unchanged. No strategy is activated, no actionable signal is enabled, no exchange account or private trading credential is used, and no order can be executed.
