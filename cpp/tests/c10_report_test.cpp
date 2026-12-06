@@ -1,4 +1,4 @@
-#include "cfss/c10_report.hpp"
+#include "cfss/c10_l1.hpp"
 #include <iostream>
 using namespace cfss::c10;
 namespace {
@@ -73,6 +73,25 @@ int main() {
           j["manual_execution_only"] == true && j["actionable_signal_count"] == 0 && j["rows"].size() == 9, "json fail-closed fields");
     // 10: determinism
     check(to_json(build_report(ids, all_good(), ReleaseGate{}, "run9", "v")) == j, "deterministic");
+    // 11: L1 mapping + gate parsing
+    nlohmann::json uni = {{"assets", nlohmann::json::array()}};
+    for (auto& id : ids) uni["assets"].push_back({{"canonical_id", id}, {"base_symbol", id.substr(11)}, {"symbol", id.substr(11) + "USDT"}});
+    nlohmann::json l1 = {{"instruments", nlohmann::json::array()}};
+    for (auto& id : ids) l1["instruments"].push_back({{"base", id.substr(11)}, {"provider_id", "okx"},
+        {"availability", {{"ohlcv", "AVAILABLE"}, {"funding", "AVAILABLE"}, {"open_interest", "AVAILABLE"}}},
+        {"coverage", {{"ohlcv_coverage_pct", 100.0}, {"funding_freshness_status", "LIVE"}, {"open_interest_freshness_status", "LIVE"}}}});
+    r = build_report(universe_ids(uni), inputs_from_l1(uni, l1), gate_from_json({{"signals_enabled", false}, {"status", "BLOCKED_RESEARCH_NOT_VALIDATED"}}), "run11", "v");
+    check(r.complete && r.actionable_signal_count == 0 && validate_report(r).empty(), "L1 healthy -> complete");
+    for (auto& row : r.rows) check(row.state == State::NO_QUALIFIED_SETUP && row.provider == "okx", "L1 healthy row");
+    l1["instruments"][0]["coverage"]["funding_freshness_status"] = "STALE";
+    l1["instruments"].erase(1);
+    r = build_report(universe_ids(uni), inputs_from_l1(uni, l1), ReleaseGate{}, "run12", "v");
+    check(r.rows[0].state == State::MARKET_DATA_DEGRADED, "stale funding degraded");
+    check(r.rows[1].state == State::MARKET_DATA_DEGRADED, "absent instrument degraded");
+    r = build_report(universe_ids(uni), inputs_from_l1(uni, nlohmann::json::object()), ReleaseGate{}, "run13", "v");
+    check(r.rows.size() == 9 && r.actionable_signal_count == 0, "no L1 -> nine degraded rows");
+    check(!gate_from_json({{"signals_enabled", true}, {"status", "BLOCKED"}}).signals_enabled, "gate needs OPEN");
+    check(!gate_from_json(nlohmann::json(nullptr)).signals_enabled, "bad gate blocked");
     std::cout << "c10_report_tests checks=" << checks << " failures=" << failures << '\n';
     return failures == 0 ? 0 : 1;
 }
