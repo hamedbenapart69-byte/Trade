@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.invalid/contracts/c10-report.v1.schema.json",
+  "$id": "https://raw.githubusercontent.com/hamedbenapart69-byte/Trade/main/contracts/c10-report.v1.schema.json",
   "title": "CFSS C10 Daily Report v1",
   "type": "object",
   "additionalProperties": false,
