@@ -387,7 +387,7 @@ inline void fuse_observations(const Analysis& core, Result& out) {
     for (const auto& p : out.price_action) {
         if (p.status != "CONFIRMED" || p.direction == "NONE" || !p.confirmed_idx) continue;
         const std::string group = p.type == "IMPULSE_BAR"
-            ? p.evidence_group : direction_group(p.direction);
+            ? p.evidence_group : detail::direction_group(p.direction);
         out.fused_evidence.push_back({
             "price_action", p.type, p.direction, group,
             p.start_idx, *p.confirmed_idx, 0.0
