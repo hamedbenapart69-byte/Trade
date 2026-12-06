@@ -264,6 +264,7 @@ inline void detect_converging_patterns(
 inline void add_price_action(
     Result& out, const std::string& type, const std::string& direction,
     std::size_t start, std::size_t confirmed, double level, std::size_t swing_idx) {
+    (void)swing_idx;
     const std::string group = direction_group(direction);
     const auto duplicate = std::find_if(out.price_action.begin(), out.price_action.end(),
         [&](const Observation& x) { return x.type == type && x.confirmed_idx == confirmed && x.evidence_group == group; });
