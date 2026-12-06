@@ -6,6 +6,7 @@
 // liquidity/OI/funding participation, historical validation, ablation.
 // All thresholds below are descriptive and NOT_CALIBRATED / NOT_VALIDATED.
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -87,19 +88,23 @@ inline bool finite_bar(const Bar& b) {
 // Stable FNV-1a fingerprint of the exact completed input prefix and as-of boundary.
 inline std::string input_fingerprint(const std::vector<Bar>& bars, std::int64_t as_of_ms) {
     std::uint64_t hash = 14695981039346656037ULL;
-    auto mix = [&hash](const auto& value) {
-        const auto* bytes = reinterpret_cast<const unsigned char*>(&value);
-        for (std::size_t i = 0; i < sizeof(value); ++i) {
-            hash ^= static_cast<std::uint64_t>(bytes[i]);
+    auto mix_u64 = [&hash](std::uint64_t value) {
+        for (int byte = 0; byte < 8; ++byte) {
+            hash ^= (value & 0xffULL);
             hash *= 1099511628211ULL;
+            value >>= 8U;
         }
     };
-    mix(as_of_ms);
-    const std::uint64_t count = static_cast<std::uint64_t>(bars.size());
-    mix(count);
+    mix_u64(static_cast<std::uint64_t>(as_of_ms));
+    mix_u64(static_cast<std::uint64_t>(bars.size()));
     for (const auto& b : bars) {
-        mix(b.open_ms); mix(b.available_at_ms);
-        mix(b.o); mix(b.h); mix(b.l); mix(b.c); mix(b.v);
+        mix_u64(static_cast<std::uint64_t>(b.open_ms));
+        mix_u64(static_cast<std::uint64_t>(b.available_at_ms));
+        mix_u64(std::bit_cast<std::uint64_t>(b.o));
+        mix_u64(std::bit_cast<std::uint64_t>(b.h));
+        mix_u64(std::bit_cast<std::uint64_t>(b.l));
+        mix_u64(std::bit_cast<std::uint64_t>(b.c));
+        mix_u64(std::bit_cast<std::uint64_t>(b.v));
     }
     std::ostringstream out;
     out << std::hex << std::setw(16) << std::setfill('0') << hash;
