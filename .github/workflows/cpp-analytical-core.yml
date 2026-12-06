@@ -1,0 +1,34 @@
+name: C++ Analytical Core
+on:
+  pull_request:
+    paths: ["cpp/**", "contracts/analytical-core.v1.schema.json", ".github/workflows/cpp-analytical-core.yml"]
+  push:
+    branches: [feat/analytical-core-v1-20261206, integration/analytical-core-stacked-20261206]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  analytical-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev
+          npm install --no-save --package-lock=false ajv-cli@5.0.0 ajv-formats@3.0.1
+      - name: Full C++ build and CTest
+        run: |
+          cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Validate JSON output contract
+        run: |
+          npx ajv compile -s contracts/analytical-core.v1.schema.json --spec=draft2020 -c ajv-formats
+          build/analytical_core_tests "$RUNNER_TEMP/analytical-sample.json"
+          npx ajv validate -s contracts/analytical-core.v1.schema.json -d "$RUNNER_TEMP/analytical-sample.json" --spec=draft2020 -c ajv-formats
+      - name: Fail-closed guards
+        run: |
+          grep -Fq '"actionable"] = false' cpp/include/cfss/analytical_core.hpp
+          grep -Fq 'NOT_CALIBRATED' cpp/include/cfss/analytical_core.hpp
