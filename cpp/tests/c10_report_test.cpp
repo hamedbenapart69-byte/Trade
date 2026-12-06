@@ -119,12 +119,12 @@ int main() {
     auto wrong_identity = l1;
     wrong_identity["instruments"][0]["unified_symbol"] = "BTC/USDC:USDC";
     mapped = inputs_from_l1(uni, wrong_identity);
-    check(!mapped[0].data_healthy && mapped[0].data_class == "UNAVAILABLE", "wrong instrument identity rejected");
+    check(!mapped[0].data_healthy && mapped[0].data_class == "UNAVAILABLE" && mapped[0].provider == "NONE", "wrong instrument identity rejected");
 
     auto missing_route = l1;
     missing_route["instruments"][0]["field_routing"][1]["status"] = "UNAVAILABLE";
     mapped = inputs_from_l1(uni, missing_route);
-    check(!mapped[0].data_healthy, "unrouted required field degraded");
+    check(!mapped[0].data_healthy && mapped[0].provider == "NONE", "unrouted required field degraded");
 
     // 14: ambiguous duplicate instrument mappings must not select the first row.
     auto duplicate = l1;
