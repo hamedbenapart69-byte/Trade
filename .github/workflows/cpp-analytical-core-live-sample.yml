@@ -68,7 +68,7 @@ jobs:
           set -euo pipefail
           for symbol in BTCUSDT ETHUSDT; do
             file="artifacts/live-samples/${symbol}.analytical-observations.v1.json"
-            npx ajv validate -s contracts/analytical-observations.v1.schema.json -d "$"$file --spec=draft2020 -c ajv-formats
+            npx ajv validate -s contracts/analytical-observations.v1.schema.json -d "$file --spec=draft2020 -c ajv-formats
             jq -e '
               .data_status == "OK" and
               .bars_used >= 17000 and
@@ -76,7 +76,7 @@ jobs:
               .analytical_score == null and
               .actionable == false and
               .trade_execution_allowed == false
-            ' "$"$file >/dev/null
+            ' "$file >/dev/null
           done
           jq -n \
             --slurpfile btc artifacts/live-samples/BTCUSDT.analytical-observations.v1.json \
