@@ -143,7 +143,7 @@ struct Contract {
     double tick_size{0.0};
     double lot_size{0.0};
     double min_size{0.0};
-    double turnover_24h_usd{0.0};
+    double turnover_24h_quote{0.0};
     std::int64_t listing_time_ms{0};
 };
 
@@ -152,6 +152,7 @@ struct Bundle {
     json candles{json::array()};
     json funding{json::array()};
     json open_interest{json::array()};
+    json open_interest_daily{json::array()};
     json errors = json::array(); // Keep schema error entries flat strings.
 };
 
@@ -194,7 +195,7 @@ inline std::optional<Contract> parse_contract(const json& row) {
         const auto minimum = number_value(row.at("minOrderQty"));
         if (std::isfinite(minimum) && minimum > 0.0) contract.min_size = minimum;
     }
-    contract.turnover_24h_usd = turnover;
+    contract.turnover_24h_quote = turnover;
     contract.listing_time_ms = listing_time;
     return contract;
 }
@@ -226,7 +227,7 @@ inline std::optional<Contract> find_contract(const std::vector<Contract>& contra
     const Contract* best = nullptr;
     for (const auto& contract : contracts) {
         if (contract.base_currency != wanted) continue;
-        if (!best || contract.turnover_24h_usd > best->turnover_24h_usd) best = &contract;
+        if (!best || contract.turnover_24h_quote > best->turnover_24h_quote) best = &contract;
     }
     if (!best) return std::nullopt;
     return *best;
@@ -255,11 +256,12 @@ inline json parse_candle_rows(const json& rows, const Contract& contract,
         const double close = number_value(row[4]);
         const double volume_contracts = number_value(row[5]);
         const double turnover_quote = number_value(row[6]);
-        if (ts < start_ms || ts >= end_ms || ts + kHourMs > end_ms ||
+        if (ts <= 0 || ts < start_ms || ts >= end_ms || ts + kHourMs > end_ms ||
             !std::isfinite(open) || !std::isfinite(high) || !std::isfinite(low) ||
             !std::isfinite(close) || !std::isfinite(volume_contracts) ||
             !std::isfinite(turnover_quote) || open <= 0.0 || high <= 0.0 ||
-            low <= 0.0 || close <= 0.0 || volume_contracts < 0.0 || turnover_quote < 0.0) {
+            low <= 0.0 || close <= 0.0 || high < low || high < open || high < close ||
+            low > open || low > close || volume_contracts < 0.0 || turnover_quote < 0.0) {
             continue;
         }
         ordered[ts] = {
@@ -277,6 +279,102 @@ inline json parse_candle_rows(const json& rows, const Contract& contract,
         result.push_back(candle);
     }
     return result;
+}
+
+inline json summarize_hourly_candle_coverage(const json& candles,
+                                                   std::int64_t start_ms,
+                                                   std::int64_t end_ms,
+                                                   std::int64_t now_timestamp_ms,
+                                                   double minimum_coverage_pct = 98.0,
+                                                   std::int64_t maximum_gap_ms = 2LL * kHourMs) {
+    if (!candles.is_array() || start_ms <= 0 || end_ms <= start_ms ||
+        start_ms % kHourMs != 0 || end_ms % kHourMs != 0 ||
+        now_timestamp_ms < end_ms || minimum_coverage_pct <= 0.0 ||
+        minimum_coverage_pct > 100.0 || maximum_gap_ms < kHourMs) {
+        throw std::invalid_argument("kucoin_hourly_coverage_arguments_invalid");
+    }
+
+    std::vector<std::int64_t> timestamps;
+    std::size_t invalid_rows = 0U;
+    for (const auto& row : candles) {
+        if (!row.is_object() || !row.contains("timestamp_ms") ||
+            !row.at("timestamp_ms").is_number_integer()) {
+            ++invalid_rows;
+            continue;
+        }
+        const auto ts = row.at("timestamp_ms").get<std::int64_t>();
+        if (ts < start_ms || ts + kHourMs > end_ms || ts % kHourMs != 0) {
+            ++invalid_rows;
+            continue;
+        }
+        timestamps.push_back(ts);
+    }
+
+    std::sort(timestamps.begin(), timestamps.end());
+    const auto unique_end = std::unique(timestamps.begin(), timestamps.end());
+    const auto unique_count = static_cast<std::size_t>(
+        std::distance(timestamps.begin(), unique_end));
+    const auto duplicate_count = timestamps.size() - unique_count;
+    timestamps.erase(unique_end, timestamps.end());
+
+    const auto expected_slots = static_cast<std::size_t>((end_ms - start_ms) / kHourMs);
+    const auto first_ms = timestamps.empty() ? 0LL : timestamps.front();
+    const auto last_ms = timestamps.empty() ? 0LL : timestamps.back();
+    std::int64_t maximum_observed_gap_ms = 0LL;
+    std::size_t missing_hour_slots = 0U;
+    for (std::size_t i = 1U; i < timestamps.size(); ++i) {
+        const auto gap = timestamps[i] - timestamps[i - 1U];
+        maximum_observed_gap_ms = std::max(maximum_observed_gap_ms, gap);
+        if (gap > kHourMs) {
+            missing_hour_slots += static_cast<std::size_t>(gap / kHourMs - 1LL);
+        }
+    }
+
+    const auto leading_gap_ms = timestamps.empty() ? end_ms - start_ms : first_ms - start_ms;
+    const auto trailing_gap_ms = timestamps.empty() ? end_ms - start_ms :
+        end_ms - (last_ms + kHourMs);
+    const auto latest_age_ms = timestamps.empty() ? std::numeric_limits<std::int64_t>::max() :
+        now_timestamp_ms - (last_ms + kHourMs);
+    const double coverage_pct = expected_slots == 0U ? 0.0 :
+        std::min(100.0, 100.0 * static_cast<double>(unique_count) /
+                        static_cast<double>(expected_slots));
+    const double observed_span_days = timestamps.size() < 2U ? 0.0 :
+        static_cast<double>(last_ms - first_ms) / static_cast<double>(kDayMs);
+    const bool pass = !timestamps.empty() &&
+        coverage_pct >= minimum_coverage_pct &&
+        leading_gap_ms <= maximum_gap_ms &&
+        trailing_gap_ms <= maximum_gap_ms &&
+        maximum_observed_gap_ms <= maximum_gap_ms &&
+        latest_age_ms >= 0 && latest_age_ms <= maximum_gap_ms;
+
+    std::string reason = "PASS";
+    if (timestamps.empty()) reason = "NO_VALID_CANDLES";
+    else if (coverage_pct < minimum_coverage_pct) reason = "COVERAGE_BELOW_THRESHOLD";
+    else if (leading_gap_ms > maximum_gap_ms) reason = "HISTORY_START_GAP";
+    else if (trailing_gap_ms > maximum_gap_ms) reason = "LATEST_CANDLE_GAP";
+    else if (maximum_observed_gap_ms > maximum_gap_ms) reason = "INTERNAL_GAP_EXCEEDS_LIMIT";
+    else if (latest_age_ms < 0 || latest_age_ms > maximum_gap_ms) reason = "LATEST_CANDLE_STALE";
+
+    return {
+        {"status", pass ? "PASS" : "PARTIAL"},
+        {"reason", reason},
+        {"expected_hour_slots", expected_slots},
+        {"unique_hourly_candles", unique_count},
+        {"coverage_pct", coverage_pct},
+        {"observed_span_days", observed_span_days},
+        {"first_timestamp_ms", first_ms > 0 ? json(first_ms) : json(nullptr)},
+        {"last_timestamp_ms", last_ms > 0 ? json(last_ms) : json(nullptr)},
+        {"leading_gap_ms", leading_gap_ms},
+        {"trailing_gap_ms", trailing_gap_ms},
+        {"maximum_observed_gap_ms", maximum_observed_gap_ms},
+        {"missing_hour_slots", missing_hour_slots},
+        {"duplicate_rows", duplicate_count},
+        {"invalid_rows", invalid_rows},
+        {"latest_age_ms", latest_age_ms == std::numeric_limits<std::int64_t>::max()
+            ? json(nullptr) : json(latest_age_ms)},
+        {"minimum_coverage_pct_required", minimum_coverage_pct},
+        {"maximum_gap_ms_allowed", maximum_gap_ms}
+    };
 }
 
 inline json fetch_candles(const Contract& contract, std::int64_t start_ms,
@@ -351,7 +449,8 @@ inline json parse_open_interest_rows(const json& rows, const Contract& contract,
             {"open_interest_unit", "contracts"},
             {"open_interest_base", contracts * contract.multiplier},
             {"open_interest_base_currency", contract.base},
-            {"open_interest_value_currency", "USD"}
+            {"open_interest_value_currency", "UNAVAILABLE"},
+            {"value_usd_status", "UNAVAILABLE_REQUIRES_ALIGNED_MARK_PRICE"}
         };
     }
     json result = json::array();
@@ -375,6 +474,58 @@ inline std::string open_interest_request_url(const Contract& contract,
         contract.symbol + "&interval=1hour&startAt=" + std::to_string(start_ms) +
         "&endAt=" + std::to_string(end_ms) +
         "&pageSize=" + std::to_string(page_size);
+}
+
+inline std::string open_interest_daily_request_url(const Contract& contract,
+                                                     std::int64_t start_ms,
+                                                     std::int64_t end_ms,
+                                                     std::size_t page_size = 100U) {
+    if (start_ms <= 0 || end_ms <= start_ms || page_size == 0U || page_size > 100U) {
+        throw std::invalid_argument("kucoin_daily_open_interest_query_invalid");
+    }
+    // Official UTA public endpoint: 1day history supports up to 70 days.
+    return "https://api.kucoin.com/api/ua/v1/market/open-interest?symbol=" +
+        contract.symbol + "&interval=1day&startAt=" + std::to_string(start_ms) +
+        "&endAt=" + std::to_string(end_ms) +
+        "&pageSize=" + std::to_string(page_size);
+}
+
+inline json parse_open_interest_daily_rows(const json& rows, const Contract& contract,
+                                           std::int64_t start_ms, std::int64_t end_ms,
+                                           const std::string& retrieved_at) {
+    if (!rows.is_array()) throw std::runtime_error("kucoin_daily_open_interest_rows_not_array");
+    std::map<std::int64_t, json> ordered;
+    for (const auto& row : rows) {
+        if (!row.is_object()) continue;
+        const auto ts = integer_value(row.value("ts", json{}));
+        const double contracts = number_value(row.value("openInterest", json{}));
+        if (ts < start_ms || ts >= end_ms || !std::isfinite(contracts) || contracts <= 0.0) continue;
+        ordered[ts] = {
+            {"timestamp_ms", ts}, {"open_interest", contracts},
+            {"open_interest_value_usd", nullptr}, {"retrieved_at_utc", retrieved_at},
+            {"open_interest_unit", "contracts"},
+            {"open_interest_base", contracts * contract.multiplier},
+            {"open_interest_base_currency", contract.base},
+            {"open_interest_value_currency", "UNAVAILABLE"},
+            {"interval", "1d"},
+            {"value_usd_status", "UNAVAILABLE_REQUIRES_ALIGNED_MARK_PRICE"}
+        };
+    }
+    json result = json::array();
+    for (const auto& [ts, row] : ordered) {
+        (void)ts;
+        result.push_back(row);
+    }
+    return result;
+}
+
+inline json fetch_open_interest_daily(const Contract& contract,
+                                      std::int64_t start_ms,
+                                      std::int64_t end_ms) {
+    const auto retrieved_at = utc_iso(now_ms());
+    const auto rows = request_data(open_interest_daily_request_url(
+        contract, start_ms, end_ms, 100U));
+    return parse_open_interest_daily_rows(rows, contract, start_ms, end_ms, retrieved_at);
 }
 
 inline bool should_fetch_next_open_interest_page(std::size_t response_rows,
@@ -425,7 +576,8 @@ inline json fetch_open_interest(const Contract& contract, std::int64_t start_ms,
 
 inline Bundle fetch_bundle(const Contract& contract, std::int64_t candle_start_ms,
                            std::int64_t end_ms, std::int64_t funding_start_ms,
-                           std::int64_t oi_start_ms) {
+                           std::int64_t oi_start_ms,
+                           std::int64_t daily_oi_start_ms = 0) {
     Bundle bundle;
     bundle.contract = contract;
     try {
@@ -446,15 +598,26 @@ inline Bundle fetch_bundle(const Contract& contract, std::int64_t candle_start_m
     } catch (const std::exception& e) {
         bundle.errors.push_back(std::string{"open_interest:"} + e.what());
     }
+    try {
+        const auto daily_start = daily_oi_start_ms > 0
+            ? daily_oi_start_ms : end_ms - 30LL * kDayMs;
+        bundle.open_interest_daily = fetch_open_interest_daily(contract, daily_start, end_ms);
+        if (bundle.open_interest_daily.empty())
+            bundle.errors.push_back("open_interest_daily:kucoin_returned_no_rows");
+    } catch (const std::exception& e) {
+        bundle.errors.push_back(std::string{"open_interest_daily:"} + e.what());
+    }
     return bundle;
 }
 
 inline Bundle fetch_bundle(const std::string& canonical_symbol,
                            std::int64_t candle_start_ms, std::int64_t end_ms,
-                           std::int64_t funding_start_ms, std::int64_t oi_start_ms) {
+                           std::int64_t funding_start_ms, std::int64_t oi_start_ms,
+                           std::int64_t daily_oi_start_ms = 0) {
     const auto contract = find_contract(canonical_symbol);
     if (!contract) throw std::runtime_error("kucoin_usdt_linear_perpetual_not_found base=" + canonical_symbol);
-    return fetch_bundle(*contract, candle_start_ms, end_ms, funding_start_ms, oi_start_ms);
+    return fetch_bundle(*contract, candle_start_ms, end_ms, funding_start_ms,
+                        oi_start_ms, daily_oi_start_ms);
 }
 
 inline json live_probe(const std::string& canonical_symbol = "BTC") {
@@ -466,18 +629,25 @@ inline json live_probe(const std::string& canonical_symbol = "BTC") {
                               bundle.open_interest.front().at("timestamp_ms").get<std::int64_t>()) /
               static_cast<double>(kDayMs)
         : 0.0;
+    const auto daily_oi_days = bundle.open_interest_daily.size() >= 2U
+        ? static_cast<double>(bundle.open_interest_daily.back().at("timestamp_ms").get<std::int64_t>() -
+                              bundle.open_interest_daily.front().at("timestamp_ms").get<std::int64_t>()) /
+              static_cast<double>(kDayMs)
+        : 0.0;
     const bool pass = !bundle.candles.empty() && !bundle.funding.empty() &&
-                      !bundle.open_interest.empty();
+                      !bundle.open_interest.empty() && !bundle.open_interest_daily.empty();
     return {
         {"status", pass ? "PASS" : "FAIL"},
         {"symbol", bundle.contract.symbol},
         {"ohlcv_rows", bundle.candles.size()},
         {"funding_rows", bundle.funding.size()},
-        {"open_interest_rows", bundle.open_interest.size()},
-        {"open_interest_coverage_days", oi_days},
-        {"open_interest_hourly_retention_days", 7},
-        {"equivalence", "PARTIAL"},
-        {"limitation", "KuCoin hourly open-interest history is limited to 7 days; the 30-day OI requirement remains PARTIAL."},
+        {"open_interest_hourly_rows", bundle.open_interest.size()},
+        {"open_interest_hourly_coverage_days", oi_days},
+        {"open_interest_daily_rows", bundle.open_interest_daily.size()},
+        {"open_interest_daily_coverage_days", daily_oi_days},
+        {"open_interest_daily_notional_status", "UNAVAILABLE"},
+        {"equivalence", daily_oi_days >= 29.0 ? "PARTIAL_HOURLY_OI_WINDOW" : "FAIL"},
+        {"limitation", "Daily OI provides the 30-day history requirement; hourly OI is a separate shorter-window supplement and must not be represented as 30-day hourly history."},
         {"errors", bundle.errors}
     };
 }
