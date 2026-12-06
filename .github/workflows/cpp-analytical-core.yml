@@ -1,0 +1,28 @@
+name: C++ Analytical Core
+on:
+  pull_request:
+    paths: ["cpp/**", ".github/workflows/cpp-analytical-core.yml"]
+  push:
+    branches: [feat/analytical-core-v1-20261206]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  analytical-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev
+      - name: Full C++ build and CTest
+        run: |
+          cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Fail-closed guards
+        run: |
+          grep -Fq '"actionable"] = false' cpp/include/cfss/analytical_core.hpp
+          grep -Fq 'NOT_CALIBRATED' cpp/include/cfss/analytical_core.hpp
