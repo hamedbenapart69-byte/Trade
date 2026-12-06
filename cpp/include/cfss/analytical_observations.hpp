@@ -45,6 +45,7 @@ struct Result {
     std::size_t bars_used{};
     std::int64_t as_of_ms{};
     std::int64_t latest_bar_ms{};
+    std::string input_fingerprint;
     std::vector<Observation> chart_patterns;
     std::vector<Observation> price_action;
 };
@@ -389,7 +390,8 @@ inline Result analyze(
     }
     // Recompute the deterministic base analysis to reject same-length but altered input.
     const Analysis replay = cfss::analytical::analyze(all, as_of_ms, core_params);
-    if (cfss::analytical::to_json(replay, "", "") != cfss::analytical::to_json(core, "", "")) {
+    if (replay.input_fingerprint != core.input_fingerprint ||
+        cfss::analytical::to_json(replay, "", "") != cfss::analytical::to_json(core, "", "")) {
         out.data_status = "INVALID"; out.data_error = "CORE_INPUT_MISMATCH"; return out;
     }
     for (std::size_t i = 0; i < bars.size(); ++i) {
@@ -401,6 +403,7 @@ inline Result analyze(
         out.data_status = "INSUFFICIENT"; out.data_error = "MINIMUM_HISTORY_60_BARS"; return out;
     }
     out.latest_bar_ms = bars.back().open_ms;
+    out.input_fingerprint = core.input_fingerprint;
     detail::detect_double_patterns(bars, core, p, core_params, out);
     detail::detect_head_shoulders(bars, core, p, core_params, out);
     detail::detect_converging_patterns(bars, core, p, core_params, out);
@@ -440,7 +443,7 @@ inline nlohmann::json to_json(
         {"analysis_timestamp_ms", r.as_of_ms}, {"latest_bar_open_ms", r.latest_bar_ms},
         {"data_status", r.data_status},
         {"data_error", r.data_error.empty() ? J(nullptr) : J(r.data_error)},
-        {"bars_used", r.bars_used}, {"chart_patterns", patterns},
+        {"bars_used", r.bars_used}, {"input_fingerprint", r.input_fingerprint}, {"chart_patterns", patterns},
         {"price_action_observations", pa},
         {"calibration_status", "NOT_CALIBRATED"},
         {"analytical_score", nullptr}, {"actionable", false},
