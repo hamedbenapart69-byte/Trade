@@ -138,7 +138,7 @@ inline void add_pattern(
 
 inline void detect_double_patterns(
     const std::vector<Bar>& bars, const Analysis& core, const Params& p,
-    const Params& core_params, Result& out) {
+    const cfss::analytical::Params& core_params, Result& out) {
     const auto& s = core.swings;
     for (std::size_t i = 0; i + 2 < s.size(); ++i) {
         const Swing& a = s[i]; const Swing& b = s[i + 1]; const Swing& c = s[i + 2];
@@ -164,7 +164,7 @@ inline void detect_double_patterns(
 
 inline void detect_head_shoulders(
     const std::vector<Bar>& bars, const Analysis& core, const Params& p,
-    const Params& core_params, Result& out) {
+    const cfss::analytical::Params& core_params, Result& out) {
     const auto& s = core.swings;
     for (std::size_t i = 0; i + 4 < s.size(); ++i) {
         const Swing& ls = s[i]; const Swing& n1 = s[i + 1]; const Swing& head = s[i + 2];
@@ -208,7 +208,7 @@ inline std::vector<const Swing*> last_points(
 
 inline void detect_converging_patterns(
     const std::vector<Bar>& bars, const Analysis& core, const Params& p,
-    const Params& core_params, Result& out) {
+    const cfss::analytical::Params& core_params, Result& out) {
     if (bars.empty()) return;
     const std::size_t end_idx = bars.size() - 1;
     auto highs = last_points(core.swings, true, end_idx, p.max_lookback_bars);
@@ -278,7 +278,7 @@ struct BreakState {
 
 inline void detect_price_action(
     const std::vector<Bar>& bars, const Analysis& core, const Params& p,
-    const Params& core_params, Result& out) {
+    const cfss::analytical::Params& core_params, Result& out) {
     const Swing* active_high = nullptr;
     const Swing* active_low = nullptr;
     std::size_t next_swing = 0;
@@ -372,7 +372,7 @@ inline void detect_price_action(
 inline Result analyze(
     const std::vector<Bar>& all, const Analysis& core,
     std::int64_t as_of_ms, const Params& p = {},
-    const Params& core_params = {}) {
+    const cfss::analytical::Params& core_params = {}) {
     Result out;
     out.as_of_ms = as_of_ms;
     if (!detail::valid_params(p)) {
