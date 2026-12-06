@@ -7,14 +7,21 @@
 
 ## 1. Runs and exact revisions
 
-Two consecutive successful runs of the integrated Stage 2 workflow:
+Two consecutive successful runs on the provider/data base PR #202:
+
+| Run | Commit | Result |
+|---|---|---|
+| 47700407166 | 4c16fca0892362a2b0febdc2cc4ae9ceb548076d | PASS |
+| 47700892025 | 7c7b12f5d09bf714ee2d1478c4cf12006f70d1dd | PASS |
+
+Two consecutive successful runs on the C10 integration PR #204:
 
 | Run | Commit | Result |
 |---|---|---|
 | 47699414965 | a5d606670ce799ed71aa83f04967fabe797f7c33 | PASS |
 | 47699712730 | a0cf39004cd9ee147f5aa6f2ba3db241fb3c2721 | PASS |
 
-Both runs built the production C++ L1 pipeline and provider-federation targets, ran contract tests, executed the standalone reference probe, restored the shared market-data cache, and ran the real L1 collection path.
+All four runs built the production C++ L1 pipeline and provider-federation targets, ran contract tests, executed the standalone reference probe, restored the shared market-data cache, and ran the real L1 collection path. The PR #202 runs validate the provider/data base independently; the PR #204 runs validate the same data path with the additional C10 contract code present.
 
 ## 2. Defect found by real integration
 
