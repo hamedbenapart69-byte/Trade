@@ -34,7 +34,9 @@ Both successful runs verified:
 
 - Exactly 9 candidate instruments in the L1 snapshot.
 - CoinPaprika: 9/9 valid and fresh reference observations.
-- Coin Metrics Community: 9/9 valid and fresh reference observations.
+- Coin Metrics Community: 9/9 valid and fresh reference-price observations.
+- CoinPaprika also exposes current 24h spot volume and market-cap fields, but those fields have only one qualified source in the current pipeline.
+- CoinMarketCap keyless was probed as an optional provider and returned SCHEMA_INVALID_OPTIONAL; it is not counted as a qualified provider.
 - Reference federation decision: PASS.
 - Required reference-field routes: 18/18 selected.
 - Actual L1 pipeline derivative fields: OHLCV, funding, and Open Interest available and routed for all nine candidate instruments.
@@ -49,7 +51,7 @@ The following are deliberately not claimed:
 - Statistical independence of their underlying market inputs is NOT_CLAIMED.
 - The reference pair is not an executable venue quote and is not production-eligible as a derivatives feed.
 - The current nine names remain a candidate seed; the objective universe freeze is NOT_VERIFIED.
-- This workflow does not prove a second independent source for spot-volume history or market-wide liquidity.
+- This workflow does not prove a second independent source for spot-volume history or market-wide liquidity. CoinPaprika is the only qualified source for the current spot-volume/market-cap fields; Coin Metrics is reference-price-only in the current adapter.
 - Venue-specific derivatives remain venue/instrument scoped. The live runs used OKX for the observed derivatives fields; KuCoin outage fallback is not proven by these two live runs.
 - Telegram delivery is not tested by this PR workflow.
 - Main-branch production revalidation is pending.
