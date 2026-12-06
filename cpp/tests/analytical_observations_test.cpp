@@ -83,11 +83,16 @@ int main(int argc, char** argv) {
     check(dtr.data_status == "OK", "double-top fixture valid");
     check(has_pattern(dtr, "DOUBLE_TOP", "CONFIRMED"), "double top confirmed after neckline break");
 
+    auto db = append_legs(warmup(), {100, 80, 95, 80.1, 95, 102});
+    check(has_pattern(run(db), "DOUBLE_BOTTOM", "CONFIRMED"), "double bottom confirmed after neckline break");
+
     // Head-and-shoulders: right shoulder is confirmed before the neckline break.
     auto hs = append_legs(warmup(), {100, 120, 105, 130, 104.5, 119.5, 100, 90});
     auto hsr = run(hs);
     check(hsr.data_status == "OK", "head-and-shoulders fixture valid");
     check(has_pattern(hsr, "HEAD_AND_SHOULDERS", "CONFIRMED"), "head-and-shoulders confirmed");
+    auto ihs = append_legs(warmup(), {100, 80, 95, 70, 95.5, 80.5, 100, 110});
+    check(has_pattern(run(ihs), "INVERSE_HEAD_AND_SHOULDERS", "CONFIRMED"), "inverse head-and-shoulders confirmed");
 
     // Symmetrical triangle: three descending highs and three rising lows, then an upside break.
     auto tri = append_legs(warmup(), {100, 120, 100, 115, 102, 112, 104, 109, 106, 118});
@@ -95,12 +100,27 @@ int main(int argc, char** argv) {
     check(trir.data_status == "OK", "triangle fixture valid");
     check(has_pattern(trir, "SYMMETRICAL_TRIANGLE", "CONFIRMED"), "symmetrical triangle breakout");
 
+    auto ascending = append_legs(warmup(), {100, 120, 100, 120.1, 105, 120, 110, 125});
+    check(has_pattern(run(ascending), "ASCENDING_TRIANGLE", "CONFIRMED"), "ascending triangle breakout");
+    auto descending = append_legs(warmup(), {100, 120, 100, 115, 100.1, 110, 100, 90});
+    check(has_pattern(run(descending), "DESCENDING_TRIANGLE", "CONFIRMED"), "descending triangle breakout");
+
+    auto rising_wedge = append_legs(warmup(), {100, 110, 100, 115, 106, 120, 113, 118});
+    rising_wedge = append_bar(std::move(rising_wedge), 118.0, 118.5, 108.0, 109.0);
+    check(has_pattern(run(rising_wedge), "RISING_WEDGE", "CONFIRMED"), "rising wedge downside break");
+    auto falling_wedge = append_legs(warmup(), {100, 120, 110, 115, 106, 110, 102, 105});
+    falling_wedge = append_bar(std::move(falling_wedge), 105.0, 122.0, 104.5, 121.0);
+    check(has_pattern(run(falling_wedge), "FALLING_WEDGE", "CONFIRMED"), "falling wedge upside break");
+
     // Sweep/reclaim: the high trades through a previously confirmed swing, then closes back below.
     auto sweep = append_legs(warmup(), {100, 120, 105});
     sweep = append_bar(std::move(sweep), 105.0, 121.0, 104.0, 119.0);
     auto swr = run(sweep);
     check(swr.data_status == "OK", "sweep fixture valid");
     check(has_pa(swr, "SWEEP_RECLAIM_HIGH"), "high sweep and reclaim observed");
+    auto sweep_low = append_legs(warmup(), {100, 80, 95});
+    sweep_low = append_bar(std::move(sweep_low), 95.0, 96.0, 79.0, 82.0);
+    check(has_pa(run(sweep_low), "SWEEP_RECLAIM_LOW"), "low sweep and reclaim observed");
 
     // Breakout followed by a retest which holds above the broken level.
     auto retest = append_legs(warmup(), {100, 120, 105});
@@ -158,6 +178,14 @@ int main(int argc, char** argv) {
     for (const auto& x : dtr.chart_patterns) proxy = proxy && x.measurement_class == "OHLCV_DERIVED_PROXY";
     for (const auto& x : dtr.price_action) proxy = proxy && x.measurement_class == "OHLCV_DERIVED_PROXY";
     check(proxy, "all derived observations labelled OHLCV proxy");
+    bool causal = true;
+    for (const auto& x : dtr.chart_patterns) {
+        if (x.confirmed_idx) causal = causal && *x.confirmed_idx >= x.formed_idx && *x.confirmed_idx < dtr.bars_used;
+        else causal = causal && x.status == "FORMING" && x.direction == "NONE";
+    }
+    for (const auto& x : dtr.price_action)
+        causal = causal && x.confirmed_idx && *x.confirmed_idx < dtr.bars_used;
+    check(causal, "all observations are causally timestamped");
 
     if (argc > 1) {
         std::ofstream sample(argv[1]);
