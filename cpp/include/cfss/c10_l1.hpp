@@ -4,6 +4,7 @@
 // produce NO_QUALIFIED_SETUP or MARKET_DATA_DEGRADED rows.
 #include "cfss/c10_report.hpp"
 #include <set>
+#include <utility>
 #include <optional>
 #include <cmath>
 #include <algorithm>
