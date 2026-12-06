@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -73,7 +74,7 @@ Result run(const std::vector<Bar>& b, std::int64_t as_of = -1) {
 }
 }
 
-int main() {
+int main(int argc, char** argv) {
     // Double top: two confirmed highs, intervening neckline, then a causal close below it.
     auto dt = append_legs(warmup(), {100, 120, 105, 120.1, 105, 98});
     auto dtr = run(dt);
@@ -155,6 +156,12 @@ int main() {
     for (const auto& x : dtr.chart_patterns) proxy = proxy && x.measurement_class == "OHLCV_DERIVED_PROXY";
     for (const auto& x : dtr.price_action) proxy = proxy && x.measurement_class == "OHLCV_DERIVED_PROXY";
     check(proxy, "all derived observations labelled OHLCV proxy");
+
+    if (argc > 1) {
+        std::ofstream sample(argv[1]);
+        sample << j.dump(2) << '\n';
+        if (!sample) { std::cerr << "sample write failed\n"; return 2; }
+    }
 
     std::cout << "analytical_observations_tests checks=" << checks << " failures=" << failures << '\n';
     return failures == 0 ? 0 : 1;
