@@ -8,6 +8,7 @@
 #include <iostream>
 #include <fstream>
 #include <string>
+#include <set>
 #include <utility>
 #include <vector>
 
@@ -82,6 +83,26 @@ int main(int argc, char** argv) {
     auto dtr = run(dt);
     check(dtr.data_status == "OK", "double-top fixture valid");
     check(has_pattern(dtr, "DOUBLE_TOP", "CONFIRMED"), "double top confirmed after neckline break");
+    bool pattern_fused = false;
+    for (const auto& e : dtr.fused_evidence)
+        if (e.module == "chart_pattern" && e.category == "DOUBLE_TOP" &&
+            e.direction == "BEARISH" && e.group == "STRUCTURE_DERIVED:D") pattern_fused = true;
+    check(pattern_fused, "confirmed chart pattern enters shared structure evidence group");
+    std::set<std::string> bull_groups, bear_groups;
+    for (const auto& e : dtr.fused_evidence)
+        (e.direction == "BULLISH" ? bull_groups : bear_groups).insert(e.group);
+    check(cfss::analytical::independent_group_counts(dtr.fused_evidence) ==
+          std::make_pair(bull_groups.size(), bear_groups.size()), "fused group counts match unique groups");
+    check(dtr.evidence_verdict == cfss::analytical::fuse_verdict(dtr.fused_evidence),
+          "fused verdict uses independent groups only");
+
+    auto forming_top = append_legs(warmup(), {100, 120, 105, 120.1, 110});
+    const auto forming_result = run(forming_top);
+    check(has_pattern(forming_result, "DOUBLE_TOP", "FORMING"), "unbroken double top remains forming");
+    bool forming_promoted = false;
+    for (const auto& e : forming_result.fused_evidence)
+        if (e.module == "chart_pattern" && e.category == "DOUBLE_TOP") forming_promoted = true;
+    check(!forming_promoted, "unconfirmed pattern cannot enter evidence fusion");
 
     auto db = append_legs(warmup(), {100, 80, 95, 80.1, 95, 102});
     check(has_pattern(run(db), "DOUBLE_BOTTOM", "CONFIRMED"), "double bottom confirmed after neckline break");
