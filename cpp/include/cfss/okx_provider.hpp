@@ -771,6 +771,7 @@ inline json fetch_market_reference(const json& canonical_assets, const json& pro
                 {"license_status", row.value("license_status", std::string{"NOT_VERIFIED"})},
                 {"geography_status", row.value("geography_status", std::string{"NOT_VERIFIED"})}
             };
+            record = cfss::federation::apply_registry_qualification(std::move(record), provider_registry);
             routing_records.push_back(std::move(record));
         }
     };
