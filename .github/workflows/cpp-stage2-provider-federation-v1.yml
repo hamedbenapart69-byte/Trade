@@ -42,7 +42,7 @@ concurrency:
 jobs:
   provider-federation-v1:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 240
     steps:
       - name: Checkout exact revision
         uses: actions/checkout@v4
@@ -93,6 +93,91 @@ jobs:
             ([.independence_assessments[] | select(.provider_a == "coinpaprika" and .provider_b == "coinmetrics_community" and .status == "VERIFIED_ACCEPTABLE" and .assessment_scope == "PROVIDER_PIPELINE_INDEPENDENCE" and .underlying_constituent_overlap_status == "NOT_VERIFIED" and .statistical_independence_status == "NOT_CLAIMED")] | length) == 1 and
             all(.providers[] | select(.provider_id == "coinmarketcap_keyless" or .provider_id == "coingecko" or .provider_id == "coinlore" or .provider_id == "coinranking" or .provider_id == "binance_vision" or .provider_id == "cryptohftdata"); .production_eligible == false)
           ' artifacts/provider-capability-registry.v1.json >/dev/null
+
+      - name: Restore shared market-data cache for production-pipeline integration
+        uses: actions/cache/restore@v4
+        with:
+          path: shared-cache/market_data_cache.v1.json
+          key: cfss-market-cache-${{ github.run_id }}
+          restore-keys: |
+            cfss-market-cache-
+
+      - name: Run the real C++ L1 pipeline with live reference providers
+        id: integrated_l1
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          ./build/market_pipeline --collect-okx 9 2 \
+            work/l1-market-data.v1.json work/l2-status.v1.json \
+            - shared-cache/market_data_cache.v1.json config/universe.json
+          test -s work/l1-market-data.v1.json
+          test -s work/l2-status.v1.json
+          echo "STAGE2_REAL_L1_PIPELINE_COMPLETED=true"
+
+      - name: Enforce live provider federation inside the actual L1 pipeline
+        id: integrated_gate
+        run: |
+          set -euo pipefail
+          jq -e '
+            .market_reference.provider_federation_status == "PASS" and
+            .market_reference.reference_provider_status == "TWO_INDEPENDENT_NON_EXCHANGE_PROVIDERS_LIVE" and
+            .market_reference.technical_status == "PASS" and
+            .market_reference.eligibility_status == "OWNER_ACCEPTED" and
+            .market_reference.production_eligible == false and
+            .market_reference.field_routing_summary.status == "PASS" and
+            .market_reference.field_routing_summary.records_evaluated == 18 and
+            .market_reference.field_routing_summary.routes_selected == 18 and
+            .market_reference.federation_decision.status == "PASS" and
+            .market_reference.federation_decision.basis.expected_asset_count == 9 and
+            .market_reference.federation_decision.basis.observed_asset_count == 9 and
+            .market_reference.federation_decision.basis.worst_deviation_pct_observed <= 2.0 and
+            .market_reference.federation_decision.basis.independence_status == "PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED" and
+            .market_reference.underlying_constituent_overlap_status == "NOT_VERIFIED" and
+            .market_reference.federation_decision.basis.statistical_independence_status == "NOT_CLAIMED" and
+            ([.market_reference.providers[] | select(.provider_id == "coinpaprika" and .status == "LIVE" and .valid_asset_count == 9 and .fresh_asset_count == 9)] | length) == 1 and
+            ([.market_reference.providers[] | select(.provider_id == "coinmetrics_community" and .status == "LIVE" and .valid_asset_count == 9 and .fresh_asset_count == 9)] | length) == 1
+          ' work/l1-market-data.v1.json >/dev/null
+          jq -e '
+            (.instruments | length) == 9 and
+            all(.instruments[];
+              .availability.ohlcv == "AVAILABLE" and
+              .availability.funding == "AVAILABLE" and
+              .availability.open_interest == "AVAILABLE" and
+              all(.field_routing[]; .status == "ROUTED")
+            )
+          ' work/l1-market-data.v1.json >/dev/null
+          jq -e '
+            .signals_enabled == false and
+            .release_decision == "BLOCKED" and
+            .actionable_signal_count == 0 and
+            .manual_execution_only == true and
+            .order_execution_enabled == false
+          ' work/release_manifest.json >/dev/null
+          jq -n \
+            --slurpfile l1 work/l1-market-data.v1.json \
+            --arg checked_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
+            {
+              artifact_type: "cfss_stage2_integrated_l1_summary_v1",
+              status: "PASS",
+              checked_at_utc: $checked_at,
+              universe_assets: ($l1[0].instruments | length),
+              reference_pair_status: $l1[0].market_reference.provider_federation_status,
+              reference_pair_providers: ["coinpaprika", "coinmetrics_community"],
+              reference_pair_assets: $l1[0].market_reference.federation_decision.basis.observed_asset_count,
+              max_reference_deviation_pct: $l1[0].market_reference.federation_decision.basis.worst_deviation_pct_observed,
+              reference_routes_selected: $l1[0].market_reference.field_routing_summary.routes_selected,
+              reference_routes_required: $l1[0].market_reference.field_routing_summary.records_evaluated,
+              provider_pipeline_independence: "VERIFIED",
+              underlying_constituent_overlap: "NOT_VERIFIED",
+              statistical_independence: "NOT_CLAIMED",
+              derivative_fields: "ALL_NINE_ASSETS_AVAILABLE_AND_ROUTED",
+              signals_enabled: false,
+              order_execution_enabled: false,
+              raw_market_data_uploaded: false,
+              production_eligibility: false
+            }
+          ' > artifacts/stage2-integrated-l1-summary.v1.json
+          echo "STAGE2_L1_L2_INTEGRATION_PASS assets=9 reference_pair=PASS routes=18/18"
 
       - name: Preserve live probe evidence
         if: always()
