@@ -4,9 +4,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstddef>
 #include <iostream>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace cfss::analytical;
