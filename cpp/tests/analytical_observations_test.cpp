@@ -110,7 +110,7 @@ int main(int argc, char** argv) {
     const auto long_result = run(long_series);
     const std::size_t recent_floor = long_series.size() > 120 ? long_series.size() - 120 : 0;
     bool recent_only = true;
-    for (const auto& x : long_result.chart_patterns) recent_only = recent_only && x.start_idx >= recent_floor;
+    for (const auto& x : long_result.chart_patterns) recent_only = recent_only && x.formed_idx >= recent_floor;
     for (const auto& x : long_result.price_action)
         recent_only = recent_only && x.confirmed_idx && *x.confirmed_idx >= recent_floor;
     check(recent_only, "historical output is bounded to the recent lookback window");
