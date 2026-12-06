@@ -7,7 +7,8 @@
   "required": [
     "schema", "engine_version", "symbol", "timeframe", "analysis_timestamp_ms",
     "latest_bar_open_ms", "input_fingerprint", "data_status", "data_error", "bars_used",
-    "chart_patterns", "price_action_observations", "calibration_status",
+    "chart_patterns", "price_action_observations", "bullish_evidence", "bearish_evidence",
+    "independent_group_count", "evidence_verdict", "calibration_status",
     "analytical_score", "actionable", "trade_execution_allowed"
   ],
   "properties": {
@@ -29,12 +30,35 @@
       "type": "array",
       "items": { "$ref": "#/$defs/observation" }
     },
+    "bullish_evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+    "bearish_evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+    "independent_group_count": {
+      "type": "object", "additionalProperties": false,
+      "required": ["bullish", "bearish"],
+      "properties": {
+        "bullish": { "type": "integer", "minimum": 0 },
+        "bearish": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "evidence_verdict": { "enum": ["BULLISH_EVIDENCE", "BEARISH_EVIDENCE", "CONFLICTING_EVIDENCE", "INSUFFICIENT_EVIDENCE"] },
     "calibration_status": { "const": "NOT_CALIBRATED" },
     "analytical_score": { "type": "null" },
     "actionable": { "const": false },
     "trade_execution_allowed": { "const": false }
   },
   "$defs": {
+    "evidence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["module", "category", "independent_group", "detected_idx", "confirmed_idx", "strength"],
+      "properties": {
+        "module": { "type": "string", "minLength": 1 },
+        "category": { "type": "string", "minLength": 1 },
+        "independent_group": { "type": "string", "minLength": 1 },
+        "detected_idx": { "type": "integer", "minimum": 0 },
+        "confirmed_idx": { "type": "integer", "minimum": 0 },
+        "strength": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
     "observation": {
       "type": "object",
       "additionalProperties": false,
