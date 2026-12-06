@@ -383,7 +383,13 @@ inline Result analyze(
     }
     const auto bars = detail::completed_bars(all, as_of_ms);
     out.bars_used = bars.size();
-    if (bars.size() != core.bars_used || bars.empty()) {
+    if (bars.size() != core.bars_used || bars.empty() ||
+        core.as_of_ms != as_of_ms || core.latest_bar_ms != bars.back().open_ms) {
+        out.data_status = "INVALID"; out.data_error = "CORE_INPUT_MISMATCH"; return out;
+    }
+    // Recompute the deterministic base analysis to reject same-length but altered input.
+    const Analysis replay = cfss::analytical::analyze(all, as_of_ms, core_params);
+    if (cfss::analytical::to_json(replay, "", "") != cfss::analytical::to_json(core, "", "")) {
         out.data_status = "INVALID"; out.data_error = "CORE_INPUT_MISMATCH"; return out;
     }
     for (std::size_t i = 0; i < bars.size(); ++i) {
