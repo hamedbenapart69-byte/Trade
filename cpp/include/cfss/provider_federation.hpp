@@ -18,28 +18,10 @@ inline bool has_text(const json& value, const char* key) {
            !value.at(key).get<std::string>().empty();
 }
 
-// A license/geography status is acceptable when provider-confirmed (VERIFIED) or when the
-// account owner has recorded an explicit decision (OWNER_ACCEPTED). OWNER_ACCEPTED is never
-// a provider confirmation; it is honoured only if a matching owner_decisions entry covers
-// the provider, so a registry row cannot self-assign it.
-inline bool owner_decision_covers(const json& registry, const std::string& provider_id) {
-    if (!registry.is_object() || !registry.contains("owner_decisions") ||
-        !registry.at("owner_decisions").is_array()) return false;
-    for (const auto& decision : registry.at("owner_decisions")) {
-        if (!decision.is_object() ||
-            decision.value("status", std::string{}) != "OWNER_ACCEPTED" ||
-            !has_text(decision, "decision_id") || !has_text(decision, "accepted_on") ||
-            !decision.contains("provider_ids") || !decision.at("provider_ids").is_array()) continue;
-        for (const auto& id : decision.at("provider_ids"))
-            if (id.is_string() && id.get<std::string>() == provider_id) return true;
-    }
-    return false;
-}
-
-inline bool status_acceptable(const json& registry, const std::string& provider_id,
-                              const std::string& status) {
-    if (status == "VERIFIED") return true;
-    return status == "OWNER_ACCEPTED" && owner_decision_covers(registry, provider_id);
+// Owner risk acceptance is recorded for audit only. It cannot establish provider licensing
+// or geographic eligibility. Production qualification requires provider terms to be VERIFIED.
+inline bool status_acceptable(const std::string& status) {
+    return status == "VERIFIED";
 }
 
 inline bool provider_is_qualified(const json& registry, const std::string& provider_id) {
@@ -51,8 +33,8 @@ inline bool provider_is_qualified(const json& registry, const std::string& provi
             provider.value("provider_id", std::string{}) != provider_id) continue;
         return provider.value("runtime_status", std::string{}) == "LIVE" &&
                provider.value("free_tier_status", std::string{}) == "VERIFIED" &&
-               status_acceptable(registry, provider_id, provider.value("license_status", std::string{})) &&
-               status_acceptable(registry, provider_id, provider.value("geography_status", std::string{})) &&
+               status_acceptable(provider.value("license_status", std::string{})) &&
+               status_acceptable(provider.value("geography_status", std::string{})) &&
                provider.value("production_eligible", false);
     }
     return false;
@@ -114,11 +96,9 @@ inline bool record_is_usable(const json& record, std::int64_t now_ms,
     const auto retrieved_ms = record.at("retrieved_at_ms").get<std::int64_t>();
     if (retrieved_ms <= 0 || retrieved_ms > now_ms || retrieved_ms < event_ms) return false;
 
-    // Record-level statuses: VERIFIED, or OWNER_ACCEPTED (registry-checked in route_field and
-    // provider_is_qualified; a record alone cannot establish an owner decision).
+    // Provider terms must be independently VERIFIED; owner acceptance is not qualification.
     for (const char* key : {"license_status", "geography_status"}) {
-        const auto status = record.value(key, std::string{});
-        if (status != "VERIFIED" && status != "OWNER_ACCEPTED") return false;
+        if (record.value(key, std::string{}) != "VERIFIED") return false;
     }
 
     return true;
