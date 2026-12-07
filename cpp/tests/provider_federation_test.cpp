@@ -366,12 +366,12 @@ int main() {
                         "CoinPaprika free-tier personal-use license is documented, but geography remains unverified");
             }
             if (id == "coinmetrics_community") {
-                require(provider.value("license_status", std::string{}) == "VERIFIED" &&
+                require(provider.value("license_status", std::string{}) == "NOT_VERIFIED" &&
                         provider.value("license_scope", std::string{}) == "NONCOMMERCIAL_ONLY" &&
                         provider.value("attribution_required", false) &&
                         provider.value("geography_status", std::string{}) == "NOT_VERIFIED" &&
                         !provider.value("production_eligible", true),
-                        "Coin Metrics CC BY-NC license is documented, but geography remains unverified");
+                        "Coin Metrics CC BY-NC terms are documented, but applicability to personal trading and geography remain unverified");
             }
         }
         require(!cfss::federation::independent_reference_pair_qualified(reg,"coinpaprika","coinmetrics_community"),
