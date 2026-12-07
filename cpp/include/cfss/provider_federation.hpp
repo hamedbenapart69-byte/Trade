@@ -31,11 +31,14 @@ inline bool provider_is_qualified(const json& registry, const std::string& provi
     for (const auto& provider : registry.at("providers")) {
         if (!provider.is_object() ||
             provider.value("provider_id", std::string{}) != provider_id) continue;
+        const bool attribution_required = provider.value("attribution_required", false);
+        const bool attribution_ready = !attribution_required ||
+            provider.value("attribution_delivery_status", std::string{}) == "VERIFIED";
         return provider.value("runtime_status", std::string{}) == "LIVE" &&
                provider.value("free_tier_status", std::string{}) == "VERIFIED" &&
                status_acceptable(provider.value("license_status", std::string{})) &&
                status_acceptable(provider.value("geography_status", std::string{})) &&
-               provider.value("production_eligible", false);
+               attribution_ready && provider.value("production_eligible", false);
     }
     return false;
 }
@@ -100,6 +103,8 @@ inline bool record_is_usable(const json& record, std::int64_t now_ms,
     for (const char* key : {"license_status", "geography_status"}) {
         if (record.value(key, std::string{}) != "VERIFIED") return false;
     }
+    if (record.value("attribution_required", false) &&
+        record.value("attribution_delivery_status", std::string{}) != "VERIFIED") return false;
 
     return true;
 }
@@ -122,12 +127,17 @@ inline json apply_registry_qualification(json record, const json& registry) {
         record["registry_qualification_status"] = "NOT_QUALIFIED";
         record["license_status"] = "NOT_VERIFIED";
         record["geography_status"] = "NOT_VERIFIED";
+        record["attribution_required"] = false;
+        record["attribution_delivery_status"] = "NOT_REQUIRED";
         record["quality_status"] = "NOT_VERIFIED";
         return record;
     }
 
     record["license_status"] = provider->value("license_status", std::string{"NOT_VERIFIED"});
     record["geography_status"] = provider->value("geography_status", std::string{"NOT_VERIFIED"});
+    record["attribution_required"] = provider->value("attribution_required", false);
+    record["attribution_delivery_status"] = provider->value(
+        "attribution_delivery_status", std::string{"NOT_REQUIRED"});
     const bool provider_qualified = provider_is_qualified(registry, provider_id);
     bool source_record_valid = record.value("data_class", std::string{}) == "REAL" &&
         record.contains("value") && record.at("value").is_number() &&
