@@ -70,7 +70,7 @@ inline std::string observation_fingerprint(const std::string& core_fingerprint, 
             value >>= 8U;
         }
     };
-    for (const unsigned char ch : core_fingerprint) mix_byte(ch);
+    for (const char ch : core_fingerprint) mix_byte(static_cast<unsigned char>(ch));
     mix_u64(std::bit_cast<std::uint64_t>(p.equal_level_tolerance_atr));
     mix_u64(static_cast<std::uint64_t>(p.max_lookback_bars));
     mix_u64(static_cast<std::uint64_t>(p.min_swing_separation_bars));
