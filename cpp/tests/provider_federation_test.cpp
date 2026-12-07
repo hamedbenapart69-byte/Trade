@@ -355,6 +355,25 @@ int main() {
         for (const char* id : {"coingecko","cryptohftdata","coinmarketcap_keyless","coinlore","coinranking","binance_vision"})
             require(!cfss::federation::provider_is_qualified(reg,id),
                     "blocked or unevidenced providers do not qualify in the committed registry");
+        for (const auto& provider : reg.at("providers")) {
+            const auto id = provider.value("provider_id", std::string{});
+            if (id == "coinpaprika") {
+                require(provider.value("license_status", std::string{}) == "VERIFIED" &&
+                        provider.value("license_scope", std::string{}) == "PERSONAL_NONCOMMERCIAL_ONLY" &&
+                        provider.value("attribution_required", false) &&
+                        provider.value("geography_status", std::string{}) == "NOT_VERIFIED" &&
+                        !provider.value("production_eligible", true),
+                        "CoinPaprika free-tier personal-use license is documented, but geography remains unverified");
+            }
+            if (id == "coinmetrics_community") {
+                require(provider.value("license_status", std::string{}) == "VERIFIED" &&
+                        provider.value("license_scope", std::string{}) == "NONCOMMERCIAL_ONLY" &&
+                        provider.value("attribution_required", false) &&
+                        provider.value("geography_status", std::string{}) == "NOT_VERIFIED" &&
+                        !provider.value("production_eligible", true),
+                        "Coin Metrics CC BY-NC license is documented, but geography remains unverified");
+            }
+        }
         require(!cfss::federation::independent_reference_pair_qualified(reg,"coinpaprika","coinmetrics_community"),
                 "independent methodologies do not qualify an unverified provider pair");
         require(cfss::federation::independence_pair_verified(reg,"coinpaprika","coinmetrics_community"),
