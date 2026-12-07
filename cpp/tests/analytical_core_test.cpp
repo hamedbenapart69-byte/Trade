@@ -5,12 +5,12 @@
 using namespace cfss::analytical;
 namespace {
 int checks = 0, failures = 0;
+constexpr std::int64_t H4 = 4LL * 3600 * 1000;
 Analysis analyze_h4(const std::vector<Bar>& bars, std::int64_t as_of, Params p = {}) {
     if (p.interval_ms == 0) p.interval_ms = H4;
     return cfss::analytical::analyze(bars, as_of, p);
 }
 void check(bool ok, const std::string& n) { ++checks; if (!ok) { ++failures; std::cerr << "FAIL: " << n << '\n'; } }
-constexpr std::int64_t H4 = 4LL * 3600 * 1000;
 Bar bar(std::size_t i, double o, double h, double l, double c) { return {static_cast<std::int64_t>(i) * H4, static_cast<std::int64_t>(i + 1) * H4, o, h, l, c, 1000.0}; }
 std::int64_t end_of(const std::vector<Bar>& b) { return b.back().available_at_ms; }
 // Piecewise-linear close path, 5 bars per leg, tiny wicks (deterministic).
