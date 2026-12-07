@@ -57,7 +57,7 @@ jobs:
               .license_scope == "PERSONAL_NONCOMMERCIAL_ONLY" and .attribution_required == true and
               .geography_status == "NOT_VERIFIED") and
             all(.providers[] | select(.provider_id == "coinmetrics_community");
-              .production_eligible == false and .license_status == "VERIFIED" and
+              .production_eligible == false and .license_status == "NOT_VERIFIED" and
               .license_scope == "NONCOMMERCIAL_ONLY" and .attribution_required == true and
               .geography_status == "NOT_VERIFIED") and
             ([.independence_assessments[] |
