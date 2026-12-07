@@ -177,7 +177,7 @@
       "reference_rate_frequency": "1m",
       "community_history_limit": "last 24 hours for 1m/1h/1s; 1m reference rate is real-time methodology",
       "license": "CC BY-NC 4.0",
-      "license_status": "VERIFIED",
+      "license_status": "NOT_VERIFIED",
       "geography_status": "NOT_VERIFIED",
       "attribution_required": true,
       "production_eligible": false,
@@ -196,7 +196,7 @@
       "runtime_detail": "LIVE_9_OF_9_REFERENCE_PRICE_2026-12-01",
       "free_tier_detail": null,
       "free_tier_status": "VERIFIED",
-      "provider_license_status": "FREE_NONCOMMERCIAL_CC_BY_NC_4_0_ATTRIBUTION_REQUIRED",
+      "provider_license_status": "CC_BY_NC_4_0_NONCOMMERCIAL_ONLY_SCOPE_REVIEW_REQUIRED_FOR_PERSONAL_TRADING_USE",
       "provider_geography_status": "NOT_VERIFIED",
       "license_scope": "NONCOMMERCIAL_ONLY",
       "license_evidence_urls": [
@@ -365,7 +365,7 @@
         "No raw provider market data is persisted in the public repository or redistributed in Telegram/channel output.",
         "This historical owner risk-acceptance record does not establish provider eligibility and cannot override any provider license or geography status.",
         "CoinPaprika free-tier licensing is verified only for personal, non-commercial use with required Powered by CoinPaprika attribution; raw-data redistribution is not allowed.",
-        "Coin Metrics Community data licensing is verified only for non-commercial use under CC BY-NC 4.0 with attribution.",
+        "Coin Metrics Community data is published under CC BY-NC 4.0 for non-commercial use with attribution; applicability to this personal algorithmic-trading use remains NOT_VERIFIED pending scope review.",
         "Provider geography remains NOT_VERIFIED for KuCoin, CoinPaprika, and Coin Metrics; OKX remains PROVIDER_BLOCKED for Iran. These statuses cannot be changed by owner acceptance.",
         "Owner acceptance does not replace live runtime probes, freshness, coverage, or independence requirements.",
         "The 2026-12-03 provider-pipeline methodology assessment verifies methodology independence only; underlying constituent exchange overlap remains NOT_VERIFIED and statistical independence is NOT_CLAIMED. This does not authorize derivative-field substitution."
