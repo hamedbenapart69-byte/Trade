@@ -247,12 +247,10 @@ int main() {
     raw_reference_record["retrieved_at_ms"]=now;
     auto qualified_reference_record=cfss::federation::apply_registry_qualification(
         raw_reference_record,reference_registry);
-    require(qualified_reference_record.value("quality_status",std::string{})=="VERIFIED_REAL" &&
-            qualified_reference_record.value("license_status",std::string{})=="OWNER_ACCEPTED" &&
-            qualified_reference_record.value("geography_status",std::string{})=="OWNER_ACCEPTED" &&
-            qualified_reference_record.value("registry_qualification_status",std::string{})=="QUALIFIED" &&
-            cfss::federation::record_is_usable(qualified_reference_record,now,600000),
-            "live source record becomes routable only after registry-backed provider qualification");
+    require(qualified_reference_record.value("quality_status",std::string{})=="NOT_VERIFIED" &&
+            qualified_reference_record.value("registry_qualification_status",std::string{})=="NOT_QUALIFIED" &&
+            !cfss::federation::record_is_usable(qualified_reference_record,now,600000),
+            "owner-accepted source records remain blocked until license and geography are verified");
 
     auto unqualified_reference_record=raw_reference_record;
     unqualified_reference_record["provider_id"]="coinmarketcap_keyless";
@@ -325,13 +323,13 @@ int main() {
         reg["owner_decisions"]=json::array({
             {{"decision_id","owner-2026-12-02"},{"status","OWNER_ACCEPTED"},
              {"accepted_on","2026-12-02"},{"provider_ids",json::array({"coinpaprika"})}}});
-        require(cfss::federation::provider_is_qualified(reg,"coinpaprika"),
-                "an explicit owner decision covering the provider qualifies license and geography");
+        require(!cfss::federation::provider_is_qualified(reg,"coinpaprika"),
+                "an explicit owner decision cannot replace verified provider license and geography");
         require(!cfss::federation::provider_is_qualified(reg,"coinmetrics_community"),
                 "an owner decision applies only to the providers it names");
         reg["owner_decisions"][0]["status"]="PROPOSED";
         require(!cfss::federation::provider_is_qualified(reg,"coinpaprika"),
-                "only decisions with status OWNER_ACCEPTED count");
+                "changing an owner decision status cannot affect provider qualification");
         reg["owner_decisions"][0]["status"]="OWNER_ACCEPTED";
         for (auto& provider : reg["providers"])
             if (provider.at("provider_id") == "coinpaprika") provider["runtime_status"]="NOT_TESTED";
@@ -339,26 +337,28 @@ int main() {
                 "an owner decision never replaces the live runtime requirement");
         auto rec = record("coinpaprika","SPOT","price","USD","ticker");
         rec["license_status"]="OWNER_ACCEPTED"; rec["geography_status"]="OWNER_ACCEPTED";
-        require(cfss::federation::record_is_usable(rec,1000100,1000000),
-                "owner-accepted records are usable when real and fresh");
+        require(!cfss::federation::record_is_usable(rec,1000100,1000000),
+                "owner-accepted records remain unusable without provider verification");
         rec["license_status"]="NOT_VERIFIED";
         require(!cfss::federation::record_is_usable(rec,1000100,1000000),
                 "unverified licence records stay unusable");
     }
 
-    // The committed registry itself: owner-accepted providers qualify, blocked ones do not.
+    // The committed registry: owner decisions do not replace license/geography verification.
     {
         std::ifstream in(CFSS_REGISTRY_PATH);
         require(static_cast<bool>(in),"committed provider registry is readable");
         const auto reg = json::parse(in);
         for (const char* id : {"okx","kucoin","coinpaprika","coinmetrics_community"})
-            require(cfss::federation::provider_is_qualified(reg,id),
-                    "owner-accepted live providers qualify in the committed registry");
+            require(!cfss::federation::provider_is_qualified(reg,id),
+                    "owner-accepted or blocked providers remain unqualified in the committed registry");
         for (const char* id : {"coingecko","cryptohftdata","coinmarketcap_keyless","coinlore","coinranking","binance_vision"})
             require(!cfss::federation::provider_is_qualified(reg,id),
                     "blocked or unevidenced providers do not qualify in the committed registry");
-        require(cfss::federation::independent_reference_pair_qualified(reg,"coinpaprika","coinmetrics_community"),
-                "CoinPaprika/Coin Metrics vendor-pipeline independence is verified from distinct official methodologies");
+        require(!cfss::federation::independent_reference_pair_qualified(reg,"coinpaprika","coinmetrics_community"),
+                "independent methodologies do not qualify an unverified provider pair");
+        require(cfss::federation::independence_pair_verified(reg,"coinpaprika","coinmetrics_community"),
+                "vendor-pipeline methodology independence remains a separate verified fact");
         const auto& reference_assessment = reg.at("independence_assessments").at(0);
         require(reference_assessment.value("assessment_scope",std::string{})=="PROVIDER_PIPELINE_INDEPENDENCE" &&
                 reference_assessment.value("underlying_constituent_overlap_status",std::string{})=="NOT_VERIFIED" &&
