@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: cfss-analytical-core-${{ github.ref }}
+  group: cfss-analytical-core-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   analytical-core:
