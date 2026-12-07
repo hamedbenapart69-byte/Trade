@@ -430,7 +430,7 @@ inline void fuse_observations(const Analysis& core, Result& out) {
 
 inline Result analyze(
     const std::vector<Bar>& all, const Analysis& core,
-    std::int64_t as_of_ms, const Params& p = {},
+    std::int64_t as_of_ms, const Params& p,
     const cfss::analytical::Params& core_params) {
     Result out;
     out.as_of_ms = as_of_ms;
