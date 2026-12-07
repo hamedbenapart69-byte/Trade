@@ -44,7 +44,7 @@ jobs:
             all(.providers[] | select(.provider_id == "okx");
               .production_eligible == false and
               .license_status == "NOT_VERIFIED" and
-              .geography_status == "BLOCKED_BY_OFFICIAL_TERMS_IRAN") and
+              .geography_status == "PROVIDER_BLOCKED" and .provider_geography_status == "BLOCKED_BY_OFFICIAL_TERMS_IRAN") and
             all(.providers[] | select(.provider_id == "kucoin" or .provider_id == "coinpaprika" or .provider_id == "coinmetrics_community");
               .production_eligible == false and
               .license_status == "NOT_VERIFIED" and
