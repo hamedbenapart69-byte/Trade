@@ -402,17 +402,19 @@ int main() {
                 "a provider pair without verified pipeline evidence remains blocked");
 
         const auto verified_reg=reg;
-        require(cfss::federation::independent_reference_pair_qualified(
+        require(cfss::federation::independence_pair_verified(
                     verified_reg,"coinpaprika","coinmetrics_community"),
-                "the committed registry carries verified vendor-pipeline independence evidence");
-        const auto ok=cfss::federation::evaluate_reference_federation(
+                "the committed registry carries verified vendor-pipeline methodology evidence");
+        const auto blocked=cfss::federation::evaluate_reference_federation(
             verified_reg,cmp,live,live,"coinpaprika","coinmetrics_community");
-        require(ok.at("status")=="PASS" && ok.at("reasons").empty() &&
-                ok.at("basis").at("independence_status")=="PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED" &&
-                ok.at("basis").at("underlying_constituent_overlap_status")=="NOT_VERIFIED" &&
-                ok.at("basis").at("statistical_independence_status")=="NOT_CLAIMED" &&
-                ok.at("basis").at("deviation_threshold_status")=="GROSS_ERROR_SANITY_BOUND_NOT_STATISTICALLY_CALIBRATED",
-                "vendor-pipeline federation passes without claiming disjoint constituents or statistical independence");
+        require(blocked.at("status")=="INCOMPLETE" &&
+                blocked.at("basis").at("independence_status")=="PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED" &&
+                blocked.at("basis").at("provider_pair_qualification_status")=="BLOCKED" &&
+                blocked.at("basis").at("underlying_constituent_overlap_status")=="NOT_VERIFIED" &&
+                blocked.at("basis").at("statistical_independence_status")=="NOT_CLAIMED" &&
+                std::find(blocked.at("reasons").begin(), blocked.at("reasons").end(), "REFERENCE_A_NOT_QUALIFIED") != blocked.at("reasons").end() &&
+                std::find(blocked.at("reasons").begin(), blocked.at("reasons").end(), "REFERENCE_B_NOT_QUALIFIED") != blocked.at("reasons").end(),
+                "methodology independence remains a verified fact while unqualified providers keep federation blocked");
 
         auto bad=cmp; bad[3]["price_deviation_pct"]=2.5;
         require(cfss::federation::evaluate_reference_federation(
