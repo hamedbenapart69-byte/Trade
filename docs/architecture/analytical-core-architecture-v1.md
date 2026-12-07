@@ -27,7 +27,7 @@ PUBLIC PROVIDERS
 → C10 NINE-ASSET REPORT
 → TELEGRAM DELIVERY
 
-The analytical core consumes canonical records only. Provider adapters and routing remain outside strategy modules. A venue-specific record retains its exact venue, contract, settlement, interval, and instrument scope.
+The analytical core currently consumes normalized OHLCV bars produced upstream; provider adapters and routing remain outside this module. The current Bar type does not carry full provider/market-scope provenance, so the upstream integration must bind the source manifest and exact instrument scope to the analytical run before this can be treated as a complete canonical-data contract.
 
 ## 3. Analytical modules
 
@@ -92,7 +92,7 @@ Every observation carries:
 - Detection and confirmation indices.
 - Independent evidence group.
 - Source/data classification.
-- Immutable input fingerprint.
+- Deterministic input/configuration fingerprint (non-cryptographic; not an authenticity mechanism).
 
 Correlated observations must not increase independent evidence count.
 
@@ -141,10 +141,10 @@ The output must keep:
 |---|---|
 | Confirmed market structure and causal BOS/CHoCH | Implemented in v0.1; CI-tested |
 | Descriptive regime and initial candle context | Implemented in v0.1; uncalibrated |
-| Price-action event observations | Implemented in v0.2; synthetic tests and live BTC/ETH sample |
-| Chart geometry listed in §3.4 | Implemented in v0.2; synthetic tests and live BTC/ETH sample |
+| Price-action event observations | Implemented in v0.2 source; synthetic tests; technical BTC/ETH sample exists but its OKX source is not V21.1-qualified for production |
+| Chart geometry listed in §3.4 | Implemented in v0.2 source; synthetic fixtures pass; no confirmed chart pattern was observed in the BTC/ETH sample |
 | Correlation-aware evidence fusion | Implemented in v0.2 |
-| Input fingerprint and recent-output bound | Implemented in v0.2 |
+| Input/configuration fingerprint and recent-output bound | Implemented in v0.2; core and observation-layer parameters included |
 | Flags and pennants | Not implemented |
 | Full classical candlestick catalogue | Partial; extension pending |
 | Multi-timeframe evidence | Not implemented |
@@ -155,13 +155,13 @@ The output must keep:
 
 ## 8. Acceptance sequence
 
-The analytical core is not complete until all of the following are evidenced:
+The analytical core is not complete until all of the following are evidenced. The current v0.2 implementation is a research component, not a production-ready engine:
 
 1. Strict C++ build and full CTest pass.
 2. Positive and negative JSON Schema validation.
 3. Causal/prefix-stability and malformed-data tests.
 4. Synthetic fixtures for every implemented pattern/event, including forming and invalidated cases.
-5. Live BTCUSDT and at least one altcoin sample from the real L1 pipeline.
+5. Live BTCUSDT and at least one altcoin sample from a V21.1-qualified real L1 provider path. A prior technical sample used OKX public OHLCV on a GitHub runner (run 47700266904); it proves processing on real candles only, not provider eligibility or production compliance.
 6. Correlation-group tests proving no duplicate evidence inflation.
 7. C10 read-only integration with exactly nine rows and no authority to create a trade.
 8. Historical walk-forward and ablation studies before any analytical feature is credited with improving strategy performance.
