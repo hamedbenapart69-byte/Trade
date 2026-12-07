@@ -54,11 +54,11 @@ jobs:
               .geography_status == "NOT_VERIFIED") and
             all(.providers[] | select(.provider_id == "coinpaprika");
               .production_eligible == false and .license_status == "VERIFIED" and
-              .license_scope == "PERSONAL_NONCOMMERCIAL_ONLY" and .attribution_required == true and
+              .license_scope == "PERSONAL_NONCOMMERCIAL_ONLY" and .attribution_required == true and .attribution_delivery_status == "NOT_IMPLEMENTED" and
               .geography_status == "NOT_VERIFIED") and
             all(.providers[] | select(.provider_id == "coinmetrics_community");
               .production_eligible == false and .license_status == "NOT_VERIFIED" and
-              .license_scope == "NONCOMMERCIAL_ONLY" and .attribution_required == true and
+              .license_scope == "NONCOMMERCIAL_ONLY" and .attribution_required == true and .attribution_delivery_status == "NOT_IMPLEMENTED" and
               .geography_status == "NOT_VERIFIED") and
             ([.independence_assessments[] |
               select(.provider_a == "coinpaprika" and .provider_b == "coinmetrics_community" and
@@ -73,13 +73,13 @@ jobs:
           mkdir -p artifacts
           jq '{
             artifact_type: "cfss_stage2_provider_qualification_guard_v1",
-            disposition: "BLOCKED_PROVIDER_LICENSE_GEOGRAPHY",
+            disposition: "BLOCKED_PROVIDER_LICENSE_GEOGRAPHY_ATTRIBUTION",
             qualified_provider_count: ([.providers[] | select(.production_eligible == true)] | length),
             blocked_providers: [.providers[] |
               select(.provider_id == "okx" or .provider_id == "kucoin" or
                      .provider_id == "coinpaprika" or .provider_id == "coinmetrics_community") |
               {provider_id, runtime_status, free_tier_status, license_status, license_scope,
-               attribution_required, geography_status, production_eligible}],
+               attribution_required, attribution_delivery_status, geography_status, production_eligible}],
             methodology_independence: "PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED",
             underlying_constituent_overlap: "NOT_VERIFIED",
             statistical_independence: "NOT_CLAIMED",
