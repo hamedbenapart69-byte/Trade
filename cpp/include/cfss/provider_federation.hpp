@@ -291,9 +291,12 @@ inline json evaluate_reference_federation(const json& registry,
     if (!non_exchange_reference_source(registry_id_a) ||
         !non_exchange_reference_source(registry_id_b))
         reasons.push_back("REFERENCE_PAIR_MUST_BE_NON_EXCHANGE_MARKET_WIDE_SOURCES");
-    const bool independent = independent_reference_pair_qualified(
+    const bool methodology_independent = independence_pair_verified(
         registry, registry_id_a, registry_id_b);
-    if (!independent) reasons.push_back("REFERENCE_SOURCE_INDEPENDENCE_NOT_VERIFIED");
+    const bool providers_qualified =
+        provider_is_qualified(registry, registry_id_a) &&
+        provider_is_qualified(registry, registry_id_b);
+    if (!methodology_independent) reasons.push_back("REFERENCE_SOURCE_INDEPENDENCE_NOT_VERIFIED");
 
     bool comparisons_ok = comparisons.is_array() && comparisons.size() == expected_assets;
     double worst = 0.0;
@@ -353,7 +356,8 @@ inline json evaluate_reference_federation(const json& registry,
             {"worst_deviation_pct_observed", pass ? json(worst) : json(nullptr)},
             {"max_timestamp_skew_ms_allowed", max_timestamp_skew_ms},
             {"deviation_threshold_status", "GROSS_ERROR_SANITY_BOUND_NOT_STATISTICALLY_CALIBRATED"},
-            {"independence_status", independent ? "PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED" : "NOT_VERIFIED"},
+            {"independence_status", methodology_independent ? "PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED" : "NOT_VERIFIED"},
+            {"provider_pair_qualification_status", providers_qualified ? "VERIFIED" : "BLOCKED"},
             {"independence_scope", "PROVIDER_PIPELINE_AND_METHODOLOGY"},
             {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
             {"statistical_independence_status", "NOT_CLAIMED"},
