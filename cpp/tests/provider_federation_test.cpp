@@ -364,8 +364,8 @@ int main() {
                 reference_assessment.value("underlying_constituent_overlap_status",std::string{})=="NOT_VERIFIED" &&
                 reference_assessment.value("statistical_independence_status",std::string{})=="NOT_CLAIMED",
                 "vendor-pipeline independence must not be misrepresented as disjoint constituents or statistical independence");
-        require(cfss::federation::independent_reference_pair_qualified(reg,"okx","kucoin"),
-                "OKX/KuCoin venue pair is qualified for primary/fallback collection");
+        require(!cfss::federation::independent_reference_pair_qualified(reg,"okx","kucoin"),
+                "OKX/KuCoin venue pair remains unqualified while geography/license evidence is unresolved");
         for (const auto& provider : reg.at("providers"))
             if (provider.value("license_status",std::string{})=="OWNER_ACCEPTED")
                 require(provider.contains("provider_license_status"),
