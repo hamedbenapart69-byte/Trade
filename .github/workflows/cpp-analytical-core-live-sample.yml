@@ -1,0 +1,113 @@
+name: C++ Analytical Core Live BTC/ETH Sample
+
+on:
+  pull_request:
+    branches: [integration/analytical-core-stacked-20261206]
+    paths:
+      - "cpp/**"
+      - "contracts/analytical-*.schema.json"
+      - "config/universe.json"
+      - ".github/workflows/cpp-analytical-core-live-sample.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cfss-analytical-live-sample-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live-sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install C++ and JSON dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ nlohmann-json3-dev libcurl4-openssl-dev libssl-dev jq
+          npm install --no-save ajv-cli ajv-formats
+
+      - name: Restore shared market-data cache
+        uses: actions/cache/restore@v4
+        with:
+          path: shared-cache/market_data_cache.v1.json
+          key: cfss-market-cache-${{ github.run_id }}
+          restore-keys: |
+            cfss-market-cache-
+
+      - name: Configure and build live data and analytical probe
+        run: |
+          set -euo pipefail
+          cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2 --target market_pipeline analytical_observations_probe
+
+      - name: Collect current nine-asset L1 snapshot
+        run: |
+          set -euo pipefail
+          mkdir -p work artifacts/live-samples
+          ./build/market_pipeline --collect-okx 9 2 \
+            work/l1-market-data.v1.json work/l2-status.v1.json \
+            - shared-cache/market_data_cache.v1.json config/universe.json
+          jq -e '
+            (.instruments | length) == 9 and
+            all(.instruments[] | select(.base == "BTC" or .base == "ETH");
+              .availability.ohlcv == "AVAILABLE" and (.candles | length) >= 17000)
+          ' work/l1-market-data.v1.json >/dev/null
+
+      - name: Run causal analytical core on real BTCUSDT and ETHUSDT candles
+        run: |
+          set -euo pipefail
+          ./build/analytical_observations_probe work/l1-market-data.v1.json artifacts/live-samples
+          test -s artifacts/live-samples/BTCUSDT.analytical-observations.v1.json
+          test -s artifacts/live-samples/ETHUSDT.analytical-observations.v1.json
+
+      - name: Validate both live analytical output contracts
+        run: |
+          set -euo pipefail
+          for symbol in BTCUSDT ETHUSDT; do
+            file="artifacts/live-samples/${symbol}.analytical-observations.v1.json"
+            npx ajv validate -s contracts/analytical-observations.v1.schema.json -d "$file" --spec=draft2020 -c ajv-formats
+            jq -e '
+              .data_status == "OK" and
+              .bars_used >= 17000 and
+              .calibration_status == "NOT_CALIBRATED" and
+              .analytical_score == null and
+              .actionable == false and
+              .trade_execution_allowed == false
+            ' "$file" >/dev/null
+          done
+          jq -n \
+            --slurpfile btc artifacts/live-samples/BTCUSDT.analytical-observations.v1.json \
+            --slurpfile eth artifacts/live-samples/ETHUSDT.analytical-observations.v1.json '
+            {
+              artifact_type: "cfss_analytical_core_live_sample_v1",
+              status: "PASS",
+              samples: [$btc[0], $eth[0]] | map({
+                symbol, timeframe, bars_used, latest_bar_open_ms, input_fingerprint,
+                chart_pattern_count: (.chart_patterns | length),
+                chart_pattern_types: ([.chart_patterns[].type] | unique),
+                price_action_count: (.price_action_observations | length),
+                price_action_types: ([.price_action_observations[].type] | unique),
+                bullish_independent_groups: .independent_group_count.bullish,
+                bearish_independent_groups: .independent_group_count.bearish,
+                evidence_verdict, calibration_status, actionable, trade_execution_allowed
+              }),
+              raw_ohlcv_uploaded: false,
+              signal_generation_enabled: false,
+              order_execution_enabled: false
+            }
+          ' > artifacts/analytical-core-live-sample-summary.v1.json
+          cat artifacts/analytical-core-live-sample-summary.v1.json
+
+      - name: Preserve derived analytical evidence only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfss-analytical-core-live-sample-${{ github.run_id }}
+          path: |
+            artifacts/live-samples/*.json
+            artifacts/analytical-core-live-sample-summary.v1.json
+          if-no-files-found: warn
+          retention-days: 7
