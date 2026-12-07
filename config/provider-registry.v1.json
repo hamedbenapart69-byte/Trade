@@ -25,7 +25,7 @@
       "runtime_status": "LIVE",
       "free_tier_status": "VERIFIED",
       "license_status": "NOT_VERIFIED",
-      "geography_status": "BLOCKED_BY_OFFICIAL_TERMS_IRAN",
+      "geography_status": "PROVIDER_BLOCKED",
       "production_eligible": false,
       "probe_enabled": false,
       "fields": [
