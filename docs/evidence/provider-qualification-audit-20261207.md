@@ -1,6 +1,6 @@
 # Provider Qualification Audit — 2026-12-07
 
-**Disposition:** `BLOCKED_PROVIDER_LICENSE_GEOGRAPHY`  
+**Disposition:** `BLOCKED_PROVIDER_LICENSE_GEOGRAPHY_ATTRIBUTION`  
 **Qualified providers:** 0  
 **Signals enabled:** false  
 **Order execution enabled:** false  
@@ -41,13 +41,13 @@ The current public Terms list Restricted Locations and separately reserve IP-bas
 - API and plan limits: https://coinpaprika.com/api
 - Licensing and redistribution: https://coinpaprika.com/api/licensing
 
-The free tier is limited to personal use and requires a “Powered by CoinPaprika” credit. It does not grant raw-data redistribution rights. The license is marked verified only under the project's private, non-commercial use assumption. Geography remains `NOT_VERIFIED`. The application must include the required attribution before any use.
+The free tier is limited to personal use and requires a “Powered by CoinPaprika” credit. It does not grant raw-data redistribution rights. The license is marked verified only under the project's private, non-commercial use assumption. Geography remains `NOT_VERIFIED`. Required attribution is currently `NOT_IMPLEMENTED` in Telegram delivery, so the source remains blocked.
 
 ### Coin Metrics Community
 - Official API documentation: https://github.com/coinmetrics/docs-website/blob/master/api.md
 - Official Community data license: https://github.com/coinmetrics/data/blob/master/LICENSE
 
-The Community API is free for non-commercial use and the published data archive is licensed under CC BY-NC 4.0. Attribution is required. Whether a personal algorithmic-trading system intended to support profitable trades fits the non-commercial scope is not established by the reviewed terms; license applicability therefore remains `NOT_VERIFIED`. Geography also remains `NOT_VERIFIED`. The Community API rate limit is 10 requests per 6-second sliding window per IP.
+The Community API is free for non-commercial use and the published data archive is licensed under CC BY-NC 4.0. Attribution is required. Whether a personal algorithmic-trading system intended to support profitable trades fits the non-commercial scope is not established by the reviewed terms; license applicability therefore remains `NOT_VERIFIED`. Geography also remains `NOT_VERIFIED`, and required attribution is not yet implemented in Telegram delivery. The Community API rate limit is 10 requests per 6-second sliding window per IP.
 
 Coin Metrics' separate paid-service Master Terms mention sanctioned jurisdictions including Iran. Those paid-service terms are not assumed to be identical to the Community API license; this is another reason not to mark Community API geography as verified without direct confirmation.
 
@@ -64,9 +64,9 @@ The C++ decision model now reports methodology independence separately from prov
 
 - `provider_is_qualified` requires `license_status == VERIFIED`, `geography_status == VERIFIED`, a verified free tier, live runtime status, and explicit production eligibility.
 - `OWNER_ACCEPTED` is audit metadata only and cannot qualify a provider.
-- `record_is_usable` requires independently verified license and geography statuses.
+- `record_is_usable` requires independently verified license and geography statuses, plus verified delivery of required attribution.
 - The Stage 2 workflow performs local policy/build tests only. It does not call unqualified providers or claim a live Stage 2 PASS.
-- The Stage 2 artifact reports `BLOCKED_PROVIDER_LICENSE_GEOGRAPHY`, zero qualified providers, `signals_enabled=false`, and `order_execution_enabled=false`.
+- The Stage 2 artifact reports `BLOCKED_PROVIDER_LICENSE_GEOGRAPHY_ATTRIBUTION`, zero qualified providers, `signals_enabled=false`, and `order_execution_enabled=false`.
 
 ## Requalification requirements
 
