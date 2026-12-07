@@ -338,21 +338,23 @@ inline nlohmann::json to_json(const Analysis& a, const std::string& symbol, cons
     j["analysis_timestamp_ms"] = a.as_of_ms; j["latest_bar_open_ms"] = a.latest_bar_ms;
     j["data_status"] = a.data_status; j["data_error"] = a.data_error.empty() ? J(nullptr) : J(a.data_error);
     j["bars_used"] = a.bars_used;
-    j["input_fingerprint"] = a.input_fingerprint;
+    j["input_fingerprint"] = a.input_fingerprint.empty() ? J(nullptr) : J(a.input_fingerprint);
+    j["measurement_class"] = "OHLCV_DERIVED_PROXY";
+    j["source_provenance_status"] = "UNAVAILABLE";
     j["market_regime"] = {{"label", a.regime}, {"reason", a.regime_reason}, {"calibration_status", "NOT_CALIBRATED"}};
     j["market_structure_state"] = a.structure_state;
     j["swings"] = J::array();
     for (const auto& s : a.swings)
         j["swings"].push_back({{"type", s.high ? "HIGH" : "LOW"}, {"label", s.label}, {"pivot_idx", s.idx},
-                               {"confirmed_at_idx", s.confirm_idx}, {"price", s.price}});
+                               {"confirmed_at_idx", s.confirm_idx}, {"price", s.price}, {"measurement_class", "OHLCV_DERIVED_PROXY"}});
     j["structural_events"] = J::array();
     for (const auto& e : a.events)
         j["structural_events"].push_back({{"type", e.type}, {"bullish", e.bullish}, {"idx", e.idx},
-                                          {"broken_swing_idx", e.swing_idx}, {"level", e.level}, {"status", "CONFIRMED"}});
+                                          {"broken_swing_idx", e.swing_idx}, {"level", e.level}, {"status", "CONFIRMED"}, {"measurement_class", "OHLCV_DERIVED_PROXY"}});
     j["candlestick_patterns"] = J::array();
     for (const auto& c : a.candles)
         j["candlestick_patterns"].push_back({{"name", c.name}, {"bias", c.bias}, {"strength", c.strength},
-                                             {"context", c.context}, {"contextual", c.contextual}});
+                                             {"context", c.context}, {"contextual", c.contextual}, {"measurement_class", "OHLCV_DERIVED_PROXY"}});
     for (const char* k : {"chart_patterns", "price_action_observations", "liquidity_observations", "multi_timeframe_alignment"})
         j[k] = {{"status", "NOT_IMPLEMENTED"}};
     j["bullish_evidence"] = J::array(); j["bearish_evidence"] = J::array();
