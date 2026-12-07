@@ -2,6 +2,8 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <set>
+#include <utility>
 using namespace cfss::analytical;
 namespace {
 int checks = 0, failures = 0;
