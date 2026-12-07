@@ -195,6 +195,21 @@ int main() {
     no_pair_assessment["independence_assessments"][1]["status"] = "NOT_VERIFIED";
     require(cfss::federation::provider_is_qualified(no_pair_assessment,"okx"),
             "primary provider qualification must not depend on a secondary provider's independence assessment");
+    auto attribution_registry = approved;
+    for (auto& provider : attribution_registry["providers"]) {
+        if (provider["provider_id"] == "okx") {
+            provider["attribution_required"] = true;
+            provider["attribution_delivery_status"] = "NOT_IMPLEMENTED";
+        }
+    }
+    require(!cfss::federation::provider_is_qualified(attribution_registry, "okx"),
+            "required source attribution blocks production qualification until delivered");
+    for (auto& provider : attribution_registry["providers"]) {
+        if (provider["provider_id"] == "okx")
+            provider["attribution_delivery_status"] = "VERIFIED";
+    }
+    require(cfss::federation::provider_is_qualified(attribution_registry, "okx"),
+            "provider qualifies after mandatory attribution delivery is verified");
 
     auto no_license_registry = approved;
     for (auto& provider : no_license_registry["providers"]) {
@@ -221,6 +236,14 @@ int main() {
     impossible_clock["retrieved_at_ms"] = 999999;
     require(!cfss::federation::record_is_usable(impossible_clock,now,600000),
             "retrieval timestamp cannot precede the provider event timestamp");
+    auto attribution_record = okx_funding;
+    attribution_record["attribution_required"] = true;
+    attribution_record["attribution_delivery_status"] = "NOT_IMPLEMENTED";
+    require(!cfss::federation::record_is_usable(attribution_record, now, 600000),
+            "record with required attribution not delivered is unusable");
+    attribution_record["attribution_delivery_status"] = "VERIFIED";
+    require(cfss::federation::record_is_usable(attribution_record, now, 600000),
+            "record becomes usable after required attribution is verified");
 
     auto reference_registry=approved;
     for(auto& provider:reference_registry["providers"]) {
