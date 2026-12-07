@@ -4,62 +4,389 @@
   "title": "CFSS Analytical Core output v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema", "engine_version", "symbol", "timeframe", "analysis_timestamp_ms", "latest_bar_open_ms",
-    "data_status", "data_error", "bars_used", "input_fingerprint", "market_regime", "market_structure_state", "swings",
-    "structural_events", "candlestick_patterns", "chart_patterns", "price_action_observations",
-    "liquidity_observations", "multi_timeframe_alignment", "bullish_evidence", "bearish_evidence",
-    "independent_group_count", "evidence_verdict", "analytical_score", "calibration_status",
-    "confidence_status", "missing_data", "actionable", "trade_execution_allowed"],
+  "required": [
+    "schema",
+    "engine_version",
+    "symbol",
+    "timeframe",
+    "analysis_timestamp_ms",
+    "latest_bar_open_ms",
+    "data_status",
+    "data_error",
+    "bars_used",
+    "input_fingerprint",
+    "market_regime",
+    "market_structure_state",
+    "swings",
+    "structural_events",
+    "candlestick_patterns",
+    "chart_patterns",
+    "price_action_observations",
+    "liquidity_observations",
+    "multi_timeframe_alignment",
+    "bullish_evidence",
+    "bearish_evidence",
+    "independent_group_count",
+    "evidence_verdict",
+    "analytical_score",
+    "calibration_status",
+    "confidence_status",
+    "missing_data",
+    "actionable",
+    "trade_execution_allowed",
+    "measurement_class",
+    "source_provenance_status"
+  ],
   "properties": {
-    "schema": {"const": "cfss.analytical_core.v1"},
-    "engine_version": {"type": "string", "pattern": "^analytical-core-[0-9]+\\.[0-9]+\\.[0-9]+$"},
-    "symbol": {"type": "string", "minLength": 1},
-    "timeframe": {"type": "string", "minLength": 1},
-    "analysis_timestamp_ms": {"type": "integer"},
-    "latest_bar_open_ms": {"type": "integer"},
-    "data_status": {"enum": ["OK", "INVALID", "INSUFFICIENT"]},
-    "data_error": {"type": ["string", "null"]},
-    "bars_used": {"type": "integer", "minimum": 0},
-    "input_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
-    "market_regime": {
-      "type": "object", "additionalProperties": false, "required": ["label", "reason", "calibration_status"],
-      "properties": {"label": {"enum": ["STRONG_UPTREND", "WEAK_UPTREND", "STRONG_DOWNTREND", "WEAK_DOWNTREND", "RANGE_BOUND", "VOLATILITY_COMPRESSION", "VOLATILITY_EXPANSION", "TRANSITIONING", "UNCERTAIN"]},
-        "reason": {"type": "string"}, "calibration_status": {"const": "NOT_CALIBRATED"}}
+    "schema": {
+      "const": "cfss.analytical_core.v1"
     },
-    "market_structure_state": {"enum": ["UNDEFINED", "UPTREND", "DOWNTREND", "TRANSITION"]},
-    "swings": {"type": "array", "items": {"type": "object", "additionalProperties": false,
-      "required": ["type", "label", "pivot_idx", "confirmed_at_idx", "price"],
-      "properties": {"type": {"enum": ["HIGH", "LOW"]}, "label": {"enum": ["FIRST", "HH", "HL", "LH", "LL", "EQH", "EQL"]},
-        "pivot_idx": {"type": "integer", "minimum": 0}, "confirmed_at_idx": {"type": "integer", "minimum": 0}, "price": {"type": "number"}}}},
-    "structural_events": {"type": "array", "items": {"type": "object", "additionalProperties": false,
-      "required": ["type", "bullish", "idx", "broken_swing_idx", "level", "status"],
-      "properties": {"type": {"enum": ["BOS", "CHOCH"]}, "bullish": {"type": "boolean"}, "idx": {"type": "integer", "minimum": 0},
-        "broken_swing_idx": {"type": "integer", "minimum": 0}, "level": {"type": "number"}, "status": {"const": "CONFIRMED"}}}},
-    "candlestick_patterns": {"type": "array", "items": {"type": "object", "additionalProperties": false,
-      "required": ["name", "bias", "strength", "context", "contextual"],
-      "properties": {"name": {"type": "string"}, "bias": {"enum": [-1, 0, 1]}, "strength": {"type": "number", "minimum": 0, "maximum": 1},
-        "context": {"enum": ["NONE", "AT_SWING_LOW", "AT_SWING_HIGH", "AMBIGUOUS"]}, "contextual": {"type": "boolean"}}}},
-    "chart_patterns": {"$ref": "#/$defs/not_implemented"},
-    "price_action_observations": {"$ref": "#/$defs/not_implemented"},
-    "liquidity_observations": {"$ref": "#/$defs/not_implemented"},
-    "multi_timeframe_alignment": {"$ref": "#/$defs/not_implemented"},
-    "bullish_evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
-    "bearish_evidence": {"type": "array", "items": {"$ref": "#/$defs/evidence"}},
-    "independent_group_count": {"type": "object", "additionalProperties": false, "required": ["bullish", "bearish"],
-      "properties": {"bullish": {"type": "integer", "minimum": 0}, "bearish": {"type": "integer", "minimum": 0}}},
-    "evidence_verdict": {"enum": ["BULLISH_EVIDENCE", "BEARISH_EVIDENCE", "CONFLICTING_EVIDENCE", "INSUFFICIENT_EVIDENCE"]},
-    "analytical_score": {"type": "null"},
-    "calibration_status": {"const": "NOT_CALIBRATED"},
-    "confidence_status": {"const": "NOT_CALIBRATED"},
-    "missing_data": {"type": "array", "items": {"type": "string"}},
-    "actionable": {"const": false},
-    "trade_execution_allowed": {"const": false}
+    "engine_version": {
+      "type": "string",
+      "pattern": "^analytical-core-[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "symbol": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timeframe": {
+      "type": "string",
+      "minLength": 1
+    },
+    "analysis_timestamp_ms": {
+      "type": "integer"
+    },
+    "latest_bar_open_ms": {
+      "type": "integer"
+    },
+    "data_status": {
+      "enum": [
+        "OK",
+        "INVALID",
+        "INSUFFICIENT"
+      ]
+    },
+    "data_error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "bars_used": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "input_fingerprint": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "market_regime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "reason",
+        "calibration_status"
+      ],
+      "properties": {
+        "label": {
+          "enum": [
+            "STRONG_UPTREND",
+            "WEAK_UPTREND",
+            "STRONG_DOWNTREND",
+            "WEAK_DOWNTREND",
+            "RANGE_BOUND",
+            "VOLATILITY_COMPRESSION",
+            "VOLATILITY_EXPANSION",
+            "TRANSITIONING",
+            "UNCERTAIN"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "calibration_status": {
+          "const": "NOT_CALIBRATED"
+        }
+      }
+    },
+    "market_structure_state": {
+      "enum": [
+        "UNDEFINED",
+        "UPTREND",
+        "DOWNTREND",
+        "TRANSITION"
+      ]
+    },
+    "swings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "label",
+          "pivot_idx",
+          "confirmed_at_idx",
+          "price",
+          "measurement_class"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "HIGH",
+              "LOW"
+            ]
+          },
+          "label": {
+            "enum": [
+              "FIRST",
+              "HH",
+              "HL",
+              "LH",
+              "LL",
+              "EQH",
+              "EQL"
+            ]
+          },
+          "pivot_idx": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "confirmed_at_idx": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "price": {
+            "type": "number"
+          },
+          "measurement_class": {
+            "const": "OHLCV_DERIVED_PROXY"
+          }
+        }
+      }
+    },
+    "structural_events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "bullish",
+          "idx",
+          "broken_swing_idx",
+          "level",
+          "status",
+          "measurement_class"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "BOS",
+              "CHOCH"
+            ]
+          },
+          "bullish": {
+            "type": "boolean"
+          },
+          "idx": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "broken_swing_idx": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "level": {
+            "type": "number"
+          },
+          "status": {
+            "const": "CONFIRMED"
+          },
+          "measurement_class": {
+            "const": "OHLCV_DERIVED_PROXY"
+          }
+        }
+      }
+    },
+    "candlestick_patterns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "bias",
+          "strength",
+          "context",
+          "contextual",
+          "measurement_class"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "bias": {
+            "enum": [
+              -1,
+              0,
+              1
+            ]
+          },
+          "strength": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "context": {
+            "enum": [
+              "NONE",
+              "AT_SWING_LOW",
+              "AT_SWING_HIGH",
+              "AMBIGUOUS"
+            ]
+          },
+          "contextual": {
+            "type": "boolean"
+          },
+          "measurement_class": {
+            "const": "OHLCV_DERIVED_PROXY"
+          }
+        }
+      }
+    },
+    "chart_patterns": {
+      "$ref": "#/$defs/not_implemented"
+    },
+    "price_action_observations": {
+      "$ref": "#/$defs/not_implemented"
+    },
+    "liquidity_observations": {
+      "$ref": "#/$defs/not_implemented"
+    },
+    "multi_timeframe_alignment": {
+      "$ref": "#/$defs/not_implemented"
+    },
+    "bullish_evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "bearish_evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "independent_group_count": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bullish",
+        "bearish"
+      ],
+      "properties": {
+        "bullish": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bearish": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "evidence_verdict": {
+      "enum": [
+        "BULLISH_EVIDENCE",
+        "BEARISH_EVIDENCE",
+        "CONFLICTING_EVIDENCE",
+        "INSUFFICIENT_EVIDENCE"
+      ]
+    },
+    "analytical_score": {
+      "type": "null"
+    },
+    "calibration_status": {
+      "const": "NOT_CALIBRATED"
+    },
+    "confidence_status": {
+      "const": "NOT_CALIBRATED"
+    },
+    "missing_data": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "actionable": {
+      "const": false
+    },
+    "trade_execution_allowed": {
+      "const": false
+    },
+    "measurement_class": {
+      "const": "OHLCV_DERIVED_PROXY"
+    },
+    "source_provenance_status": {
+      "const": "UNAVAILABLE"
+    }
   },
   "$defs": {
-    "not_implemented": {"type": "object", "additionalProperties": false, "required": ["status"], "properties": {"status": {"const": "NOT_IMPLEMENTED"}}},
-    "evidence": {"type": "object", "additionalProperties": false,
-      "required": ["module", "category", "independent_group", "detected_idx", "confirmed_idx", "strength"],
-      "properties": {"module": {"type": "string"}, "category": {"type": "string"}, "independent_group": {"type": "string"},
-        "detected_idx": {"type": "integer", "minimum": 0}, "confirmed_idx": {"type": "integer", "minimum": 0}, "strength": {"type": "number"}}}
+    "not_implemented": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "const": "NOT_IMPLEMENTED"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module",
+        "category",
+        "independent_group",
+        "detected_idx",
+        "confirmed_idx",
+        "strength"
+      ],
+      "properties": {
+        "module": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "independent_group": {
+          "type": "string"
+        },
+        "detected_idx": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "confirmed_idx": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "strength": {
+          "type": "number"
+        }
+      }
+    }
   }
 }
