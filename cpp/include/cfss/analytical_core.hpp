@@ -191,7 +191,6 @@ inline Analysis analyze(const std::vector<Bar>& all, std::int64_t as_of_ms, cons
     std::vector<Bar> b;
     for (const auto& x : all) if (x.available_at_ms <= as_of_ms) b.push_back(x);  // drop incomplete candles
     a.bars_used = b.size();
-    a.input_fingerprint = input_fingerprint(b, as_of_ms);
     if (p.swing_k == 0 || p.atr_period == 0 ||
         !std::isfinite(p.context_atr_distance) || p.context_atr_distance <= 0.0 ||
         p.context_atr_distance > 10.0) {
