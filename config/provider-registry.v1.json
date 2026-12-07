@@ -362,10 +362,13 @@
       "scope": "license_and_geography_only",
       "basis": "Account owner decision recorded in session 2026-12-02: the system runs on GitHub Actions against public no-key endpoints; the owner only receives Telegram output. This is an owner risk acceptance, NOT a provider confirmation.",
       "conditions": [
-        "No raw provider market data is persisted in the public repository or redistributed in Telegram/channel output (CoinPaprika raw redistribution NOT_ALLOWED).",
-        "Provider terms status in provider_license_status/provider_geography_status is unchanged and remains NOT_VERIFIED/BLOCKED as recorded.",
-        "Owner acceptance does not replace live runtime probes, freshness, coverage or independence requirements.",
-        "At decision time, CoinPaprika/Coin Metrics provider-pipeline independence was NOT_VERIFIED. Superseded for market-wide reference-price qualification by the 2026-12-03 methodology assessment: vendor pipeline independence is VERIFIED, while underlying constituent exchange overlap remains NOT_VERIFIED and statistical independence is NOT_CLAIMED. This does not authorize derivative-field substitution."
+        "No raw provider market data is persisted in the public repository or redistributed in Telegram/channel output.",
+        "This historical owner risk-acceptance record does not establish provider eligibility and cannot override any provider license or geography status.",
+        "CoinPaprika free-tier licensing is verified only for personal, non-commercial use with required Powered by CoinPaprika attribution; raw-data redistribution is not allowed.",
+        "Coin Metrics Community data licensing is verified only for non-commercial use under CC BY-NC 4.0 with attribution.",
+        "Provider geography remains NOT_VERIFIED for KuCoin, CoinPaprika, and Coin Metrics; OKX remains PROVIDER_BLOCKED for Iran. These statuses cannot be changed by owner acceptance.",
+        "Owner acceptance does not replace live runtime probes, freshness, coverage, or independence requirements.",
+        "The 2026-12-03 provider-pipeline methodology assessment verifies methodology independence only; underlying constituent exchange overlap remains NOT_VERIFIED and statistical independence is NOT_CLAIMED. This does not authorize derivative-field substitution."
       ],
       "excluded_provider_ids": [
         "coingecko",
