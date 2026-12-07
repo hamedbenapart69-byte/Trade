@@ -47,7 +47,7 @@ The free tier is limited to personal use and requires a “Powered by CoinPaprik
 - Official API documentation: https://github.com/coinmetrics/docs-website/blob/master/api.md
 - Official Community data license: https://github.com/coinmetrics/data/blob/master/LICENSE
 
-The Community API is free for non-commercial use and the published data archive is licensed under CC BY-NC 4.0. Attribution is required. The license is marked verified only for the project's private, non-commercial use assumption. Geography remains `NOT_VERIFIED`. The Community API rate limit is 10 requests per 6-second sliding window per IP.
+The Community API is free for non-commercial use and the published data archive is licensed under CC BY-NC 4.0. Attribution is required. Whether a personal algorithmic-trading system intended to support profitable trades fits the non-commercial scope is not established by the reviewed terms; license applicability therefore remains `NOT_VERIFIED`. Geography also remains `NOT_VERIFIED`. The Community API rate limit is 10 requests per 6-second sliding window per IP.
 
 Coin Metrics' separate paid-service Master Terms mention sanctioned jurisdictions including Iran. Those paid-service terms are not assumed to be identical to the Community API license; this is another reason not to mark Community API geography as verified without direct confirmation.
 
