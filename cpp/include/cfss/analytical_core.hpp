@@ -208,7 +208,7 @@ inline Analysis analyze(const std::vector<Bar>& all, std::int64_t as_of_ms, cons
     // must be evenly spaced (gaps, including ones created by dropping incomplete bars, fail closed).
     const std::int64_t interval = p.interval_ms;
     for (std::size_t i = 0; i < b.size(); ++i) {
-        if (b[i].open_ms <= 0 || b[i].available_at_ms <= 0 ||
+        if (b[i].open_ms < 0 || b[i].available_at_ms <= 0 ||
             b[i].open_ms > std::numeric_limits<std::int64_t>::max() - interval) {
             a.data_status = "INVALID"; a.data_error = "INVALID_OR_OVERFLOWING_TIMESTAMP"; return a;
         }
