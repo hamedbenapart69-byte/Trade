@@ -138,7 +138,8 @@
       "license_evidence_urls": [
         "https://coinpaprika.com/api",
         "https://coinpaprika.com/api/licensing"
-      ]
+      ],
+      "attribution_delivery_status": "NOT_IMPLEMENTED"
     },
     {
       "provider_id": "coinmarketcap_keyless",
@@ -202,7 +203,8 @@
       "license_evidence_urls": [
         "https://github.com/coinmetrics/docs-website/blob/master/api.md",
         "https://github.com/coinmetrics/data/blob/master/LICENSE"
-      ]
+      ],
+      "attribution_delivery_status": "NOT_IMPLEMENTED"
     },
     {
       "provider_id": "coingecko",
