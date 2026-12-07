@@ -5,79 +5,546 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schema", "engine_version", "symbol", "timeframe", "analysis_timestamp_ms",
-    "latest_bar_open_ms", "input_fingerprint", "data_status", "data_error", "bars_used",
-    "chart_patterns", "price_action_observations", "bullish_evidence", "bearish_evidence",
-    "independent_group_count", "evidence_verdict", "calibration_status",
-    "analytical_score", "actionable", "trade_execution_allowed"
+    "schema",
+    "engine_version",
+    "symbol",
+    "timeframe",
+    "analysis_timestamp_ms",
+    "latest_bar_open_ms",
+    "input_fingerprint",
+    "data_status",
+    "data_error",
+    "bars_used",
+    "chart_patterns",
+    "price_action_observations",
+    "bullish_evidence",
+    "bearish_evidence",
+    "independent_group_count",
+    "evidence_verdict",
+    "calibration_status",
+    "analytical_score",
+    "actionable",
+    "trade_execution_allowed",
+    "core_summary",
+    "measurement_class",
+    "source_provenance_status"
   ],
   "properties": {
-    "schema": { "const": "cfss.analytical_observations.v1" },
-    "engine_version": { "const": "analytical-observations-0.2.0" },
-    "symbol": { "type": "string", "minLength": 1 },
-    "timeframe": { "type": "string", "minLength": 1 },
-    "analysis_timestamp_ms": { "type": "integer", "minimum": 0 },
-    "latest_bar_open_ms": { "type": "integer", "minimum": 0 },
-    "data_status": { "enum": ["OK", "INVALID", "INSUFFICIENT"] },
-    "data_error": { "type": ["string", "null"] },
-    "bars_used": { "type": "integer", "minimum": 0 },
-    "input_fingerprint": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "schema": {
+      "const": "cfss.analytical_observations.v1"
+    },
+    "engine_version": {
+      "const": "analytical-observations-0.2.0"
+    },
+    "symbol": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timeframe": {
+      "type": "string",
+      "minLength": 1
+    },
+    "analysis_timestamp_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "latest_bar_open_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "data_status": {
+      "enum": [
+        "OK",
+        "INVALID",
+        "INSUFFICIENT"
+      ]
+    },
+    "data_error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "bars_used": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "input_fingerprint": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "chart_patterns": {
       "type": "array",
-      "items": { "$ref": "#/$defs/observation" }
+      "items": {
+        "$ref": "#/$defs/observation"
+      }
     },
     "price_action_observations": {
       "type": "array",
-      "items": { "$ref": "#/$defs/observation" }
-    },
-    "bullish_evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
-    "bearish_evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
-    "independent_group_count": {
-      "type": "object", "additionalProperties": false,
-      "required": ["bullish", "bearish"],
-      "properties": {
-        "bullish": { "type": "integer", "minimum": 0 },
-        "bearish": { "type": "integer", "minimum": 0 }
+      "items": {
+        "$ref": "#/$defs/observation"
       }
     },
-    "evidence_verdict": { "enum": ["BULLISH_EVIDENCE", "BEARISH_EVIDENCE", "CONFLICTING_EVIDENCE", "INSUFFICIENT_EVIDENCE"] },
-    "calibration_status": { "const": "NOT_CALIBRATED" },
-    "analytical_score": { "type": "null" },
-    "actionable": { "const": false },
-    "trade_execution_allowed": { "const": false }
+    "bullish_evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "bearish_evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "independent_group_count": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bullish",
+        "bearish"
+      ],
+      "properties": {
+        "bullish": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bearish": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "evidence_verdict": {
+      "enum": [
+        "BULLISH_EVIDENCE",
+        "BEARISH_EVIDENCE",
+        "CONFLICTING_EVIDENCE",
+        "INSUFFICIENT_EVIDENCE"
+      ]
+    },
+    "calibration_status": {
+      "const": "NOT_CALIBRATED"
+    },
+    "analytical_score": {
+      "type": "null"
+    },
+    "actionable": {
+      "const": false
+    },
+    "trade_execution_allowed": {
+      "const": false
+    },
+    "measurement_class": {
+      "const": "OHLCV_DERIVED_PROXY"
+    },
+    "source_provenance_status": {
+      "const": "UNAVAILABLE"
+    },
+    "core_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "engine_version",
+        "data_status",
+        "data_error",
+        "bars_used",
+        "latest_bar_open_ms",
+        "input_fingerprint",
+        "market_structure_state",
+        "market_regime",
+        "swings_total_count",
+        "swings_returned_count",
+        "swings_truncated",
+        "swings",
+        "structural_events_total_count",
+        "structural_events_returned_count",
+        "structural_events_truncated",
+        "structural_events",
+        "candlestick_patterns",
+        "verdict",
+        "missing_data",
+        "measurement_class",
+        "source_provenance_status",
+        "calibration_status"
+      ],
+      "properties": {
+        "schema": {
+          "const": "cfss.analytical_core_summary.v1"
+        },
+        "engine_version": {
+          "type": "string",
+          "pattern": "^analytical-core-[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "data_status": {
+          "enum": [
+            "OK",
+            "INVALID",
+            "INSUFFICIENT"
+          ]
+        },
+        "data_error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bars_used": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "latest_bar_open_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_fingerprint": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "market_structure_state": {
+          "enum": [
+            "UNDEFINED",
+            "UPTREND",
+            "DOWNTREND",
+            "TRANSITION"
+          ]
+        },
+        "market_regime": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "reason",
+            "calibration_status"
+          ],
+          "properties": {
+            "label": {
+              "enum": [
+                "STRONG_UPTREND",
+                "WEAK_UPTREND",
+                "STRONG_DOWNTREND",
+                "WEAK_DOWNTREND",
+                "RANGE_BOUND",
+                "VOLATILITY_COMPRESSION",
+                "VOLATILITY_EXPANSION",
+                "TRANSITIONING",
+                "UNCERTAIN"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "calibration_status": {
+              "const": "NOT_CALIBRATED"
+            }
+          }
+        },
+        "swings_total_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "swings_returned_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "swings_truncated": {
+          "type": "boolean"
+        },
+        "swings": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "label",
+              "pivot_idx",
+              "confirmed_at_idx",
+              "price",
+              "measurement_class"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "HIGH",
+                  "LOW"
+                ]
+              },
+              "label": {
+                "enum": [
+                  "FIRST",
+                  "HH",
+                  "HL",
+                  "LH",
+                  "LL",
+                  "EQH",
+                  "EQL"
+                ]
+              },
+              "pivot_idx": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "confirmed_at_idx": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "price": {
+                "type": "number"
+              },
+              "measurement_class": {
+                "const": "OHLCV_DERIVED_PROXY"
+              }
+            }
+          }
+        },
+        "structural_events_total_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "structural_events_returned_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "structural_events_truncated": {
+          "type": "boolean"
+        },
+        "structural_events": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "bullish",
+              "idx",
+              "broken_swing_idx",
+              "level",
+              "status",
+              "measurement_class"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "BOS",
+                  "CHOCH"
+                ]
+              },
+              "bullish": {
+                "type": "boolean"
+              },
+              "idx": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "broken_swing_idx": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "level": {
+                "type": "number"
+              },
+              "status": {
+                "const": "CONFIRMED"
+              },
+              "measurement_class": {
+                "const": "OHLCV_DERIVED_PROXY"
+              }
+            }
+          }
+        },
+        "candlestick_patterns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "bias",
+              "strength",
+              "context",
+              "contextual",
+              "measurement_class"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "bias": {
+                "enum": [
+                  -1,
+                  0,
+                  1
+                ]
+              },
+              "strength": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "context": {
+                "enum": [
+                  "NONE",
+                  "AT_SWING_LOW",
+                  "AT_SWING_HIGH",
+                  "AMBIGUOUS"
+                ]
+              },
+              "contextual": {
+                "type": "boolean"
+              },
+              "measurement_class": {
+                "const": "OHLCV_DERIVED_PROXY"
+              }
+            }
+          }
+        },
+        "verdict": {
+          "enum": [
+            "BULLISH_EVIDENCE",
+            "BEARISH_EVIDENCE",
+            "CONFLICTING_EVIDENCE",
+            "INSUFFICIENT_EVIDENCE"
+          ]
+        },
+        "missing_data": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "measurement_class": {
+          "const": "OHLCV_DERIVED_PROXY"
+        },
+        "source_provenance_status": {
+          "const": "UNAVAILABLE"
+        },
+        "calibration_status": {
+          "const": "NOT_CALIBRATED"
+        }
+      }
+    }
   },
   "$defs": {
     "evidence": {
-      "type": "object", "additionalProperties": false,
-      "required": ["module", "category", "independent_group", "detected_idx", "confirmed_idx", "strength"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "module",
+        "category",
+        "independent_group",
+        "detected_idx",
+        "confirmed_idx",
+        "strength"
+      ],
       "properties": {
-        "module": { "type": "string", "minLength": 1 },
-        "category": { "type": "string", "minLength": 1 },
-        "independent_group": { "type": "string", "minLength": 1 },
-        "detected_idx": { "type": "integer", "minimum": 0 },
-        "confirmed_idx": { "type": "integer", "minimum": 0 },
-        "strength": { "type": "number", "minimum": 0, "maximum": 1 }
+        "module": {
+          "type": "string",
+          "minLength": 1
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1
+        },
+        "independent_group": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detected_idx": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "confirmed_idx": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
       }
     },
     "observation": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "type", "direction", "status", "start_idx", "formed_idx",
-        "confirmed_idx", "reference_level", "invalidation_level",
-        "evidence_group", "measurement_class"
+        "type",
+        "direction",
+        "status",
+        "start_idx",
+        "formed_idx",
+        "confirmed_idx",
+        "reference_level",
+        "invalidation_level",
+        "evidence_group",
+        "measurement_class"
       ],
       "properties": {
-        "type": { "type": "string", "minLength": 1 },
-        "direction": { "enum": ["BULLISH", "BEARISH", "NONE"] },
-        "status": { "enum": ["FORMING", "CONFIRMED"] },
-        "start_idx": { "type": "integer", "minimum": 0 },
-        "formed_idx": { "type": "integer", "minimum": 0 },
-        "confirmed_idx": { "type": ["integer", "null"], "minimum": 0 },
-        "reference_level": { "type": "number" },
-        "invalidation_level": { "type": "number" },
-        "evidence_group": { "type": "string", "minLength": 1 },
-        "measurement_class": { "const": "OHLCV_DERIVED_PROXY" }
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "direction": {
+          "enum": [
+            "BULLISH",
+            "BEARISH",
+            "NONE"
+          ]
+        },
+        "status": {
+          "enum": [
+            "FORMING",
+            "CONFIRMED"
+          ]
+        },
+        "start_idx": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "formed_idx": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "confirmed_idx": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "reference_level": {
+          "type": "number"
+        },
+        "invalidation_level": {
+          "type": "number"
+        },
+        "evidence_group": {
+          "type": "string",
+          "minLength": 1
+        },
+        "measurement_class": {
+          "const": "OHLCV_DERIVED_PROXY"
+        }
       }
     }
   }
