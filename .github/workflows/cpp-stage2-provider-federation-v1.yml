@@ -45,9 +45,17 @@ jobs:
               .production_eligible == false and
               .license_status == "NOT_VERIFIED" and
               .geography_status == "PROVIDER_BLOCKED" and .provider_geography_status == "BLOCKED_BY_OFFICIAL_TERMS_IRAN") and
-            all(.providers[] | select(.provider_id == "kucoin" or .provider_id == "coinpaprika" or .provider_id == "coinmetrics_community");
+            all(.providers[] | select(.provider_id == "kucoin");
               .production_eligible == false and
               .license_status == "NOT_VERIFIED" and
+              .geography_status == "NOT_VERIFIED") and
+            all(.providers[] | select(.provider_id == "coinpaprika");
+              .production_eligible == false and .license_status == "VERIFIED" and
+              .license_scope == "PERSONAL_NONCOMMERCIAL_ONLY" and .attribution_required == true and
+              .geography_status == "NOT_VERIFIED") and
+            all(.providers[] | select(.provider_id == "coinmetrics_community");
+              .production_eligible == false and .license_status == "VERIFIED" and
+              .license_scope == "NONCOMMERCIAL_ONLY" and .attribution_required == true and
               .geography_status == "NOT_VERIFIED") and
             ([.independence_assessments[] |
               select(.provider_a == "coinpaprika" and .provider_b == "coinmetrics_community" and
@@ -67,8 +75,8 @@ jobs:
             blocked_providers: [.providers[] |
               select(.provider_id == "okx" or .provider_id == "kucoin" or
                      .provider_id == "coinpaprika" or .provider_id == "coinmetrics_community") |
-              {provider_id, runtime_status, free_tier_status, license_status,
-               geography_status, production_eligible}],
+              {provider_id, runtime_status, free_tier_status, license_status, license_scope,
+               attribution_required, geography_status, production_eligible}],
             methodology_independence: "PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED",
             underlying_constituent_overlap: "NOT_VERIFIED",
             statistical_independence: "NOT_CLAIMED",
