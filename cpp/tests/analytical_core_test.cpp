@@ -94,7 +94,10 @@ int main(int argc, char** argv) {
     { auto huge = bar(0, 100, 101, 99, 100); huge.open_ms = std::numeric_limits<std::int64_t>::max() - H4 + 1;
       huge.available_at_ms = std::numeric_limits<std::int64_t>::max();
       check(analyze_h4({huge}, huge.available_at_ms).data_error == "INVALID_OR_OVERFLOWING_TIMESTAMP",
-            "timestamp close-time overflow is rejected"); }
+            "timestamp close-time overflow is rejected");
+      auto negative = bar(0, 100, 101, 99, 100); negative.open_ms = -1;
+      check(analyze_h4({negative}, negative.available_at_ms).data_error == "INVALID_OR_OVERFLOWING_TIMESTAMP",
+            "negative candle timestamps are rejected"); }
     // 8: short history -> insufficient evidence, no direction
     auto sh = random_walk(30, 3); auto fs = analyze_h4(sh, end_of(sh));
     check(fs.data_status == "INSUFFICIENT" && fs.verdict == "INSUFFICIENT_EVIDENCE" && fs.evidence.empty(), "short history no evidence");
