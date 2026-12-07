@@ -111,7 +111,7 @@
       "history_limit": "1_year_daily_price;latest_full_day_ohlcv",
       "runtime_status": "LIVE",
       "free_tier_status": "VERIFIED",
-      "license_status": "NOT_VERIFIED",
+      "license_status": "VERIFIED",
       "geography_status": "NOT_VERIFIED",
       "attribution_required": true,
       "bulk_redistribution": "NOT_ALLOWED",
@@ -132,8 +132,13 @@
       },
       "runtime_detail": "LIVE_9_OF_9_REFERENCE_2026-12-01",
       "free_tier_detail": "DOCUMENTED_FREE_PERSONAL",
-      "provider_license_status": "OWNER_REVIEW_REQUIRED_PERSONAL_USE_ONLY",
-      "provider_geography_status": "NO_EXPLICIT_RESTRICTION_FOUND_NOT_PROVIDER_CONFIRMED"
+      "provider_license_status": "FREE_PERSONAL_USE_ONLY_REQUIRES_POWERED_BY_COINPAPRIKA_ATTRIBUTION",
+      "provider_geography_status": "NO_EXPLICIT_RESTRICTION_FOUND_NOT_PROVIDER_CONFIRMED",
+      "license_scope": "PERSONAL_NONCOMMERCIAL_ONLY",
+      "license_evidence_urls": [
+        "https://coinpaprika.com/api",
+        "https://coinpaprika.com/api/licensing"
+      ]
     },
     {
       "provider_id": "coinmarketcap_keyless",
@@ -172,7 +177,7 @@
       "reference_rate_frequency": "1m",
       "community_history_limit": "last 24 hours for 1m/1h/1s; 1m reference rate is real-time methodology",
       "license": "CC BY-NC 4.0",
-      "license_status": "NOT_VERIFIED",
+      "license_status": "VERIFIED",
       "geography_status": "NOT_VERIFIED",
       "attribution_required": true,
       "production_eligible": false,
@@ -191,8 +196,13 @@
       "runtime_detail": "LIVE_9_OF_9_REFERENCE_PRICE_2026-12-01",
       "free_tier_detail": null,
       "free_tier_status": "VERIFIED",
-      "provider_license_status": "OWNER_CONFIRMATION_REQUIRED",
-      "provider_geography_status": "NOT_VERIFIED"
+      "provider_license_status": "FREE_NONCOMMERCIAL_CC_BY_NC_4_0_ATTRIBUTION_REQUIRED",
+      "provider_geography_status": "NOT_VERIFIED",
+      "license_scope": "NONCOMMERCIAL_ONLY",
+      "license_evidence_urls": [
+        "https://github.com/coinmetrics/docs-website/blob/master/api.md",
+        "https://github.com/coinmetrics/data/blob/master/LICENSE"
+      ]
     },
     {
       "provider_id": "coingecko",
