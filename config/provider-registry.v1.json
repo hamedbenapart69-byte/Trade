@@ -24,9 +24,9 @@
       "priority": 10,
       "runtime_status": "LIVE",
       "free_tier_status": "VERIFIED",
-      "license_status": "OWNER_ACCEPTED",
-      "geography_status": "OWNER_ACCEPTED",
-      "production_eligible": true,
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "PROVIDER_BLOCKED",
+      "production_eligible": false,
       "probe_enabled": false,
       "fields": [
         "perpetual_ohlcv",
@@ -49,9 +49,9 @@
       "priority": 20,
       "runtime_status": "LIVE",
       "free_tier_status": "VERIFIED",
-      "license_status": "OWNER_ACCEPTED",
-      "geography_status": "OWNER_ACCEPTED",
-      "production_eligible": true,
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "NOT_VERIFIED",
+      "production_eligible": false,
       "probe_enabled": true,
       "limitations": [
         "The 7-day hourly OI request returned 145 observations spanning approximately 6.0 days for all 9 assets; the 7-day hourly acceptance criterion is not met",
@@ -111,11 +111,11 @@
       "history_limit": "1_year_daily_price;latest_full_day_ohlcv",
       "runtime_status": "LIVE",
       "free_tier_status": "VERIFIED",
-      "license_status": "OWNER_ACCEPTED",
-      "geography_status": "OWNER_ACCEPTED",
+      "license_status": "VERIFIED",
+      "geography_status": "NOT_VERIFIED",
       "attribution_required": true,
       "bulk_redistribution": "NOT_ALLOWED",
-      "production_eligible": true,
+      "production_eligible": false,
       "probe_enabled": true,
       "fields": [
         "spot_price_usd",
@@ -132,8 +132,14 @@
       },
       "runtime_detail": "LIVE_9_OF_9_REFERENCE_2026-12-01",
       "free_tier_detail": "DOCUMENTED_FREE_PERSONAL",
-      "provider_license_status": "OWNER_REVIEW_REQUIRED_PERSONAL_USE_ONLY",
-      "provider_geography_status": "NO_EXPLICIT_RESTRICTION_FOUND_NOT_PROVIDER_CONFIRMED"
+      "provider_license_status": "FREE_PERSONAL_USE_ONLY_REQUIRES_POWERED_BY_COINPAPRIKA_ATTRIBUTION",
+      "provider_geography_status": "NO_EXPLICIT_RESTRICTION_FOUND_NOT_PROVIDER_CONFIRMED",
+      "license_scope": "PERSONAL_NONCOMMERCIAL_ONLY",
+      "license_evidence_urls": [
+        "https://coinpaprika.com/api",
+        "https://coinpaprika.com/api/licensing"
+      ],
+      "attribution_delivery_status": "NOT_IMPLEMENTED"
     },
     {
       "provider_id": "coinmarketcap_keyless",
@@ -172,10 +178,10 @@
       "reference_rate_frequency": "1m",
       "community_history_limit": "last 24 hours for 1m/1h/1s; 1m reference rate is real-time methodology",
       "license": "CC BY-NC 4.0",
-      "license_status": "OWNER_ACCEPTED",
-      "geography_status": "OWNER_ACCEPTED",
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "NOT_VERIFIED",
       "attribution_required": true,
-      "production_eligible": true,
+      "production_eligible": false,
       "probe_enabled": true,
       "fields": [
         "market_wide_reference_price_usd"
@@ -191,8 +197,14 @@
       "runtime_detail": "LIVE_9_OF_9_REFERENCE_PRICE_2026-12-01",
       "free_tier_detail": null,
       "free_tier_status": "VERIFIED",
-      "provider_license_status": "OWNER_CONFIRMATION_REQUIRED",
-      "provider_geography_status": "NOT_VERIFIED"
+      "provider_license_status": "CC_BY_NC_4_0_NONCOMMERCIAL_ONLY_SCOPE_REVIEW_REQUIRED_FOR_PERSONAL_TRADING_USE",
+      "provider_geography_status": "NOT_VERIFIED",
+      "license_scope": "NONCOMMERCIAL_ONLY",
+      "license_evidence_urls": [
+        "https://github.com/coinmetrics/docs-website/blob/master/api.md",
+        "https://github.com/coinmetrics/data/blob/master/LICENSE"
+      ],
+      "attribution_delivery_status": "NOT_IMPLEMENTED"
     },
     {
       "provider_id": "coingecko",
@@ -352,10 +364,13 @@
       "scope": "license_and_geography_only",
       "basis": "Account owner decision recorded in session 2026-12-02: the system runs on GitHub Actions against public no-key endpoints; the owner only receives Telegram output. This is an owner risk acceptance, NOT a provider confirmation.",
       "conditions": [
-        "No raw provider market data is persisted in the public repository or redistributed in Telegram/channel output (CoinPaprika raw redistribution NOT_ALLOWED).",
-        "Provider terms status in provider_license_status/provider_geography_status is unchanged and remains NOT_VERIFIED/BLOCKED as recorded.",
-        "Owner acceptance does not replace live runtime probes, freshness, coverage or independence requirements.",
-        "At decision time, CoinPaprika/Coin Metrics provider-pipeline independence was NOT_VERIFIED. Superseded for market-wide reference-price qualification by the 2026-12-03 methodology assessment: vendor pipeline independence is VERIFIED, while underlying constituent exchange overlap remains NOT_VERIFIED and statistical independence is NOT_CLAIMED. This does not authorize derivative-field substitution."
+        "No raw provider market data is persisted in the public repository or redistributed in Telegram/channel output.",
+        "This historical owner risk-acceptance record does not establish provider eligibility and cannot override any provider license or geography status.",
+        "CoinPaprika free-tier licensing is verified only for personal, non-commercial use with required Powered by CoinPaprika attribution; raw-data redistribution is not allowed.",
+        "Coin Metrics Community data is published under CC BY-NC 4.0 for non-commercial use with attribution; applicability to this personal algorithmic-trading use remains NOT_VERIFIED pending scope review.",
+        "Provider geography remains NOT_VERIFIED for KuCoin, CoinPaprika, and Coin Metrics; OKX remains PROVIDER_BLOCKED for Iran. These statuses cannot be changed by owner acceptance.",
+        "Owner acceptance does not replace live runtime probes, freshness, coverage, or independence requirements.",
+        "The 2026-12-03 provider-pipeline methodology assessment verifies methodology independence only; underlying constituent exchange overlap remains NOT_VERIFIED and statistical independence is NOT_CLAIMED. This does not authorize derivative-field substitution."
       ],
       "excluded_provider_ids": [
         "coingecko",

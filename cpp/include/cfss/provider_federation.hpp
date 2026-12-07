@@ -18,28 +18,10 @@ inline bool has_text(const json& value, const char* key) {
            !value.at(key).get<std::string>().empty();
 }
 
-// A license/geography status is acceptable when provider-confirmed (VERIFIED) or when the
-// account owner has recorded an explicit decision (OWNER_ACCEPTED). OWNER_ACCEPTED is never
-// a provider confirmation; it is honoured only if a matching owner_decisions entry covers
-// the provider, so a registry row cannot self-assign it.
-inline bool owner_decision_covers(const json& registry, const std::string& provider_id) {
-    if (!registry.is_object() || !registry.contains("owner_decisions") ||
-        !registry.at("owner_decisions").is_array()) return false;
-    for (const auto& decision : registry.at("owner_decisions")) {
-        if (!decision.is_object() ||
-            decision.value("status", std::string{}) != "OWNER_ACCEPTED" ||
-            !has_text(decision, "decision_id") || !has_text(decision, "accepted_on") ||
-            !decision.contains("provider_ids") || !decision.at("provider_ids").is_array()) continue;
-        for (const auto& id : decision.at("provider_ids"))
-            if (id.is_string() && id.get<std::string>() == provider_id) return true;
-    }
-    return false;
-}
-
-inline bool status_acceptable(const json& registry, const std::string& provider_id,
-                              const std::string& status) {
-    if (status == "VERIFIED") return true;
-    return status == "OWNER_ACCEPTED" && owner_decision_covers(registry, provider_id);
+// Owner risk acceptance is recorded for audit only. It cannot establish provider licensing
+// or geographic eligibility. Production qualification requires provider terms to be VERIFIED.
+inline bool status_acceptable(const std::string& status) {
+    return status == "VERIFIED";
 }
 
 inline bool provider_is_qualified(const json& registry, const std::string& provider_id) {
@@ -49,11 +31,14 @@ inline bool provider_is_qualified(const json& registry, const std::string& provi
     for (const auto& provider : registry.at("providers")) {
         if (!provider.is_object() ||
             provider.value("provider_id", std::string{}) != provider_id) continue;
+        const bool attribution_required = provider.value("attribution_required", false);
+        const bool attribution_ready = !attribution_required ||
+            provider.value("attribution_delivery_status", std::string{}) == "VERIFIED";
         return provider.value("runtime_status", std::string{}) == "LIVE" &&
                provider.value("free_tier_status", std::string{}) == "VERIFIED" &&
-               status_acceptable(registry, provider_id, provider.value("license_status", std::string{})) &&
-               status_acceptable(registry, provider_id, provider.value("geography_status", std::string{})) &&
-               provider.value("production_eligible", false);
+               status_acceptable(provider.value("license_status", std::string{})) &&
+               status_acceptable(provider.value("geography_status", std::string{})) &&
+               attribution_ready && provider.value("production_eligible", false);
     }
     return false;
 }
@@ -114,12 +99,12 @@ inline bool record_is_usable(const json& record, std::int64_t now_ms,
     const auto retrieved_ms = record.at("retrieved_at_ms").get<std::int64_t>();
     if (retrieved_ms <= 0 || retrieved_ms > now_ms || retrieved_ms < event_ms) return false;
 
-    // Record-level statuses: VERIFIED, or OWNER_ACCEPTED (registry-checked in route_field and
-    // provider_is_qualified; a record alone cannot establish an owner decision).
+    // Provider terms must be independently VERIFIED; owner acceptance is not qualification.
     for (const char* key : {"license_status", "geography_status"}) {
-        const auto status = record.value(key, std::string{});
-        if (status != "VERIFIED" && status != "OWNER_ACCEPTED") return false;
+        if (record.value(key, std::string{}) != "VERIFIED") return false;
     }
+    if (record.value("attribution_required", false) &&
+        record.value("attribution_delivery_status", std::string{}) != "VERIFIED") return false;
 
     return true;
 }
@@ -142,12 +127,17 @@ inline json apply_registry_qualification(json record, const json& registry) {
         record["registry_qualification_status"] = "NOT_QUALIFIED";
         record["license_status"] = "NOT_VERIFIED";
         record["geography_status"] = "NOT_VERIFIED";
+        record["attribution_required"] = false;
+        record["attribution_delivery_status"] = "NOT_REQUIRED";
         record["quality_status"] = "NOT_VERIFIED";
         return record;
     }
 
     record["license_status"] = provider->value("license_status", std::string{"NOT_VERIFIED"});
     record["geography_status"] = provider->value("geography_status", std::string{"NOT_VERIFIED"});
+    record["attribution_required"] = provider->value("attribution_required", false);
+    record["attribution_delivery_status"] = provider->value(
+        "attribution_delivery_status", std::string{"NOT_REQUIRED"});
     const bool provider_qualified = provider_is_qualified(registry, provider_id);
     bool source_record_valid = record.value("data_class", std::string{}) == "REAL" &&
         record.contains("value") && record.at("value").is_number() &&
@@ -311,9 +301,12 @@ inline json evaluate_reference_federation(const json& registry,
     if (!non_exchange_reference_source(registry_id_a) ||
         !non_exchange_reference_source(registry_id_b))
         reasons.push_back("REFERENCE_PAIR_MUST_BE_NON_EXCHANGE_MARKET_WIDE_SOURCES");
-    const bool independent = independent_reference_pair_qualified(
+    const bool methodology_independent = independence_pair_verified(
         registry, registry_id_a, registry_id_b);
-    if (!independent) reasons.push_back("REFERENCE_SOURCE_INDEPENDENCE_NOT_VERIFIED");
+    const bool providers_qualified =
+        provider_is_qualified(registry, registry_id_a) &&
+        provider_is_qualified(registry, registry_id_b);
+    if (!methodology_independent) reasons.push_back("REFERENCE_SOURCE_INDEPENDENCE_NOT_VERIFIED");
 
     bool comparisons_ok = comparisons.is_array() && comparisons.size() == expected_assets;
     double worst = 0.0;
@@ -373,7 +366,8 @@ inline json evaluate_reference_federation(const json& registry,
             {"worst_deviation_pct_observed", pass ? json(worst) : json(nullptr)},
             {"max_timestamp_skew_ms_allowed", max_timestamp_skew_ms},
             {"deviation_threshold_status", "GROSS_ERROR_SANITY_BOUND_NOT_STATISTICALLY_CALIBRATED"},
-            {"independence_status", independent ? "PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED" : "NOT_VERIFIED"},
+            {"independence_status", methodology_independent ? "PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED" : "NOT_VERIFIED"},
+            {"provider_pair_qualification_status", providers_qualified ? "VERIFIED" : "BLOCKED"},
             {"independence_scope", "PROVIDER_PIPELINE_AND_METHODOLOGY"},
             {"underlying_constituent_overlap_status", "NOT_VERIFIED"},
             {"statistical_independence_status", "NOT_CLAIMED"},
