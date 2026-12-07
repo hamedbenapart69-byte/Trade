@@ -481,7 +481,8 @@ inline Result analyze(
 }
 
 inline nlohmann::json to_json(
-    const Result& r, const std::string& symbol, const std::string& timeframe) {
+    const Result& r, const cfss::analytical::Analysis& core,
+    const std::string& symbol, const std::string& timeframe) {
     using J = nlohmann::json;
     auto serialize = [](const Observation& o) {
         J j = {
@@ -506,6 +507,60 @@ inline nlohmann::json to_json(
         if (e.direction == "BULLISH") bullish.push_back(std::move(item));
         else if (e.direction == "BEARISH") bearish.push_back(std::move(item));
     }
+    J swings = J::array(), events = J::array(), candles = J::array();
+    const std::size_t swing_start = core.swings.size() > 20 ? core.swings.size() - 20 : 0;
+    for (std::size_t i = swing_start; i < core.swings.size(); ++i) {
+        const auto& s = core.swings[i];
+        swings.push_back({
+            {"type", s.high ? "HIGH" : "LOW"}, {"label", s.label},
+            {"pivot_idx", s.idx}, {"confirmed_at_idx", s.confirm_idx},
+            {"price", s.price}, {"measurement_class", "OHLCV_DERIVED_PROXY"}
+        });
+    }
+    const std::size_t event_start = core.events.size() > 10 ? core.events.size() - 10 : 0;
+    for (std::size_t i = event_start; i < core.events.size(); ++i) {
+        const auto& e = core.events[i];
+        events.push_back({
+            {"type", e.type}, {"bullish", e.bullish}, {"idx", e.idx},
+            {"broken_swing_idx", e.swing_idx}, {"level", e.level},
+            {"status", "CONFIRMED"}, {"measurement_class", "OHLCV_DERIVED_PROXY"}
+        });
+    }
+    for (const auto& c : core.candles) {
+        candles.push_back({
+            {"name", c.name}, {"bias", c.bias}, {"strength", c.strength},
+            {"context", c.context}, {"contextual", c.contextual},
+            {"measurement_class", "OHLCV_DERIVED_PROXY"}
+        });
+    }
+    const J core_summary = {
+        {"schema", "cfss.analytical_core_summary.v1"},
+        {"engine_version", cfss::analytical::kEngineVersion},
+        {"data_status", core.data_status},
+        {"data_error", core.data_error.empty() ? J(nullptr) : J(core.data_error)},
+        {"bars_used", core.bars_used},
+        {"latest_bar_open_ms", core.latest_bar_ms},
+        {"input_fingerprint", core.input_fingerprint.empty() ? J(nullptr) : J(core.input_fingerprint)},
+        {"market_structure_state", core.structure_state},
+        {"market_regime", {
+            {"label", core.regime}, {"reason", core.regime_reason},
+            {"calibration_status", "NOT_CALIBRATED"}
+        }},
+        {"swings_total_count", core.swings.size()},
+        {"swings_returned_count", swings.size()},
+        {"swings_truncated", core.swings.size() > swings.size()},
+        {"swings", swings},
+        {"structural_events_total_count", core.events.size()},
+        {"structural_events_returned_count", events.size()},
+        {"structural_events_truncated", core.events.size() > events.size()},
+        {"structural_events", events},
+        {"candlestick_patterns", candles},
+        {"verdict", core.verdict},
+        {"missing_data", core.missing_data},
+        {"measurement_class", "OHLCV_DERIVED_PROXY"},
+        {"source_provenance_status", "UNAVAILABLE"},
+        {"calibration_status", "NOT_CALIBRATED"}
+    };
     const auto groups = cfss::analytical::independent_group_counts(r.fused_evidence);
     return {
         {"schema", "cfss.analytical_observations.v1"},
@@ -513,11 +568,16 @@ inline nlohmann::json to_json(
         {"analysis_timestamp_ms", r.as_of_ms}, {"latest_bar_open_ms", r.latest_bar_ms},
         {"data_status", r.data_status},
         {"data_error", r.data_error.empty() ? J(nullptr) : J(r.data_error)},
-        {"bars_used", r.bars_used}, {"input_fingerprint", r.input_fingerprint}, {"chart_patterns", patterns},
+        {"bars_used", r.bars_used},
+        {"input_fingerprint", r.input_fingerprint.empty() ? J(nullptr) : J(r.input_fingerprint)},
+        {"core_summary", core_summary},
+        {"chart_patterns", patterns},
         {"price_action_observations", pa},
         {"bullish_evidence", bullish}, {"bearish_evidence", bearish},
         {"independent_group_count", {{"bullish", groups.first}, {"bearish", groups.second}}},
         {"evidence_verdict", r.evidence_verdict},
+        {"measurement_class", "OHLCV_DERIVED_PROXY"},
+        {"source_provenance_status", "UNAVAILABLE"},
         {"calibration_status", "NOT_CALIBRATED"},
         {"analytical_score", nullptr}, {"actionable", false},
         {"trade_execution_allowed", false}
