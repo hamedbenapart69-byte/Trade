@@ -3,7 +3,7 @@ on:
   pull_request:
     paths: ["cpp/**", "contracts/analytical-core.v1.schema.json", "contracts/analytical-observations.v1.schema.json", ".github/workflows/cpp-analytical-core.yml"]
   push:
-    branches: [feat/analytical-core-v1-20261206, integration/analytical-core-stacked-20261206, research/analytical-core-v02-price-action-patterns-20261206]
+    branches: [feat/analytical-core-v1-20261206, feat/analytical-core-v02-hardening-20261207, integration/analytical-core-stacked-20261206, research/analytical-core-v02-price-action-patterns-20261206]
   workflow_dispatch:
 permissions:
   contents: read
