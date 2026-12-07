@@ -223,7 +223,8 @@ int main(int argc, char** argv) {
     check(short_result.data_status == "INSUFFICIENT", "short history remains insufficient");
 
     // Output is permanently non-actionable and explicitly proxy-derived.
-    const auto j = cfss::analytical::v02::to_json(dtr, "BTCUSDT", "4h");
+    const auto summary_core = run_core(dt, dt.back().available_at_ms);
+    const auto j = cfss::analytical::v02::to_json(dtr, summary_core, "BTCUSDT", "4h");
     check(j["actionable"] == false && j["trade_execution_allowed"] == false &&
           j["calibration_status"] == "NOT_CALIBRATED" && j["analytical_score"].is_null(),
           "observations cannot authorize signals");
@@ -239,6 +240,18 @@ int main(int argc, char** argv) {
     for (const auto& x : dtr.price_action)
         causal = causal && x.confirmed_idx && *x.confirmed_idx < dtr.bars_used;
     check(causal, "all observations are causally timestamped");
+    check(j["core_summary"]["schema"] == "cfss.analytical_core_summary.v1",
+          "observations output includes versioned core summary");
+    check(j["core_summary"].contains("market_structure_state") &&
+          j["core_summary"].contains("candlestick_patterns") &&
+          j["core_summary"].contains("market_regime"),
+          "core summary exposes structure, candle patterns and regime");
+    check(j["core_summary"]["measurement_class"] == "OHLCV_DERIVED_PROXY" &&
+          j["core_summary"]["source_provenance_status"] == "UNAVAILABLE",
+          "core summary labels OHLCV-derived features as proxy and does not invent provider provenance");
+    check(j["core_summary"]["swings"].size() <= 20 &&
+          j["core_summary"]["structural_events"].size() <= 10,
+          "core summary bounds history for compact delivery");
     auto changed_params = cfss::analytical::v02::Params{};
     changed_params.retest_window_bars += 1;
     const auto changed_observations = cfss::analytical::v02::analyze(
