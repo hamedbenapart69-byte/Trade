@@ -200,8 +200,8 @@ int main(int argc, char** argv) {
     const auto prefix_result = cfss::analytical::v02::analyze(prefix, prefix_core, prefix_asof, cfss::analytical::v02::Params{}, h4_core_params());
     const auto full_core = run_core(retest, prefix_asof);
     const auto full_result = cfss::analytical::v02::analyze(retest, full_core, prefix_asof, cfss::analytical::v02::Params{}, h4_core_params());
-    check(cfss::analytical::v02::to_json(prefix_result, "BTCUSDT", "4h") ==
-          cfss::analytical::v02::to_json(full_result, "BTCUSDT", "4h"), "prefix output stable at identical as-of");
+    check(cfss::analytical::v02::to_json(prefix_result, prefix_core, "BTCUSDT", "4h") ==
+          cfss::analytical::v02::to_json(full_result, full_core, "BTCUSDT", "4h"), "prefix output stable at identical as-of");
 
     // A same-length altered input cannot be paired with a stale core result.
     auto altered = retest;
