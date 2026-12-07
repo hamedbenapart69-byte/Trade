@@ -1,0 +1,112 @@
+{
+  "generated_at_utc": "2026-12-07T21:15:14Z",
+  "note": "Stage 1 has no admitted strategy engine; an empty signals array is intentional and is not a BUY or SELL recommendation.",
+  "report_status": "MARKET_DATA_DEGRADED",
+  "run_id": "okx-cpp-1796678099727",
+  "scan_id": "scan-54135e520f3e609f44ba1146a06f712e11bfe75546178a6391748c5cfb6ecade",
+  "schema_version": "1.0.0",
+  "signal_count": 0,
+  "signals": [],
+  "status_report": [
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "BTC-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1796673600000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "BTC/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "ADA-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1796673600000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "ADA/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "AVAX-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1796673600000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "AVAX/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "BNB-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1796673600000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "BNB/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "DOGE-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1796673600000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "DOGE/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "ETH-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1796673600000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "ETH/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "LINK-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1796673600000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "LINK/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "SOL-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1796673600000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "SOL/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "XRP-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1796673600000,
+      "provider_id": "okx",
+      "reason_code": "MARKET_REFERENCE_FEDERATION_INCOMPLETE",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "XRP/USDT:USDT"
+    }
+  ],
+  "status_report_count": 9
+}
