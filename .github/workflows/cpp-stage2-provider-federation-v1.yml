@@ -1,4 +1,4 @@
-name: C++ Stage 2 Provider Qualification Guard
+name: C++ Stage 2 Provider Qualification Guard — V21.1 Fail Closed
 
 on:
   pull_request:
