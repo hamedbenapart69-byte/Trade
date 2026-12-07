@@ -80,7 +80,7 @@ void run_asset(const nlohmann::json& root, const std::string& base,
     const auto output = output_dir / (symbol + ".analytical-observations.v1.json");
     std::ofstream stream(output);
     if (!stream) throw std::runtime_error("OUTPUT_OPEN_FAILED_" + symbol);
-    stream << cfss::analytical::v02::to_json(observations, symbol, "1h").dump(2) << '\n';
+    stream << cfss::analytical::v02::to_json(observations, core, symbol, "1h").dump(2) << '\n';
     if (!stream) throw std::runtime_error("OUTPUT_WRITE_FAILED_" + symbol);
 
     std::cout << "REAL_SAMPLE_OK symbol=" << symbol
