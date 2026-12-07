@@ -1,0 +1,205 @@
+name: C++ V21 Stage 2 Provider Federation V2 — KuCoin Daily OI
+
+on:
+  push:
+    branches:
+      - main
+      - feat/stage2-field-router-20261202
+    paths:
+      - "cpp/include/cfss/provider_federation.hpp"
+      - "cpp/include/cfss/okx_provider.hpp"
+      - "cpp/include/cfss/kucoin_provider.hpp"
+      - "cpp/include/cfss/l1_contract.hpp"
+      - "cpp/tests/**"
+      - "cpp/apps/provider_federation_probe/**"
+      - "cpp/apps/kucoin_daily_oi_probe/**"
+      - "cpp/apps/kucoin_perpetual_bundle_probe/**"
+      - "cpp/apps/kucoin_2y_ohlcv_probe/**"
+      - "cpp/CMakeLists.txt"
+      - "config/provider-registry.v1.json"
+      - ".github/workflows/cpp-stage2-provider-federation-v2-kucoin-oi.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Isolate independent PRs/branches; a push and its PR update share the PR head ref.
+  group: cfss-stage2-provider-federation-v2-kucoin-oi-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  provider-federation-v2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+
+      - name: Install C++ dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev jq
+
+      - name: Configure C++20 build
+        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build production L1 and provider validation targets
+        run: |
+          cmake --build build --parallel 2
+
+      - name: Run C++ regression and contract tests
+        run: |
+          set -euo pipefail
+          ctest --test-dir build --output-on-failure --verbose
+
+      - name: Run production L1/L2 with qualified venue providers (live)
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/l1
+          ./build/market_pipeline --collect-okx 9 2 \
+            artifacts/l1/l1-contract.json artifacts/l1/l2-analysis.json \
+            /tmp/cfss-universe-cache-not-used.json /tmp/cfss-market-cache-not-used.json \
+            config/universe.json
+          jq -e '
+            .provider.primary_provider_id != "NONE_QUALIFIED" and
+            (.instruments | length == 9) and
+            all(.instruments[]; .provider_id != "none_qualified") and
+            all(.instruments[];
+              (.field_routing | length == 3) and
+              .field_providers.ohlcv.status == "ROUTED" and
+              .field_providers.funding.status == "ROUTED" and
+              .field_providers.open_interest.status == "ROUTED" and
+              .field_providers.ohlcv.provider_id == .field_routing[0].selected_provider_id and
+              .field_providers.funding.provider_id == .field_routing[1].selected_provider_id and
+              .field_providers.open_interest.provider_id == .field_routing[2].selected_provider_id and
+              all(.field_routing[];
+                .status == "ROUTED" and
+                (.selected_provider_id | type == "string") and
+                (.provider_instrument_id | type == "string") and
+                (.source_instrument_scope | startswith("LINEAR_PERPETUAL:")) and
+                (.routing_mode == "PRIMARY" or .routing_mode == "FALLBACK"))) and
+            .market_reference.provider_registry_load_status == "LOADED"
+          ' artifacts/l1/l1-contract.json >/dev/null
+          jq -e '(.instruments | length == 9) and all(.instruments[]; .actionable == false)' artifacts/l1/l2-analysis.json >/dev/null
+          jq -e '.signals_enabled == false and .order_execution_enabled == false and .release_decision == "BLOCKED"' artifacts/l1/release_manifest.json >/dev/null
+          echo "== per-instrument live availability (provider / ohlcv / funding / oi) =="
+          jq -r '.instruments[] | [.base,.provider_id,.field_providers.ohlcv.provider_id,.field_providers.ohlcv.status,.field_providers.funding.provider_id,.field_providers.funding.status,.field_providers.open_interest.provider_id,.field_providers.open_interest.status,.availability.ohlcv,.availability.funding,.availability.open_interest] | @tsv' artifacts/l1/l1-contract.json
+          echo "FEDERATION=$(jq -c "{s:.market_reference.provider_federation_status,e:.market_reference.eligibility_status,d:.market_reference.federation_decision}" artifacts/l1/l1-contract.json)"
+          echo "== L2 states =="
+          jq -r '.instruments[] | [.symbol,.state] | @tsv' artifacts/l1/l2-analysis.json
+          echo "ACTIONABLE_SIGNALS=$(jq '[.instruments[]|select(.actionable==true)]|length' artifacts/l1/l2-analysis.json)"
+
+      - name: Probe optional market-wide reference providers
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          ./build/provider_federation_probe config/universe.json artifacts config/provider-registry.v1.json
+          jq -e '
+            .artifact_type == "cfss_stage2_provider_reference_probe_v1" and
+            .universe_asset_count == 9 and
+            (.providers | length == 3) and
+            .production_release_status == "REFERENCE_PAIR_QUALIFIED_PENDING_LIVE_PIPELINE_VALIDATION" and
+            .independent_reference_pair_qualified == true and
+            .reference_pair_independence_status == "PROVIDER_PIPELINE_INDEPENDENCE_VERIFIED_OVERLAP_NOT_VERIFIED_STATISTICAL_NOT_CLAIMED" and
+            (.field_routing | length == 18) and
+            .field_routing_summary.status == "PASS" and
+            .field_routing_summary.routes_selected == 18 and
+            all(.field_routing[]; .status == "ROUTED" and .selected_provider_id == .preferred_provider_id) and
+            .signals_enabled == false and
+            .order_execution_enabled == false and
+            all(.providers[]; .production_eligible == false)
+          ' artifacts/provider-reference-probe.v1.json >/dev/null
+
+      - name: Probe KuCoin public 30-day daily OI coverage
+        id: kucoin_oi
+        run: |
+          set -euo pipefail
+          set +e
+          (cd artifacts && ../build/kucoin_daily_oi_probe)
+          probe_exit=$?
+          set -e
+          echo "probe_exit=$probe_exit"
+          test "$probe_exit" -eq 0
+          jq -e '
+            .artifact_type == "cfss_kucoin_daily_oi_live_probe_v1" and
+            .target_symbols == 9 and
+            (.symbols | length == 9) and
+            .status == "PASS" and
+            .passed_symbols == 9 and
+            .failed_symbols == 0 and
+            .production_eligible == false and
+            .order_execution_enabled == false
+          ' artifacts/kucoin-daily-oi-probe.json >/dev/null
+          jq -r '"KUCOIN_DAILY_OI_STATUS=" + .status + " PASSED=" + (.passed_symbols|tostring) + "/9"' artifacts/kucoin-daily-oi-probe.json
+
+      - name: Probe KuCoin public OHLCV, funding and daily/hourly OI coverage
+        id: kucoin_bundle
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          set +e
+          (cd artifacts && ../build/kucoin_perpetual_bundle_probe ../config/universe.json)
+          probe_exit=$?
+          set -e
+          echo "probe_exit=$probe_exit"
+          test "$probe_exit" -eq 0
+          jq -e '
+            .artifact_type == "cfss_kucoin_perpetual_bundle_live_probe_v1" and
+            .target_assets == 9 and
+            .passed_assets == 9 and
+            .failed_assets == 0 and
+            .required_status == "PASS" and
+            (.optional_status == "PASS" or .optional_status == "PARTIAL" or .optional_status == "FAIL") and
+            .production_eligible == false and
+            .raw_market_data_persisted == false and
+            .order_execution_enabled == false and
+            all(.assets[];
+              .required_status == "PASS" and
+              .ohlcv.status == "PASS" and
+              .funding_history.status == "PASS" and
+              .open_interest_daily_30d.status == "PASS" and
+              .open_interest_daily_values_valid == true and
+              .open_interest_notional_status == "UNAVAILABLE_NO_ALIGNED_USD_MARK_PRICE" and
+              .required_field_errors_count == 0
+            )
+          ' artifacts/kucoin-perpetual-bundle-probe.json >/dev/null
+          jq -r '"KUCOIN_BUNDLE_STATUS=" + .status + " REQUIRED=" + .required_status + " OPTIONAL=" + .optional_status + " PASSED=" + (.passed_assets|tostring) + "/9"' artifacts/kucoin-perpetual-bundle-probe.json
+
+      - name: Probe KuCoin 2-year closed hourly OHLCV coverage for all production assets
+        id: kucoin_2y_ohlcv
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          (cd artifacts && ../build/kucoin_2y_ohlcv_probe ../config/universe.json)
+          jq -e '
+            .artifact_type == "cfss_kucoin_2y_ohlcv_coverage_probe_v1" and
+            .target_assets == 9 and
+            (.assets | length == 9) and
+            .history_target_days == 730 and
+            .minimum_coverage_pct == 98.0 and
+            .maximum_gap_hours == 2 and
+            .production_eligible == false and
+            .raw_market_data_persisted == false and
+            .signals_enabled == false and
+            .order_execution_enabled == false
+          ' artifacts/kucoin-2y-ohlcv-coverage.json >/dev/null
+          jq -r '"KUCOIN_2Y_OHLCV_STATUS=" + .status + " PASS=" + (.passed_assets|tostring) + "/9 PARTIAL=" + (.partial_assets|tostring) + "/9 FAILED=" + (.failed_assets|tostring) + "/9"' artifacts/kucoin-2y-ohlcv-coverage.json
+
+      - name: Preserve sanitized provider evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage2-provider-federation-v2-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Record fail-closed disposition
+        if: always()
+        run: |
+          echo "KUCOIN_DAILY_OI_PROBE_OUTCOME=${{ steps.kucoin_oi.outcome }}"
+          echo "KUCOIN_PRODUCTION_ELIGIBILITY=OWNER_ACCEPTED_NOT_PROVIDER_CONFIRMED"
+          echo "REFERENCE_PROVIDER_INDEPENDENCE=NOT_VERIFIED"
+          echo "SIGNALS_ENABLED=false"
+          echo "ORDER_EXECUTION_ENABLED=false"

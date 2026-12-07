@@ -113,12 +113,25 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
         throw std::invalid_argument("market_reference_contract_missing");
     const auto& market_reference = contract.at("market_reference");
     if (market_reference.value("artifact_type", std::string{}) != "cfss_market_reference_v1" ||
-        market_reference.value("provider_federation_status", std::string{}) != "INCOMPLETE" ||
-        market_reference.value("eligibility_status", std::string{}) != "NOT_VERIFIED" ||
+        (market_reference.value("provider_federation_status", std::string{}) != "INCOMPLETE" &&
+         !(market_reference.value("provider_federation_status", std::string{}) == "PASS" &&
+           market_reference.value("eligibility_status", std::string{}) == "OWNER_ACCEPTED" &&
+           market_reference.contains("federation_decision") &&
+           market_reference.at("federation_decision").is_object() &&
+           market_reference.at("federation_decision").value("status", std::string{}) == "PASS" &&
+           market_reference.at("federation_decision").contains("basis"))) ||
+        (market_reference.value("provider_federation_status", std::string{}) == "INCOMPLETE" &&
+         market_reference.value("eligibility_status", std::string{}) != "NOT_VERIFIED") ||
         !market_reference.contains("providers") || !market_reference.at("providers").is_array() ||
-        market_reference.at("providers").size() != 2U ||
+        market_reference.at("providers").size() != 3U ||
         !market_reference.contains("coinpaprika") || !market_reference.at("coinpaprika").is_object() ||
         !market_reference.contains("okx_index") || !market_reference.at("okx_index").is_object() ||
+        !market_reference.contains("coinmetrics_community") || !market_reference.at("coinmetrics_community").is_object() ||
+        !market_reference.contains("reference_provider_status") || !market_reference.at("reference_provider_status").is_string() ||
+        !market_reference.contains("reference_provider_independence_status") || !market_reference.at("reference_provider_independence_status").is_string() ||
+        !market_reference.contains("production_eligible") || market_reference.at("production_eligible") != false ||
+        !market_reference.contains("reference_provider_comparisons") || !market_reference.at("reference_provider_comparisons").is_array() ||
+        market_reference.at("reference_provider_comparisons").size() != 9U ||
         !market_reference.contains("cross_source_comparisons") ||
         !market_reference.at("cross_source_comparisons").is_array() ||
         market_reference.at("cross_source_comparisons").size() != 9U)
@@ -141,7 +154,7 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
             throw std::invalid_argument("market_reference_provider_metadata_invalid");
         reference_provider_ids.insert(provider.at("provider_id").get<std::string>());
     }
-    if (reference_provider_ids != std::set<std::string>{"coinpaprika", "okx_index"})
+    if (reference_provider_ids != std::set<std::string>{"coinpaprika", "okx_index", "coinmetrics_community"})
         throw std::invalid_argument("market_reference_provider_set_invalid");
 
     const auto validate_reference_rows = [&canonical_asset_ids](const nlohmann::json& rows,
@@ -180,6 +193,8 @@ inline nlohmann::json build_l2_artifact(const nlohmann::json& contract, std::int
                             "coinpaprika", true);
     validate_reference_rows(market_reference.at("okx_index").value("assets", nlohmann::json::array()),
                             "okx_index", false);
+    validate_reference_rows(market_reference.at("coinmetrics_community").value("assets", nlohmann::json::array()),
+                            "coinmetrics_community", false);
     for (const auto& comparison : market_reference.at("cross_source_comparisons")) {
         require_string(comparison, "canonical_id");
         require_string(comparison, "symbol");
