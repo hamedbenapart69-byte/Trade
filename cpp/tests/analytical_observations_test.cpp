@@ -214,7 +214,7 @@ int main(int argc, char** argv) {
     // Invalid parameters and incomplete core are fail-closed.
     cfss::analytical::v02::Params bad;
     bad.equal_level_tolerance_atr = 0.0;
-    const auto bad_core = cfss::analytical::analyze(retest, retest.back().available_at_ms);
+    const auto bad_core = run_core(retest, retest.back().available_at_ms);
     check(cfss::analytical::v02::analyze(retest, bad_core, retest.back().available_at_ms, bad, h4_core_params()).data_status == "INVALID",
           "invalid observation parameters rejected");
     auto short_bars = warmup(30);
