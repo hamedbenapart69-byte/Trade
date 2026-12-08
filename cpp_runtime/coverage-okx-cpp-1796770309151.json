@@ -1,0 +1,257 @@
+{
+  "generated_at_utc": "2026-12-08T22:52:05Z",
+  "instruments": [
+    {
+      "availability": {
+        "funding": "AVAILABLE",
+        "ohlcv": "AVAILABLE",
+        "open_interest": "AVAILABLE"
+      },
+      "coverage": {
+        "funding_coverage_days": 29.666666666666668,
+        "funding_freshness_status": "FRESH",
+        "funding_latest_age_ms": 21600000,
+        "funding_max_age_ms": 57600000,
+        "funding_rows": 90,
+        "ohlcv_coverage_pct": 100.0,
+        "ohlcv_rows": 17532,
+        "open_interest_coverage_days": 29.958333333333332,
+        "open_interest_freshness_status": "FRESH",
+        "open_interest_latest_age_ms": 3600000,
+        "open_interest_max_age_ms": 10800000,
+        "open_interest_rows": 720
+      },
+      "errors": [],
+      "instrument_id": "BTC-USDT-SWAP",
+      "symbol": "BTC/USDT:USDT"
+    },
+    {
+      "availability": {
+        "funding": "AVAILABLE",
+        "ohlcv": "AVAILABLE",
+        "open_interest": "AVAILABLE"
+      },
+      "coverage": {
+        "funding_coverage_days": 29.666666666666668,
+        "funding_freshness_status": "FRESH",
+        "funding_latest_age_ms": 21600000,
+        "funding_max_age_ms": 57600000,
+        "funding_rows": 90,
+        "ohlcv_coverage_pct": 100.0,
+        "ohlcv_rows": 17532,
+        "open_interest_coverage_days": 29.958333333333332,
+        "open_interest_freshness_status": "FRESH",
+        "open_interest_latest_age_ms": 3600000,
+        "open_interest_max_age_ms": 10800000,
+        "open_interest_rows": 720
+      },
+      "errors": [],
+      "instrument_id": "ADA-USDT-SWAP",
+      "symbol": "ADA/USDT:USDT"
+    },
+    {
+      "availability": {
+        "funding": "AVAILABLE",
+        "ohlcv": "AVAILABLE",
+        "open_interest": "AVAILABLE"
+      },
+      "coverage": {
+        "funding_coverage_days": 29.666666666666668,
+        "funding_freshness_status": "FRESH",
+        "funding_latest_age_ms": 21600000,
+        "funding_max_age_ms": 57600000,
+        "funding_rows": 90,
+        "ohlcv_coverage_pct": 100.0,
+        "ohlcv_rows": 17532,
+        "open_interest_coverage_days": 29.958333333333332,
+        "open_interest_freshness_status": "FRESH",
+        "open_interest_latest_age_ms": 3600000,
+        "open_interest_max_age_ms": 10800000,
+        "open_interest_rows": 720
+      },
+      "errors": [],
+      "instrument_id": "AVAX-USDT-SWAP",
+      "symbol": "AVAX/USDT:USDT"
+    },
+    {
+      "availability": {
+        "funding": "AVAILABLE",
+        "ohlcv": "AVAILABLE",
+        "open_interest": "AVAILABLE"
+      },
+      "coverage": {
+        "funding_coverage_days": 29.666666666666668,
+        "funding_freshness_status": "FRESH",
+        "funding_latest_age_ms": 21600000,
+        "funding_max_age_ms": 57600000,
+        "funding_rows": 90,
+        "ohlcv_coverage_pct": 100.0,
+        "ohlcv_rows": 17532,
+        "open_interest_coverage_days": 29.958333333333332,
+        "open_interest_freshness_status": "FRESH",
+        "open_interest_latest_age_ms": 3600000,
+        "open_interest_max_age_ms": 10800000,
+        "open_interest_rows": 720
+      },
+      "errors": [],
+      "instrument_id": "BNB-USDT-SWAP",
+      "symbol": "BNB/USDT:USDT"
+    },
+    {
+      "availability": {
+        "funding": "AVAILABLE",
+        "ohlcv": "AVAILABLE",
+        "open_interest": "AVAILABLE"
+      },
+      "coverage": {
+        "funding_coverage_days": 29.666666666666668,
+        "funding_freshness_status": "FRESH",
+        "funding_latest_age_ms": 21600000,
+        "funding_max_age_ms": 57600000,
+        "funding_rows": 90,
+        "ohlcv_coverage_pct": 100.0,
+        "ohlcv_rows": 17532,
+        "open_interest_coverage_days": 29.958333333333332,
+        "open_interest_freshness_status": "FRESH",
+        "open_interest_latest_age_ms": 3600000,
+        "open_interest_max_age_ms": 10800000,
+        "open_interest_rows": 720
+      },
+      "errors": [],
+      "instrument_id": "DOGE-USDT-SWAP",
+      "symbol": "DOGE/USDT:USDT"
+    },
+    {
+      "availability": {
+        "funding": "AVAILABLE",
+        "ohlcv": "AVAILABLE",
+        "open_interest": "AVAILABLE"
+      },
+      "coverage": {
+        "funding_coverage_days": 29.666666666666668,
+        "funding_freshness_status": "FRESH",
+        "funding_latest_age_ms": 21600000,
+        "funding_max_age_ms": 57600000,
+        "funding_rows": 90,
+        "ohlcv_coverage_pct": 100.0,
+        "ohlcv_rows": 17532,
+        "open_interest_coverage_days": 29.958333333333332,
+        "open_interest_freshness_status": "FRESH",
+        "open_interest_latest_age_ms": 3600000,
+        "open_interest_max_age_ms": 10800000,
+        "open_interest_rows": 720
+      },
+      "errors": [],
+      "instrument_id": "ETH-USDT-SWAP",
+      "symbol": "ETH/USDT:USDT"
+    },
+    {
+      "availability": {
+        "funding": "AVAILABLE",
+        "ohlcv": "AVAILABLE",
+        "open_interest": "AVAILABLE"
+      },
+      "coverage": {
+        "funding_coverage_days": 29.666666666666668,
+        "funding_freshness_status": "FRESH",
+        "funding_latest_age_ms": 21600000,
+        "funding_max_age_ms": 57600000,
+        "funding_rows": 90,
+        "ohlcv_coverage_pct": 100.0,
+        "ohlcv_rows": 17532,
+        "open_interest_coverage_days": 29.958333333333332,
+        "open_interest_freshness_status": "FRESH",
+        "open_interest_latest_age_ms": 3600000,
+        "open_interest_max_age_ms": 10800000,
+        "open_interest_rows": 720
+      },
+      "errors": [],
+      "instrument_id": "LINK-USDT-SWAP",
+      "symbol": "LINK/USDT:USDT"
+    },
+    {
+      "availability": {
+        "funding": "AVAILABLE",
+        "ohlcv": "AVAILABLE",
+        "open_interest": "AVAILABLE"
+      },
+      "coverage": {
+        "funding_coverage_days": 29.666666666666668,
+        "funding_freshness_status": "FRESH",
+        "funding_latest_age_ms": 21600000,
+        "funding_max_age_ms": 57600000,
+        "funding_rows": 90,
+        "ohlcv_coverage_pct": 100.0,
+        "ohlcv_rows": 17532,
+        "open_interest_coverage_days": 29.958333333333332,
+        "open_interest_freshness_status": "FRESH",
+        "open_interest_latest_age_ms": 3600000,
+        "open_interest_max_age_ms": 10800000,
+        "open_interest_rows": 720
+      },
+      "errors": [],
+      "instrument_id": "SOL-USDT-SWAP",
+      "symbol": "SOL/USDT:USDT"
+    },
+    {
+      "availability": {
+        "funding": "AVAILABLE",
+        "ohlcv": "AVAILABLE",
+        "open_interest": "AVAILABLE"
+      },
+      "coverage": {
+        "funding_coverage_days": 29.666666666666668,
+        "funding_freshness_status": "FRESH",
+        "funding_latest_age_ms": 21600000,
+        "funding_max_age_ms": 57600000,
+        "funding_rows": 90,
+        "ohlcv_coverage_pct": 100.0,
+        "ohlcv_rows": 17532,
+        "open_interest_coverage_days": 29.958333333333332,
+        "open_interest_freshness_status": "FRESH",
+        "open_interest_latest_age_ms": 3600000,
+        "open_interest_max_age_ms": 10800000,
+        "open_interest_rows": 720
+      },
+      "errors": [],
+      "instrument_id": "XRP-USDT-SWAP",
+      "symbol": "XRP/USDT:USDT"
+    }
+  ],
+  "run_id": "okx-cpp-1796770309151",
+  "scan_id": "scan-6298c284ed6d00c61dc86d1b3b222b0c743faba80e816aa6fddbd3c3db5aa15b",
+  "schema_version": "1.0.0",
+  "summary": {
+    "fully_available_count": 9,
+    "partial_count": 0,
+    "selected_count": 9,
+    "unavailable_count": 0
+  },
+  "universe": {
+    "crypto_universe_manifest_sha256": "afaa848528744985a4ac7bfb8957a4b55933f7ba31c7466c88df494d13efc736",
+    "crypto_universe_selection_freeze_status": "NOT_VERIFIED",
+    "crypto_universe_source": "owner_manifest",
+    "crypto_universe_status": "OWNER_MANIFEST_VERIFIED",
+    "crypto_universe_symbol_count": 9,
+    "crypto_universe_symbols_sha256": "eb433f9006c9803d94b00d9e045055c87f22d4e30238019c02a0dfa478ad0721",
+    "declared_usdt_swap_count": 544,
+    "eligible_count": 9,
+    "excluded_non_crypto_count": 535,
+    "liquidity_threshold_usd": 10000000.0,
+    "selected_count": 9,
+    "selected_instrument_ids": [
+      "BTC-USDT-SWAP",
+      "ADA-USDT-SWAP",
+      "AVAX-USDT-SWAP",
+      "BNB-USDT-SWAP",
+      "DOGE-USDT-SWAP",
+      "ETH-USDT-SWAP",
+      "LINK-USDT-SWAP",
+      "SOL-USDT-SWAP",
+      "XRP-USDT-SWAP"
+    ],
+    "selection_method": "owner_manifest_exact_nine_assets_with_okx_primary",
+    "selection_timestamp_utc": "2026-12-08T22:51:49Z",
+    "target_count": 9
+  }
+}
