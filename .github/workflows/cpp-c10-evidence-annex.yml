@@ -1,0 +1,48 @@
+name: C++ C10 evidence annex
+on:
+  pull_request:
+    paths: ["cpp/**", "contracts/c10-evidence-annex.v1.schema.json", "contracts/analytical-core.v1.schema.json", ".github/workflows/cpp-c10-evidence-annex.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  c10-evidence-annex:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev
+          npm install --no-save --package-lock=false ajv-cli@5.0.0 ajv-formats@3.0.1
+      - name: Full C++ build and CTest
+        run: |
+          cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Validate annex schema against a real generated annex
+        run: |
+          build/c10_evidence_annex_tests "$RUNNER_TEMP/annex-sample.json"
+          npx ajv validate -s contracts/c10-evidence-annex.v1.schema.json -r contracts/analytical-core.v1.schema.json -d "$RUNNER_TEMP/annex-sample.json" --spec=draft2020 -c ajv-formats
+      - name: Static dependency guards (annex is read-only and isolated)
+        run: |
+          set -euo pipefail
+          inc() { grep -E '^[[:space:]]*#include' "$1"; }
+          # annex handles JSON only: no C10 builder, risk gate, telegram, or core implementation
+          if inc cpp/include/cfss/c10_evidence_annex.hpp | grep -E 'c10_report|c10_l1|risk_gate|telegram|analytical_core'; then echo "annex has forbidden include"; exit 1; fi
+          # C10 must not depend on the annex or the core
+          if inc cpp/include/cfss/c10_report.hpp | grep -E 'c10_evidence_annex|analytical_core'; then echo "c10_report depends on annex/core"; exit 1; fi
+          if inc cpp/include/cfss/c10_l1.hpp | grep -E 'c10_evidence_annex|analytical_core'; then echo "c10_l1 depends on annex/core"; exit 1; fi
+          # the core must not know C10, risk gate, telegram or the annex
+          if inc cpp/include/cfss/analytical_core.hpp | grep -E 'c10_|risk_gate|telegram|c10_evidence_annex'; then echo "core has forbidden include"; exit 1; fi
+          # no app may include the annex (activation requires separate approval)
+          if grep -rEl 'c10_evidence_annex' cpp/apps; then echo "an app includes the annex; activation requires separate approval"; exit 1; fi
+          # an app that uses the core (e.g. read-only observation probe) must stay out of the decision path
+          for f in $(grep -rEl 'analytical_core' cpp/apps || true); do
+            if grep -E 'c10_report|c10_l1|risk_gate|telegram' "$f"; then echo "$f mixes core with C10/risk/telegram"; exit 1; fi
+          done
+      - name: Fail-closed literals
+        run: |
+          grep -Fq '"authorizes_trade", false' cpp/include/cfss/c10_evidence_annex.hpp
+          grep -Fq 'NOT_CALIBRATED' cpp/include/cfss/c10_evidence_annex.hpp
