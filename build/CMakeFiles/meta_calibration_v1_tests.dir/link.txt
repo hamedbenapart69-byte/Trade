@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/meta_calibration_v1_tests.dir/tests/meta_calibration_v1_test.cpp.o -o meta_calibration_v1_tests 

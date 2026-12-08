@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/provider_federation_tests.dir/tests/provider_federation_test.cpp.o -o provider_federation_tests 

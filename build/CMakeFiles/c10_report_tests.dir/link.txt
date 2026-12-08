@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/c10_report_tests.dir/tests/c10_report_test.cpp.o -o c10_report_tests 

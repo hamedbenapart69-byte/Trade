@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/nss_basis_tests.dir/tests/nss_basis_test.cpp.o -o nss_basis_tests 

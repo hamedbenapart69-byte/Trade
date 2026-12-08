@@ -13,3 +13,4 @@ data/
 .DS_Store
 backups/
 *.backup.db
+build/

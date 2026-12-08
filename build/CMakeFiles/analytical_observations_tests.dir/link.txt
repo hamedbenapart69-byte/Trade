@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/analytical_observations_tests.dir/tests/analytical_observations_test.cpp.o -o analytical_observations_tests 

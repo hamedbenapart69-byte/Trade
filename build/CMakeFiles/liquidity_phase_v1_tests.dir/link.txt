@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/liquidity_phase_v1_tests.dir/tests/liquidity_phase_v1_test.cpp.o -o liquidity_phase_v1_tests 

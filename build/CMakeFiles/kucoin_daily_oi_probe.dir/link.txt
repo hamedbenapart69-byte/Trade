@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/kucoin_daily_oi_probe.dir/apps/kucoin_daily_oi_probe/main.cpp.o -o kucoin_daily_oi_probe  /usr/lib/x86_64-linux-gnu/libcurl.so /usr/lib/x86_64-linux-gnu/libcrypto.so 

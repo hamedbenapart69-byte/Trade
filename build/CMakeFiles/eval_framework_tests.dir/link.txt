@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/eval_framework_tests.dir/tests/eval_framework_test.cpp.o -o eval_framework_tests 

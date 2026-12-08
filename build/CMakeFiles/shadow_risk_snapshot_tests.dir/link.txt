@@ -1,1 +1,0 @@
-/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/shadow_risk_snapshot_tests.dir/tests/shadow_risk_snapshot_test.cpp.o -o shadow_risk_snapshot_tests  /usr/lib/x86_64-linux-gnu/libcrypto.so 
