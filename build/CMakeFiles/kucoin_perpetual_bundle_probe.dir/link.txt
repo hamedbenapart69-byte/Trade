@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/kucoin_perpetual_bundle_probe.dir/apps/kucoin_perpetual_bundle_probe/main.cpp.o -o kucoin_perpetual_bundle_probe  /usr/lib/x86_64-linux-gnu/libcurl.so /usr/lib/x86_64-linux-gnu/libcrypto.so 

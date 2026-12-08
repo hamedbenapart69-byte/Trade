@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/meta_cognition_telegram_report.dir/apps/meta_cognition_telegram_report/main.cpp.o -o meta_cognition_telegram_report  /usr/lib/x86_64-linux-gnu/libcurl.so /usr/lib/x86_64-linux-gnu/libcrypto.so 

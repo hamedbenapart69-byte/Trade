@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG CMakeFiles/kucoin_2y_ohlcv_probe.dir/apps/kucoin_2y_ohlcv_probe/main.cpp.o -o kucoin_2y_ohlcv_probe  /usr/lib/x86_64-linux-gnu/libcurl.so /usr/lib/x86_64-linux-gnu/libcrypto.so 
