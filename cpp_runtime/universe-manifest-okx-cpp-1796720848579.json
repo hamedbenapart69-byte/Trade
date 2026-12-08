@@ -1,0 +1,100 @@
+{
+  "artifact_type": "cfss_crypto_universe_v1",
+  "assets": [
+    {
+      "base_symbol": "BTC",
+      "canonical_id": "cfss:asset:BTC",
+      "canonical_name": "Bitcoin",
+      "quote_symbol": "USDT",
+      "symbol": "BTCUSDT"
+    },
+    {
+      "base_symbol": "ETH",
+      "canonical_id": "cfss:asset:ETH",
+      "canonical_name": "Ethereum",
+      "quote_symbol": "USDT",
+      "symbol": "ETHUSDT"
+    },
+    {
+      "base_symbol": "SOL",
+      "canonical_id": "cfss:asset:SOL",
+      "canonical_name": "Solana",
+      "quote_symbol": "USDT",
+      "symbol": "SOLUSDT"
+    },
+    {
+      "base_symbol": "BNB",
+      "canonical_id": "cfss:asset:BNB",
+      "canonical_name": "BNB",
+      "quote_symbol": "USDT",
+      "symbol": "BNBUSDT"
+    },
+    {
+      "base_symbol": "XRP",
+      "canonical_id": "cfss:asset:XRP",
+      "canonical_name": "XRP",
+      "quote_symbol": "USDT",
+      "symbol": "XRPUSDT"
+    },
+    {
+      "base_symbol": "DOGE",
+      "canonical_id": "cfss:asset:DOGE",
+      "canonical_name": "Dogecoin",
+      "quote_symbol": "USDT",
+      "symbol": "DOGEUSDT"
+    },
+    {
+      "base_symbol": "ADA",
+      "canonical_id": "cfss:asset:ADA",
+      "canonical_name": "Cardano",
+      "quote_symbol": "USDT",
+      "symbol": "ADAUSDT"
+    },
+    {
+      "base_symbol": "LINK",
+      "canonical_id": "cfss:asset:LINK",
+      "canonical_name": "Chainlink",
+      "quote_symbol": "USDT",
+      "symbol": "LINKUSDT"
+    },
+    {
+      "base_symbol": "AVAX",
+      "canonical_id": "cfss:asset:AVAX",
+      "canonical_name": "Avalanche",
+      "quote_symbol": "USDT",
+      "symbol": "AVAXUSDT"
+    }
+  ],
+  "attribution": "Owner-configured V21.1 production universe",
+  "canonical_id_namespace": "cfss:asset",
+  "freshness_status": "OWNER_CONFIG",
+  "manifest_loaded_at_ms": 1796720848579,
+  "manifest_path": "config/universe.json",
+  "manifest_sha256": "afaa848528744985a4ac7bfb8957a4b55933f7ba31c7466c88df494d13efc736",
+  "provider_id": "owner_manifest",
+  "schema_version": "1.0.0",
+  "selection_freeze": {
+    "exclusions": [],
+    "owner_approval_reference": "OWNER_INSTRUCTION_2026-11-28",
+    "selection_rules_version": null,
+    "selection_timestamp_utc": null,
+    "source_snapshot_hashes": [],
+    "status": "NOT_VERIFIED"
+  },
+  "selection_freeze_status": "NOT_VERIFIED",
+  "source_endpoint": "config/universe.json",
+  "status": "OWNER_MANIFEST_VERIFIED",
+  "symbol_count": 9,
+  "symbols": [
+    "ADA",
+    "AVAX",
+    "BNB",
+    "BTC",
+    "DOGE",
+    "ETH",
+    "LINK",
+    "SOL",
+    "XRP"
+  ],
+  "symbols_sha256": "eb433f9006c9803d94b00d9e045055c87f22d4e30238019c02a0dfa478ad0721"
+}
