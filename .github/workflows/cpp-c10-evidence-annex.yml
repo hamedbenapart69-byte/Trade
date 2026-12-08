@@ -36,8 +36,12 @@ jobs:
           if inc cpp/include/cfss/c10_l1.hpp | grep -E 'c10_evidence_annex|analytical_core'; then echo "c10_l1 depends on annex/core"; exit 1; fi
           # the core must not know C10, risk gate, telegram or the annex
           if inc cpp/include/cfss/analytical_core.hpp | grep -E 'c10_|risk_gate|telegram|c10_evidence_annex'; then echo "core has forbidden include"; exit 1; fi
-          # no production app may include the annex or the core yet (integration is NOT activated)
-          if grep -rEl 'c10_evidence_annex|analytical_core' cpp/apps; then echo "an app includes annex/core; activation requires separate approval"; exit 1; fi
+          # no app may include the annex (activation requires separate approval)
+          if grep -rEl 'c10_evidence_annex' cpp/apps; then echo "an app includes the annex; activation requires separate approval"; exit 1; fi
+          # an app that uses the core (e.g. read-only observation probe) must stay out of the decision path
+          for f in $(grep -rEl 'analytical_core' cpp/apps || true); do
+            if grep -E 'c10_report|c10_l1|risk_gate|telegram' "$f"; then echo "$f mixes core with C10/risk/telegram"; exit 1; fi
+          done
       - name: Fail-closed literals
         run: |
           grep -Fq '"authorizes_trade", false' cpp/include/cfss/c10_evidence_annex.hpp
