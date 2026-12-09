@@ -1,0 +1,16 @@
+{
+  "generated_at_utc": "2026-12-09T08:42:30Z",
+  "metrics": {
+    "expectancy": null,
+    "max_drawdown": null,
+    "profit_factor": null,
+    "sharpe": null,
+    "win_rate": null
+  },
+  "reason": "NO_STRATEGY_ENGINE_OR_EXECUTED_TRADES_IN_STAGE_1",
+  "run_id": "okx-cpp-1796805733994",
+  "scan_id": "scan-737c3054593f8d28e66a57acd428898dc73d65c9ec8d68e74c3162ebbfa5b7b0",
+  "schema_version": "1.0.0",
+  "status": "NOT_CALCULATED",
+  "trade_count": 0
+}
