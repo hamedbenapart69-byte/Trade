@@ -1,0 +1,48 @@
+{
+  "actionable_signal_count": 0,
+  "artifact_type": "cfss_release_manifest_v1",
+  "gate_checks": {
+    "max_drawdown_below_30_percent": false,
+    "pbo_below_0_40": false,
+    "profit_factor_above_1_50": false
+  },
+  "generated_at_utc": "2026-12-12T14:47:46Z",
+  "manual_execution_only": true,
+  "oos_dsr_z": null,
+  "oos_win_rate": null,
+  "order_execution_enabled": false,
+  "primary_candidate": "V3_MARKET_BREADTH_CONFIRMATION_BTC_MA50",
+  "provider_federation_status": "PASS",
+  "release_decision": "BLOCKED",
+  "release_gate_config_sha256": "0b50853e338dda93f4c36665d208cd1dba7c77d4aa12987639e6b2f24d6e5c41",
+  "release_gate_reason": "V1, V2 and V3 failed owner acceptance targets. Live actionable signals remain disabled.",
+  "release_gate_status": "BLOCKED_RESEARCH_NOT_VALIDATED",
+  "research_metrics_full_period": {
+    "max_drawdown": -0.5972106657,
+    "pbo": 0.45714286,
+    "profit_factor": 1.13639464
+  },
+  "research_metrics_oos": {
+    "max_drawdown": -0.5972106657,
+    "pbo": 0.45714286,
+    "profit_factor": 1.13639464
+  },
+  "research_reference": {
+    "artifact": "momentum-cash-usdm-futures-backtest",
+    "branch": "v21.1/provider-federation-v1",
+    "commit": "340ea9a0d9ca39a8d5d69b297b9c68b3ae70cce0",
+    "workflow_run_id": 46154745469
+  },
+  "run_id": "cfss-cpp-1797086848909",
+  "scan_id": "scan-dc93676022e5131a4a528727805e91a9be7d32d0340ffebb65a4b35c232c540a",
+  "schema_version": "1.0.0",
+  "signals_enabled": false,
+  "stage1_acceptance_status": "INCOMPLETE",
+  "strategy_validation_status": "BLOCKED_RESEARCH_NOT_VALIDATED",
+  "unavailable_metrics": [
+    "OOS_WR",
+    "DSR_Z"
+  ],
+  "universe_manifest_sha256": "afaa848528744985a4ac7bfb8957a4b55933f7ba31c7466c88df494d13efc736",
+  "universe_selection_freeze_status": "NOT_VERIFIED"
+}
