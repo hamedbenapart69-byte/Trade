@@ -33,7 +33,7 @@ struct Params {
 struct Observation {
     std::string type;
     std::string direction{"NONE"};       // BULLISH | BEARISH | NONE
-    std::string status{"FORMING"};        // FORMING | CONFIRMED
+    std::string status{"FORMING"};        // FORMING | CONFIRMED | INVALIDATED
     std::size_t start_idx{};
     std::size_t formed_idx{};
     std::optional<std::size_t> confirmed_idx;
