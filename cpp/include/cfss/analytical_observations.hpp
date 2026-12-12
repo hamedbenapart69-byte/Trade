@@ -1,5 +1,5 @@
 #pragma once
-// CFSS Analytical Observations v0.2.
+// CFSS Analytical Observations v0.3.
 // Causal, OHLCV-derived observations only. This module never emits a trade signal.
 // Chart geometry and price-action events are descriptive and NOT_CALIBRATED.
 #include "cfss/analytical_core.hpp"
