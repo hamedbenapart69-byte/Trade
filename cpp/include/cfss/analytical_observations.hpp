@@ -37,6 +37,7 @@ struct Observation {
     std::size_t start_idx{};
     std::size_t formed_idx{};
     std::optional<std::size_t> confirmed_idx;
+    std::optional<std::size_t> invalidated_idx;
     double reference_level{};
     double invalidation_level{};
     std::string evidence_group;
@@ -138,12 +139,50 @@ inline bool alternating(const Swing& a, const Swing& b, const Swing& c) {
     return a.high != b.high && b.high != c.high && a.high == c.high;
 }
 
-inline std::optional<std::size_t> find_fixed_break(
-    const std::vector<Bar>& bars, std::size_t from, double level, bool bearish) {
+struct PatternResolution {
+    std::optional<std::size_t> confirmed;
+    std::optional<std::size_t> invalidated;
+};
+
+inline PatternResolution resolve_fixed_pattern(
+    const std::vector<Bar>& bars, std::size_t from, double confirmation_level,
+    double invalidation_level, bool bullish) {
     for (std::size_t i = from; i < bars.size(); ++i) {
-        if ((bearish && bars[i].c < level) || (!bearish && bars[i].c > level)) return i;
+        const bool invalid = bullish ? bars[i].c < invalidation_level
+                                     : bars[i].c > invalidation_level;
+        if (invalid) return {std::nullopt, i};
+        const bool confirmed = bullish ? bars[i].c > confirmation_level
+                                       : bars[i].c < confirmation_level;
+        if (!confirmed) continue;
+        for (std::size_t j = i + 1; j < bars.size(); ++j) {
+            const bool later_invalid = bullish ? bars[j].c < invalidation_level
+                                               : bars[j].c > invalidation_level;
+            if (later_invalid) return {i, j};
+        }
+        return {i, std::nullopt};
     }
-    return std::nullopt;
+    return {};
+}
+
+inline PatternResolution resolve_line_pattern(
+    const std::vector<Bar>& bars, std::size_t from, double slope, double intercept,
+    double invalidation_level, bool bullish) {
+    for (std::size_t i = from; i < bars.size(); ++i) {
+        const double boundary = line_value(slope, intercept, static_cast<double>(i));
+        const bool invalid = bullish ? bars[i].c < invalidation_level
+                                     : bars[i].c > invalidation_level;
+        if (invalid) return {std::nullopt, i};
+        const bool confirmed = bullish ? bars[i].c > boundary
+                                       : bars[i].c < boundary;
+        if (!confirmed) continue;
+        for (std::size_t j = i + 1; j < bars.size(); ++j) {
+            const bool later_invalid = bullish ? bars[j].c < invalidation_level
+                                               : bars[j].c > invalidation_level;
+            if (later_invalid) return {i, j};
+        }
+        return {i, std::nullopt};
+    }
+    return {};
 }
 
 inline std::optional<std::size_t> find_line_break(
@@ -157,16 +196,20 @@ inline std::optional<std::size_t> find_line_break(
 
 inline void add_pattern(
     Result& out, const std::string& type, const std::string& direction,
-    std::size_t start, std::size_t formed, std::optional<std::size_t> confirmed,
+    std::size_t start, std::size_t formed, const PatternResolution& resolution,
     double reference, double invalidation, std::size_t group_end) {
-    const std::string group = direction_group(confirmed ? direction : "NONE");
+    const bool has_confirmation = resolution.confirmed.has_value();
+    const std::string status = resolution.invalidated ? "INVALIDATED"
+        : (has_confirmation ? "CONFIRMED" : "FORMING");
+    const std::string actual_direction = has_confirmation ? direction : "NONE";
+    const std::string group = direction_group(actual_direction);
     const auto duplicate = std::find_if(out.chart_patterns.begin(), out.chart_patterns.end(),
         [&](const Observation& x) { return x.type == type && x.start_idx == start && x.formed_idx == formed; });
     if (duplicate != out.chart_patterns.end()) return;
     (void)group_end;
-    out.chart_patterns.push_back({type, confirmed ? direction : "NONE",
-        confirmed ? "CONFIRMED" : "FORMING", start, formed, confirmed,
-        reference, invalidation, group, "OHLCV_DERIVED_PROXY"});
+    out.chart_patterns.push_back({type, actual_direction, status, start, formed,
+        resolution.confirmed, resolution.invalidated, reference, invalidation, group,
+        "OHLCV_DERIVED_PROXY"});
 }
 
 inline void detect_double_patterns(
@@ -188,10 +231,13 @@ inline void detect_double_patterns(
             height < p.min_pattern_height_atr * *atr) continue;
         const bool top = a.high;
         const double neckline = b.price;
-        const auto broken = find_fixed_break(bars, c.confirm_idx, neckline, top);
+        const double invalidation = top ? std::max(a.price, c.price)
+                                        : std::min(a.price, c.price);
+        const auto resolution = resolve_fixed_pattern(
+            bars, c.confirm_idx, neckline, invalidation, !top);
         add_pattern(out, top ? "DOUBLE_TOP" : "DOUBLE_BOTTOM",
-                    top ? "BEARISH" : "BULLISH", a.idx, c.confirm_idx, broken,
-                    neckline, top ? std::max(a.price, c.price) : std::min(a.price, c.price), c.idx);
+                    top ? "BEARISH" : "BULLISH", a.idx, c.confirm_idx, resolution,
+                    neckline, invalidation, c.idx);
     }
 }
 
@@ -221,11 +267,14 @@ inline void detect_head_shoulders(
         if (dx <= 0.0) continue;
         const double slope = (n2.price - n1.price) / dx;
         const double intercept = n1.price - slope * static_cast<double>(n1.idx);
-        const auto broken = find_line_break(bars, rs.confirm_idx, slope, intercept, top);
-        const double now_line = line_value(slope, intercept, static_cast<double>(bars.size() - 1));
+        const double invalidation = head.price;
+        const auto resolution = resolve_line_pattern(
+            bars, rs.confirm_idx, slope, intercept, invalidation, bottom);
+        const std::size_t reference_idx = resolution.confirmed.value_or(bars.size() - 1);
+        const double reference = line_value(slope, intercept, static_cast<double>(reference_idx));
         add_pattern(out, top ? "HEAD_AND_SHOULDERS" : "INVERSE_HEAD_AND_SHOULDERS",
-                    top ? "BEARISH" : "BULLISH", ls.idx, rs.confirm_idx, broken,
-                    now_line, top ? head.price : head.price, rs.idx);
+                    top ? "BEARISH" : "BULLISH", ls.idx, rs.confirm_idx, resolution,
+                    reference, invalidation, rs.idx);
     }
 }
 
@@ -276,19 +325,31 @@ inline void detect_converging_patterns(
     const auto break_up = find_line_break(bars, formed, upper->slope, upper->intercept, false);
     const auto break_down = find_line_break(bars, formed, lower->slope, lower->intercept, true);
     std::optional<std::size_t> confirmed;
+    std::optional<std::size_t> invalidated;
     std::string direction = "NONE";
-    double reference = line_value(upper->slope, upper->intercept, static_cast<double>(end_idx));
     if (break_up && (!break_down || *break_up < *break_down)) {
         confirmed = break_up; direction = "BULLISH";
     } else if (break_down) {
         confirmed = break_down; direction = "BEARISH";
-        reference = line_value(lower->slope, lower->intercept, static_cast<double>(end_idx));
     }
-    const double opposite_boundary = direction == "BEARISH"
-        ? line_value(upper->slope, upper->intercept, static_cast<double>(end_idx))
-        : line_value(lower->slope, lower->intercept, static_cast<double>(end_idx));
-    add_pattern(out, type, direction, first, formed, confirmed, reference,
-                opposite_boundary, last);
+    if (confirmed) {
+        for (std::size_t i = *confirmed + 1; i < bars.size(); ++i) {
+            const double upper_now = line_value(upper->slope, upper->intercept, static_cast<double>(i));
+            const double lower_now = line_value(lower->slope, lower->intercept, static_cast<double>(i));
+            if ((direction == "BULLISH" && bars[i].c < lower_now) ||
+                (direction == "BEARISH" && bars[i].c > upper_now)) {
+                invalidated = i;
+                break;
+            }
+        }
+    }
+    const std::size_t level_idx = confirmed.value_or(end_idx);
+    const double upper_at_level = line_value(upper->slope, upper->intercept, static_cast<double>(level_idx));
+    const double lower_at_level = line_value(lower->slope, lower->intercept, static_cast<double>(level_idx));
+    const double reference = direction == "BEARISH" ? lower_at_level : upper_at_level;
+    const double opposite_boundary = direction == "BEARISH" ? upper_at_level : lower_at_level;
+    add_pattern(out, type, direction, first, formed, {confirmed, invalidated},
+                reference, opposite_boundary, last);
 }
 
 inline void add_price_action(
@@ -300,7 +361,7 @@ inline void add_price_action(
         [&](const Observation& x) { return x.type == type && x.confirmed_idx == confirmed && x.evidence_group == group; });
     if (duplicate != out.price_action.end()) return;
     out.price_action.push_back({type, direction, "CONFIRMED", start, confirmed, confirmed,
-                                level, level, group, "OHLCV_DERIVED_PROXY"});
+                                std::nullopt, level, level, group, "OHLCV_DERIVED_PROXY"});
 }
 
 struct BreakState {
@@ -398,7 +459,7 @@ inline void detect_price_action(
                 if (direction != "NONE") {
                     const std::string group = "PRICE_EVENT:" + std::to_string(t) + (direction == "BULLISH" ? "U" : "D");
                     out.price_action.push_back({"IMPULSE_BAR", direction, "CONFIRMED", t, t, t,
-                                                cur.c, cur.c, group, "OHLCV_DERIVED_PROXY"});
+                                                std::nullopt, cur.c, cur.c, group, "OHLCV_DERIVED_PROXY"});
                 }
             }
         }
@@ -489,6 +550,7 @@ inline nlohmann::json to_json(
             {"type", o.type}, {"direction", o.direction}, {"status", o.status},
             {"start_idx", o.start_idx}, {"formed_idx", o.formed_idx},
             {"confirmed_idx", o.confirmed_idx ? J(*o.confirmed_idx) : J(nullptr)},
+            {"invalidated_idx", o.invalidated_idx ? J(*o.invalidated_idx) : J(nullptr)},
             {"reference_level", o.reference_level}, {"invalidation_level", o.invalidation_level},
             {"evidence_group", o.evidence_group}, {"measurement_class", o.measurement_class}
         };
