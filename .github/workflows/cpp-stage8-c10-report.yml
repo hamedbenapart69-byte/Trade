@@ -1,0 +1,59 @@
+name: C++ Stage 8 C10 Report Contract
+on:
+  pull_request:
+    paths: ["cpp/**", "contracts/**", ".github/workflows/cpp-stage8-c10-report.yml"]
+  push:
+    branches: [feat/stage8-c10-report-20261206]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  c10:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev python3-jsonschema
+      - name: Full C++ build and CTest
+        run: |
+          cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Generate and validate versioned C10 sample
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          ./build/c10_report_probe --sample work/c10-report-sample.v1.json
+          python3 - <<'PY'
+          import json
+          from jsonschema import validate, ValidationError
+          with open("contracts/c10-report.v1.schema.json", encoding="utf-8") as f:
+              schema = json.load(f)
+          with open("work/c10-report-sample.v1.json", encoding="utf-8") as f:
+              report = json.load(f)
+          validate(instance=report, schema=schema)
+          assert report["complete"] is True
+          assert len(report["rows"]) == 9
+          assert report["signals_enabled"] is False
+          assert report["actionable_signal_count"] == 0
+          assert report["universe_freeze_status"] == "NOT_VERIFIED"
+          assert report["order_execution_enabled"] is False
+          bad = dict(report)
+          bad["order_execution_enabled"] = True
+          try:
+              validate(instance=bad, schema=schema)
+          except ValidationError:
+              pass
+          else:
+              raise SystemExit("negative schema fixture was incorrectly accepted")
+          print("C10_SCHEMA_POSITIVE_AND_NEGATIVE_PASS")
+          PY
+      - name: Fail-closed guards
+        run: |
+          grep -Fq 'bool manual_execution_only{true};' cpp/include/cfss/c10_report.hpp
+          grep -Fq 'bool order_execution_enabled{false};' cpp/include/cfss/c10_report.hpp
+          grep -Fq 'DIRECTIONAL_STATE_WHILE_RELEASE_BLOCKED' cpp/include/cfss/c10_report.hpp
+          grep -Fq 'BLOCKED_UNIVERSE_NOT_FROZEN' cpp/include/cfss/c10_report.hpp
