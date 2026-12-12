@@ -1,0 +1,59 @@
+name: Coinalyze Candidate Probe (Read-only)
+
+on:
+  schedule:
+    - cron: "15 */4 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "cpp/include/cfss/coinalyze_provider.hpp"
+      - "cpp/apps/coinalyze_probe/**"
+      - "contracts/coinalyze-candidate-probe.v1.schema.json"
+      - "config/provider-candidate-register.v1.json"
+      - ".github/workflows/cpp-coinalyze-candidate-probe.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coinalyze-candidate-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COINALYZE_API_KEY: ${{ secrets.COINALYZE_API_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Skip when the optional data key is absent
+        if: ${{ env.COINALYZE_API_KEY == '' }}
+        run: echo "COINALYZE_PROBE=SKIPPED_SECRET_MISSING; production pipeline unchanged"
+
+      - name: Configure C++ probe
+        if: ${{ env.COINALYZE_API_KEY != '' }}
+        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build read-only candidate probe
+        if: ${{ env.COINALYZE_API_KEY != '' }}
+        run: cmake --build build --target coinalyze_probe -j2
+
+      - name: Probe public market metadata
+        if: ${{ env.COINALYZE_API_KEY != '' }}
+        run: ./build/coinalyze_probe artifacts/coinalyze-candidate-probe.v1.json
+
+      - name: Validate candidate probe contract
+        if: ${{ env.COINALYZE_API_KEY != '' }}
+        run: npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -s contracts/coinalyze-candidate-probe.v1.schema.json -d artifacts/coinalyze-candidate-probe.v1.json --all-errors
+
+      - name: Upload candidate evidence
+        if: always() && hashFiles('artifacts/coinalyze-candidate-probe.v1.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: coinalyze-candidate-probe-${{ github.run_id }}
+          path: artifacts/coinalyze-candidate-probe.v1.json
+          retention-days: 7
