@@ -6,7 +6,7 @@
   "additionalProperties": false,
   "required": [
     "schema_version", "artifact_type", "provider_id", "observed_at_utc", "status",
-    "api_key_present", "key_material_exposed", "read_only", "trading_enabled",
+    "api_key_present", "universe_freeze_status", "key_material_exposed", "read_only", "trading_enabled",
     "production_eligible", "license_status", "geography_status",
     "underlying_constituent_independence", "rate_limit", "history_retention",
     "available_fields_scope", "available_fields", "exchanges", "asset_coverage", "market_candidates", "errors"
@@ -25,6 +25,7 @@
       ]
     },
     "api_key_present": {"type": "boolean"},
+    "universe_freeze_status": {"type": "string"},
     "key_material_exposed": {"const": false},
     "read_only": {"const": true},
     "trading_enabled": {"const": false},
