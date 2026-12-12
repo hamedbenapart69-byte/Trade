@@ -200,8 +200,7 @@ inline PatternResolution resolve_channel_pattern(
         for (std::size_t j = i + 1; j < bars.size(); ++j) {
             const double upper_later = line_value(upper.slope, upper.intercept, static_cast<double>(j));
             const double lower_later = line_value(lower.slope, lower.intercept, static_cast<double>(j));
-            if (upper_later <= lower_later ||
-                (bullish && bars[j].c < lower_later) ||
+            if ((bullish && bars[j].c < lower_later) ||
                 (!bullish && bars[j].c > upper_later))
                 return {i, j};
         }
