@@ -46,6 +46,23 @@ int main() {
         Contract contract = *parsed_contract;
         const std::int64_t start = 3'600'000LL;
         const std::int64_t end = 10'800'000LL;
+
+        const std::int64_t two_year_start = 1'700'000'000'000LL;
+        const std::int64_t two_year_end = two_year_start + 730LL * cfss::kucoin::kDayMs;
+        const auto two_year_pages = cfss::kucoin::candle_page_windows(two_year_start, two_year_end);
+        require(two_year_pages.size() == 98U,
+                "730-day hourly history must be paged into 98 conservative 180-hour requests");
+        std::int64_t next_page_start = two_year_start;
+        for (const auto& page : two_year_pages) {
+            require(page.first == next_page_start,
+                    "KuCoin candle pagination must have no overlap or missing page boundary");
+            require(page.second > page.first &&
+                    page.second - page.first <= cfss::kucoin::kCandlePageSpanMs,
+                    "each KuCoin candle request must stay below the conservative page cap");
+            next_page_start = page.second;
+        }
+        require(next_page_start == two_year_end,
+                "KuCoin candle pages must cover the entire requested two-year interval");
         const json candle_rows = json::array({
             json::array({3600000, "100", "105", "99", "104", "10", "1040"}),
             json::array({7200000, "104", "106", "103", "105", "11", "1155"}),
@@ -156,7 +173,7 @@ int main() {
                 stale_coverage["reason"] == "LATEST_CANDLE_STALE",
                 "stale hourly history must fail closed");
 
-        std::cout << "KUCOIN_PROVIDER_TESTS=PASS cases=23\\n";
+        std::cout << "KUCOIN_PROVIDER_TESTS=PASS cases=26\\n";
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << "KUCOIN_PROVIDER_TESTS=FAIL reason=" << error.what() << '\n';
