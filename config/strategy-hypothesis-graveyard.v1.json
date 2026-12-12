@@ -1,0 +1,120 @@
+{
+  "schema_version": "1.0.0",
+  "registry_type": "REJECTED_STRATEGY_FAMILIES",
+  "updated_at_utc": "2026-12-06",
+  "policy": {
+    "no_parameter_resurrection": true,
+    "no_renaming_resurrection": true,
+    "new_hypothesis_requires_distinct_mechanism": true,
+    "retest_requires_new_data_or_materially_new_assumption": true,
+    "v1_v2_v3_exhaustion_requires_innovation_protocol": true
+  },
+  "families": [
+    {
+      "family_id": "WEEKLY_CROSS_SECTIONAL_VOLUME_RSI_BTC_MA_REGIME",
+      "status": "REJECTED",
+      "primary_candidate": "V3_MARKET_BREADTH_CONFIRMATION_BTC_MA50",
+      "source_commit": "340ea9a0d9ca39a8d5d69b297b9c68b3ae70cce0",
+      "workflow_run_id": 46154745469,
+      "artifact_id": 15267312714,
+      "artifact_name": "momentum-cash-futures-results",
+      "research_universe": {
+        "tradable_assets": 8,
+        "benchmark": "BTC",
+        "point_in_time_membership": false,
+        "selection_method": "FIXED_EIGHT_ASSET_RESEARCH_UNIVERSE_NOT_PRODUCTION_FROZEN"
+      },
+      "mechanism_signature": {
+        "rebalance": "WEEKLY",
+        "direction": "LONG_ONLY",
+        "portfolio": "TOP_TWO_EQUAL_WEIGHT_1X",
+        "ranking": "0.5 * cross_section_z(Volume_Z20) + 0.5 * cross_section_z(RSI_14)",
+        "regime": "BTC_CLOSE_ABOVE_SMA40_OR_SMA50_OR_SMA60",
+        "v1_exit": "15_PERCENT_TRAILING_STOP_OR_DAILY_CLOSE_BELOW_MA20",
+        "v2_addition": "ASSET_CLOSE_ABOVE_MA20_AND_MA20_RISING",
+        "v3_addition": "AT_LEAST_5_OF_8_ASSETS_ABOVE_MA20",
+        "entry_timing": "PRIOR_SUNDAY_SIGNAL_NEXT_MONDAY_OPEN",
+        "cost_model": {
+          "fee_per_side": 0.0004,
+          "slippage_per_side": 0.0002,
+          "round_trip_cost": 0.0012,
+          "funding": "ACTUAL_BINANCE_USDM_FUNDING_EVENTS"
+        },
+        "walk_forward": {
+          "train_months": 6,
+          "test_months": 2,
+          "step_months": 1,
+          "fold_count": 66,
+          "oos_weeks": 329
+        }
+      },
+      "oos_results": {
+        "V1_15PCT_TRAIL_PLUS_MA20_EXIT": {
+          "win_rate": 0.42045455,
+          "profit_factor": 1.14928931,
+          "sharpe": 0.2668402,
+          "max_drawdown": 0.6449519643,
+          "pbo": 0.34285714,
+          "dsr_z": 0.7023787649,
+          "invested_weeks": 176,
+          "oos_weeks": 329,
+          "gate": "FAIL"
+        },
+        "V2_ASSET_MA20_TREND_CONFIRMATION": {
+          "win_rate": 0.42982456,
+          "profit_factor": 1.18218968,
+          "sharpe": 0.25947052,
+          "max_drawdown": 0.604547671,
+          "pbo": 0.72857143,
+          "dsr_z": 0.6916046836,
+          "invested_weeks": 114,
+          "oos_weeks": 329,
+          "gate": "FAIL"
+        },
+        "V3_MARKET_BREADTH_CONFIRMATION_BTC_MA50": {
+          "win_rate": 0.40336134,
+          "profit_factor": 1.13639464,
+          "sharpe": 0.20151333,
+          "max_drawdown": 0.5972106657,
+          "pbo": 0.45714286,
+          "dsr_z": 0.5299434308,
+          "invested_weeks": 119,
+          "oos_weeks": 329,
+          "gate": "FAIL"
+        }
+      },
+      "diagnostic_reference_not_candidate": {
+        "name": "V0_NO_EARLY_EXIT",
+        "win_rate": 0.52571429,
+        "profit_factor": 1.93239957,
+        "sharpe": 0.86865736,
+        "max_drawdown": 0.6262490835,
+        "pbo": 0.4,
+        "dsr_z": 3.5484063237,
+        "gate": "FAIL",
+        "reason": "MaxDD exceeds 20%; PBO equals rather than passes the strict <0.40 limit; Sharpe remains below 1.20. This is not an approved candidate or a permitted V4."
+      },
+      "diagnosis": {
+        "D1_DATA": "Fixed eight-asset membership is not point-in-time and carries survivorship/selection limitations. The result is exploratory, not production-universe evidence.",
+        "D2_ASSUMPTION": "The Volume_Z20 plus RSI14 weekly cross-sectional momentum mechanism with BTC moving-average regime did not demonstrate the required OOS predictive edge.",
+        "D3_IMPLEMENTATION": "The artifact records prior-Sunday signal calculation and next-Monday-open entry, actual funding, and conservative stop sequencing. No specific implementation defect is established by the artifact alone; source-level audit remains separate.",
+        "D4_CALIBRATION": "V1/V2/V3 DSR_Z are below 1.00; V2/V3 PBO exceed 0.40; all variants fail required OOS Win Rate, PF, Sharpe, and MaxDD thresholds.",
+        "D5_REGIME": "Changing BTC SMA40/50/60 and adding asset-MA20 or 5-of-8 breadth filters did not repair the risk-adjusted failure. Removing the risk exit still leaves excessive drawdown.",
+        "D6_EXPECTATIONS": "The V3 candidate was invested in only 119 of 329 OOS weeks and is weekly, not a daily opportunity generator. C10 daily reporting remains a separate obligation."
+      },
+      "prohibited_reuse": [
+        "Changing BTC SMA40/50/60 to another nearby moving-average period",
+        "Changing the 5-of-8 breadth threshold",
+        "Changing the top-two count while retaining the same Volume_Z20/RSI14 weekly ranker",
+        "Changing the 15% trailing stop or MA20 exit while retaining the same underlying mechanism",
+        "Renaming the family as a new factor model without a materially distinct hypothesis"
+      ],
+      "disposition": {
+        "decision": "REJECTED_FAMILY",
+        "v1_v2_v3_exhausted": true,
+        "innovation_protocol_required": true,
+        "next_action": "Start a materially different pre-registered hypothesis or execute the V21 Innovation Protocol. Do not build V4."
+      }
+    }
+  ]
+}
