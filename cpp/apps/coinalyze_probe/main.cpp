@@ -150,13 +150,15 @@ int main(int argc, char** argv) {
 
             std::size_t covered_assets = 0U;
             for (const auto& base : base_assets) {
+                std::size_t market_count = 0U;
                 json asset_row{{"base_asset", base}, {"market_count", 0}, {"exchange_codes", json::array()}};
                 std::set<std::string> codes;
                 for (const auto& market : candidates) {
                     if (market.base_asset != base) continue;
-                    ++asset_row["market_count"];
+                    ++market_count;
                     codes.insert(market.exchange);
                 }
+                asset_row["market_count"] = market_count;
                 for (const auto& code : codes) asset_row["exchange_codes"].push_back(code);
                 if (!codes.empty()) ++covered_assets;
                 report["asset_coverage"].push_back(std::move(asset_row));
