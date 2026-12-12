@@ -177,7 +177,7 @@ int main(int argc, char** argv) {
     const auto evening = with_last3(hbase,
         bar(0, 108.5, 110.1, 108.4, 110.0),
         bar(0, 109.9, 110.05, 109.7, 109.85),
-        bar(0, 109.85, 110.0, 108.1, 108.3));
+        bar(0, 109.85, 110.0, 108.1, 108.8));
     bool evening_context = false;
     for (const auto& x : evening.candles)
         if (x.name == "EVENING_STAR") evening_context = x.contextual && x.context == "AT_SWING_HIGH";
