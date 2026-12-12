@@ -9,7 +9,7 @@
     "api_key_present", "key_material_exposed", "read_only", "trading_enabled",
     "production_eligible", "license_status", "geography_status",
     "underlying_constituent_independence", "rate_limit", "history_retention",
-    "available_fields", "exchanges", "asset_coverage", "market_candidates", "errors"
+    "available_fields_scope", "available_fields", "exchanges", "asset_coverage", "market_candidates", "errors"
   ],
   "properties": {
     "schema_version": {"const": "1.0.0"},
@@ -59,6 +59,7 @@
         "daily_history_old_data_deleted": {"const": false}
       }
     },
+    "available_fields_scope": {"const": "API_ENDPOINT_CAPABILITY_ONLY; market flags must be checked per contract"},
     "available_fields": {
       "type": "array",
       "items": {
@@ -84,7 +85,7 @@
     },
     "asset_coverage": {
       "type": "array",
-      "minItems": 9,
+      "minItems": 0,
       "maxItems": 9,
       "items": {
         "type": "object",
@@ -123,5 +124,22 @@
       }
     },
     "errors": {"type": "array", "items": {"type": "string"}}
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {"enum": ["LIVE_MARKET_COVERAGE_PROBED", "PARTIAL_MARKET_COVERAGE"]}
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "required": ["covered_assets", "target_assets", "market_candidate_count", "exchange_count"],
+        "properties": {
+          "asset_coverage": {"minItems": 9, "maxItems": 9},
+          "target_assets": {"const": 9}
+        }
+      }
+    }
+  ]
 }
