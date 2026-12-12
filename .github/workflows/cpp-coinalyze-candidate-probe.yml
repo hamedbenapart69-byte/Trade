@@ -72,7 +72,7 @@ jobs:
 
       - name: Validate candidate probe contract
         if: ${{ hashFiles('artifacts/coinalyze-candidate-probe.v1.json') != '' }}
-        run: npx --yes --package=ajv-cli@5.0.0 --package=ajv-formats@2.1.1 ajv-cli validate --spec=draft2020 -c ajv-formats -s contracts/coinalyze-candidate-probe.v1.schema.json -d artifacts/coinalyze-candidate-probe.v1.json --all-errors
+        run: npx --yes --package=ajv-cli@5.0.0 --package=ajv-formats@2.1.1 ajv validate --spec=draft2020 -c ajv-formats -s contracts/coinalyze-candidate-probe.v1.schema.json -d artifacts/coinalyze-candidate-probe.v1.json --all-errors
 
       - name: Upload candidate evidence
         if: always() && hashFiles('artifacts/coinalyze-candidate-probe.v1.json') != ''
