@@ -265,3 +265,14 @@ endif()
 
 message(STATUS "CFSS C++ standard: C++${CMAKE_CXX_STANDARD}")
 message(STATUS "CFSS libcurl version: ${CURL_VERSION_STRING}")
+
+add_executable(coinalyze_probe apps/coinalyze_probe/main.cpp)
+target_include_directories(coinalyze_probe PRIVATE include)
+target_compile_features(coinalyze_probe PRIVATE cxx_std_20)
+target_link_libraries(coinalyze_probe PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
+
+add_executable(coinalyze_provider_tests tests/coinalyze_provider_test.cpp)
+target_include_directories(coinalyze_provider_tests PRIVATE include)
+target_compile_features(coinalyze_provider_tests PRIVATE cxx_std_20)
+target_link_libraries(coinalyze_provider_tests PRIVATE CURL::libcurl nlohmann_json::nlohmann_json)
+add_test(NAME coinalyze_provider_tests COMMAND coinalyze_provider_tests)
