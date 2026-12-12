@@ -251,9 +251,12 @@ inline std::vector<Candle> parse_candlestick_history(const json& payload) {
     for (const auto& market : payload) {
         if (!market.is_object() || !market.contains("history") || !market.at("history").is_array())
             throw std::runtime_error("coinalyze_history_shape_invalid");
+        std::int64_t previous_time = 0;
         for (const auto& row : market.at("history")) {
             Candle c;
             c.time_ms = timestamp_ms(row, "t");
+            if (c.time_ms <= previous_time) throw std::runtime_error("coinalyze_history_not_ascending");
+            previous_time = c.time_ms;
             c.open = number(row, "o"); c.high = number(row, "h");
             c.low = number(row, "l"); c.close = number(row, "c");
             if (c.high < std::max(c.open, c.close) || c.low > std::min(c.open, c.close) ||
@@ -270,9 +273,12 @@ inline std::vector<OhlcvCandle> parse_ohlcv_history(const json& payload) {
     for (const auto& market : payload) {
         if (!market.is_object() || !market.contains("history") || !market.at("history").is_array())
             throw std::runtime_error("coinalyze_ohlcv_shape_invalid");
+        std::int64_t previous_time = 0;
         for (const auto& row : market.at("history")) {
             OhlcvCandle c;
             c.time_ms = timestamp_ms(row, "t");
+            if (c.time_ms <= previous_time) throw std::runtime_error("coinalyze_ohlcv_not_ascending");
+            previous_time = c.time_ms;
             c.open = number(row, "o"); c.high = number(row, "h");
             c.low = number(row, "l"); c.close = number(row, "c");
             if (c.high < std::max(c.open, c.close) || c.low > std::min(c.open, c.close) ||
@@ -303,9 +309,12 @@ inline std::vector<LiquidationCandle> parse_liquidation_history(const json& payl
     for (const auto& market : payload) {
         if (!market.is_object() || !market.contains("history") || !market.at("history").is_array())
             throw std::runtime_error("coinalyze_liquidation_shape_invalid");
+        std::int64_t previous_time = 0;
         for (const auto& row : market.at("history")) {
             LiquidationCandle c;
             c.time_ms = timestamp_ms(row, "t");
+            if (c.time_ms <= previous_time) throw std::runtime_error("coinalyze_liquidation_not_ascending");
+            previous_time = c.time_ms;
             c.long_liquidation_volume = number(row, "l");
             c.short_liquidation_volume = number(row, "s");
             if (c.long_liquidation_volume < 0.0 || c.short_liquidation_volume < 0.0)
@@ -322,9 +331,12 @@ inline std::vector<LongShortCandle> parse_long_short_ratio_history(const json& p
     for (const auto& market : payload) {
         if (!market.is_object() || !market.contains("history") || !market.at("history").is_array())
             throw std::runtime_error("coinalyze_long_short_shape_invalid");
+        std::int64_t previous_time = 0;
         for (const auto& row : market.at("history")) {
             LongShortCandle c;
             c.time_ms = timestamp_ms(row, "t");
+            if (c.time_ms <= previous_time) throw std::runtime_error("coinalyze_long_short_not_ascending");
+            previous_time = c.time_ms;
             c.ratio = number(row, "r");
             c.long_percent = number(row, "l");
             c.short_percent = number(row, "s");
@@ -414,9 +426,9 @@ private:
 
     json request(const std::string& path, std::size_t cost) {
         if (api_key_.empty()) throw std::runtime_error("coinalyze_api_key_missing");
-        reserve(cost);
         std::string last_error = "coinalyze_request_failed";
         for (int attempt = 0; attempt < 3; ++attempt) {
+            reserve(cost);
             const HttpResponse response = transport_("https://api.coinalyze.net/v1" + path, api_key_);
             if (response.transport == CURLE_OK && response.status == 200L) {
                 try { return json::parse(response.body); }
