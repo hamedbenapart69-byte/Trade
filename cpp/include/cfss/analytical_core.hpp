@@ -342,12 +342,14 @@ inline Analysis analyze(const std::vector<Bar>& all, std::int64_t as_of_ms, cons
                 }
 
                 const double tweezer_tolerance = 0.1 * *atr;
-                if (tweezer_tolerance > 0.0 && pv.c > pv.o && c.c < c.o &&
+                if (tweezer_tolerance > 0.0 && body_ratio(pv) >= 0.3 && br >= 0.3 &&
+                    pv.c > pv.o && c.c < c.o &&
                     std::abs(pv.h - c.h) <= tweezer_tolerance) {
                     const double s = std::max(0.0, 1.0 - std::abs(pv.h - c.h) / tweezer_tolerance);
                     add_for_range("TWEEZER_TOP", -1, true, two_low, two_high, s);
                 }
-                if (tweezer_tolerance > 0.0 && pv.c < pv.o && c.c > c.o &&
+                if (tweezer_tolerance > 0.0 && body_ratio(pv) >= 0.3 && br >= 0.3 &&
+                    pv.c < pv.o && c.c > c.o &&
                     std::abs(pv.l - c.l) <= tweezer_tolerance) {
                     const double s = std::max(0.0, 1.0 - std::abs(pv.l - c.l) / tweezer_tolerance);
                     add_for_range("TWEEZER_BOTTOM", +1, true, two_low, two_high, s);
