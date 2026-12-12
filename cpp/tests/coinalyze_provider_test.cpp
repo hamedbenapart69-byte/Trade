@@ -31,6 +31,10 @@ int main() {
     try { (void)join_symbols({"BTCUSDT_PERP.A&api_key=leak"}); }
     catch (const std::invalid_argument&) { unsafe = true; }
     check(unsafe, "query injection in symbol rejected");
+    check(data_unit_from_market("BASE_ASSET") == DataUnit::BASE_ASSET &&
+          data_unit_from_market("QUOTE_ASSET") == DataUnit::QUOTE_ASSET &&
+          data_unit_from_market("CONTRACTS") == DataUnit::CONTRACTS,
+          "market volume denomination parsed without unit guessing");
     check(valid_interval("4hour") && valid_interval("daily") && !valid_interval("7hour"),
           "only documented intervals accepted");
 
@@ -63,8 +67,9 @@ int main() {
           "only stable-margined USDT perpetual with OHLCV is eligible");
 
     const auto oi = parse_current_metrics(client.open_interest({"BTCUSDT_PERP.A"}), DataUnit::USD);
-    check(oi.size() == 1U && oi.front().value == 123456.5 &&
-          oi.front().update_ms == 1760000000000LL, "current open interest parsed");
+    check(oi.size() == 1U && oi.front().symbol == "BTCUSDT_PERP.A" &&
+          oi.front().value == 123456.5 && oi.front().unit == DataUnit::USD &&
+          oi.front().update_ms == 1760000000000LL, "current open interest parsed with unit and symbol");
 
     bool missing_key = false;
     int missing_key_calls = 0;
@@ -100,6 +105,13 @@ int main() {
     check(ohlcv.front().sell_volume && *ohlcv.front().sell_volume == 400.0 &&
           ohlcv.front().sell_trades && *ohlcv.front().sell_trades == 35.0,
           "buy/sell volume and trade counts derived from documented fields");
+
+    const auto funding_history = parse_candlestick_history(json::parse(R"([
+      {"symbol":"BTCUSDT_PERP.A","history":[{"t":1760000000,"o":0.01,"h":0.02,"l":0.005,"c":0.015}]}
+    ])"), DataUnit::PERCENT);
+    check(funding_history.size() == 1U && funding_history.front().symbol == "BTCUSDT_PERP.A" &&
+          funding_history.front().unit == DataUnit::PERCENT &&
+          funding_history.front().close == 0.015, "funding history preserves symbol and percent unit");
 
     const auto liqs = parse_liquidation_history(json::parse(R"([
       {"symbol":"BTCUSDT_PERP.A","history":[{"t":1760000000,"l":1200,"s":800}]}
