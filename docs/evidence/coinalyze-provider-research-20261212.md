@@ -56,7 +56,7 @@ The intraday retention ceiling means this provider cannot, by itself, satisfy a 
 
 ## Integration design
 
-1. Probe exchanges and futures-market metadata against the frozen nine-asset universe.
+1. Probe exchanges and futures-market metadata against the current nine-asset candidate universe (selection freeze NOT_VERIFIED).
 2. Preserve each exchange's symbol, contract type, margin type and denomination.
 3. Do not merge different exchange contracts into one interchangeable derivative series.
 4. Keep raw OI, funding, liquidation, long/short and OHLCV/buy-sell measurements separately typed.
