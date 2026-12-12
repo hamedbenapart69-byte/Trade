@@ -69,6 +69,18 @@ bool has_pattern(const Result& r, const std::string& type, const std::string& st
 bool has_pa(const Result& r, const std::string& type) {
     return std::any_of(r.price_action.begin(), r.price_action.end(), [&](const Observation& x) { return x.type == type; });
 }
+void debug_patterns(const std::string& label, const std::vector<Bar>& bars, const Result& result) {
+    const auto core = run_core(bars, bars.back().available_at_ms);
+    std::cerr << "DEBUG " << label << " chart_patterns=" << result.chart_patterns.size() << " swings=" << core.swings.size() << '\n';
+    for (const auto& s : core.swings)
+        std::cerr << "SWING idx=" << s.idx << " high=" << s.high << " price=" << s.price
+                  << " confirm=" << s.confirm_idx << '\n';
+    for (const auto& p : result.chart_patterns)
+        std::cerr << "PATTERN type=" << p.type << " status=" << p.status << " dir=" << p.direction
+                  << " start=" << p.start_idx << " formed=" << p.formed_idx
+                  << " confirm=" << (p.confirmed_idx ? std::to_string(*p.confirmed_idx) : "none")
+                  << " invalid=" << (p.invalidated_idx ? std::to_string(*p.invalidated_idx) : "none") << '\n';
+}
 
 cfss::analytical::Params h4_core_params() {
     cfss::analytical::Params p;
@@ -206,18 +218,29 @@ int main(int argc, char** argv) {
           "bull flag confirms on upside close beyond channel");
     auto bull_flag_invalid = append_legs(bull_flag_forming, {110});
     const auto bull_flag_invalid_result = run(bull_flag_invalid);
+    if (!has_pattern(bull_flag_invalid_result, "BULLISH_FLAG", "INVALIDATED"))
+        debug_patterns("bull_flag_invalid", bull_flag_invalid, bull_flag_invalid_result);
     check(has_pattern(bull_flag_invalid_result, "BULLISH_FLAG", "INVALIDATED"),
           "bull flag invalidates on close below lower channel");
 
     // Bear flag: strong down pole followed by a parallel upward retracement channel.
     auto bear_flag_forming = append_legs(warmup(), {130, 95, 101, 97, 103, 99, 105, 101, 107, 103, 105});
-    check(has_pattern(run(bear_flag_forming), "BEARISH_FLAG", "FORMING"),
+    const auto bear_flag_forming_result = run(bear_flag_forming);
+    if (!has_pattern(bear_flag_forming_result, "BEARISH_FLAG", "FORMING"))
+        debug_patterns("bear_flag_forming", bear_flag_forming, bear_flag_forming_result);
+    check(has_pattern(bear_flag_forming_result, "BEARISH_FLAG", "FORMING"),
           "bear flag remains forming before breakdown");
     auto bear_flag_breakout = append_legs(bear_flag_forming, {80});
-    check(has_pattern(run(bear_flag_breakout), "BEARISH_FLAG", "CONFIRMED"),
+    const auto bear_flag_breakout_result = run(bear_flag_breakout);
+    if (!has_pattern(bear_flag_breakout_result, "BEARISH_FLAG", "CONFIRMED"))
+        debug_patterns("bear_flag_breakout", bear_flag_breakout, bear_flag_breakout_result);
+    check(has_pattern(bear_flag_breakout_result, "BEARISH_FLAG", "CONFIRMED"),
           "bear flag confirms on downside close beyond channel");
     auto bear_flag_invalid = append_legs(bear_flag_forming, {115});
-    check(has_pattern(run(bear_flag_invalid), "BEARISH_FLAG", "INVALIDATED"),
+    const auto bear_flag_invalid_result = run(bear_flag_invalid);
+    if (!has_pattern(bear_flag_invalid_result, "BEARISH_FLAG", "INVALIDATED"))
+        debug_patterns("bear_flag_invalid", bear_flag_invalid, bear_flag_invalid_result);
+    check(has_pattern(bear_flag_invalid_result, "BEARISH_FLAG", "INVALIDATED"),
           "bear flag invalidates on close above upper channel");
 
     // Pennants require a qualifying pole plus converging boundaries and <=50% retracement.
