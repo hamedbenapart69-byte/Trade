@@ -382,8 +382,11 @@ int main(int argc, char** argv) {
           "observation fingerprint includes observation-layer parameters");
 
     if (argc > 1) {
+        const auto bull_flag_core = run_core(bull_flag_breakout, bull_flag_breakout.back().available_at_ms);
+        const auto flag_sample_json = cfss::analytical::v02::to_json(
+            bull_flag_result, bull_flag_core, "BTCUSDT", "4h");
         std::ofstream sample(argv[1]);
-        sample << j.dump(2) << '\n';
+        sample << flag_sample_json.dump(2) << '\n';
         if (!sample) { std::cerr << "sample write failed\n"; return 2; }
     }
 
