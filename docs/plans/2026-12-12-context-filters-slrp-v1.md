@@ -1,0 +1,24 @@
+# SLRP v1 — Context filters on analytical signals (pre-registered 2026-12-12, BEFORE any run)
+
+Module: `cpp/include/cfss/analytical_context.hpp` (causal, prefix-invariant, tested). Features are NOT_CALIBRATED context, never actionable.
+
+## Hypotheses (each falsifiable; thresholds fixed now, never tuned on OOS)
+| ID | Rule (long / short mirror) | Hypothesis |
+|---|---|---|
+| F_RELVOL | relvol ≥ 1.5 on the signal bar | breakouts/structure shifts on above-median participation follow through more |
+| F_TAKER | taker_z > 0 for long, < 0 for short | aggressive-flow agreement with the signal direction improves expectancy |
+| F_MTF | daily trend (dtrend) == +1 long / −1 short | trading with the completed-daily trend improves expectancy |
+| F_REGIME | atr_pct ≥ 0.20 | removing the lowest-volatility quintile removes dead-market whipsaws |
+| F_FUND | fund_z ≤ 1.0 for long, ≥ −1.0 for short | not entering into a crowded funding side improves expectancy |
+| F_ALL | F_MTF ∧ F_RELVOL ∧ F_REGIME | combination |
+
+Signals whose required feature is unavailable (insufficient history / missing data) are REJECTED by the filter (fail-closed), never passed.
+
+## Falsification
+A filter "ADDS_VALUE" only if, on pooled walk-forward OOS, expectancy(filtered) − expectancy(unfiltered) has a bootstrap 95% CI > 0 AND n ≥ 30. Otherwise NO_MEASURABLE_VALUE / INSUFFICIENT_SAMPLE and it is reported as complexity without evidence.
+
+## Multiple testing
+Trials counted for DSR: 9 execution configs × 6 variants = 54 for every analytical set in this table. Official gates unchanged: WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00. Costs, WF protocol, stops/targets as SLRP v1 (eval framework).
+
+## Non-claims
+Passing an individual filter would still need holdout confirmation on data not used here before any release decision.

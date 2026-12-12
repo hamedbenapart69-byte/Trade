@@ -2,6 +2,7 @@
 // Read-only: reads CSV files, writes one JSON report. No network, no C10, no risk gate, no Telegram.
 // Usage: analytical_eval_probe <csv_dir> <out.json> [manifest.json]
 // CSV columns: open_ms,open,high,low,close,volume,fund   (4h bars; fund = funding rate at that bar, else 0)
+#include "cfss/analytical_context.hpp"
 #include "cfss/analytical_core.hpp"
 #include "cfss/analytical_observations.hpp"
 #include "cfss/eval_adapter.hpp"
@@ -35,9 +36,10 @@ constexpr std::int64_t kEmbargoMs = 8 * kDay;
 struct Series {
     std::string symbol;
     std::vector<analytical::Bar> bars;
-    std::vector<double> fund;
+    std::vector<double> fund, taker;
+    std::vector<analytical::ctx::Features> feat;
     std::vector<eval_adapter::RawSignal> raw;
-    std::size_t repaint_checked{0}, repaint_violations{0};
+    std::size_t repaint_checked{0}, repaint_violations{0}, cp_checked{0}, cp_not_live{0};
     std::map<std::string, std::size_t> repaint_disappeared, repaint_appeared, repaint_status_evolved;
 };
 
@@ -57,7 +59,7 @@ std::vector<Series> load_series(const fs::path& dir) {
         std::string line;
         std::getline(in, line);  // header
         std::vector<analytical::Bar> bars;
-        std::vector<double> fund;
+        std::vector<double> fund, taker;
         while (std::getline(in, line)) {
             std::istringstream ss(line);
             std::string tok;
@@ -67,6 +69,7 @@ std::vector<Series> load_series(const fs::path& dir) {
             const auto open_ms = static_cast<std::int64_t>(v[0]);
             bars.push_back({open_ms, open_ms + kInterval, v[1], v[2], v[3], v[4], v[5]});
             fund.push_back(v[6]);
+            taker.push_back(v.size() > 7 ? v[7] : 0.0);
         }
         // split at gaps: every contiguous run >= kMinSegment is its own series
         std::size_t start = 0;
@@ -77,6 +80,8 @@ std::vector<Series> load_series(const fs::path& dir) {
                 s.symbol = f.stem().string() + "#" + std::to_string(part++);
                 s.bars.assign(bars.begin() + static_cast<std::ptrdiff_t>(start), bars.begin() + static_cast<std::ptrdiff_t>(end));
                 s.fund.assign(fund.begin() + static_cast<std::ptrdiff_t>(start), fund.begin() + static_cast<std::ptrdiff_t>(end));
+                s.taker.assign(taker.begin() + static_cast<std::ptrdiff_t>(start), taker.begin() + static_cast<std::ptrdiff_t>(end));
+                s.feat = analytical::ctx::compute(s.bars, s.taker, s.fund);
                 out.push_back(std::move(s));
             }
         };
@@ -130,7 +135,25 @@ void generate_signals(Series& s) {
         if (core.data_status != "OK") continue;
         const auto obs = analytical::v02::analyze(b, core, as_of, op, cp);
         if (obs.data_status != "OK") continue;
-        eval_adapter::observation_signals(b, obs, s.raw);
+        // Live-faithfulness check (geometric patterns): an observation counts only if re-running the
+        // analysis exactly as of its confirmation bar reproduces it (that is what a live run would emit).
+        analytical::v02::Result filtered = obs;
+        filtered.chart_patterns.clear();
+        for (const auto& o : obs.chart_patterns) {
+            if (o.status != "CONFIRMED" || !o.confirmed_idx) { filtered.chart_patterns.push_back(o); continue; }
+            ++s.cp_checked;
+            const std::size_t c = *o.confirmed_idx;
+            const std::int64_t as_c = b[c].available_at_ms;
+            const auto core_c = analytical::analyze(b, as_c, cp);
+            bool ok = false;
+            if (core_c.data_status == "OK") {
+                const auto obs_c = analytical::v02::analyze(b, core_c, as_c, op, cp);
+                for (const auto& q : obs_c.chart_patterns)
+                    if (q.type == o.type && q.direction == o.direction && q.start_idx == o.start_idx && q.confirmed_idx == o.confirmed_idx) ok = true;
+            }
+            if (ok) filtered.chart_patterns.push_back(o); else ++s.cp_not_live;
+        }
+        eval_adapter::observation_signals(b, filtered, s.raw);
         // non-repainting check on real data: what an earlier call reported for the overlap must be identical
         if (prev) {
             const std::size_t lo = t + 1 - op.max_lookback_bars, hi = prev_t;
@@ -165,6 +188,28 @@ void generate_signals(Series& s) {
         eval_adapter::candle_signals(w, t, a, s.raw);
     }
     eval_adapter::dedupe(s.raw);
+}
+
+const std::vector<std::string> kVariants = {"", "F_RELVOL", "F_TAKER", "F_MTF", "F_REGIME", "F_FUND", "F_ALL"};
+constexpr std::size_t kTrials = 9 * 7;  // pre-registered: 9 configs x 7 variants (incl. unfiltered) -> DSR N
+
+// Pre-registered context filters (docs/plans/2026-12-12-context-filters-slrp-v1.md). Fail-closed on missing features.
+bool pass_filter(const std::string& v, const eval_adapter::RawSignal& r, const std::vector<analytical::ctx::Features>& f) {
+    if (v.empty()) return true;
+    const auto& x = f[r.idx];
+    const bool lg = r.dir == eval::Dir::LONG;
+    const bool relvol = x.relvol >= 1.5;
+    const bool taker = x.taker_z_valid && (lg ? x.taker_z > 0 : x.taker_z < 0);
+    const bool mtf = x.dtrend_valid && (lg ? x.dtrend == 1 : x.dtrend == -1);
+    const bool regime = x.atr_pct >= 0.20;
+    const bool fund = x.fund_valid && (lg ? x.fund_z <= 1.0 : x.fund_z >= -1.0);
+    if (v == "F_RELVOL") return relvol;
+    if (v == "F_TAKER") return taker;
+    if (v == "F_MTF") return mtf;
+    if (v == "F_REGIME") return regime;
+    if (v == "F_FUND") return fund;
+    if (v == "F_ALL") return mtf && relvol && regime;
+    return false;
 }
 
 std::int64_t day_of(std::int64_t ms) { return ms / kDay; }
@@ -221,9 +266,13 @@ int main(int argc, char** argv) {
                     trades[c].push_back(x);
                 }
             };
-            std::map<std::string, std::string> fam;
-            for (const auto& r : s.raw) fam[r.module] = r.family;
-            push(eval_adapter::to_events(s.raw, s.bars, cfgs[c].rr, cfgs[c].hold), fam);
+            for (const auto& v : kVariants) {
+                std::vector<eval_adapter::RawSignal> rv;
+                for (const auto& r : s.raw) if (pass_filter(v, r, s.feat)) rv.push_back(r);
+                std::map<std::string, std::string> fam;
+                for (const auto& r : rv) fam[r.module] = r.family + (v.empty() ? "" : "+" + v);
+                push(eval_adapter::to_events(rv, s.bars, cfgs[c].rr, cfgs[c].hold), fam);
+            }
             push(eval::baseline_random(candles, seed, 0.02, 0.02, cfgs[c].rr, cfgs[c].hold), {{"BASELINE_RANDOM", "BASELINE_RANDOM"}});
             push(eval::baseline_sma_trend(candles, 50, 0.02, cfgs[c].rr, cfgs[c].hold), {{"BASELINE_SMA_TREND", "BASELINE_SMA_TREND"}});
         }
@@ -243,11 +292,17 @@ int main(int argc, char** argv) {
 
     auto in_win = [](const TT& x, std::int64_t b, std::int64_t e) { return x.sig_ms >= b && x.sig_ms < e && x.exit_ms < e; };
 
-    std::vector<std::pair<std::string, std::set<std::string>>> sets = {
-        {"CORE_STRUCTURE", {"CORE_STRUCTURE"}}, {"CORE_CANDLE", {"CORE_CANDLE"}},
-        {"PRICE_ACTION", {"PRICE_ACTION"}}, {"CHART_PATTERN", {"CHART_PATTERN"}},
-        {"ALL_ANALYTICAL", {"CORE_STRUCTURE", "CORE_CANDLE", "PRICE_ACTION", "CHART_PATTERN"}},
-        {"BASELINE_RANDOM", {"BASELINE_RANDOM"}}, {"BASELINE_SMA_TREND", {"BASELINE_SMA_TREND"}}};
+    std::vector<std::pair<std::string, std::set<std::string>>> sets;
+    for (const auto& v : kVariants) {
+        const std::string suf = v.empty() ? "" : "+" + v;
+        sets.push_back({"CORE_STRUCTURE" + suf, {"CORE_STRUCTURE" + suf}});
+        sets.push_back({"CORE_CANDLE" + suf, {"CORE_CANDLE" + suf}});
+        sets.push_back({"PRICE_ACTION" + suf, {"PRICE_ACTION" + suf}});
+        sets.push_back({"CHART_PATTERN" + suf, {"CHART_PATTERN" + suf}});
+        sets.push_back({"ALL_ANALYTICAL" + suf, {"CORE_STRUCTURE" + suf, "CORE_CANDLE" + suf, "PRICE_ACTION" + suf, "CHART_PATTERN" + suf}});
+    }
+    sets.push_back({"BASELINE_RANDOM", {"BASELINE_RANDOM"}});
+    sets.push_back({"BASELINE_SMA_TREND", {"BASELINE_SMA_TREND"}});
 
     json out;
     out["schema"] = "cfss.analytical_validation.v1";
@@ -264,6 +319,9 @@ int main(int argc, char** argv) {
     out["signal_counts"] = json::object();
     std::size_t rp_chk = 0, rp_bad = 0;
     for (const auto& s : series) { rp_chk += s.repaint_checked; rp_bad += s.repaint_violations; }
+    std::size_t cp_chk = 0, cp_bad = 0;
+    for (const auto& s : series) { cp_chk += s.cp_checked; cp_bad += s.cp_not_live; }
+    out["chart_pattern_live_replay"] = {{"confirmed_checked", cp_chk}, {"not_reproduced_as_of_confirmation_dropped", cp_bad}};
     std::map<std::string, std::size_t> r_dis, r_app, r_evo;
     for (const auto& s : series) {
         for (const auto& [k, v] : s.repaint_disappeared) r_dis[k] += v;
@@ -320,7 +378,7 @@ int main(int argc, char** argv) {
         double var = 0;
         for (double x : shs) var += (x - mu) * (x - mu);
         var = shs.size() > 1 ? var / static_cast<double>(shs.size() - 1) : 0.0;
-        const double dsrz = eval::dsr_z(so, cfgs.size(), var);
+        const double dsrz = eval::dsr_z(so, name.rfind("BASELINE", 0) == 0 ? cfgs.size() : kTrials, var);
         // PBO: per-config daily net-return series (by exit day) over the whole timeline
         const std::int64_t d0 = day_of(t_min), d1 = day_of(t_max);
         std::vector<std::vector<double>> daily(cfgs.size(), std::vector<double>(static_cast<std::size_t>(d1 - d0 + 1), 0.0));
@@ -365,6 +423,19 @@ int main(int argc, char** argv) {
             out["vs_baseline"][std::string(n) + "_minus_" + base] = {
                 {"delta_expectancy", eval::mean_of(a) - eval::mean_of(b)}, {"ci95", {ci.lo, ci.hi}},
                 {"significant_positive", !a.empty() && !b.empty() && ci.lo > 0}};
+        }
+    // Pre-registered filter test: filtered minus unfiltered OOS expectancy with bootstrap CI
+    out["filter_value"] = json::object();
+    for (const auto& base : {"CORE_STRUCTURE", "PRICE_ACTION", "CHART_PATTERN", "ALL_ANALYTICAL"})
+        for (const auto& v : kVariants) {
+            if (v.empty()) continue;
+            const auto a = ex(std::string(base) + "+" + v), b0 = ex(base);
+            const auto ci = eval::bootstrap_mean_diff_ci(a, b0, 99);
+            const bool adds = a.size() >= eval::kMinTrades && ci.lo > 0;
+            out["filter_value"][std::string(base) + "+" + v] = {
+                {"n_filtered", a.size()}, {"n_unfiltered", b0.size()},
+                {"delta_expectancy", a.empty() || b0.empty() ? 0.0 : eval::mean_of(a) - eval::mean_of(b0)},
+                {"ci95", {ci.lo, ci.hi}}, {"verdict", a.size() < eval::kMinTrades ? "INSUFFICIENT_SAMPLE" : (adds ? "ADDS_VALUE" : "NO_MEASURABLE_VALUE")}};
         }
     // Ablation within ALL_ANALYTICAL OOS (module level)
     std::vector<eval::Trade> all_oos;

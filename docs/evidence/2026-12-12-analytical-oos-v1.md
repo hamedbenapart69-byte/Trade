@@ -31,3 +31,10 @@ Stop = structural invalidation level (not optimised); target = rr∈{1,1.5,2}; h
 
 ## Limits
 Only the 4h OHLCV+funding path was tested. OI, taker-volume, MTF, liquidity-zone and volatility-regime modules are not yet implemented/evaluated. Archive data, not independently re-verified by me.
+
+## Addendum — live-replay check and context filters (v2, same day)
+- **Correction:** every one of the 529 CONFIRMED geometric observations was reproduced when the analysis was re-run exactly as of its confirmation bar (0 dropped). The 4 "vanishing" cases are a sliding last-3-swings window property (the pattern is displaced by later swings), not look-ahead. CHART_PATTERN is live-faithful; the earlier "UNRELIABLE" flag is withdrawn. Persistence of old patterns in later calls is NOT guaranteed (design property of the v0.2 detector).
+- New module `analytical_context.hpp` (21 tests incl. prefix-invariance and future-mutation tests). Filters pre-registered in `docs/plans/2026-12-12-context-filters-slrp-v1.md`; 7 variants × 9 configs = 54 DSR trials.
+- Result file: `2026-12-12-analytical-oos-v2-context-filters-result.json`.
+- Filters with CI>0 on OOS expectancy vs unfiltered (ADDS_VALUE): F_MTF and F_ALL (on ALL_ANALYTICAL and PRICE_ACTION), F_RELVOL (PRICE_ACTION). F_FUND, F_REGIME, F_TAKER, and all filters on CORE_STRUCTURE/CHART_PATTERN: NO_MEASURABLE_VALUE. Caveat: 24 filter tests, CIs not multiplicity-corrected; positives are correlated.
+- Best gate profile: ALL_ANALYTICAL+F_ALL n=3552, WR 0.425, PF 1.224, DSR_Z 2.65, PBO 0.17 → still FAIL (WR>0.50 and PF>1.40 not met). No path passes. Release remains BLOCKED.
