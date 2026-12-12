@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/hamedbenapart69-byte/Trade/main/contracts/c10-report.v1.schema.json",
+  "title": "CFSS C10 Daily Report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "run_id", "generated_at_ms", "universe_version",
+    "universe_freeze_status", "expected_asset_ids", "data_status",
+    "signals_enabled", "release_decision", "actionable_signal_count",
+    "manual_execution_only", "order_execution_enabled", "complete",
+    "errors", "rows"
+  ],
+  "properties": {
+    "schema": {"const": "cfss.c10_report.v1"},
+    "run_id": {"type": "string", "minLength": 1},
+    "generated_at_ms": {"type": "integer", "minimum": 1},
+    "universe_version": {"type": "string", "minLength": 1},
+    "universe_freeze_status": {"enum": ["VERIFIED", "NOT_VERIFIED"]},
+    "expected_asset_ids": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^cfss:asset:[A-Z0-9]+$"}
+    },
+    "data_status": {"enum": ["OK", "DEGRADED"]},
+    "signals_enabled": {"type": "boolean"},
+    "release_decision": {"type": "string", "minLength": 1},
+    "actionable_signal_count": {"type": "integer", "minimum": 0, "maximum": 9},
+    "manual_execution_only": {"const": true},
+    "order_execution_enabled": {"const": false},
+    "complete": {"type": "boolean"},
+    "errors": {"type": "array", "items": {"type": "string"}},
+    "rows": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "canonical_id", "symbol", "state", "reason_code", "provider",
+          "data_class", "data_quality", "coverage_ratio",
+          "confidence_status", "actionable", "latest_candle_timestamp_ms"
+        ],
+        "properties": {
+          "canonical_id": {"type": "string", "pattern": "^cfss:asset:[A-Z0-9]+$"},
+          "symbol": {"type": "string", "minLength": 1},
+          "state": {
+            "enum": [
+              "BUY_NOW", "SELL_NOW", "CONDITIONAL_BUY",
+              "CONDITIONAL_SELL", "WATCHLIST",
+              "NO_QUALIFIED_SETUP", "MARKET_DATA_DEGRADED"
+            ]
+          },
+          "reason_code": {"type": "string", "minLength": 1},
+          "provider": {"type": "string", "minLength": 1},
+          "data_class": {"enum": ["REAL", "PROXY", "UNAVAILABLE"]},
+          "data_quality": {"enum": ["REAL", "PARTIAL", "UNAVAILABLE"]},
+          "coverage_ratio": {"type": "number", "minimum": 0, "maximum": 1},
+          "confidence_status": {"enum": ["NOT_CALIBRATED", "CALIBRATED"]},
+          "actionable": {"type": "boolean"},
+          "latest_candle_timestamp_ms": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}
