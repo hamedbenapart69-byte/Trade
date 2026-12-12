@@ -134,7 +134,7 @@ int main() {
           {"symbol":"BTCUSDT_PERP.A","history":[
             {"t":1760000000,"o":100,"h":110,"l":95,"c":105,"v":100,"bv":101}
           ]}
-        ])"));
+        ])"), DataUnit::QUOTE_ASSET);
     } catch (const std::runtime_error&) { bad_ohlcv = true; }
     check(bad_ohlcv, "buy volume greater than total volume rejected");
 
