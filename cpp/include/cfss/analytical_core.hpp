@@ -1,9 +1,10 @@
 #pragma once
-// Analytical Core v0.1 (foundation slice). Produces EVIDENCE only: never a signal.
-// Implemented: causal swings, HH/HL/LH/LL, BOS/CHoCH, candle geometry patterns,
-// descriptive regime, correlated-evidence-aware fusion, versioned JSON output.
-// NOT implemented yet: chart patterns, price-action events, multi-timeframe,
-// liquidity/OI/funding participation, historical validation, ablation.
+// Analytical Core v0.3 (research foundation). Produces observations/evidence only: never a signal.
+// Implemented here: causal swings, HH/HL/LH/LL, BOS/CHoCH, single- and multi-candle
+// geometry, descriptive regime, correlated-evidence-aware fusion and versioned JSON.
+// The separate analytical_observations module implements chart patterns and price-action events.
+// NOT implemented yet: multi-timeframe aggregation, liquidity-zone modelling, derivatives/OI/funding
+// fusion, calibrated predictive value, historical validation and ablation.
 // All thresholds below are descriptive and NOT_CALIBRATED / NOT_VALIDATED.
 #include <algorithm>
 #include <bit>
@@ -20,7 +21,7 @@
 
 namespace cfss::analytical {
 
-constexpr const char* kEngineVersion = "analytical-core-0.1.1";
+constexpr const char* kEngineVersion = "analytical-core-0.3.0";
 
 struct Bar {
     std::int64_t open_ms{};
