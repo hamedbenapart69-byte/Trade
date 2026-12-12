@@ -494,6 +494,7 @@
         "start_idx",
         "formed_idx",
         "confirmed_idx",
+        "invalidated_idx",
         "reference_level",
         "invalidation_level",
         "evidence_group",
@@ -514,7 +515,8 @@
         "status": {
           "enum": [
             "FORMING",
-            "CONFIRMED"
+            "CONFIRMED",
+            "INVALIDATED"
           ]
         },
         "start_idx": {
@@ -526,6 +528,13 @@
           "minimum": 0
         },
         "confirmed_idx": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "invalidated_idx": {
           "type": [
             "integer",
             "null"
