@@ -22,3 +22,6 @@ Trials counted for DSR: 9 execution configs × 6 variants = 54 for every analyti
 
 ## Non-claims
 Passing an individual filter would still need holdout confirmation on data not used here before any release decision.
+
+## Addendum A (pre-registered 2026-12-12, before the run that includes it)
+Two further variants, fixed now: **F_CONF** = at least 2 distinct signal families (CORE_STRUCTURE / CORE_CANDLE / PRICE_ACTION / CHART_PATTERN) emitted in the same direction within the last 12 bars including the signal bar (causal: only signals with idx ≤ current); **F_MTF_CONF** = F_MTF ∧ F_CONF. Hypothesis: independent-family confluence is the evidence-fusion core and improves expectancy. DSR trials become 9 configs × 9 variants = 81. Note: the OOS windows were already inspected for variants 1–7, so a positive result here still needs forward (unseen-data) confirmation.

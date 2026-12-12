@@ -38,3 +38,9 @@ Only the 4h OHLCV+funding path was tested. OI, taker-volume, MTF, liquidity-zone
 - Result file: `2026-12-12-analytical-oos-v2-context-filters-result.json`.
 - Filters with CI>0 on OOS expectancy vs unfiltered (ADDS_VALUE): F_MTF and F_ALL (on ALL_ANALYTICAL and PRICE_ACTION), F_RELVOL (PRICE_ACTION). F_FUND, F_REGIME, F_TAKER, and all filters on CORE_STRUCTURE/CHART_PATTERN: NO_MEASURABLE_VALUE. Caveat: 24 filter tests, CIs not multiplicity-corrected; positives are correlated.
 - Best gate profile: ALL_ANALYTICAL+F_ALL n=3552, WR 0.425, PF 1.224, DSR_Z 2.65, PBO 0.17 → still FAIL (WR>0.50 and PF>1.40 not met). No path passes. Release remains BLOCKED.
+
+## Addendum 2 — confluence variants (v3; DSR trials 81; file `…-v3-confluence-result.json`)
+- F_CONF (≥2 independent families agreeing within 12 bars): NO_MEASURABLE_VALUE on every base set → family confluence alone is not evidence-bearing here (falsified).
+- F_MTF_CONF: ADDS_VALUE on ALL_ANALYTICAL and PRICE_ACTION only, weaker than F_MTF/F_ALL; n=5459, WR 0.410, PF 1.163 → FAIL.
+- Best profile remains ALL_ANALYTICAL+F_ALL: WR 0.425, PF 1.224, DSR_Z 2.57, PBO 0.17, maxDD(additive) 2.45 → FAIL (WR, PF). No path passes; BLOCKED.
+- L1/L2/L3-status audit: `cpp-stage1-live` runs every 4h on main; run 48932865993 (2026-12-12 04:49Z) = success, `L2_ARTIFACT_CREATED instruments=9`, `TELEGRAM_OUTBOX … status=DELIVERED http=200 message_id=147` (VERIFIED from CI log). C10 daily report and the analytical evidence annex are NOT in main yet (PRs #202/#204/#205/#210 await owner review; main requires 1 approving review).

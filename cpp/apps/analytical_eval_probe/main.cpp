@@ -190,11 +190,20 @@ void generate_signals(Series& s) {
     eval_adapter::dedupe(s.raw);
 }
 
-const std::vector<std::string> kVariants = {"", "F_RELVOL", "F_TAKER", "F_MTF", "F_REGIME", "F_FUND", "F_ALL"};
-constexpr std::size_t kTrials = 9 * 7;  // pre-registered: 9 configs x 7 variants (incl. unfiltered) -> DSR N
+const std::vector<std::string> kVariants = {"", "F_RELVOL", "F_TAKER", "F_MTF", "F_REGIME", "F_FUND", "F_ALL", "F_CONF", "F_MTF_CONF"};
+constexpr std::size_t kTrials = 9 * 9;  // pre-registered: 9 configs x 9 variants (incl. unfiltered) -> DSR N
 
 // Pre-registered context filters (docs/plans/2026-12-12-context-filters-slrp-v1.md). Fail-closed on missing features.
-bool pass_filter(const std::string& v, const eval_adapter::RawSignal& r, const std::vector<analytical::ctx::Features>& f) {
+// Distinct families agreeing in direction within the last 12 bars (causal: idx <= signal idx).
+std::size_t confluence(const eval_adapter::RawSignal& r, const std::vector<eval_adapter::RawSignal>& all) {
+    std::set<std::string> fams;
+    for (const auto& o : all)
+        if (o.dir == r.dir && o.idx <= r.idx && r.idx - o.idx <= 12) fams.insert(o.family);
+    return fams.size();
+}
+
+bool pass_filter(const std::string& v, const eval_adapter::RawSignal& r, const std::vector<analytical::ctx::Features>& f,
+                 const std::vector<eval_adapter::RawSignal>& all) {
     if (v.empty()) return true;
     const auto& x = f[r.idx];
     const bool lg = r.dir == eval::Dir::LONG;
@@ -209,6 +218,8 @@ bool pass_filter(const std::string& v, const eval_adapter::RawSignal& r, const s
     if (v == "F_REGIME") return regime;
     if (v == "F_FUND") return fund;
     if (v == "F_ALL") return mtf && relvol && regime;
+    if (v == "F_CONF") return confluence(r, all) >= 2;
+    if (v == "F_MTF_CONF") return mtf && confluence(r, all) >= 2;
     return false;
 }
 
@@ -268,7 +279,7 @@ int main(int argc, char** argv) {
             };
             for (const auto& v : kVariants) {
                 std::vector<eval_adapter::RawSignal> rv;
-                for (const auto& r : s.raw) if (pass_filter(v, r, s.feat)) rv.push_back(r);
+                for (const auto& r : s.raw) if (pass_filter(v, r, s.feat, s.raw)) rv.push_back(r);
                 std::map<std::string, std::string> fam;
                 for (const auto& r : rv) fam[r.module] = r.family + (v.empty() ? "" : "+" + v);
                 push(eval_adapter::to_events(rv, s.bars, cfgs[c].rr, cfgs[c].hold), fam);
