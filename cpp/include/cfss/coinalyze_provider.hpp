@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cctype>
 #include <cstdint>
+#include <limits>
 #include <functional>
 #include <map>
 #include <optional>
@@ -176,7 +178,7 @@ inline std::int64_t timestamp_ms(const json& row, const char* key) {
     if (!row.is_object() || !row.contains(key) || !row.at(key).is_number_integer())
         throw std::runtime_error(std::string{"coinalyze_missing_timestamp:"} + key);
     const auto seconds = row.at(key).get<std::int64_t>();
-    if (seconds <= 0 || seconds > INT64_MAX / 1000LL)
+    if (seconds <= 0 || seconds > std::numeric_limits<std::int64_t>::max() / 1000LL)
         throw std::runtime_error("coinalyze_timestamp_out_of_range");
     return seconds * 1000LL;
 }
