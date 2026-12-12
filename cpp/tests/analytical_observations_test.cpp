@@ -112,6 +112,35 @@ int main(int argc, char** argv) {
         if (e.module == "chart_pattern" && e.category == "DOUBLE_TOP") forming_promoted = true;
     check(!forming_promoted, "unconfirmed pattern cannot enter evidence fusion");
 
+    // A close beyond invalidation must win over a later neckline break.
+    auto invalidated_top = append_legs(warmup(), {100, 120, 105, 120.1, 110});
+    invalidated_top = append_bar(std::move(invalidated_top), 110.0, 122.0, 109.0, 121.0);
+    invalidated_top = append_bar(std::move(invalidated_top), 121.0, 122.0, 97.0, 98.0);
+    const auto invalidated_top_result = run(invalidated_top);
+    const auto invalidated_top_it = std::find_if(
+        invalidated_top_result.chart_patterns.begin(), invalidated_top_result.chart_patterns.end(),
+        [](const Observation& x) { return x.type == "DOUBLE_TOP"; });
+    check(invalidated_top_it != invalidated_top_result.chart_patterns.end() &&
+          invalidated_top_it->status == "INVALIDATED" && !invalidated_top_it->confirmed_idx &&
+          invalidated_top_it->invalidated_idx.has_value(),
+          "double top invalidated before neckline break cannot be confirmed");
+    bool invalidated_top_fused = false;
+    for (const auto& e : invalidated_top_result.fused_evidence)
+        if (e.module == "chart_pattern" && e.category == "DOUBLE_TOP") invalidated_top_fused = true;
+    check(!invalidated_top_fused, "invalidated double top is excluded from evidence fusion");
+
+    auto confirmed_then_invalidated = dt;
+    confirmed_then_invalidated = append_bar(std::move(confirmed_then_invalidated), 98.0, 123.0, 97.0, 122.0);
+    const auto confirmed_then_invalidated_result = run(confirmed_then_invalidated);
+    const auto confirmed_then_invalidated_it = std::find_if(
+        confirmed_then_invalidated_result.chart_patterns.begin(), confirmed_then_invalidated_result.chart_patterns.end(),
+        [](const Observation& x) { return x.type == "DOUBLE_TOP"; });
+    check(confirmed_then_invalidated_it != confirmed_then_invalidated_result.chart_patterns.end() &&
+          confirmed_then_invalidated_it->status == "INVALIDATED" &&
+          confirmed_then_invalidated_it->confirmed_idx.has_value() &&
+          confirmed_then_invalidated_it->invalidated_idx.has_value(),
+          "confirmed double top records subsequent invalidation");
+
     auto long_series = warmup();
     for (int cycle = 0; cycle < 10; ++cycle)
         long_series = append_legs(std::move(long_series), {100, 120, 105, 120.1, 105, 98});
@@ -133,6 +162,18 @@ int main(int argc, char** argv) {
     check(has_pattern(hsr, "HEAD_AND_SHOULDERS", "CONFIRMED"), "head-and-shoulders confirmed");
     auto ihs = append_legs(warmup(), {100, 80, 95, 70, 95.5, 80.5, 100, 110});
     check(has_pattern(run(ihs), "INVERSE_HEAD_AND_SHOULDERS", "CONFIRMED"), "inverse head-and-shoulders confirmed");
+
+    auto hs_invalidated = append_legs(warmup(), {100, 120, 105, 130, 104.5, 119.5});
+    hs_invalidated = append_bar(std::move(hs_invalidated), 119.5, 132.0, 119.0, 131.0);
+    hs_invalidated = append_bar(std::move(hs_invalidated), 131.0, 132.0, 89.0, 90.0);
+    check(has_pattern(run(hs_invalidated), "HEAD_AND_SHOULDERS", "INVALIDATED"),
+          "head-and-shoulders invalidation preempts later neckline break");
+
+    auto ihs_invalidated = append_legs(warmup(), {100, 80, 95, 70, 95.5, 80.5});
+    ihs_invalidated = append_bar(std::move(ihs_invalidated), 80.5, 81.0, 68.0, 69.0);
+    ihs_invalidated = append_bar(std::move(ihs_invalidated), 69.0, 111.0, 68.0, 110.0);
+    check(has_pattern(run(ihs_invalidated), "INVERSE_HEAD_AND_SHOULDERS", "INVALIDATED"),
+          "inverse head-and-shoulders invalidation preempts later neckline break");
 
     // Symmetrical triangle: three descending highs and three rising lows, then an upside break.
     auto tri = append_legs(warmup(), {100, 120, 100, 115, 102, 112, 104, 109, 106, 118});
@@ -235,6 +276,7 @@ int main(int argc, char** argv) {
     bool causal = true;
     for (const auto& x : dtr.chart_patterns) {
         if (x.confirmed_idx) causal = causal && *x.confirmed_idx >= x.formed_idx && *x.confirmed_idx < dtr.bars_used;
+        else if (x.invalidated_idx) causal = causal && *x.invalidated_idx >= x.formed_idx && *x.invalidated_idx < dtr.bars_used;
         else causal = causal && x.status == "FORMING" && x.direction == "NONE";
     }
     for (const auto& x : dtr.price_action)
