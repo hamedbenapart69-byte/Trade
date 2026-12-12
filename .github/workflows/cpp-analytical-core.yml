@@ -1,12 +1,15 @@
 name: C++ Analytical Core
 on:
   pull_request:
-    paths: ["cpp/**", "contracts/analytical-core.v1.schema.json", ".github/workflows/cpp-analytical-core.yml"]
+    paths: ["cpp/**", "contracts/analytical-core.v1.schema.json", "contracts/analytical-observations.v1.schema.json", ".github/workflows/cpp-analytical-core.yml"]
   push:
-    branches: [feat/analytical-core-v1-20261206]
+    branches: [feat/analytical-core-v1-20261206, feat/analytical-core-v02-hardening-20261207, integration/analytical-core-stacked-20261206, research/analytical-core-v02-price-action-patterns-20261206]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: cfss-analytical-core-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 jobs:
   analytical-core:
     runs-on: ubuntu-24.04
@@ -28,7 +31,13 @@ jobs:
           npx ajv compile -s contracts/analytical-core.v1.schema.json --spec=draft2020 -c ajv-formats
           build/analytical_core_tests "$RUNNER_TEMP/analytical-sample.json"
           npx ajv validate -s contracts/analytical-core.v1.schema.json -d "$RUNNER_TEMP/analytical-sample.json" --spec=draft2020 -c ajv-formats
+          npx ajv compile -s contracts/analytical-observations.v1.schema.json --spec=draft2020 -c ajv-formats
+          build/analytical_observations_tests "$RUNNER_TEMP/observations-sample.json"
+          npx ajv validate -s contracts/analytical-observations.v1.schema.json -d "$RUNNER_TEMP/observations-sample.json" --spec=draft2020 -c ajv-formats
       - name: Fail-closed guards
         run: |
           grep -Fq '"actionable"] = false' cpp/include/cfss/analytical_core.hpp
           grep -Fq 'NOT_CALIBRATED' cpp/include/cfss/analytical_core.hpp
+          grep -Fq '{"trade_execution_allowed", false}' cpp/include/cfss/analytical_observations.hpp
+          grep -Fq '{"actionable", false}' cpp/include/cfss/analytical_observations.hpp
+          grep -Fq 'NOT_CALIBRATED' cpp/include/cfss/analytical_observations.hpp
