@@ -311,13 +311,13 @@ inline std::vector<const Swing*> last_points(
     if (out.size() > 3) out.erase(out.begin(), out.end() - 3);
     return out;
 }
-inline std::vector<const Swing*> last_points_after(
+inline std::vector<const Swing*> last_points_after_at(
     const std::vector<Swing>& swings, bool high, std::size_t start_idx,
-    std::size_t end_idx, std::size_t lookback) {
+    std::size_t formation_end, std::size_t current_end, std::size_t lookback) {
     std::vector<const Swing*> out;
     for (const auto& s : swings) {
-        if (s.high == high && s.idx > start_idx && s.idx <= end_idx &&
-            end_idx - s.idx <= lookback && s.confirm_idx <= end_idx)
+        if (s.high == high && s.idx > start_idx && s.confirm_idx <= formation_end &&
+            s.idx <= formation_end && current_end - s.idx <= lookback)
             out.push_back(&s);
     }
     if (out.size() > 3) out.erase(out.begin(), out.end() - 3);
@@ -329,83 +329,97 @@ inline void detect_flags_pennants(
     const cfss::analytical::Params& core_params, Result& out) {
     if (bars.empty() || core.swings.size() < 8U) return;
     const std::size_t end_idx = bars.size() - 1U;
+    const std::size_t earliest_formation =
+        end_idx > p.max_lookback_bars ? end_idx - p.max_lookback_bars : 0U;
     const auto& swings = core.swings;
 
-    // Search from the most recent confirmed swing pairs backwards. A pole is a
-    // completed directional leg of at least 2.5 ATR; smaller moves cannot seed a flag.
-    for (std::size_t i = swings.size() - 1U; i > 0U; --i) {
-        const Swing& pole_start = swings[i - 1U];
-        const Swing& pole_end = swings[i];
-        if (pole_start.high == pole_end.high || pole_end.idx <= pole_start.idx) continue;
-        if (end_idx - pole_start.idx > p.max_lookback_bars ||
-            pole_end.idx - pole_start.idx > p.max_lookback_bars ||
-            pole_end.confirm_idx >= bars.size()) continue;
-        const bool bullish_pole = !pole_start.high && pole_end.high;
-        const double impulse_height = bullish_pole
-            ? pole_end.price - pole_start.price
-            : pole_start.price - pole_end.price;
-        const auto pole_atr = atr_at(bars, pole_end.confirm_idx, core_params.atr_period);
-        if (!pole_atr || *pole_atr <= 0.0 ||
-            impulse_height < std::max(2.5, p.min_pattern_height_atr) * *pole_atr) continue;
+    // Search formation snapshots from newest to oldest. This preserves an earlier
+    // valid flag/pennant when later swings form during its breakout or invalidation.
+    for (std::size_t formation_end = end_idx;; --formation_end) {
+        for (std::size_t i = swings.size() - 1U; i > 0U; --i) {
+            const Swing& pole_start = swings[i - 1U];
+            const Swing& pole_end = swings[i];
+            if (pole_start.high == pole_end.high || pole_end.idx <= pole_start.idx ||
+                pole_end.confirm_idx >= bars.size() ||
+                pole_end.confirm_idx >= formation_end) continue;
+            if (end_idx - pole_start.idx > p.max_lookback_bars ||
+                pole_end.idx - pole_start.idx > p.max_lookback_bars) continue;
 
-        auto highs = last_points_after(swings, true, pole_end.idx, end_idx, p.max_lookback_bars);
-        auto lows = last_points_after(swings, false, pole_end.idx, end_idx, p.max_lookback_bars);
-        if (highs.size() != 3U || lows.size() != 3U) continue;
-        const std::size_t first = std::min(highs.front()->idx, lows.front()->idx);
-        const std::size_t last = std::max(highs.back()->idx, lows.back()->idx);
-        const std::size_t formed = std::max(highs.back()->confirm_idx, lows.back()->confirm_idx);
-        if (last <= pole_end.idx || last - first < p.min_swing_separation_bars * 2U ||
-            formed <= pole_end.confirm_idx || formed >= bars.size()) continue;
+            const bool bullish_pole = !pole_start.high && pole_end.high;
+            const double impulse_height = bullish_pole
+                ? pole_end.price - pole_start.price
+                : pole_start.price - pole_end.price;
+            const auto pole_atr = atr_at(bars, pole_end.confirm_idx, core_params.atr_period);
+            if (!pole_atr || *pole_atr <= 0.0 ||
+                impulse_height < std::max(2.5, p.min_pattern_height_atr) * *pole_atr) continue;
 
-        const auto atr = atr_at(bars, formed, core_params.atr_period);
-        if (!atr || *atr <= 0.0) continue;
-        const auto upper = fit_line(highs);
-        const auto lower = fit_line(lows);
-        if (!upper || !lower) continue;
-        const double tolerance = p.equal_level_tolerance_atr * *atr;
-        if (upper->max_abs_error > tolerance || lower->max_abs_error > tolerance) continue;
+            auto highs = last_points_after_at(
+                swings, true, pole_end.idx, formation_end, end_idx, p.max_lookback_bars);
+            auto lows = last_points_after_at(
+                swings, false, pole_end.idx, formation_end, end_idx, p.max_lookback_bars);
+            if (highs.size() != 3U || lows.size() != 3U) continue;
+            const std::size_t first = std::min(highs.front()->idx, lows.front()->idx);
+            const std::size_t last = std::max(highs.back()->idx, lows.back()->idx);
+            const std::size_t formed = std::max(highs.back()->confirm_idx, lows.back()->confirm_idx);
+            if (formed != formation_end || last <= pole_end.idx ||
+                last - first < p.min_swing_separation_bars * 2U) continue;
 
-        const double x0 = static_cast<double>(first), x1 = static_cast<double>(last);
-        const double width0 = line_value(upper->slope, upper->intercept, x0) -
-                              line_value(lower->slope, lower->intercept, x0);
-        const double width1 = line_value(upper->slope, upper->intercept, x1) -
-                              line_value(lower->slope, lower->intercept, x1);
-        if (width0 <= 0.0 || width1 <= 0.0 ||
-            width0 > 0.6 * impulse_height || width1 > 0.6 * impulse_height) continue;
+            const auto atr = atr_at(bars, formed, core_params.atr_period);
+            if (!atr || *atr <= 0.0) continue;
+            const auto upper = fit_line(highs);
+            const auto lower = fit_line(lows);
+            if (!upper || !lower) continue;
+            const double tolerance = p.equal_level_tolerance_atr * *atr;
+            if (upper->max_abs_error > tolerance || lower->max_abs_error > tolerance) continue;
 
-        double consolidation_low = lows.front()->price;
-        double consolidation_high = highs.front()->price;
-        for (const Swing* point : lows) consolidation_low = std::min(consolidation_low, point->price);
-        for (const Swing* point : highs) consolidation_high = std::max(consolidation_high, point->price);
-        const bool retracement_ok = bullish_pole
-            ? consolidation_low >= pole_end.price - 0.5 * impulse_height
-            : consolidation_high <= pole_end.price + 0.5 * impulse_height;
-        if (!retracement_ok) continue;
+            const double x0 = static_cast<double>(first), x1 = static_cast<double>(last);
+            const double width0 = line_value(upper->slope, upper->intercept, x0) -
+                                  line_value(lower->slope, lower->intercept, x0);
+            const double width1 = line_value(upper->slope, upper->intercept, x1) -
+                                  line_value(lower->slope, lower->intercept, x1);
+            if (width0 <= 0.0 || width1 <= 0.0 ||
+                width0 > 0.6 * impulse_height || width1 > 0.6 * impulse_height) continue;
 
-        const double span = std::max(1.0, x1 - x0);
-        const double slope_eps = tolerance / span;
-        const double parallel_eps = 1.5 * slope_eps;
-        std::string type;
-        if (upper->slope < -slope_eps && lower->slope < -slope_eps &&
-            std::abs(upper->slope - lower->slope) <= parallel_eps &&
-            width1 <= width0 * 1.2 && width1 >= width0 * 0.4) {
-            type = bullish_pole ? "BULLISH_FLAG" : "BEARISH_FLAG";
-        } else if (upper->slope < -slope_eps && lower->slope > slope_eps &&
-                   width1 <= width0 * 0.75) {
-            type = bullish_pole ? "BULLISH_PENNANT" : "BEARISH_PENNANT";
-        } else {
-            continue;
+            double consolidation_low = lows.front()->price;
+            double consolidation_high = highs.front()->price;
+            for (const Swing* point : lows) consolidation_low = std::min(consolidation_low, point->price);
+            for (const Swing* point : highs) consolidation_high = std::max(consolidation_high, point->price);
+            const bool retracement_ok = bullish_pole
+                ? consolidation_low >= pole_end.price - 0.5 * impulse_height
+                : consolidation_high <= pole_end.price + 0.5 * impulse_height;
+            if (!retracement_ok) continue;
+
+            const double span = std::max(1.0, x1 - x0);
+            const double slope_eps = tolerance / span;
+            const double parallel_eps = 1.5 * slope_eps;
+            const bool parallel_channel =
+                std::abs(upper->slope - lower->slope) <= parallel_eps &&
+                width1 <= width0 * 1.2 && width1 >= width0 * 0.4;
+            std::string type;
+            if (bullish_pole && upper->slope < -slope_eps && lower->slope < -slope_eps &&
+                parallel_channel) {
+                type = "BULLISH_FLAG";
+            } else if (!bullish_pole && upper->slope > slope_eps && lower->slope > slope_eps &&
+                       parallel_channel) {
+                type = "BEARISH_FLAG";
+            } else if (upper->slope < -slope_eps && lower->slope > slope_eps &&
+                       width1 <= width0 * 0.75) {
+                type = bullish_pole ? "BULLISH_PENNANT" : "BEARISH_PENNANT";
+            } else {
+                continue;
+            }
+
+            const auto resolution = resolve_channel_pattern(bars, formed, *upper, *lower, bullish_pole);
+            const std::size_t level_idx = resolution.confirmed.value_or(end_idx);
+            const double upper_level = line_value(upper->slope, upper->intercept, static_cast<double>(level_idx));
+            const double lower_level = line_value(lower->slope, lower->intercept, static_cast<double>(level_idx));
+            add_pattern(out, type, bullish_pole ? "BULLISH" : "BEARISH",
+                        pole_start.idx, formed, resolution,
+                        bullish_pole ? upper_level : lower_level,
+                        bullish_pole ? lower_level : upper_level, last);
+            return; // latest causally formed, best-supported candidate only
         }
-
-        const auto resolution = resolve_channel_pattern(bars, formed, *upper, *lower, bullish_pole);
-        const std::size_t level_idx = resolution.confirmed.value_or(end_idx);
-        const double upper_level = line_value(upper->slope, upper->intercept, static_cast<double>(level_idx));
-        const double lower_level = line_value(lower->slope, lower->intercept, static_cast<double>(level_idx));
-        add_pattern(out, type, bullish_pole ? "BULLISH" : "BEARISH",
-                    pole_start.idx, formed, resolution,
-                    bullish_pole ? upper_level : lower_level,
-                    bullish_pole ? lower_level : upper_level, last);
-        return; // one latest, best-supported pole/consolidation candidate per series
+        if (formation_end == earliest_formation) break;
     }
 }
 
