@@ -1,17 +1,29 @@
 name: Coinalyze Candidate Probe (Read-only)
 
 on:
-  schedule:
-    - cron: "15 */4 * * *"
-  workflow_dispatch:
-  push:
+  pull_request:
     branches: [main]
     paths:
+      - "cpp/CMakeLists.txt"
       - "cpp/include/cfss/coinalyze_provider.hpp"
       - "cpp/apps/coinalyze_probe/**"
+      - "cpp/tests/coinalyze_provider_test.cpp"
       - "contracts/coinalyze-candidate-probe.v1.schema.json"
       - "config/provider-candidate-register.v1.json"
       - ".github/workflows/cpp-coinalyze-candidate-probe.yml"
+  push:
+    branches: [main]
+    paths:
+      - "cpp/CMakeLists.txt"
+      - "cpp/include/cfss/coinalyze_provider.hpp"
+      - "cpp/apps/coinalyze_probe/**"
+      - "cpp/tests/coinalyze_provider_test.cpp"
+      - "contracts/coinalyze-candidate-probe.v1.schema.json"
+      - "config/provider-candidate-register.v1.json"
+      - ".github/workflows/cpp-coinalyze-candidate-probe.yml"
+  schedule:
+    - cron: "15 */4 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -30,30 +42,36 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Skip when the optional data key is absent
-        if: ${{ env.COINALYZE_API_KEY == '' }}
-        run: echo "COINALYZE_PROBE=SKIPPED_SECRET_MISSING; production pipeline unchanged"
+      - name: Skip scheduled live probe when the optional data key is absent
+        if: ${{ github.event_name == 'schedule' && env.COINALYZE_API_KEY == '' }}
+        run: echo "COINALYZE_PROBE=SKIPPED_SECRET_MISSING; no API call; production pipeline unchanged"
 
       - name: Install C++ dependencies
-        if: ${{ env.COINALYZE_API_KEY != '' }}
+        if: ${{ github.event_name != 'schedule' || env.COINALYZE_API_KEY != '' }}
         run: |
           sudo apt-get update
           sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev
 
       - name: Configure C++ probe
-        if: ${{ env.COINALYZE_API_KEY != '' }}
+        if: ${{ github.event_name != 'schedule' || env.COINALYZE_API_KEY != '' }}
         run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
 
       - name: Build read-only candidate probe
-        if: ${{ env.COINALYZE_API_KEY != '' }}
+        if: ${{ github.event_name != 'schedule' || env.COINALYZE_API_KEY != '' }}
         run: cmake --build build --target coinalyze_probe -j2
 
+      - name: Run no-key contract probe on PR or manual/push without secret
+        if: ${{ github.event_name == 'pull_request' || (github.event_name != 'schedule' && env.COINALYZE_API_KEY == '') }}
+        env:
+          COINALYZE_API_KEY: ""
+        run: ./build/coinalyze_probe artifacts/coinalyze-candidate-probe.v1.json
+
       - name: Probe public market metadata
-        if: ${{ env.COINALYZE_API_KEY != '' }}
+        if: ${{ github.event_name != 'pull_request' && env.COINALYZE_API_KEY != '' }}
         run: ./build/coinalyze_probe artifacts/coinalyze-candidate-probe.v1.json
 
       - name: Validate candidate probe contract
-        if: ${{ env.COINALYZE_API_KEY != '' }}
+        if: ${{ hashFiles('artifacts/coinalyze-candidate-probe.v1.json') != '' }}
         run: npx --yes ajv-cli@5.0.0 validate --spec=draft2020 -c ajv-formats -s contracts/coinalyze-candidate-probe.v1.schema.json -d artifacts/coinalyze-candidate-probe.v1.json --all-errors
 
       - name: Upload candidate evidence
