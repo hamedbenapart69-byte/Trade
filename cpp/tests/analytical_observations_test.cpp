@@ -187,6 +187,75 @@ int main(int argc, char** argv) {
     check(trir.data_status == "OK", "triangle fixture valid");
     check(has_pattern(trir, "SYMMETRICAL_TRIANGLE", "CONFIRMED"), "symmetrical triangle breakout");
 
+    check(!has_pattern(trir, "BULLISH_PENNANT") && !has_pattern(trir, "BEARISH_PENNANT"),
+          "deep retracement triangle is not mislabeled as a pennant");
+
+    // Bull flag: strong pole, parallel downward consolidation, then breakout.
+    auto bull_flag_forming = append_legs(warmup(), {95, 130, 124, 128, 122, 126, 120, 124, 118, 120});
+    const auto bull_flag_forming_result = run(bull_flag_forming);
+    check(has_pattern(bull_flag_forming_result, "BULLISH_FLAG", "FORMING"),
+          "bull flag remains forming before breakout");
+    bool forming_flag_has_no_direction = false;
+    for (const auto& x : bull_flag_forming_result.chart_patterns)
+        if (x.type == "BULLISH_FLAG" && x.status == "FORMING")
+            forming_flag_has_no_direction = x.direction == "NONE" && !x.confirmed_idx;
+    check(forming_flag_has_no_direction, "forming bull flag has no directional confirmation");
+    auto bull_flag_breakout = append_legs(bull_flag_forming, {140});
+    const auto bull_flag_result = run(bull_flag_breakout);
+    check(has_pattern(bull_flag_result, "BULLISH_FLAG", "CONFIRMED"),
+          "bull flag confirms on upside close beyond channel");
+    auto bull_flag_invalid = append_legs(bull_flag_forming, {110});
+    const auto bull_flag_invalid_result = run(bull_flag_invalid);
+    check(has_pattern(bull_flag_invalid_result, "BULLISH_FLAG", "INVALIDATED"),
+          "bull flag invalidates on close below lower channel");
+
+    // Bear flag: strong down pole followed by a parallel upward retracement channel.
+    auto bear_flag_forming = append_legs(warmup(), {130, 95, 101, 97, 103, 99, 105, 101, 107, 103, 105});
+    check(has_pattern(run(bear_flag_forming), "BEARISH_FLAG", "FORMING"),
+          "bear flag remains forming before breakdown");
+    auto bear_flag_breakout = append_legs(bear_flag_forming, {80});
+    check(has_pattern(run(bear_flag_breakout), "BEARISH_FLAG", "CONFIRMED"),
+          "bear flag confirms on downside close beyond channel");
+    auto bear_flag_invalid = append_legs(bear_flag_forming, {115});
+    check(has_pattern(run(bear_flag_invalid), "BEARISH_FLAG", "INVALIDATED"),
+          "bear flag invalidates on close above upper channel");
+
+    // Pennants require a qualifying pole plus converging boundaries and <=50% retracement.
+    auto bull_pennant_forming = append_legs(warmup(), {95, 130, 120, 128, 121, 126.5, 122, 125, 122.5, 123.0});
+    check(has_pattern(run(bull_pennant_forming), "BULLISH_PENNANT", "FORMING"),
+          "bull pennant remains forming before breakout");
+    auto bull_pennant_breakout = append_legs(bull_pennant_forming, {140});
+    check(has_pattern(run(bull_pennant_breakout), "BULLISH_PENNANT", "CONFIRMED"),
+          "bull pennant confirms on upside close beyond convergence");
+    auto bull_pennant_invalid = append_legs(bull_pennant_forming, {110});
+    check(has_pattern(run(bull_pennant_invalid), "BULLISH_PENNANT", "INVALIDATED"),
+          "bull pennant invalidates on downside break");
+
+    auto bear_pennant_forming = append_legs(warmup(), {130, 95, 103, 99, 102.7, 99.5, 102.4, 100, 100.2});
+    check(has_pattern(run(bear_pennant_forming), "BEARISH_PENNANT", "FORMING"),
+          "bear pennant remains forming before breakdown");
+    auto bear_pennant_breakout = append_legs(bear_pennant_forming, {80});
+    check(has_pattern(run(bear_pennant_breakout), "BEARISH_PENNANT", "CONFIRMED"),
+          "bear pennant confirms on downside close beyond convergence");
+    auto bear_pennant_invalid = append_legs(bear_pennant_forming, {115});
+    check(has_pattern(run(bear_pennant_invalid), "BEARISH_PENNANT", "INVALIDATED"),
+          "bear pennant invalidates on upside break");
+
+    // Same as-of output must not see the future breakout appended later.
+    const auto bull_flag_asof = bull_flag_forming.back().available_at_ms;
+    const auto bull_flag_prefix = run(bull_flag_forming);
+    const auto bull_flag_future_asof = run(bull_flag_breakout, bull_flag_asof);
+    check(cfss::analytical::v02::to_json(bull_flag_prefix, run_core(bull_flag_forming, bull_flag_asof), "BTCUSDT", "4h") ==
+          cfss::analytical::v02::to_json(bull_flag_future_asof, run_core(bull_flag_breakout, bull_flag_asof), "BTCUSDT", "4h"),
+          "flag output is stable at an earlier as-of when future breakout bars are appended");
+
+    bool flag_causal = true;
+    for (const auto& x : bull_flag_result.chart_patterns)
+        if (x.type == "BULLISH_FLAG" && x.confirmed_idx)
+            flag_causal = flag_causal && *x.confirmed_idx >= x.formed_idx &&
+                          *x.confirmed_idx < bull_flag_result.bars_used;
+    check(flag_causal, "flag confirmation timestamp is causal");
+
     auto ascending = append_legs(warmup(), {100, 120, 100, 120.1, 105, 120, 110, 125});
     check(has_pattern(run(ascending), "ASCENDING_TRIANGLE", "CONFIRMED"), "ascending triangle breakout");
     auto descending = append_legs(warmup(), {100, 120, 100, 115, 100.1, 110, 100, 105});
