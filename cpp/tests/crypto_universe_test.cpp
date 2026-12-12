@@ -73,9 +73,9 @@ int main() {
     require(merged.front().at("timestamp_ms") == 3'600'000 &&
             merged.back().at("timestamp_ms") == 10'800'000,
             "incremental cache preserves history and appends fresh closed bars");
-    const cfss::okx::Instrument btc{"BTC-USDT-SWAP", "BTC", "USDT", "USDT", 1, 1, 0.1, 1, 1, 100, 1, "BTC", "okx", "BTC-USDT-SWAP"};
-    const cfss::okx::Instrument eth{"ETH-USDT-SWAP", "ETH", "USDT", "USDT", 1, 1, 0.1, 1, 1, 90, 1, "ETH", "okx", "ETH-USDT-SWAP"};
-    const cfss::okx::Instrument sol{"SOL-USDT-SWAP", "SOL", "USDT", "USDT", 1, 1, 0.1, 1, 1, 1, 1, "SOL", "okx", "SOL-USDT-SWAP"};
+    const cfss::okx::Instrument btc{"BTC-USDT-SWAP", "BTC", "USDT", "USDT", 1, 1, 0.1, 1, 1, 100, 1, "BTC", "okx", "BTC-USDT-SWAP", 0.0, "USDT"};
+    const cfss::okx::Instrument eth{"ETH-USDT-SWAP", "ETH", "USDT", "USDT", 1, 1, 0.1, 1, 1, 90, 1, "ETH", "okx", "ETH-USDT-SWAP", 0.0, "USDT"};
+    const cfss::okx::Instrument sol{"SOL-USDT-SWAP", "SOL", "USDT", "USDT", 1, 1, 0.1, 1, 1, 1, 1, "SOL", "okx", "SOL-USDT-SWAP", 0.0, "USDT"};
     const auto pinned = cfss::okx::select_instruments(
         1, {eth, btc}, {btc, eth, sol}, {"SOL"});
     require(pinned.size() == 3U && pinned.front().base == "BTC" &&
@@ -86,7 +86,7 @@ int main() {
         return cfss::okx::Instrument{
             base + "-USDT-SWAP", base, "USDT", "USDT",
             1.0, 1.0, 0.1, 1.0, 1.0, turnover, 1,
-            base, "okx", base + "-USDT-SWAP"
+            base, "okx", base + "-USDT-SWAP", 0.0, "USDT"
         };
     };
     const std::set<std::string> production_nine{

@@ -20,12 +20,14 @@
 namespace {
 void add_market_reference_fixture(nlohmann::json& contract) {
     const std::array<std::string, 9> bases{"BTC","ETH","SOL","BNB","XRP","DOGE","ADA","LINK","AVAX"};
-    nlohmann::json cp = nlohmann::json::array(), okx = nlohmann::json::array(), cmp = nlohmann::json::array();
+    nlohmann::json cp = nlohmann::json::array(), okx = nlohmann::json::array(), cm = nlohmann::json::array(), cmp = nlohmann::json::array(), cmcmp = nlohmann::json::array();
     for (const auto& base : bases) {
         const auto id = "cfss:asset:" + base;
         cp.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","coinpaprika"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
         okx.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","okx_index"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"}});
+        cm.push_back({{"canonical_id",id},{"symbol",base},{"provider_id","coinmetrics_community"},{"retrieved_at_ms",1LL},{"freshness_status","UNAVAILABLE"},{"data_quality","UNAVAILABLE"},{"market_scope","MARKET_WIDE_REFERENCE_RATE"},{"interval","1m"},{"license_status","OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"}});
         cmp.push_back({{"canonical_id",id},{"symbol",base},{"deviation_status","NOT_CALIBRATED"},{"price_deviation_pct",nullptr}});
+        cmcmp.push_back({{"canonical_id",id},{"symbol",base},{"provider_pair","coinpaprika__coinmetrics_community"},{"deviation_status","NOT_CALIBRATED"},{"price_deviation_pct",nullptr},{"timestamp_skew_ms",nullptr},{"underlying_constituent_overlap_status","NOT_VERIFIED"}});
     }
     nlohmann::json symbols = nlohmann::json::array();
     nlohmann::json assets = nlohmann::json::array();
@@ -49,9 +51,10 @@ void add_market_reference_fixture(nlohmann::json& contract) {
         {"artifact_type","cfss_market_reference_v1"},{"provider_federation_status","INCOMPLETE"},{"eligibility_status","NOT_VERIFIED"},
         {"providers",nlohmann::json::array({
             {{"provider_id","coinpaprika"},{"source_class","market_reference"},{"endpoint","fixture://coinpaprika"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}},
-            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}}
+            {{"provider_id","okx_index"},{"source_class","exchange_index"},{"endpoint","fixture://okx-index"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"retrieved_at_ms",1}},
+            {{"provider_id","coinmetrics_community"},{"source_class","market_wide_reference_rate"},{"endpoint","fixture://coinmetrics"},{"transport_status","NOT_TESTED"},{"status","UNAVAILABLE"},{"authentication_required",false},{"license_status","OWNER_CONFIRMATION_REQUIRED_CC_BY_NC_4_0"},{"retrieved_at_ms",1}}
         })},
-        {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},{"cross_source_comparisons",cmp}};
+        {"coinpaprika",{{"assets",cp}}},{"okx_index",{{"assets",okx}}},{"coinmetrics_community",{{"assets",cm}}},{"cross_source_comparisons",cmp},{"reference_provider_comparisons",cmcmp},{"reference_provider_status","INCOMPLETE"},{"reference_provider_independence_status","PROVIDER_DISTINCT_UNDERLYING_CONSTITUENT_OVERLAP_NOT_VERIFIED"},{"production_eligible",false}};
 }
 
 nlohmann::json sample_contract(std::int64_t now_ms) {
@@ -208,6 +211,31 @@ int main() {
         std::cerr << "KuCoin OI request must use verified millisecond bounds and bounded pagination\\n";
         return EXIT_FAILURE;
     }
+    const nlohmann::json kucoin_daily_oi_rows = nlohmann::json::array({
+        {{"ts", kucoin_sample_ts}, {"openInterest", "4615535"}},
+        {{"ts", kucoin_sample_ts + cfss::kucoin::kDayMs}, {"openInterest", "4620000"}}
+    });
+    const auto kucoin_daily_oi = cfss::kucoin::parse_open_interest_daily_rows(
+        kucoin_daily_oi_rows, *parsed_kucoin_contract, kucoin_sample_ts,
+        kucoin_sample_ts + 2LL * cfss::kucoin::kDayMs, kucoin_retrieved_at);
+    if (kucoin_daily_oi.size() != 2U ||
+        kucoin_daily_oi[0].value("interval", std::string{}) != "1d" ||
+        std::abs(kucoin_daily_oi[0].value("open_interest_base", 0.0) - 4615.535) > 1e-9 ||
+        !kucoin_daily_oi[0].at("open_interest_value_usd").is_null()) {
+        std::cerr << "KuCoin daily OI parsing and contract-unit normalization failed\\n";
+        return EXIT_FAILURE;
+    }
+    const auto kucoin_daily_oi_url = cfss::kucoin::open_interest_daily_request_url(
+        *parsed_kucoin_contract, kucoin_sample_ts,
+        kucoin_sample_ts + 30LL * cfss::kucoin::kDayMs);
+    if (kucoin_daily_oi_url.find("/api/ua/v1/market/open-interest") == std::string::npos ||
+        kucoin_daily_oi_url.find("interval=1day") == std::string::npos ||
+        kucoin_daily_oi_url.find("startAt=1760000000000") == std::string::npos ||
+        kucoin_daily_oi_url.find("pageSize=100") == std::string::npos) {
+        std::cerr << "KuCoin daily OI URL must use documented UTA v1 daily endpoint\\n";
+        return EXIT_FAILURE;
+    }
+
     if (!cfss::kucoin::should_fetch_next_open_interest_page(
             100U, kucoin_sample_ts, kucoin_sample_ts - cfss::kucoin::kHourMs) ||
         cfss::kucoin::should_fetch_next_open_interest_page(
@@ -335,7 +363,7 @@ int main() {
 
     const nlohmann::json valid_ticker = {{"last", "50000"}, {"volCcy24h", "250"}, {"vol24h", "250"}};
     const nlohmann::json ambiguous_ticker = {{"last", "50000"}, {"vol24h", "250"}};
-    const auto turnover = cfss::okx::quote_turnover_usd(valid_ticker);
+    const auto turnover_quote = cfss::okx::quote_turnover_usdt(valid_ticker);
     // متادیتای cache باید با پنجرهٔ واقعی دادهٔ ذخیره‌شده منطبق باشد.
     const std::int64_t cache_previous_start = 100LL * 3'600'000LL;
     const std::int64_t cache_current_start = 101LL * 3'600'000LL;
@@ -375,12 +403,12 @@ int main() {
         return EXIT_FAILURE;
     }
 
-    if (!turnover || std::abs(*turnover - 12500000.0) > 1e-9 ||
-        cfss::okx::quote_turnover_usd(ambiguous_ticker).has_value() ||
+    if (!turnover_quote || std::abs(*turnover_quote - 12500000.0) > 1e-9 ||
+        cfss::okx::quote_turnover_usdt(ambiguous_ticker).has_value() ||
         !cfss::okx::passes_liquidity(10000000.01) ||
         cfss::okx::passes_liquidity(10000000.0) ||
         cfss::okx::passes_liquidity(std::numeric_limits<double>::quiet_NaN())) {
-        std::cerr << "Quote-notional conversion or strict liquidity threshold failed\n"; return EXIT_FAILURE;
+        std::cerr << "USDT quote-notional parsing or strict USD liquidity threshold failed\n"; return EXIT_FAILURE;
     }
     const nlohmann::json valid_contract = {
         {"state","live"},{"settleCcy","USDT"},{"ctType","linear"},{"ctValCcy","BTC"},
