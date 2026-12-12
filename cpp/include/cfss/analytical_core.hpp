@@ -1,0 +1,321 @@
+#pragma once
+// Analytical Core v0.1 (foundation slice). Produces EVIDENCE only: never a signal.
+// Implemented: causal swings, HH/HL/LH/LL, BOS/CHoCH, candle geometry patterns,
+// descriptive regime, correlated-evidence-aware fusion, versioned JSON output.
+// NOT implemented yet: chart patterns, price-action events, multi-timeframe,
+// liquidity/OI/funding participation, historical validation, ablation.
+// All thresholds below are descriptive and NOT_CALIBRATED / NOT_VALIDATED.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include <nlohmann/json.hpp>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace cfss::analytical {
+
+constexpr const char* kEngineVersion = "analytical-core-0.1.1";
+
+struct Bar {
+    std::int64_t open_ms{};
+    std::int64_t available_at_ms{};  // candle close time; bar unusable before this
+    double o{}, h{}, l{}, c{}, v{};
+};
+
+struct Params {
+    std::size_t swing_k{3};          // confirmation bars on each side
+    std::size_t atr_period{14};
+    double context_atr_distance{0.5};
+    std::int64_t interval_ms{0};     // expected candle interval; 0 = infer as the minimum spacing
+};
+
+struct Swing {
+    bool high{};
+    std::size_t idx{}, confirm_idx{};
+    double price{};
+    std::string label;  // HH HL LH LL or FIRST
+};
+
+struct StructureEvent {
+    std::string type;  // BOS | CHOCH
+    bool bullish{};
+    std::size_t idx{}, swing_idx{};
+    double level{};
+};
+
+struct CandlePattern {
+    std::string name;
+    int bias{};            // +1 bullish, -1 bearish, 0 neutral
+    double strength{};     // range/ATR clipped to [0,1]; NOT calibrated
+    std::string context;   // AT_SWING_LOW | AT_SWING_HIGH | NONE
+    bool contextual{};     // directional use requires context
+};
+
+struct Evidence {
+    std::string module, category, direction, group;
+    std::size_t detect_idx{}, confirm_idx{};
+    double strength{};
+};
+
+struct Analysis {
+    std::string data_status{"OK"};  // OK | INVALID | INSUFFICIENT
+    std::string data_error;
+    std::size_t bars_used{};
+    std::vector<Swing> swings;
+    std::vector<StructureEvent> events;
+    std::string structure_state{"UNDEFINED"};
+    std::string regime{"UNCERTAIN"};
+    std::string regime_reason;
+    std::vector<CandlePattern> candles;
+    std::vector<Evidence> evidence;
+    std::string verdict{"INSUFFICIENT_EVIDENCE"};
+    std::vector<std::string> missing_data;
+    std::int64_t as_of_ms{}, latest_bar_ms{};
+};
+
+inline bool finite_bar(const Bar& b) {
+    return std::isfinite(b.o) && std::isfinite(b.h) && std::isfinite(b.l) && std::isfinite(b.c) &&
+           std::isfinite(b.v) && b.v >= 0.0 && b.h >= b.l && b.o <= b.h && b.o >= b.l && b.c <= b.h && b.c >= b.l && b.l > 0.0;
+}
+
+// Wilder ATR at index t; nullopt if not enough history. Causal.
+inline std::optional<double> atr_at(const std::vector<Bar>& b, std::size_t t, std::size_t p) {
+    if (p == 0 || t < p) return std::nullopt;
+    auto tr = [&](std::size_t i) {
+        return std::max({b[i].h - b[i].l, std::abs(b[i].h - b[i - 1].c), std::abs(b[i].l - b[i - 1].c)});
+    };
+    double a = 0.0;
+    for (std::size_t i = 1; i <= p; ++i) a += tr(i);
+    a /= static_cast<double>(p);
+    for (std::size_t i = p + 1; i <= t; ++i) a = (a * static_cast<double>(p - 1) + tr(i)) / static_cast<double>(p);
+    return a;
+}
+
+// Pivots confirmed with k bars on both sides. Result for a prefix equals the
+// prefix of the result for a longer series (non-repainting).
+inline std::vector<Swing> detect_swings(const std::vector<Bar>& b, std::size_t k) {
+    std::vector<Swing> s;
+    if (k == 0 || b.size() < 2 * k + 1) return s;
+    for (std::size_t i = k; i + k < b.size(); ++i) {
+        bool ph = true, pl = true;
+        for (std::size_t j = 1; j <= k; ++j) {
+            if (!(b[i].h > b[i - j].h) || !(b[i].h >= b[i + j].h)) ph = false;
+            if (!(b[i].l < b[i - j].l) || !(b[i].l <= b[i + j].l)) pl = false;
+        }
+        if (ph) s.push_back({true, i, i + k, b[i].h, ""});
+        if (pl) s.push_back({false, i, i + k, b[i].l, ""});
+    }
+    std::stable_sort(s.begin(), s.end(), [](const Swing& a, const Swing& c) { return a.confirm_idx < c.confirm_idx; });
+    return s;
+}
+
+inline void label_swings(std::vector<Swing>& s) {
+    const Swing* ph = nullptr;
+    const Swing* pl = nullptr;
+    for (auto& x : s) {
+        if (x.high) { x.label = !ph ? "FIRST" : (x.price > ph->price ? "HH" : (x.price < ph->price ? "LH" : "EQH")); ph = &x; }
+        else        { x.label = !pl ? "FIRST" : (x.price > pl->price ? "HL" : (x.price < pl->price ? "LL" : "EQL")); pl = &x; }
+    }
+}
+
+inline std::string trend_from_labels(const std::string& lh, const std::string& ll) {
+    if (lh.empty() || ll.empty() || lh == "FIRST" || ll == "FIRST") return "UNDEFINED";
+    if (lh == "HH" && ll == "HL") return "UPTREND";
+    if (lh == "LH" && ll == "LL") return "DOWNTREND";
+    return "TRANSITION";
+}
+
+// Correlated evidence shares a group; verdict counts groups, never raw items.
+inline std::string fuse_verdict(const std::vector<Evidence>& ev) {
+    std::set<std::string> bull, bear;
+    for (const auto& e : ev) (e.direction == "BULLISH" ? bull : bear).insert(e.group);
+    if (!bull.empty() && !bear.empty()) return "CONFLICTING_EVIDENCE";
+    if (!bull.empty()) return "BULLISH_EVIDENCE";
+    if (!bear.empty()) return "BEARISH_EVIDENCE";
+    return "INSUFFICIENT_EVIDENCE";
+}
+inline std::pair<std::size_t, std::size_t> independent_group_counts(const std::vector<Evidence>& ev) {
+    std::set<std::string> bull, bear;
+    for (const auto& e : ev) (e.direction == "BULLISH" ? bull : bear).insert(e.group);
+    return {bull.size(), bear.size()};
+}
+
+inline Analysis analyze(const std::vector<Bar>& all, std::int64_t as_of_ms, const Params& p = {}) {
+    Analysis a;
+    a.as_of_ms = as_of_ms;
+    std::vector<Bar> b;
+    for (const auto& x : all) if (x.available_at_ms <= as_of_ms) b.push_back(x);  // drop incomplete candles
+    a.bars_used = b.size();
+    if (p.swing_k == 0 || p.atr_period == 0) { a.data_status = "INVALID"; a.data_error = "INVALID_PARAMS"; return a; }
+    for (std::size_t i = 0; i < b.size(); ++i) {
+        if (!finite_bar(b[i])) { a.data_status = "INVALID"; a.data_error = "NON_FINITE_OR_INCONSISTENT_BAR"; return a; }
+        if (i > 0 && b[i].open_ms <= b[i - 1].open_ms) { a.data_status = "INVALID"; a.data_error = "DUPLICATE_OR_UNORDERED_BAR"; return a; }
+    }
+    if (b.empty()) { a.data_status = "INSUFFICIENT"; a.missing_data.push_back("ohlcv"); return a; }
+    // Timing integrity: a bar can never be available before its own close, and the series
+    // must be evenly spaced (gaps, including ones created by dropping incomplete bars, fail closed).
+    std::int64_t interval = p.interval_ms;
+    if (interval <= 0 && b.size() >= 2) {
+        interval = std::numeric_limits<std::int64_t>::max();
+        for (std::size_t i = 1; i < b.size(); ++i) interval = std::min(interval, b[i].open_ms - b[i - 1].open_ms);
+    }
+    for (std::size_t i = 0; i < b.size(); ++i) {
+        if (interval > 0 && b[i].available_at_ms < b[i].open_ms + interval) { a.data_status = "INVALID"; a.data_error = "AVAILABLE_BEFORE_CANDLE_CLOSE"; return a; }
+        if (interval <= 0 && b[i].available_at_ms <= b[i].open_ms) { a.data_status = "INVALID"; a.data_error = "AVAILABLE_BEFORE_CANDLE_CLOSE"; return a; }
+        if (i > 0 && interval > 0 && b[i].open_ms - b[i - 1].open_ms != interval) { a.data_status = "INVALID"; a.data_error = "GAP_OR_IRREGULAR_SPACING"; return a; }
+    }
+    a.latest_bar_ms = b.back().open_ms;
+    if (b.size() < 60) { a.data_status = "INSUFFICIENT"; a.missing_data.push_back("ohlcv_history_min_60_bars"); }
+
+    a.swings = detect_swings(b, p.swing_k);
+    label_swings(a.swings);
+
+    // Structure walk: swings become usable only at confirm_idx.
+    std::size_t next = 0;
+    std::string last_h, last_l, trend = "UNDEFINED";
+    const Swing* act_h = nullptr; const Swing* act_l = nullptr;
+    bool h_broken = false, l_broken = false;
+    for (std::size_t t = 0; t < b.size(); ++t) {
+        while (next < a.swings.size() && a.swings[next].confirm_idx <= t) {
+            const Swing& s = a.swings[next++];
+            if (s.high) { last_h = s.label; act_h = &s; h_broken = false; }
+            else        { last_l = s.label; act_l = &s; l_broken = false; }
+            trend = trend_from_labels(last_h, last_l);
+        }
+        if (act_h && !h_broken && b[t].c > act_h->price) {
+            h_broken = true;
+            a.events.push_back({trend == "DOWNTREND" ? "CHOCH" : "BOS", true, t, act_h->idx, act_h->price});
+        }
+        if (act_l && !l_broken && b[t].c < act_l->price) {
+            l_broken = true;
+            a.events.push_back({trend == "UPTREND" ? "CHOCH" : "BOS", false, t, act_l->idx, act_l->price});
+        }
+    }
+    a.structure_state = trend;
+
+    const std::size_t n = b.size();
+    const auto atr = atr_at(b, n - 1, p.atr_period);
+    if (!atr || *atr <= 0.0) { a.missing_data.push_back("atr"); }
+
+    // Candle geometry on the latest completed bar.
+    if (atr && n >= 2) {
+        const Bar& c = b[n - 1];
+        const Bar& pv = b[n - 2];
+        const double range = c.h - c.l;
+        if (range > 0.0) {
+            const double body = std::abs(c.c - c.o), upper = c.h - std::max(c.o, c.c), lower = std::min(c.o, c.c) - c.l;
+            const double br = body / range, ur = upper / range, lr = lower / range;
+            const double strength = std::min(1.0, (range / *atr) / 2.0);
+            bool near_low = false, near_high = false;
+            for (const auto& s : a.swings) {
+                if (s.confirm_idx >= n) continue;
+                if (!s.high && std::abs(c.l - s.price) <= p.context_atr_distance * *atr) near_low = true;
+                if (s.high && std::abs(c.h - s.price) <= p.context_atr_distance * *atr) near_high = true;
+            }
+            // Order-independent; a bar near both a swing low and a swing high is ambiguous, never directional.
+            const std::string ctx = near_low && near_high ? "AMBIGUOUS" : near_low ? "AT_SWING_LOW" : near_high ? "AT_SWING_HIGH" : "NONE";
+            auto add = [&](const std::string& name, int bias, bool needs_ctx) {
+                bool ok = !needs_ctx || (bias > 0 && ctx == "AT_SWING_LOW") || (bias < 0 && ctx == "AT_SWING_HIGH");
+                a.candles.push_back({name, bias, strength, ctx, ok});
+            };
+            if (br <= 0.1) add("DOJI", 0, false);
+            if (br <= 0.3 && lr >= 0.6 && ur <= 0.1) { if (trend == "UPTREND") add("HANGING_MAN", -1, true); else add("HAMMER", +1, true); }
+            if (br <= 0.3 && ur >= 0.6 && lr <= 0.1) { if (trend == "DOWNTREND") add("INVERTED_HAMMER", +1, true); else add("SHOOTING_STAR", -1, true); }
+            if (br >= 0.9) add(c.c > c.o ? "BULLISH_MARUBOZU" : "BEARISH_MARUBOZU", c.c > c.o ? +1 : -1, true);
+            const double pb = std::abs(pv.c - pv.o);
+            if (pb > 0.0 && body > pb) {
+                if (pv.c < pv.o && c.c > c.o && c.o <= pv.c && c.c >= pv.o) add("BULLISH_ENGULFING", +1, true);
+                if (pv.c > pv.o && c.c < c.o && c.o >= pv.c && c.c <= pv.o) add("BEARISH_ENGULFING", -1, true);
+            }
+            if (c.h < pv.h && c.l > pv.l) add("INSIDE_BAR", 0, false);
+            if (c.h > pv.h && c.l < pv.l) add("OUTSIDE_BAR", 0, false);
+        }
+    }
+
+    // Descriptive regime (NOT calibrated).
+    if (n < 60 || !atr) { a.regime = "UNCERTAIN"; a.regime_reason = "INSUFFICIENT_HISTORY_OR_ATR"; }
+    else {
+        double path = 0.0;
+        for (std::size_t i = n - 20; i < n; ++i) path += std::abs(b[i].c - b[i - 1].c);
+        const double net = b[n - 1].c - b[n - 21].c;
+        const double er = path > 0.0 ? std::abs(net) / path : 0.0;
+        double tr50 = 0.0;
+        for (std::size_t i = n - 50; i < n; ++i)
+            tr50 += std::max({b[i].h - b[i].l, std::abs(b[i].h - b[i - 1].c), std::abs(b[i].l - b[i - 1].c)});
+        tr50 /= 50.0;
+        const double ratio = tr50 > 0.0 ? *atr / tr50 : 1.0;
+        const int dir = net > 0 ? 1 : (net < 0 ? -1 : 0);
+        if (trend == "UPTREND" && dir > 0) { a.regime = er >= 0.35 ? "STRONG_UPTREND" : "WEAK_UPTREND"; a.regime_reason = "STRUCTURE_AND_DRIFT_AGREE"; }
+        else if (trend == "DOWNTREND" && dir < 0) { a.regime = er >= 0.35 ? "STRONG_DOWNTREND" : "WEAK_DOWNTREND"; a.regime_reason = "STRUCTURE_AND_DRIFT_AGREE"; }
+        else if ((trend == "UPTREND" && dir < 0) || (trend == "DOWNTREND" && dir > 0)) { a.regime = "UNCERTAIN"; a.regime_reason = "STRUCTURE_DRIFT_CONFLICT"; }
+        else if (ratio >= 1.5) { a.regime = "VOLATILITY_EXPANSION"; a.regime_reason = "ATR_RATIO_HIGH"; }
+        else if (ratio <= 0.7 && er < 0.25) { a.regime = "VOLATILITY_COMPRESSION"; a.regime_reason = "ATR_RATIO_LOW_LOW_EFFICIENCY"; }
+        else if (er < 0.25) { a.regime = "RANGE_BOUND"; a.regime_reason = "LOW_EFFICIENCY"; }
+        else { a.regime = "TRANSITIONING"; a.regime_reason = "NO_RULE_MATCH"; }
+    }
+
+    // Evidence: only structure events (last 10 bars), contextual candles, trending regimes.
+    if (a.data_status == "OK") {
+        for (const auto& e : a.events)
+            if (e.idx + 10 >= n)
+                a.evidence.push_back({"market_structure", e.type, e.bullish ? "BULLISH" : "BEARISH",
+                                      e.bullish ? "STRUCTURE_DERIVED:U" : "STRUCTURE_DERIVED:D", e.swing_idx, e.idx, 0.0});
+        for (const auto& c : a.candles)
+            if (c.bias != 0 && c.contextual)  // all candle patterns on one bar share ONE group (correlated)
+                a.evidence.push_back({"candlestick", c.name, c.bias > 0 ? "BULLISH" : "BEARISH",
+                                      "PRICE_EVENT:" + std::to_string(n - 1) + (c.bias > 0 ? "U" : "D"), n - 1, n - 1, c.strength});
+        if (a.regime == "STRONG_UPTREND" || a.regime == "WEAK_UPTREND")
+            a.evidence.push_back({"regime", a.regime, "BULLISH", "STRUCTURE_DERIVED:U", n - 1, n - 1, 0.0});  // regime is derived from the same swings
+        if (a.regime == "STRONG_DOWNTREND" || a.regime == "WEAK_DOWNTREND")
+            a.evidence.push_back({"regime", a.regime, "BEARISH", "STRUCTURE_DERIVED:D", n - 1, n - 1, 0.0});
+        a.verdict = fuse_verdict(a.evidence);
+    }
+    return a;
+}
+
+inline nlohmann::json to_json(const Analysis& a, const std::string& symbol, const std::string& timeframe) {
+    using J = nlohmann::json;
+    J j;
+    j["schema"] = "cfss.analytical_core.v1";
+    j["engine_version"] = kEngineVersion;
+    j["symbol"] = symbol; j["timeframe"] = timeframe;
+    j["analysis_timestamp_ms"] = a.as_of_ms; j["latest_bar_open_ms"] = a.latest_bar_ms;
+    j["data_status"] = a.data_status; j["data_error"] = a.data_error.empty() ? J(nullptr) : J(a.data_error);
+    j["bars_used"] = a.bars_used;
+    j["market_regime"] = {{"label", a.regime}, {"reason", a.regime_reason}, {"calibration_status", "NOT_CALIBRATED"}};
+    j["market_structure_state"] = a.structure_state;
+    j["swings"] = J::array();
+    for (const auto& s : a.swings)
+        j["swings"].push_back({{"type", s.high ? "HIGH" : "LOW"}, {"label", s.label}, {"pivot_idx", s.idx},
+                               {"confirmed_at_idx", s.confirm_idx}, {"price", s.price}});
+    j["structural_events"] = J::array();
+    for (const auto& e : a.events)
+        j["structural_events"].push_back({{"type", e.type}, {"bullish", e.bullish}, {"idx", e.idx},
+                                          {"broken_swing_idx", e.swing_idx}, {"level", e.level}, {"status", "CONFIRMED"}});
+    j["candlestick_patterns"] = J::array();
+    for (const auto& c : a.candles)
+        j["candlestick_patterns"].push_back({{"name", c.name}, {"bias", c.bias}, {"strength", c.strength},
+                                             {"context", c.context}, {"contextual", c.contextual}});
+    for (const char* k : {"chart_patterns", "price_action_observations", "liquidity_observations", "multi_timeframe_alignment"})
+        j[k] = {{"status", "NOT_IMPLEMENTED"}};
+    j["bullish_evidence"] = J::array(); j["bearish_evidence"] = J::array();
+    for (const auto& e : a.evidence)
+        (e.direction == "BULLISH" ? j["bullish_evidence"] : j["bearish_evidence"]).push_back(
+            {{"module", e.module}, {"category", e.category}, {"independent_group", e.group},
+             {"detected_idx", e.detect_idx}, {"confirmed_idx", e.confirm_idx}, {"strength", e.strength}});
+    const auto gc = independent_group_counts(a.evidence);
+    j["independent_group_count"] = {{"bullish", gc.first}, {"bearish", gc.second}};
+    j["evidence_verdict"] = a.verdict;
+    j["analytical_score"] = nullptr;
+    j["calibration_status"] = "NOT_CALIBRATED";
+    j["confidence_status"] = "NOT_CALIBRATED";
+    j["missing_data"] = a.missing_data;
+    j["actionable"] = false;   // the core never emits signals
+    j["trade_execution_allowed"] = false;
+    return j;
+}
+
+} // namespace cfss::analytical
