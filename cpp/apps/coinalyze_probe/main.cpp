@@ -32,6 +32,7 @@ json base_report(const std::string& status) {
         {"observed_at_utc", utc_now()},
         {"status", status},
         {"api_key_present", false},
+        {"universe_freeze_status", "NOT_VERIFIED"},
         {"key_material_exposed", false},
         {"read_only", true},
         {"trading_enabled", false},
@@ -77,6 +78,18 @@ void write_report(const std::filesystem::path& path, const json& report) {
     std::filesystem::rename(temp, path);
 }
 
+std::string load_universe_freeze_status(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) throw std::runtime_error("universe_file_missing");
+    const auto universe = json::parse(in);
+    if (!universe.is_object() || !universe.contains("selection_freeze") ||
+        !universe.at("selection_freeze").is_object() ||
+        !universe.at("selection_freeze").contains("status") ||
+        !universe.at("selection_freeze").at("status").is_string())
+        return "NOT_VERIFIED";
+    return universe.at("selection_freeze").at("status").get<std::string>();
+}
+
 std::set<std::string> load_base_assets(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) throw std::runtime_error("universe_file_missing");
@@ -114,6 +127,7 @@ int main(int argc, char** argv) {
     report["api_key_present"] = true;
     try {
         const auto base_assets = load_base_assets("config/universe.json");
+        report["universe_freeze_status"] = load_universe_freeze_status("config/universe.json");
         if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
             throw std::runtime_error("curl_global_init_failed");
         try {
