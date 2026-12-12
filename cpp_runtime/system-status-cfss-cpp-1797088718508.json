@@ -1,0 +1,139 @@
+{
+  "error_summary": [],
+  "generated_at_utc": "2026-12-12T15:18:57Z",
+  "generator_statuses": {
+    "H1": "DISABLED",
+    "H2": "DISABLED",
+    "H3": "DISABLED",
+    "H4": "DISABLED",
+    "H5": "DISABLED",
+    "H6": "DISABLED",
+    "H7": "DISABLED"
+  },
+  "path_statuses": {
+    "A": "DISABLED",
+    "B": "DISABLED",
+    "C": "DISABLED",
+    "H": "DISABLED"
+  },
+  "provider_federation_status": "PASS",
+  "provider_status": {
+    "checked_at_utc": "2026-12-12T15:18:53Z",
+    "providers": [
+      {
+        "adapter_status": "IMPLEMENTED_PRIMARY",
+        "checked_at_utc": "2026-12-12T15:18:53Z",
+        "circuit_breaker_state": "CLOSED",
+        "connectivity_status": "HTTP_REACHABLE",
+        "endpoint": "https://www.okx.com/api/v5/public/time",
+        "fallback_equivalence": "NOT_PROVEN",
+        "fallback_rank": 1,
+        "fallback_reason": "primary_provider",
+        "fallback_status": "PRIMARY",
+        "http_status": 200,
+        "provider_id": "okx",
+        "transport_status": "No error"
+      },
+      {
+        "adapter_status": "NOT_IMPLEMENTED",
+        "checked_at_utc": "2026-12-12T15:18:53Z",
+        "circuit_breaker_state": "NOT_APPLICABLE",
+        "connectivity_status": "NOT_PROBED_NOT_QUALIFIED",
+        "endpoint": "https://api.bybit.com/v5/market/time",
+        "fallback_equivalence": "NOT_VERIFIED",
+        "fallback_rank": 2,
+        "fallback_reason": "provider_registry_requires_live_license_geography_and_production_qualification",
+        "fallback_status": "BLOCKED_NOT_QUALIFIED",
+        "http_status": null,
+        "provider_id": "bybit",
+        "transport_status": "NOT_PROBED"
+      },
+      {
+        "adapter_status": "NOT_IMPLEMENTED",
+        "checked_at_utc": "2026-12-12T15:18:53Z",
+        "circuit_breaker_state": "NOT_APPLICABLE",
+        "connectivity_status": "NOT_PROBED_NOT_QUALIFIED",
+        "endpoint": "https://fapi.binance.com/fapi/v1/ping",
+        "fallback_equivalence": "NOT_VERIFIED",
+        "fallback_rank": 3,
+        "fallback_reason": "provider_registry_requires_live_license_geography_and_production_qualification",
+        "fallback_status": "BLOCKED_NOT_QUALIFIED",
+        "http_status": null,
+        "provider_id": "binance",
+        "transport_status": "NOT_PROBED"
+      },
+      {
+        "adapter_status": "IMPLEMENTED_SECONDARY_PARTIAL",
+        "checked_at_utc": "2026-12-12T15:18:53Z",
+        "circuit_breaker_state": "CLOSED",
+        "connectivity_status": "HTTP_REACHABLE",
+        "endpoint": "https://api-futures.kucoin.com/api/v1/timestamp",
+        "fallback_equivalence": "PARTIAL",
+        "fallback_probe": {
+          "equivalence": "PARTIAL_HOURLY_OI_WINDOW",
+          "errors": [],
+          "funding_rows": 90,
+          "limitation": "Daily OI provides the 30-day history requirement; hourly OI is a separate shorter-window supplement and must not be represented as 30-day hourly history.",
+          "ohlcv_rows": 168,
+          "open_interest_daily_coverage_days": 29.0,
+          "open_interest_daily_notional_status": "UNAVAILABLE",
+          "open_interest_daily_rows": 30,
+          "open_interest_hourly_coverage_days": 6.916666666666667,
+          "open_interest_hourly_rows": 167,
+          "status": "PASS",
+          "symbol": "XBTUSDTM"
+        },
+        "fallback_rank": 4,
+        "fallback_reason": "public_live_probe_passed;OHLCV_and_funding_real;hourly_OI_retention_7d_days;30d_OI_remains_PARTIAL",
+        "fallback_status": "AVAILABLE_PARTIAL",
+        "http_status": 200,
+        "provider_id": "kucoin",
+        "transport_status": "No error"
+      },
+      {
+        "adapter_status": "NOT_IMPLEMENTED",
+        "checked_at_utc": "2026-12-12T15:18:53Z",
+        "circuit_breaker_state": "NOT_APPLICABLE",
+        "connectivity_status": "NOT_PROBED_NOT_QUALIFIED",
+        "endpoint": "https://contract.mexc.com/api/v1/contract/detail",
+        "fallback_equivalence": "NOT_VERIFIED",
+        "fallback_rank": 5,
+        "fallback_reason": "provider_registry_requires_live_license_geography_and_production_qualification",
+        "fallback_status": "BLOCKED_NOT_QUALIFIED",
+        "http_status": null,
+        "provider_id": "mexc",
+        "transport_status": "NOT_PROBED"
+      },
+      {
+        "adapter_status": "NOT_IMPLEMENTED",
+        "checked_at_utc": "2026-12-12T15:18:53Z",
+        "circuit_breaker_state": "NOT_APPLICABLE",
+        "connectivity_status": "NOT_PROBED_NOT_QUALIFIED",
+        "endpoint": "https://api.bitget.com/api/v2/mix/market/ticker?productType=USDT-FUTURES&symbol=BTCUSDT",
+        "fallback_equivalence": "NOT_VERIFIED",
+        "fallback_rank": 6,
+        "fallback_reason": "provider_registry_requires_live_license_geography_and_production_qualification",
+        "fallback_status": "BLOCKED_NOT_QUALIFIED",
+        "http_status": null,
+        "provider_id": "bitget",
+        "transport_status": "NOT_PROBED"
+      }
+    ],
+    "schema_version": "1.1.0"
+  },
+  "release_gate_status": "BLOCKED_RESEARCH_NOT_VALIDATED",
+  "run_id": "cfss-cpp-1797088718508",
+  "run_status": "L1_L2_L3_PASS",
+  "scan_id": "scan-a5e5c606a0b17069df85f1e716e7ecd1126ec9fc8529dcd2b93cbe6e5f80e284",
+  "schema_version": "1.0.0",
+  "signals_enabled": false,
+  "stage1_acceptance_status": "INCOMPLETE",
+  "telegram_last_update_id": 0,
+  "telegram_message_ids": [
+    151
+  ],
+  "telegram_receive_test_status": "NOT_REQUESTED",
+  "telegram_send_status": "DELIVERED",
+  "universe_selection_freeze_status": "NOT_VERIFIED",
+  "updated_at_utc": "2026-12-12T15:19:08Z"
+}
