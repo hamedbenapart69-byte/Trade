@@ -130,21 +130,34 @@ struct FutureMarket {
     bool has_buy_sell_data{false};
 };
 
+enum class DataUnit { USD, PERCENT, BASE_ASSET, QUOTE_ASSET, CONTRACTS, UNKNOWN };
+
+inline DataUnit data_unit_from_market(const std::string& value) {
+    if (value == "BASE_ASSET") return DataUnit::BASE_ASSET;
+    if (value == "QUOTE_ASSET") return DataUnit::QUOTE_ASSET;
+    if (value == "CONTRACTS") return DataUnit::CONTRACTS;
+    return DataUnit::UNKNOWN;
+}
+
 struct CurrentMetric {
     std::string symbol;
     double value{};
     std::int64_t update_ms{};
+    DataUnit unit{DataUnit::UNKNOWN};
 };
 
 struct Candle {
+    std::string symbol;
     std::int64_t time_ms{};
     double open{};
     double high{};
     double low{};
     double close{};
+    DataUnit unit{DataUnit::UNKNOWN};
 };
 
 struct OhlcvCandle : Candle {
+    DataUnit volume_unit{DataUnit::UNKNOWN};
     std::optional<double> volume;
     std::optional<double> buy_volume;
     std::optional<double> sell_volume;
@@ -154,12 +167,15 @@ struct OhlcvCandle : Candle {
 };
 
 struct LiquidationCandle {
+    std::string symbol;
     std::int64_t time_ms{};
+    DataUnit volume_unit{DataUnit::UNKNOWN};
     double long_liquidation_volume{};
     double short_liquidation_volume{};
 };
 
 struct LongShortCandle {
+    std::string symbol;
     std::int64_t time_ms{};
     double ratio{};
     double long_percent{};
@@ -225,7 +241,7 @@ inline std::vector<FutureMarket> filter_linear_usdt_perpetuals(
     return out;
 }
 
-inline std::vector<CurrentMetric> parse_current_metrics(const json& payload) {
+inline std::vector<CurrentMetric> parse_current_metrics(const json& payload, DataUnit unit) {
     if (!payload.is_array()) throw std::runtime_error("coinalyze_metrics_not_array");
     std::vector<CurrentMetric> out;
     std::set<std::string> seen;
@@ -234,6 +250,7 @@ inline std::vector<CurrentMetric> parse_current_metrics(const json& payload) {
         CurrentMetric metric;
         metric.symbol = row.value("symbol", std::string{});
         metric.value = number(row, "value");
+        metric.unit = unit;
         if (!row.contains("update") || !row.at("update").is_number_integer())
             throw std::runtime_error("coinalyze_metric_update_missing");
         metric.update_ms = row.at("update").get<std::int64_t>();
@@ -245,15 +262,19 @@ inline std::vector<CurrentMetric> parse_current_metrics(const json& payload) {
     return out;
 }
 
-inline std::vector<Candle> parse_candlestick_history(const json& payload) {
+inline std::vector<Candle> parse_candlestick_history(const json& payload, DataUnit unit) {
     if (!payload.is_array()) throw std::runtime_error("coinalyze_history_not_array");
     std::vector<Candle> out;
     for (const auto& market : payload) {
         if (!market.is_object() || !market.contains("history") || !market.at("history").is_array())
             throw std::runtime_error("coinalyze_history_shape_invalid");
+        const auto symbol = market.value("symbol", std::string{});
+        if (!safe_symbol(symbol)) throw std::runtime_error("coinalyze_history_symbol_invalid");
         std::int64_t previous_time = 0;
         for (const auto& row : market.at("history")) {
             Candle c;
+            c.symbol = symbol;
+            c.unit = unit;
             c.time_ms = timestamp_ms(row, "t");
             if (c.time_ms <= previous_time) throw std::runtime_error("coinalyze_history_not_ascending");
             previous_time = c.time_ms;
@@ -267,15 +288,19 @@ inline std::vector<Candle> parse_candlestick_history(const json& payload) {
     return out;
 }
 
-inline std::vector<OhlcvCandle> parse_ohlcv_history(const json& payload) {
+inline std::vector<OhlcvCandle> parse_ohlcv_history(const json& payload, DataUnit volume_unit) {
     if (!payload.is_array()) throw std::runtime_error("coinalyze_ohlcv_not_array");
     std::vector<OhlcvCandle> out;
     for (const auto& market : payload) {
         if (!market.is_object() || !market.contains("history") || !market.at("history").is_array())
             throw std::runtime_error("coinalyze_ohlcv_shape_invalid");
+        const auto symbol = market.value("symbol", std::string{});
+        if (!safe_symbol(symbol)) throw std::runtime_error("coinalyze_ohlcv_symbol_invalid");
         std::int64_t previous_time = 0;
         for (const auto& row : market.at("history")) {
             OhlcvCandle c;
+            c.symbol = symbol;
+            c.volume_unit = volume_unit;
             c.time_ms = timestamp_ms(row, "t");
             if (c.time_ms <= previous_time) throw std::runtime_error("coinalyze_ohlcv_not_ascending");
             previous_time = c.time_ms;
@@ -303,15 +328,19 @@ inline std::vector<OhlcvCandle> parse_ohlcv_history(const json& payload) {
     return out;
 }
 
-inline std::vector<LiquidationCandle> parse_liquidation_history(const json& payload) {
+inline std::vector<LiquidationCandle> parse_liquidation_history(const json& payload, DataUnit volume_unit) {
     if (!payload.is_array()) throw std::runtime_error("coinalyze_liquidation_not_array");
     std::vector<LiquidationCandle> out;
     for (const auto& market : payload) {
         if (!market.is_object() || !market.contains("history") || !market.at("history").is_array())
             throw std::runtime_error("coinalyze_liquidation_shape_invalid");
+        const auto symbol = market.value("symbol", std::string{});
+        if (!safe_symbol(symbol)) throw std::runtime_error("coinalyze_liquidation_symbol_invalid");
         std::int64_t previous_time = 0;
         for (const auto& row : market.at("history")) {
             LiquidationCandle c;
+            c.symbol = symbol;
+            c.volume_unit = volume_unit;
             c.time_ms = timestamp_ms(row, "t");
             if (c.time_ms <= previous_time) throw std::runtime_error("coinalyze_liquidation_not_ascending");
             previous_time = c.time_ms;
@@ -331,9 +360,12 @@ inline std::vector<LongShortCandle> parse_long_short_ratio_history(const json& p
     for (const auto& market : payload) {
         if (!market.is_object() || !market.contains("history") || !market.at("history").is_array())
             throw std::runtime_error("coinalyze_long_short_shape_invalid");
+        const auto symbol = market.value("symbol", std::string{});
+        if (!safe_symbol(symbol)) throw std::runtime_error("coinalyze_long_short_symbol_invalid");
         std::int64_t previous_time = 0;
         for (const auto& row : market.at("history")) {
             LongShortCandle c;
+            c.symbol = symbol;
             c.time_ms = timestamp_ms(row, "t");
             if (c.time_ms <= previous_time) throw std::runtime_error("coinalyze_long_short_not_ascending");
             previous_time = c.time_ms;
