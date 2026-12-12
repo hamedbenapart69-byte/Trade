@@ -256,6 +256,14 @@ int main(int argc, char** argv) {
                           *x.confirmed_idx < bull_flag_result.bars_used;
     check(flag_causal, "flag confirmation timestamp is causal");
 
+    bool flag_proxy = false;
+    for (const auto& x : bull_flag_result.chart_patterns)
+        if (x.type == "BULLISH_FLAG")
+            flag_proxy = x.measurement_class == "OHLCV_DERIVED_PROXY";
+    check(flag_proxy, "flag is explicitly labelled as OHLCV-derived proxy");
+    check(!has_pattern(run(bull_pennant_breakout), "SYMMETRICAL_TRIANGLE"),
+          "pennant is not double-counted as a generic symmetrical triangle");
+
     auto ascending = append_legs(warmup(), {100, 120, 100, 120.1, 105, 120, 110, 125});
     check(has_pattern(run(ascending), "ASCENDING_TRIANGLE", "CONFIRMED"), "ascending triangle breakout");
     auto descending = append_legs(warmup(), {100, 120, 100, 115, 100.1, 110, 100, 105});
