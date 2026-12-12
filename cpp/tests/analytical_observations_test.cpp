@@ -129,6 +129,12 @@ int main(int argc, char** argv) {
         if (e.module == "chart_pattern" && e.category == "DOUBLE_TOP") invalidated_top_fused = true;
     check(!invalidated_top_fused, "invalidated double top is excluded from evidence fusion");
 
+    auto invalidated_bottom = append_legs(warmup(), {100, 80, 95, 80.1, 90});
+    invalidated_bottom = append_bar(std::move(invalidated_bottom), 90.0, 91.0, 78.0, 79.0);
+    invalidated_bottom = append_bar(std::move(invalidated_bottom), 79.0, 103.0, 78.0, 102.0);
+    check(has_pattern(run(invalidated_bottom), "DOUBLE_BOTTOM", "INVALIDATED"),
+          "double bottom invalidation preempts later neckline break");
+
     auto confirmed_then_invalidated = dt;
     confirmed_then_invalidated = append_bar(std::move(confirmed_then_invalidated), 98.0, 123.0, 97.0, 122.0);
     const auto confirmed_then_invalidated_result = run(confirmed_then_invalidated);
@@ -163,13 +169,13 @@ int main(int argc, char** argv) {
     auto ihs = append_legs(warmup(), {100, 80, 95, 70, 95.5, 80.5, 100, 110});
     check(has_pattern(run(ihs), "INVERSE_HEAD_AND_SHOULDERS", "CONFIRMED"), "inverse head-and-shoulders confirmed");
 
-    auto hs_invalidated = append_legs(warmup(), {100, 120, 105, 130, 104.5, 119.5});
+    auto hs_invalidated = append_legs(warmup(), {100, 120, 105, 130, 104.5, 119.5, 110});
     hs_invalidated = append_bar(std::move(hs_invalidated), 119.5, 132.0, 119.0, 131.0);
     hs_invalidated = append_bar(std::move(hs_invalidated), 131.0, 132.0, 89.0, 90.0);
     check(has_pattern(run(hs_invalidated), "HEAD_AND_SHOULDERS", "INVALIDATED"),
           "head-and-shoulders invalidation preempts later neckline break");
 
-    auto ihs_invalidated = append_legs(warmup(), {100, 80, 95, 70, 95.5, 80.5});
+    auto ihs_invalidated = append_legs(warmup(), {100, 80, 95, 70, 95.5, 80.5, 90});
     ihs_invalidated = append_bar(std::move(ihs_invalidated), 80.5, 81.0, 68.0, 69.0);
     ihs_invalidated = append_bar(std::move(ihs_invalidated), 69.0, 111.0, 68.0, 110.0);
     check(has_pattern(run(ihs_invalidated), "INVERSE_HEAD_AND_SHOULDERS", "INVALIDATED"),
@@ -275,9 +281,13 @@ int main(int argc, char** argv) {
     check(proxy, "all derived observations labelled OHLCV proxy");
     bool causal = true;
     for (const auto& x : dtr.chart_patterns) {
-        if (x.confirmed_idx) causal = causal && *x.confirmed_idx >= x.formed_idx && *x.confirmed_idx < dtr.bars_used;
-        else if (x.invalidated_idx) causal = causal && *x.invalidated_idx >= x.formed_idx && *x.invalidated_idx < dtr.bars_used;
-        else causal = causal && x.status == "FORMING" && x.direction == "NONE";
+        if (x.confirmed_idx) {
+            causal = causal && *x.confirmed_idx >= x.formed_idx && *x.confirmed_idx < dtr.bars_used;
+            if (x.invalidated_idx)
+                causal = causal && *x.invalidated_idx > *x.confirmed_idx && *x.invalidated_idx < dtr.bars_used;
+        } else if (x.invalidated_idx) {
+            causal = causal && *x.invalidated_idx >= x.formed_idx && *x.invalidated_idx < dtr.bars_used;
+        } else causal = causal && x.status == "FORMING" && x.direction == "NONE";
     }
     for (const auto& x : dtr.price_action)
         causal = causal && x.confirmed_idx && *x.confirmed_idx < dtr.bars_used;
