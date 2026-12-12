@@ -253,38 +253,175 @@ inline Analysis analyze(const std::vector<Bar>& all, std::int64_t as_of_ms, cons
     const auto atr = atr_at(b, n - 1, p.atr_period);
     if (!atr || *atr <= 0.0) { a.missing_data.push_back("atr"); }
 
-    // Candle geometry on the latest completed bar.
+    // Candle geometry and multi-candle formations on the latest completed bar.
+    // These are descriptive OHLCV observations, not calibrated probabilities or trade signals.
     if (atr && n >= 2) {
         const Bar& c = b[n - 1];
         const Bar& pv = b[n - 2];
         const double range = c.h - c.l;
         if (range > 0.0) {
-            const double body = std::abs(c.c - c.o), upper = c.h - std::max(c.o, c.c), lower = std::min(c.o, c.c) - c.l;
+            const double body = std::abs(c.c - c.o);
+            const double upper = c.h - std::max(c.o, c.c);
+            const double lower = std::min(c.o, c.c) - c.l;
             const double br = body / range, ur = upper / range, lr = lower / range;
             const double strength = std::min(1.0, (range / *atr) / 2.0);
-            bool near_low = false, near_high = false;
-            for (const auto& s : a.swings) {
-                if (s.confirm_idx >= n) continue;
-                if (!s.high && std::abs(c.l - s.price) <= p.context_atr_distance * *atr) near_low = true;
-                if (s.high && std::abs(c.h - s.price) <= p.context_atr_distance * *atr) near_high = true;
-            }
-            // Order-independent; a bar near both a swing low and a swing high is ambiguous, never directional.
-            const std::string ctx = near_low && near_high ? "AMBIGUOUS" : near_low ? "AT_SWING_LOW" : near_high ? "AT_SWING_HIGH" : "NONE";
-            auto add = [&](const std::string& name, int bias, bool needs_ctx) {
-                bool ok = !needs_ctx || (bias > 0 && ctx == "AT_SWING_LOW") || (bias < 0 && ctx == "AT_SWING_HIGH");
-                a.candles.push_back({name, bias, strength, ctx, ok});
+
+            auto context_for = [&](double pattern_low, double pattern_high) {
+                bool near_low = false, near_high = false;
+                for (const auto& s : a.swings) {
+                    if (s.confirm_idx >= n) continue;
+                    if (!s.high && std::abs(pattern_low - s.price) <= p.context_atr_distance * *atr) near_low = true;
+                    if (s.high && std::abs(pattern_high - s.price) <= p.context_atr_distance * *atr) near_high = true;
+                }
+                // A pattern spanning both sides of confirmed swing context is ambiguous, never directional.
+                return near_low && near_high ? std::string{"AMBIGUOUS"}
+                     : near_low ? std::string{"AT_SWING_LOW"}
+                     : near_high ? std::string{"AT_SWING_HIGH"}
+                     : std::string{"NONE"};
             };
+            auto add_for_range = [&](const std::string& name, int bias, bool needs_ctx,
+                                     double pattern_low, double pattern_high, double pattern_strength) {
+                const std::string ctx = context_for(pattern_low, pattern_high);
+                const bool ok = !needs_ctx ||
+                    (bias > 0 && ctx == "AT_SWING_LOW") ||
+                    (bias < 0 && ctx == "AT_SWING_HIGH");
+                a.candles.push_back({name, bias, pattern_strength, ctx, ok});
+            };
+            auto add = [&](const std::string& name, int bias, bool needs_ctx) {
+                add_for_range(name, bias, needs_ctx, c.l, c.h, strength);
+            };
+            const auto body_low = [](const Bar& x) { return std::min(x.o, x.c); };
+            const auto body_high = [](const Bar& x) { return std::max(x.o, x.c); };
+            const auto body_ratio = [](const Bar& x) {
+                const double r = x.h - x.l;
+                return r > 0.0 ? std::abs(x.c - x.o) / r : 0.0;
+            };
+
+            // Single-candle catalogue.
             if (br <= 0.1) add("DOJI", 0, false);
-            if (br <= 0.3 && lr >= 0.6 && ur <= 0.1) { if (trend == "UPTREND") add("HANGING_MAN", -1, true); else add("HAMMER", +1, true); }
-            if (br <= 0.3 && ur >= 0.6 && lr <= 0.1) { if (trend == "DOWNTREND") add("INVERTED_HAMMER", +1, true); else add("SHOOTING_STAR", -1, true); }
-            if (br >= 0.9) add(c.c > c.o ? "BULLISH_MARUBOZU" : "BEARISH_MARUBOZU", c.c > c.o ? +1 : -1, true);
-            const double pb = std::abs(pv.c - pv.o);
-            if (pb > 0.0 && body > pb) {
-                if (pv.c < pv.o && c.c > c.o && c.o <= pv.c && c.c >= pv.o) add("BULLISH_ENGULFING", +1, true);
-                if (pv.c > pv.o && c.c < c.o && c.o >= pv.c && c.c <= pv.o) add("BEARISH_ENGULFING", -1, true);
+            if (br <= 0.3 && lr >= 0.6 && ur <= 0.1) {
+                if (trend == "UPTREND") add("HANGING_MAN", -1, true);
+                else add("HAMMER", +1, true);
             }
+            if (br <= 0.3 && ur >= 0.6 && lr <= 0.1) {
+                if (trend == "DOWNTREND") add("INVERTED_HAMMER", +1, true);
+                else add("SHOOTING_STAR", -1, true);
+            }
+            if (br >= 0.9) add(c.c > c.o ? "BULLISH_MARUBOZU" : "BEARISH_MARUBOZU",
+                               c.c > c.o ? +1 : -1, true);
             if (c.h < pv.h && c.l > pv.l) add("INSIDE_BAR", 0, false);
             if (c.h > pv.h && c.l < pv.l) add("OUTSIDE_BAR", 0, false);
+
+            // Two-candle formations. Gap tolerances are deliberately small for 24/7 markets.
+            const double previous_range = pv.h - pv.l;
+            if (previous_range > 0.0) {
+                const double previous_body = std::abs(pv.c - pv.o);
+                const double current_body_low = body_low(c), current_body_high = body_high(c);
+                const bool body_inside_previous =
+                    current_body_low >= body_low(pv) && current_body_high <= body_high(pv);
+                const double two_low = std::min(pv.l, c.l);
+                const double two_high = std::max(pv.h, c.h);
+                const double two_strength = std::min(1.0, (previous_body + body) / (2.0 * *atr));
+
+                if (previous_body / previous_range >= 0.55 && br <= 0.3 && body_inside_previous) {
+                    if (pv.c < pv.o && c.c > c.o)
+                        add_for_range("BULLISH_HARAMI", +1, true, two_low, two_high, two_strength);
+                    if (pv.c > pv.o && c.c < c.o)
+                        add_for_range("BEARISH_HARAMI", -1, true, two_low, two_high, two_strength);
+                }
+
+                const double previous_mid = (pv.o + pv.c) / 2.0;
+                const double gap_tolerance = 0.05 * *atr;
+                if (pv.c < pv.o && c.c > c.o && br >= 0.3 &&
+                    c.o <= pv.c + gap_tolerance && c.c > previous_mid && c.c < pv.o) {
+                    add_for_range("BULLISH_PIERCING_LINE", +1, true, two_low, two_high, two_strength);
+                }
+                if (pv.c > pv.o && c.c < c.o && br >= 0.3 &&
+                    c.o >= pv.c - gap_tolerance && c.c < previous_mid && c.c > pv.o) {
+                    add_for_range("BEARISH_DARK_CLOUD_COVER", -1, true, two_low, two_high, two_strength);
+                }
+
+                const double tweezer_tolerance = 0.1 * *atr;
+                if (tweezer_tolerance > 0.0 && pv.c > pv.o && c.c < c.o &&
+                    std::abs(pv.h - c.h) <= tweezer_tolerance) {
+                    const double s = std::max(0.0, 1.0 - std::abs(pv.h - c.h) / tweezer_tolerance);
+                    add_for_range("TWEEZER_TOP", -1, true, two_low, two_high, s);
+                }
+                if (tweezer_tolerance > 0.0 && pv.c < pv.o && c.c > c.o &&
+                    std::abs(pv.l - c.l) <= tweezer_tolerance) {
+                    const double s = std::max(0.0, 1.0 - std::abs(pv.l - c.l) / tweezer_tolerance);
+                    add_for_range("TWEEZER_BOTTOM", +1, true, two_low, two_high, s);
+                }
+
+                // Engulfing remains separate from partial-penetration piercing/dark-cloud patterns.
+                if (previous_body > 0.0 && body > previous_body) {
+                    if (pv.c < pv.o && c.c > c.o && c.o <= pv.c && c.c >= pv.o)
+                        add_for_range("BULLISH_ENGULFING", +1, true, two_low, two_high, two_strength);
+                    if (pv.c > pv.o && c.c < c.o && c.o >= pv.c && c.c <= pv.o)
+                        add_for_range("BEARISH_ENGULFING", -1, true, two_low, two_high, two_strength);
+                }
+            }
+
+            // Three-candle formations: no exchange-style overnight gap is assumed.
+            if (n >= 3) {
+                const Bar& first = b[n - 3];
+                const Bar& middle = b[n - 2];
+                const double first_range = first.h - first.l;
+                const double middle_range = middle.h - middle.l;
+                if (first_range > 0.0 && middle_range > 0.0) {
+                    const double first_body = std::abs(first.c - first.o);
+                    const double middle_body = std::abs(middle.c - middle.o);
+                    const double first_br = body_ratio(first);
+                    const double middle_br = body_ratio(middle);
+                    const double last_br = body_ratio(c);
+                    const double three_low = std::min({first.l, middle.l, c.l});
+                    const double three_high = std::max({first.h, middle.h, c.h});
+                    const double three_strength =
+                        std::min(1.0, (first_body + middle_body + body) / (3.0 * *atr));
+
+                    const bool middle_inside_first_range =
+                        middle.h <= first.h && middle.l >= first.l;
+                    const double first_mid = (first.o + first.c) / 2.0;
+                    if (first.c < first.o && first_br >= 0.55 &&
+                        middle_br <= 0.3 && middle_inside_first_range &&
+                        c.c > c.o && last_br >= 0.55 &&
+                        c.c > first_mid && c.c < first.o) {
+                        add_for_range("MORNING_STAR", +1, true, three_low, three_high, three_strength);
+                    }
+                    if (first.c > first.o && first_br >= 0.55 &&
+                        middle_br <= 0.3 && middle_inside_first_range &&
+                        c.c < c.o && last_br >= 0.55 &&
+                        c.c < first_mid && c.c > first.o) {
+                        add_for_range("EVENING_STAR", -1, true, three_low, three_high, three_strength);
+                    }
+
+                    const double first_upper = (first.h - body_high(first)) / first_range;
+                    const double middle_upper = (middle.h - body_high(middle)) / middle_range;
+                    const double last_upper = (c.h - body_high(c)) / range;
+                    const double first_lower = (body_low(first) - first.l) / first_range;
+                    const double middle_lower = (body_low(middle) - middle.l) / middle_range;
+                    const double last_lower = (body_low(c) - c.l) / range;
+                    const bool three_soldiers =
+                        first.c > first.o && middle.c > middle.o && c.c > c.o &&
+                        first_br >= 0.55 && middle_br >= 0.55 && last_br >= 0.55 &&
+                        middle.c > first.c && c.c > middle.c &&
+                        middle.o >= body_low(first) && middle.o <= body_high(first) &&
+                        c.o >= body_low(middle) && c.o <= body_high(middle) &&
+                        first_upper <= 0.25 && middle_upper <= 0.25 && last_upper <= 0.25;
+                    if (three_soldiers)
+                        add_for_range("THREE_WHITE_SOLDIERS", +1, true, three_low, three_high, three_strength);
+
+                    const bool three_crows =
+                        first.c < first.o && middle.c < middle.o && c.c < c.o &&
+                        first_br >= 0.55 && middle_br >= 0.55 && last_br >= 0.55 &&
+                        middle.c < first.c && c.c < middle.c &&
+                        middle.o >= body_low(first) && middle.o <= body_high(first) &&
+                        c.o >= body_low(middle) && c.o <= body_high(middle) &&
+                        first_lower <= 0.25 && middle_lower <= 0.25 && last_lower <= 0.25;
+                    if (three_crows)
+                        add_for_range("THREE_BLACK_CROWS", -1, true, three_low, three_high, three_strength);
+                }
+            }
         }
     }
 
