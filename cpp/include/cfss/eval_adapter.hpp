@@ -14,6 +14,7 @@
 
 #include "cfss/analytical_core.hpp"
 #include "cfss/analytical_observations.hpp"
+#include "cfss/analytical_liquidity.hpp"
 #include "cfss/eval_framework.hpp"
 
 namespace cfss::eval_adapter {
@@ -68,6 +69,15 @@ inline std::vector<RawSignal> core_structure_signals(const std::vector<analytica
         out.push_back({e.idx, d, stop, e.type == "CHOCH" ? "CORE_CHOCH" : "CORE_BOS", "CORE_STRUCTURE"});
     }
     return out;
+}
+
+// Liquidity-pool sweep-and-reclaim signals (multi-touch pools). Stop = sweep-bar extreme.
+inline void liquidity_signals(const std::vector<analytical::Bar>& b, const analytical::Analysis& a, std::vector<RawSignal>& out) {
+    for (const auto& s : analytical::liq::detect(b, a.swings)) {
+        const eval::Dir d = s.bullish ? eval::Dir::LONG : eval::Dir::SHORT;
+        if (!stop_ok(b, s.idx, d, s.stop)) continue;
+        out.push_back({s.idx, d, s.stop, s.bullish ? "LIQ_SWEEP_LOW" : "LIQ_SWEEP_HIGH", "LIQUIDITY_POOL"});
+    }
 }
 
 // Observation signals (price action + chart patterns): CONFIRMED only; stop = invalidation_level.

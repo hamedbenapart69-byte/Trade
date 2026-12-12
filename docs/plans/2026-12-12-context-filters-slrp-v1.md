@@ -25,3 +25,6 @@ Passing an individual filter would still need holdout confirmation on data not u
 
 ## Addendum A (pre-registered 2026-12-12, before the run that includes it)
 Two further variants, fixed now: **F_CONF** = at least 2 distinct signal families (CORE_STRUCTURE / CORE_CANDLE / PRICE_ACTION / CHART_PATTERN) emitted in the same direction within the last 12 bars including the signal bar (causal: only signals with idx ≤ current); **F_MTF_CONF** = F_MTF ∧ F_CONF. Hypothesis: independent-family confluence is the evidence-fusion core and improves expectancy. DSR trials become 9 configs × 9 variants = 81. Note: the OOS windows were already inspected for variants 1–7, so a positive result here still needs forward (unseen-data) confirmation.
+
+## Addendum B (pre-registered before the run): liquidity pools
+New family LIQUIDITY_POOL (`analytical_liquidity.hpp`: ≥2 swing highs/lows within 0.25·ATR14, unswept; sweep-and-reclaim at the close of the sweep bar; stop = sweep extreme; 9 tests incl. 2 mutants caught). Hypothesis: multi-touch pool sweeps mean-revert. Evaluated with the same 9 variants and the same gates. Because a fifth family is added, DSR for LIQUIDITY_POOL sets uses N = 9×9×5 = 405 trials. ALL_ANALYTICAL is unchanged (it does not include LIQUIDITY_POOL) to keep prior results comparable.

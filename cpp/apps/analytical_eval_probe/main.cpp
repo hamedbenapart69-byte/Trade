@@ -124,6 +124,7 @@ void generate_signals(Series& s) {
     if (full.data_status == "OK") {
         auto sig = eval_adapter::core_structure_signals(b, full);
         s.raw.insert(s.raw.end(), sig.begin(), sig.end());
+        eval_adapter::liquidity_signals(b, full, s.raw);
     }
     // (b) observations at a stride; each call emits the last max_lookback_bars bars (120) -> contiguous coverage
     analytical::v02::Params op;
@@ -310,6 +311,7 @@ int main(int argc, char** argv) {
         sets.push_back({"CORE_CANDLE" + suf, {"CORE_CANDLE" + suf}});
         sets.push_back({"PRICE_ACTION" + suf, {"PRICE_ACTION" + suf}});
         sets.push_back({"CHART_PATTERN" + suf, {"CHART_PATTERN" + suf}});
+        sets.push_back({"LIQUIDITY_POOL" + suf, {"LIQUIDITY_POOL" + suf}});
         sets.push_back({"ALL_ANALYTICAL" + suf, {"CORE_STRUCTURE" + suf, "CORE_CANDLE" + suf, "PRICE_ACTION" + suf, "CHART_PATTERN" + suf}});
     }
     sets.push_back({"BASELINE_RANDOM", {"BASELINE_RANDOM"}});
@@ -389,7 +391,7 @@ int main(int argc, char** argv) {
         double var = 0;
         for (double x : shs) var += (x - mu) * (x - mu);
         var = shs.size() > 1 ? var / static_cast<double>(shs.size() - 1) : 0.0;
-        const double dsrz = eval::dsr_z(so, name.rfind("BASELINE", 0) == 0 ? cfgs.size() : kTrials, var);
+        const double dsrz = eval::dsr_z(so, name.rfind("BASELINE", 0) == 0 ? cfgs.size() : (name.rfind("LIQUIDITY", 0) == 0 ? kTrials * 5 : kTrials), var);
         // PBO: per-config daily net-return series (by exit day) over the whole timeline
         const std::int64_t d0 = day_of(t_min), d1 = day_of(t_max);
         std::vector<std::vector<double>> daily(cfgs.size(), std::vector<double>(static_cast<std::size_t>(d1 - d0 + 1), 0.0));
@@ -437,7 +439,7 @@ int main(int argc, char** argv) {
         }
     // Pre-registered filter test: filtered minus unfiltered OOS expectancy with bootstrap CI
     out["filter_value"] = json::object();
-    for (const auto& base : {"CORE_STRUCTURE", "PRICE_ACTION", "CHART_PATTERN", "ALL_ANALYTICAL"})
+    for (const auto& base : {"CORE_STRUCTURE", "PRICE_ACTION", "CHART_PATTERN", "LIQUIDITY_POOL", "ALL_ANALYTICAL"})
         for (const auto& v : kVariants) {
             if (v.empty()) continue;
             const auto a = ex(std::string(base) + "+" + v), b0 = ex(base);
