@@ -62,7 +62,7 @@ int main() {
     check(eligible.size() == 1U && eligible.front().base_asset == "BTC",
           "only stable-margined USDT perpetual with OHLCV is eligible");
 
-    const auto oi = parse_current_metrics(client.open_interest({"BTCUSDT_PERP.A"}));
+    const auto oi = parse_current_metrics(client.open_interest({"BTCUSDT_PERP.A"}), DataUnit::USD);
     check(oi.size() == 1U && oi.front().value == 123456.5 &&
           oi.front().update_ms == 1760000000000LL, "current open interest parsed");
 
@@ -92,8 +92,10 @@ int main() {
       {"symbol":"BTCUSDT_PERP.A","history":[
         {"t":1760000000,"o":100,"h":110,"l":95,"c":105,"v":1000,"bv":600,"tx":100,"btx":65}
       ]}
-    ])"));
-    check(ohlcv.size() == 1U && ohlcv.front().time_ms == 1760000000000LL,
+    ])"), DataUnit::QUOTE_ASSET);
+    check(ohlcv.size() == 1U && ohlcv.front().symbol == "BTCUSDT_PERP.A" &&
+          ohlcv.front().volume_unit == DataUnit::QUOTE_ASSET &&
+          ohlcv.front().time_ms == 1760000000000LL,
           "OHLCV timestamp seconds normalized to milliseconds");
     check(ohlcv.front().sell_volume && *ohlcv.front().sell_volume == 400.0 &&
           ohlcv.front().sell_trades && *ohlcv.front().sell_trades == 35.0,
@@ -101,14 +103,16 @@ int main() {
 
     const auto liqs = parse_liquidation_history(json::parse(R"([
       {"symbol":"BTCUSDT_PERP.A","history":[{"t":1760000000,"l":1200,"s":800}]}
-    ])"));
-    check(liqs.size() == 1U && liqs.front().long_liquidation_volume == 1200.0 &&
+    ])"), DataUnit::USD);
+    check(liqs.size() == 1U && liqs.front().symbol == "BTCUSDT_PERP.A" &&
+          liqs.front().volume_unit == DataUnit::USD &&
+          liqs.front().long_liquidation_volume == 1200.0 &&
           liqs.front().short_liquidation_volume == 800.0, "long and short liquidation volumes parsed");
 
     const auto ls = parse_long_short_ratio_history(json::parse(R"([
       {"symbol":"BTCUSDT_PERP.A","history":[{"t":1760000000,"r":1.5,"l":60,"s":40}]}
     ])"));
-    check(ls.size() == 1U && ls.front().ratio == 1.5 &&
+    check(ls.size() == 1U && ls.front().symbol == "BTCUSDT_PERP.A" && ls.front().ratio == 1.5 &&
           ls.front().long_percent == 60.0 && ls.front().short_percent == 40.0,
           "long short ratio and shares parsed");
 
