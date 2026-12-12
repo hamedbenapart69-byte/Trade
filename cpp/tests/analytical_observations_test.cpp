@@ -69,6 +69,7 @@ bool has_pattern(const Result& r, const std::string& type, const std::string& st
 bool has_pa(const Result& r, const std::string& type) {
     return std::any_of(r.price_action.begin(), r.price_action.end(), [&](const Observation& x) { return x.type == type; });
 }
+Analysis run_core(const std::vector<Bar>& b, std::int64_t at);
 void debug_patterns(const std::string& label, const std::vector<Bar>& bars, const Result& result) {
     const auto core = run_core(bars, bars.back().available_at_ms);
     std::cerr << "DEBUG " << label << " chart_patterns=" << result.chart_patterns.size() << " swings=" << core.swings.size() << '\n';
