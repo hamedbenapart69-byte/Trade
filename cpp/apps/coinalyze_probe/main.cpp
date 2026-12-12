@@ -51,6 +51,7 @@ json base_report(const std::string& status) {
             {"intraday_old_data_deleted_daily", true},
             {"daily_history_old_data_deleted", false}
         }},
+        {"available_fields_scope", "API_ENDPOINT_CAPABILITY_ONLY; market flags must be checked per contract"},
         {"available_fields", json::array({
             "OPEN_INTEREST", "FUNDING_RATE", "PREDICTED_FUNDING_RATE",
             "LIQUIDATION_HISTORY", "LONG_SHORT_RATIO", "OHLCV",
