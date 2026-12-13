@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cfss.local/contracts/c10-evidence-annex.v1.schema.json",
+  "title": "CFSS C10 evidence annex v1 (read-only, descriptive; never authorizes a trade)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "report_run_id", "per_asset", "actionable", "calibration_status",
+    "analytical_score", "trade_execution_allowed", "authorizes_trade"],
+  "properties": {
+    "schema": {"const": "cfss.c10_evidence_annex.v1"},
+    "report_run_id": {"type": "string", "minLength": 1},
+    "actionable": {"const": false},
+    "calibration_status": {"const": "NOT_CALIBRATED"},
+    "analytical_score": {"type": "null"},
+    "trade_execution_allowed": {"const": false},
+    "authorizes_trade": {"const": false},
+    "per_asset": {
+      "type": "array", "minItems": 9, "maxItems": 9,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["canonical_id", "timeframe", "as_of_ms", "data_status", "analysis"],
+        "properties": {
+          "canonical_id": {"type": "string", "pattern": "^cfss:asset:[A-Z0-9]+$"},
+          "timeframe": {"type": "string", "minLength": 1},
+          "as_of_ms": {"type": "integer"},
+          "data_status": {"enum": ["OK", "INVALID", "INSUFFICIENT"]},
+          "analysis": {"$ref": "https://cfss.local/contracts/analytical-core.v1.schema.json"}
+        }
+      }
+    }
+  }
+}
