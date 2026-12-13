@@ -24,6 +24,24 @@ namespace cfss::kucoin {
 using json = nlohmann::json;
 constexpr std::int64_t kHourMs = 3'600'000LL;
 constexpr std::int64_t kDayMs = 86'400'000LL;
+// Conservative page size: live 500-hour pages returned about 200 rows, leaving
+// ~300-hour holes. Official KuCoin docs differ by API generation (200 vs 500).
+// 180 hours stays below the empirically observed effective cap.
+constexpr std::int64_t kCandlePageHours = 180LL;
+constexpr std::int64_t kCandlePageSpanMs = kCandlePageHours * kHourMs;
+
+inline std::vector<std::pair<std::int64_t, std::int64_t>> candle_page_windows(
+    std::int64_t start_ms, std::int64_t end_ms) {
+    if (start_ms <= 0 || end_ms <= start_ms)
+        throw std::invalid_argument("kucoin_candle_window_invalid");
+    std::vector<std::pair<std::int64_t, std::int64_t>> windows;
+    for (std::int64_t cursor = start_ms; cursor < end_ms;) {
+        const auto page_end = std::min(end_ms, cursor + kCandlePageSpanMs);
+        windows.emplace_back(cursor, page_end);
+        cursor = page_end;
+    }
+    return windows;
+}
 
 struct HttpResponse {
     CURLcode transport{CURLE_FAILED_INIT};
@@ -380,18 +398,18 @@ inline json summarize_hourly_candle_coverage(const json& candles,
 inline json fetch_candles(const Contract& contract, std::int64_t start_ms,
                           std::int64_t end_ms) {
     if (start_ms <= 0 || end_ms <= start_ms) throw std::invalid_argument("kucoin_candle_window_invalid");
-    constexpr std::int64_t page_span_ms = 500LL * kHourMs;
     const auto retrieved_at = utc_iso(now_ms());
     std::map<std::int64_t, json> merged;
-    for (std::int64_t cursor = start_ms; cursor < end_ms; cursor += page_span_ms) {
-        const auto page_end = std::min(end_ms, cursor + page_span_ms);
+    const auto pages = candle_page_windows(start_ms, end_ms);
+    for (std::size_t page_index = 0; page_index < pages.size(); ++page_index) {
+        const auto [cursor, page_end] = pages[page_index];
         const auto url = "https://api-futures.kucoin.com/api/v1/kline/query?symbol=" +
             contract.symbol + "&granularity=60&from=" + std::to_string(cursor) +
             "&to=" + std::to_string(page_end);
         const auto rows = request_data(url);
         const auto parsed = parse_candle_rows(rows, contract, cursor, page_end, retrieved_at);
         for (const auto& row : parsed) merged[row.at("timestamp_ms").get<std::int64_t>()] = row;
-        if (cursor + page_span_ms < end_ms)
+        if (page_index + 1U < pages.size())
             std::this_thread::sleep_for(std::chrono::milliseconds(150));
     }
     json result = json::array();

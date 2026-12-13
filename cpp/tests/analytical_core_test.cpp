@@ -124,6 +124,120 @@ int main(int argc, char** argv) {
     auto base = legs({100, 101, 100, 101, 100, 101});  // 25 bars, ATR ~1
     auto with_last = [&](Bar prev, Bar last) { auto x = base; std::size_t m = x.size(); x[m - 2] = prev; x[m - 1] = last; x[m - 2].open_ms = static_cast<std::int64_t>(m - 2) * H4; x[m - 1].open_ms = static_cast<std::int64_t>(m - 1) * H4; return analyze_h4(x, end_of(x)); };
     auto has = [](const Analysis& a, const std::string& nme) { for (auto& c : a.candles) if (c.name == nme) return true; return false; };
+    auto with_last2 = [&](std::vector<Bar> x, Bar prev, Bar last) {
+        const std::size_t count = x.size();
+        prev.open_ms = static_cast<std::int64_t>(count - 2) * H4;
+        prev.available_at_ms = static_cast<std::int64_t>(count - 1) * H4;
+        last.open_ms = static_cast<std::int64_t>(count - 1) * H4;
+        last.available_at_ms = static_cast<std::int64_t>(count) * H4;
+        x[count - 2] = prev; x[count - 1] = last;
+        return analyze_h4(x, end_of(x));
+    };
+    auto with_last3 = [&](std::vector<Bar> x, Bar first, Bar middle, Bar last) {
+        const std::size_t count = x.size();
+        first.open_ms = static_cast<std::int64_t>(count - 3) * H4;
+        first.available_at_ms = static_cast<std::int64_t>(count - 2) * H4;
+        middle.open_ms = static_cast<std::int64_t>(count - 2) * H4;
+        middle.available_at_ms = static_cast<std::int64_t>(count - 1) * H4;
+        last.open_ms = static_cast<std::int64_t>(count - 1) * H4;
+        last.available_at_ms = static_cast<std::int64_t>(count) * H4;
+        x[count - 3] = first; x[count - 2] = middle; x[count - 1] = last;
+        return analyze_h4(x, end_of(x));
+    };
+    const auto vbase = legs({100, 90, 100, 90.4});
+    const auto hbase = legs({100, 110, 100, 109.6});
+
+    // 10a: multi-candle reversal/continuation catalogue, context-gated at confirmed pivots.
+    const auto morning_first = bar(0, 92.0, 92.1, 90.5, 90.7);
+    const auto morning_middle = bar(0, 90.7, 91.0, 90.6, 90.75);
+    const auto morning_last = bar(0, 90.75, 92.0, 90.7, 91.8);
+    const auto morning = with_last3(vbase, morning_first, morning_middle, morning_last);
+    bool morning_context = false;
+    for (const auto& x : morning.candles)
+        if (x.name == "MORNING_STAR") morning_context = x.contextual && x.context == "AT_SWING_LOW";
+    check(has(morning, "MORNING_STAR") && morning_context, "morning star confirmed at swing low");
+    const auto forming_morning = with_last2(vbase, morning_middle, morning_last);
+    check(!has(forming_morning, "MORNING_STAR"), "morning star not emitted before third candle");
+    const auto weak_morning = with_last3(vbase, morning_first, morning_middle,
+                                         bar(0, 90.75, 91.4, 90.7, 91.2));
+    check(!has(weak_morning, "MORNING_STAR"), "morning star rejected when close fails midpoint");
+    auto invalidated_morning_bars = vbase;
+    {
+        const std::size_t count = invalidated_morning_bars.size();
+        auto f = morning_first, m = morning_middle, l = morning_last;
+        f.open_ms = static_cast<std::int64_t>(count - 3) * H4; f.available_at_ms = static_cast<std::int64_t>(count - 2) * H4;
+        m.open_ms = static_cast<std::int64_t>(count - 2) * H4; m.available_at_ms = static_cast<std::int64_t>(count - 1) * H4;
+        l.open_ms = static_cast<std::int64_t>(count - 1) * H4; l.available_at_ms = static_cast<std::int64_t>(count) * H4;
+        invalidated_morning_bars[count - 3] = f; invalidated_morning_bars[count - 2] = m; invalidated_morning_bars[count - 1] = l;
+        invalidated_morning_bars.push_back(bar(count, 91.8, 92.0, 89.9, 90.0));
+    }
+    check(!has(analyze_h4(invalidated_morning_bars, end_of(invalidated_morning_bars)), "MORNING_STAR"),
+          "morning-star event is not carried after invalidating close");
+
+    const auto evening = with_last3(hbase,
+        bar(0, 108.5, 110.1, 108.4, 110.0),
+        bar(0, 109.9, 110.05, 109.7, 109.85),
+        bar(0, 109.85, 110.0, 108.1, 108.8));
+    bool evening_context = false;
+    for (const auto& x : evening.candles)
+        if (x.name == "EVENING_STAR") evening_context = x.contextual && x.context == "AT_SWING_HIGH";
+    check(has(evening, "EVENING_STAR") && evening_context, "evening star confirmed at swing high");
+
+    const auto bullish_harami = with_last2(vbase,
+        bar(0, 92.0, 92.1, 90.5, 90.7),
+        bar(0, 91.0, 91.4, 90.9, 91.1));
+    check(has(bullish_harami, "BULLISH_HARAMI"), "bullish harami");
+    const auto bearish_harami = with_last2(hbase,
+        bar(0, 108.5, 110.1, 108.4, 110.0),
+        bar(0, 109.7, 109.9, 109.2, 109.6));
+    check(has(bearish_harami, "BEARISH_HARAMI"), "bearish harami");
+    const auto bad_harami = with_last2(vbase,
+        bar(0, 92.0, 92.1, 90.5, 90.7),
+        bar(0, 90.6, 92.3, 90.4, 92.2));
+    check(!has(bad_harami, "BULLISH_HARAMI"), "harami rejected when body escapes prior body");
+
+    const auto piercing = with_last2(vbase,
+        bar(0, 92.0, 92.1, 90.5, 90.7),
+        bar(0, 90.7, 91.7, 90.6, 91.5));
+    check(has(piercing, "BULLISH_PIERCING_LINE"), "bullish piercing line without overnight gap");
+    const auto weak_piercing = with_last2(vbase,
+        bar(0, 92.0, 92.1, 90.5, 90.7),
+        bar(0, 90.7, 91.4, 90.6, 91.2));
+    check(!has(weak_piercing, "BULLISH_PIERCING_LINE"), "piercing line rejected below midpoint");
+    const auto dark_cloud = with_last2(hbase,
+        bar(0, 108.5, 110.1, 108.4, 110.0),
+        bar(0, 110.0, 110.05, 108.8, 109.0));
+    check(has(dark_cloud, "BEARISH_DARK_CLOUD_COVER"), "bearish dark cloud cover without overnight gap");
+
+    const auto tweezer_top = with_last2(hbase,
+        bar(0, 109.2, 110.10, 109.0, 110.0),
+        bar(0, 110.0, 110.12, 108.9, 109.1));
+    check(has(tweezer_top, "TWEEZER_TOP"), "tweezer top within ATR tolerance");
+    const auto tweezer_bottom = with_last2(vbase,
+        bar(0, 92.0, 92.1, 90.50, 90.7),
+        bar(0, 90.7, 91.5, 90.52, 91.4));
+    check(has(tweezer_bottom, "TWEEZER_BOTTOM"), "tweezer bottom within ATR tolerance");
+    const auto bad_tweezer = with_last2(hbase,
+        bar(0, 109.2, 110.1, 109.0, 110.0),
+        bar(0, 110.0, 111.0, 108.9, 109.1));
+    check(!has(bad_tweezer, "TWEEZER_TOP"), "tweezer top rejected outside ATR tolerance");
+
+    const auto soldiers = with_last3(vbase,
+        bar(0, 90.3, 91.1, 90.2, 91.0),
+        bar(0, 90.8, 91.8, 90.7, 91.6),
+        bar(0, 91.4, 92.4, 91.3, 92.2));
+    check(has(soldiers, "THREE_WHITE_SOLDIERS"), "three white soldiers");
+    const auto crows = with_last3(hbase,
+        bar(0, 109.7, 110.0, 108.8, 108.9),
+        bar(0, 109.0, 109.1, 108.0, 108.1),
+        bar(0, 108.3, 108.4, 107.2, 107.3));
+    check(has(crows, "THREE_BLACK_CROWS"), "three black crows");
+    const auto broken_soldiers = with_last3(vbase,
+        bar(0, 90.3, 91.1, 90.2, 91.0),
+        bar(0, 91.0, 91.2, 90.8, 90.9),
+        bar(0, 90.9, 92.4, 90.8, 92.2));
+    check(!has(broken_soldiers, "THREE_WHITE_SOLDIERS"), "soldiers rejected when middle candle reverses");
+
     auto pv_dn = bar(0, 100.6, 100.7, 100.0, 100.1), eng = bar(0, 100.0, 101.0, 99.95, 100.9);
     pv_dn.available_at_ms = (static_cast<std::int64_t>(base.size() - 1)) * H4; eng.available_at_ms = static_cast<std::int64_t>(base.size()) * H4;
     check(has(with_last(pv_dn, eng), "BULLISH_ENGULFING"), "bullish engulfing");
