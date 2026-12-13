@@ -192,6 +192,28 @@ jobs:
           ./build/telegram_delivery artifacts/l2-status.v1.json \
             signals-state/cpp_runtime/telegram_outbox.v1.json artifacts/run-manifest.v2.json
 
+      - name: C10 daily report from real L1/L2 and Telegram delivery
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          RUN_ID=$(jq -r '.run_id // empty' artifacts/run-manifest.v2.json)
+          test -n "$RUN_ID"
+          mkdir -p signals-state/cpp_runtime
+          ./build/c10_report_probe artifacts/l1-market-data.v1.json artifacts/l2-status.v1.json \
+            config/universe.json config/signal_release_gate.json "$RUN_ID" artifacts/c10-report.v1.json
+          jq -e '.signals_enabled==false and .order_execution_enabled==false and .manual_execution_only==true and (.release_decision|startswith("BLOCKED"))' artifacts/c10-report.v1.json
+          cp artifacts/c10-report.v1.json "signals-state/cpp_runtime/c10-report-${RUN_ID}.json"
+          HOUR=$(date -u +%H)
+          if [ "$HOUR" -lt 4 ] || [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            ./build/c10_telegram_report --prepare artifacts/c10-report.v1.json signals-state/cpp_runtime/c10_telegram_outbox.v1.json
+            ./build/c10_telegram_report --send artifacts/c10-report.v1.json signals-state/cpp_runtime/c10_telegram_outbox.v1.json
+          else
+            echo "C10_TELEGRAM_SKIPPED_NOT_DAILY_SLOT hour_utc=$HOUR"
+          fi
+
       - name: Controlled Telegram inbound receive through C++ L3
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_inbound_test) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[TELEGRAM_INBOUND_TEST]') || contains(github.event.head_commit.message, '[TELEGRAM_INBOUND_REPLAY_TEST]'))) }}
         env:
