@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0.0",
+  "artifact_type": "cfss_stage1_acceptance_v1",
+  "acceptance_status": "PASS",
+  "accepted_at_utc": "2026-12-13T10:56:45Z",
+  "accepted_repository_commit": "d46afd9e6aaaf82780cadcb3e8b36790021bad46",
+  "production_source_hash": "c451091e18b1fc6d2e775574a69ee6828e87c866d30fa73a64762f03c150c2fe",
+  "acceptance_run_number": 986,
+  "required_consecutive_main_runs": 2,
+  "verified_main_runs": [
+    {
+      "workflow_run_number": 985,
+      "repository_commit": "d46afd9e6aaaf82780cadcb3e8b36790021bad46",
+      "production_source_hash": "c451091e18b1fc6d2e775574a69ee6828e87c866d30fa73a64762f03c150c2fe",
+      "run_id": "cfss-cpp-1797118468690",
+      "scan_id": "scan-68aca30e6f70b749df7a603fb9bfb173c4bb31c9636f206496f37dd533e4e1a3",
+      "run_status": "L1_L2_L3_PASS",
+      "telegram_send_status": "DELIVERED",
+      "telegram_message_ids": [
+        152
+      ],
+      "selected_symbols": 9,
+      "symbol_target": 9,
+      "l1_sha256": "a32510cbfa03ff40b2c2c679313f383ab43de78dc4319a4fb255e85d5fb025a5",
+      "l2_sha256": "1af055f915b3794a9520bb7c9613d68ee591e751c059a77d34468fbb3f1d3be0",
+      "universe_sha256": "96374833621cbf7b01f387ad71445e26f8ff2c250a7d0bbb325daa48b96b33e8",
+      "release_sha256": "e13f39e2a1e03ad0872862c896980fea2ef10f2fb41355538f73964461cdac05"
+    },
+    {
+      "workflow_run_number": 986,
+      "repository_commit": "d46afd9e6aaaf82780cadcb3e8b36790021bad46",
+      "production_source_hash": "c451091e18b1fc6d2e775574a69ee6828e87c866d30fa73a64762f03c150c2fe",
+      "run_id": "cfss-cpp-1797159366204",
+      "scan_id": "scan-e9dc2e80a23f90004ab325e8d763c3d5fbce752f825248439efff3ab810e92b1",
+      "run_status": "L1_L2_L3_PASS",
+      "telegram_send_status": "DELIVERED",
+      "telegram_message_ids": [
+        153
+      ],
+      "selected_symbols": 9,
+      "symbol_target": 9,
+      "l1_sha256": "9094aa17bd073a386af3c82c4cf6b372258d331e47af952cc4875b7cee2165bf",
+      "l2_sha256": "b1a9a2c3d2103e73bff58020dba493db37ccc050dcff3bcd313caaba834267c3",
+      "universe_sha256": "799a28eeda93b298f5080de8862dccdbddd898bbf35991795cf4b42701b5a0ac",
+      "release_sha256": "ab58a4861ecaf00262934b530c3c19395da9a4f02e4f47563bbcda9d4fb6a04b"
+    }
+  ],
+  "production_universe_size": 9,
+  "active_strategy_engines": [],
+  "signals_enabled": false,
+  "manual_execution_only": true,
+  "order_execution_enabled": false,
+  "provider_federation_status": "DEFERRED_TO_STAGE_2",
+  "universe_selection_freeze_status": "NOT_VERIFIED"
+}
