@@ -214,6 +214,17 @@ jobs:
             echo "C10_TELEGRAM_SKIPPED_NOT_DAILY_SLOT hour_utc=$HOUR"
           fi
 
+      - name: Forward shadow ledger for CHART_PATTERN (observation only, never actionable)
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mkdir -p signals-state/cpp_runtime
+          ./build/forward_shadow_tracker artifacts/l1-market-data.v1.json \
+            signals-state/cpp_runtime/forward_shadow_ledger.v1.json \
+            signals-state/cpp_runtime/forward_shadow_ledger.v1.json
+          jq -e '.actionable==false' signals-state/cpp_runtime/forward_shadow_ledger.v1.json
+
       - name: Controlled Telegram inbound receive through C++ L3
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_inbound_test) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[TELEGRAM_INBOUND_TEST]') || contains(github.event.head_commit.message, '[TELEGRAM_INBOUND_REPLAY_TEST]'))) }}
         env:
