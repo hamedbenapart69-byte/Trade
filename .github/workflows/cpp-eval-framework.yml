@@ -21,9 +21,10 @@ jobs:
       - name: Build and run evaluation framework tests
         run: |
           cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --parallel 2 --target eval_framework_tests analytical_context_tests analytical_eval_probe
+          cmake --build build --parallel 2 --target eval_framework_tests analytical_context_tests analytical_eval_probe forward_shadow_tests
           build/eval_framework_tests
           build/analytical_context_tests
+          build/forward_shadow_tests
       - name: Static independence guard
         run: |
           # the evaluation framework must stay independent of the Core, C10, risk gate and Telegram
