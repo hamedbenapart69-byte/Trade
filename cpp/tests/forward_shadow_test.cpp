@@ -20,9 +20,9 @@ static json make_l1(std::size_t hours, std::int64_t t0, unsigned seed, bool drop
         candles.push_back({{"timestamp_ms", t0 + static_cast<std::int64_t>(i) * kHour},
                            {"open", o}, {"high", h}, {"low", l}, {"close", c}, {"volume", 10.0}, {"closed", true}});
     }
-    return {{"schema_version", "1.0.0"},
+    return {{"schema_version", "1.2.0"},
             {"window", {{"timeframe", "1h"}, {"end_ms", t0 + static_cast<std::int64_t>(hours) * kHour}}},
-            {"instruments", json::array({{{"symbol", "TESTUSDT"}, {"timeframe", "1h"}, {"candles", candles}}})}};
+            {"instruments", json::array({{{"instrument_id", "TEST-USDT-SWAP"}, {"unified_symbol", "TESTUSDT"}, {"timeframe", "1h"}, {"candles", candles}}})}};
 }
 
 int main() {
