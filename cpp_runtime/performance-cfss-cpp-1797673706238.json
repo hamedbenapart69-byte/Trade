@@ -1,0 +1,16 @@
+{
+  "generated_at_utc": "2026-12-19T09:48:42Z",
+  "metrics": {
+    "expectancy": null,
+    "max_drawdown": null,
+    "profit_factor": null,
+    "sharpe": null,
+    "win_rate": null
+  },
+  "reason": "NO_STRATEGY_ENGINE_OR_EXECUTED_TRADES_IN_STAGE_1",
+  "run_id": "cfss-cpp-1797673706238",
+  "scan_id": "scan-c9db5c81af3f1e34a90a91fe66087fdf7279d60445ec737d1adc427d7f20ae07",
+  "schema_version": "1.0.0",
+  "status": "NOT_CALCULATED",
+  "trade_count": 0
+}
