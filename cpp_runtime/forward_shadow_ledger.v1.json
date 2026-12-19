@@ -1,0 +1,105 @@
+{
+  "actionable": false,
+  "cost_basis": "COMMISSION_0.04PCT_SLIPPAGE_0.02PCT_PER_SIDE_FUNDING_UNAVAILABLE",
+  "label": "PROXY_FORWARD_SHADOW",
+  "schema": "cfss_forward_shadow_ledger_v1",
+  "signals": [],
+  "start_ms": 1797710400000,
+  "summary": {
+    "configs": [
+      {
+        "closed": 0,
+        "config": 0,
+        "hold_bars": 12,
+        "mean_net_return": null,
+        "profit_factor": null,
+        "rr": 1.0,
+        "win_rate": null,
+        "wins": 0
+      },
+      {
+        "closed": 0,
+        "config": 1,
+        "hold_bars": 24,
+        "mean_net_return": null,
+        "profit_factor": null,
+        "rr": 1.0,
+        "win_rate": null,
+        "wins": 0
+      },
+      {
+        "closed": 0,
+        "config": 2,
+        "hold_bars": 48,
+        "mean_net_return": null,
+        "profit_factor": null,
+        "rr": 1.0,
+        "win_rate": null,
+        "wins": 0
+      },
+      {
+        "closed": 0,
+        "config": 3,
+        "hold_bars": 12,
+        "mean_net_return": null,
+        "profit_factor": null,
+        "rr": 1.5,
+        "win_rate": null,
+        "wins": 0
+      },
+      {
+        "closed": 0,
+        "config": 4,
+        "hold_bars": 24,
+        "mean_net_return": null,
+        "profit_factor": null,
+        "rr": 1.5,
+        "win_rate": null,
+        "wins": 0
+      },
+      {
+        "closed": 0,
+        "config": 5,
+        "hold_bars": 48,
+        "mean_net_return": null,
+        "profit_factor": null,
+        "rr": 1.5,
+        "win_rate": null,
+        "wins": 0
+      },
+      {
+        "closed": 0,
+        "config": 6,
+        "hold_bars": 12,
+        "mean_net_return": null,
+        "profit_factor": null,
+        "rr": 2.0,
+        "win_rate": null,
+        "wins": 0
+      },
+      {
+        "closed": 0,
+        "config": 7,
+        "hold_bars": 24,
+        "mean_net_return": null,
+        "profit_factor": null,
+        "rr": 2.0,
+        "win_rate": null,
+        "wins": 0
+      },
+      {
+        "closed": 0,
+        "config": 8,
+        "hold_bars": 48,
+        "mean_net_return": null,
+        "profit_factor": null,
+        "rr": 2.0,
+        "win_rate": null,
+        "wins": 0
+      }
+    ],
+    "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
+    "signals_total": 0
+  },
+  "updated_ms": 1797710400000
+}
