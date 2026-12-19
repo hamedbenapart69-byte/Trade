@@ -108,7 +108,7 @@ inline json summarize(const json& ledger) {
 
 // Update the ledger from an L1 artifact (instruments[].candles, timeframe 1h).
 inline json process(const json& l1, json ledger, const std::string& family = "CHART_PATTERN") {
-    if (l1.value("schema_version", std::string{}) != "1.0.0" || !l1.contains("instruments") ||
+    if (l1.value("schema_version", std::string{}) != "1.2.0" || !l1.contains("instruments") ||
         !l1.at("instruments").is_array())
         throw std::runtime_error("forward_l1_schema_invalid");
     if (!ledger.is_object() || ledger.value("schema", std::string{}) != kSchema)
@@ -123,7 +123,7 @@ inline json process(const json& l1, json ledger, const std::string& family = "CH
 
     for (const auto& inst : l1.at("instruments")) {
         if (inst.value("timeframe", std::string{}) != "1h" || !inst.contains("candles")) continue;
-        const std::string symbol = inst.value("symbol", std::string{});
+        const std::string symbol = inst.value("unified_symbol", std::string{});
         if (symbol.empty()) continue;
         const auto bars = aggregate_4h(inst.at("candles"));
         if (bars.size() < 200) continue;  // insufficient history: no analysis
