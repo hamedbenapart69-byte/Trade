@@ -3,7 +3,47 @@
   "cost_basis": "COMMISSION_0.04PCT_SLIPPAGE_0.02PCT_PER_SIDE_FUNDING_UNAVAILABLE",
   "label": "PROXY_FORWARD_SHADOW",
   "schema": "cfss_forward_shadow_ledger_v1",
-  "signals": [],
+  "signals": [
+    {
+      "direction": "SHORT",
+      "first_seen_ms": 1797757200000,
+      "key": "ETH/USDT:USDT|RISING_WEDGE|SHORT|1797739200000",
+      "outcomes": {
+        "0": {
+          "status": "OPEN"
+        },
+        "1": {
+          "status": "OPEN"
+        },
+        "2": {
+          "status": "OPEN"
+        },
+        "3": {
+          "status": "OPEN"
+        },
+        "4": {
+          "status": "OPEN"
+        },
+        "5": {
+          "status": "OPEN"
+        },
+        "6": {
+          "status": "OPEN"
+        },
+        "7": {
+          "status": "OPEN"
+        },
+        "8": {
+          "status": "OPEN"
+        }
+      },
+      "signal_close_ms": 1797753600000,
+      "signal_open_ms": 1797739200000,
+      "stop": 1625.6346978024485,
+      "symbol": "ETH/USDT:USDT",
+      "type": "RISING_WEDGE"
+    }
+  ],
   "start_ms": 1797710400000,
   "summary": {
     "configs": [
@@ -99,7 +139,7 @@
       }
     ],
     "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
-    "signals_total": 0
+    "signals_total": 1
   },
-  "updated_ms": 1797732000000
+  "updated_ms": 1797757200000
 }
