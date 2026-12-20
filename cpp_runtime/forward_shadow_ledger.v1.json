@@ -42,6 +42,45 @@
       "stop": 1625.6346978024485,
       "symbol": "ETH/USDT:USDT",
       "type": "RISING_WEDGE"
+    },
+    {
+      "direction": "SHORT",
+      "first_seen_ms": 1797782400000,
+      "key": "ADA/USDT:USDT|RISING_WEDGE|SHORT|1797768000000",
+      "outcomes": {
+        "0": {
+          "status": "OPEN"
+        },
+        "1": {
+          "status": "OPEN"
+        },
+        "2": {
+          "status": "OPEN"
+        },
+        "3": {
+          "status": "OPEN"
+        },
+        "4": {
+          "status": "OPEN"
+        },
+        "5": {
+          "status": "OPEN"
+        },
+        "6": {
+          "status": "OPEN"
+        },
+        "7": {
+          "status": "OPEN"
+        },
+        "8": {
+          "status": "OPEN"
+        }
+      },
+      "signal_close_ms": 1797782400000,
+      "signal_open_ms": 1797768000000,
+      "stop": 0.14032706766916814,
+      "symbol": "ADA/USDT:USDT",
+      "type": "RISING_WEDGE"
     }
   ],
   "start_ms": 1797710400000,
@@ -139,7 +178,7 @@
       }
     ],
     "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
-    "signals_total": 1
+    "signals_total": 2
   },
-  "updated_ms": 1797757200000
+  "updated_ms": 1797782400000
 }
