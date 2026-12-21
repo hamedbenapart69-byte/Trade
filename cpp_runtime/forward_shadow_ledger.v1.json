@@ -10,13 +10,25 @@
       "key": "ETH/USDT:USDT|RISING_WEDGE|SHORT|1797739200000",
       "outcomes": {
         "0": {
-          "status": "OPEN"
+          "exit_open_ms": 1797854400000,
+          "exit_reason": "TARGET",
+          "net_return": 0.04739268778643273,
+          "r_multiple": 0.9714982511448416,
+          "status": "CLOSED"
         },
         "1": {
-          "status": "OPEN"
+          "exit_open_ms": 1797854400000,
+          "exit_reason": "TARGET",
+          "net_return": 0.04739268778643273,
+          "r_multiple": 0.9714982511448416,
+          "status": "CLOSED"
         },
         "2": {
-          "status": "OPEN"
+          "exit_open_ms": 1797854400000,
+          "exit_reason": "TARGET",
+          "net_return": 0.04739268778643273,
+          "r_multiple": 0.9714982511448416,
+          "status": "CLOSED"
         },
         "3": {
           "status": "OPEN"
@@ -87,34 +99,34 @@
   "summary": {
     "configs": [
       {
-        "closed": 0,
+        "closed": 1,
         "config": 0,
         "hold_bars": 12,
-        "mean_net_return": null,
+        "mean_net_return": 0.04739268778643273,
         "profit_factor": null,
         "rr": 1.0,
-        "win_rate": null,
-        "wins": 0
+        "win_rate": 1.0,
+        "wins": 1
       },
       {
-        "closed": 0,
+        "closed": 1,
         "config": 1,
         "hold_bars": 24,
-        "mean_net_return": null,
+        "mean_net_return": 0.04739268778643273,
         "profit_factor": null,
         "rr": 1.0,
-        "win_rate": null,
-        "wins": 0
+        "win_rate": 1.0,
+        "wins": 1
       },
       {
-        "closed": 0,
+        "closed": 1,
         "config": 2,
         "hold_bars": 48,
-        "mean_net_return": null,
+        "mean_net_return": 0.04739268778643273,
         "profit_factor": null,
         "rr": 1.0,
-        "win_rate": null,
-        "wins": 0
+        "win_rate": 1.0,
+        "wins": 1
       },
       {
         "closed": 0,
@@ -180,5 +192,5 @@
     "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
     "signals_total": 2
   },
-  "updated_ms": 1797850800000
+  "updated_ms": 1797883200000
 }
