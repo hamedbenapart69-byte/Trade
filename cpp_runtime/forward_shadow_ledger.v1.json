@@ -61,13 +61,25 @@
       "key": "ADA/USDT:USDT|RISING_WEDGE|SHORT|1797768000000",
       "outcomes": {
         "0": {
-          "status": "OPEN"
+          "exit_open_ms": 1797883200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.06261853596080273,
+          "r_multiple": 1.0020314502433254,
+          "status": "CLOSED"
         },
         "1": {
-          "status": "OPEN"
+          "exit_open_ms": 1797883200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.06261853596080273,
+          "r_multiple": 1.0020314502433254,
+          "status": "CLOSED"
         },
         "2": {
-          "status": "OPEN"
+          "exit_open_ms": 1797883200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.06261853596080273,
+          "r_multiple": 1.0020314502433254,
+          "status": "CLOSED"
         },
         "3": {
           "status": "OPEN"
@@ -99,34 +111,34 @@
   "summary": {
     "configs": [
       {
-        "closed": 1,
+        "closed": 2,
         "config": 0,
         "hold_bars": 12,
-        "mean_net_return": 0.04739268778643273,
+        "mean_net_return": 0.05500561187361773,
         "profit_factor": null,
         "rr": 1.0,
         "win_rate": 1.0,
-        "wins": 1
+        "wins": 2
       },
       {
-        "closed": 1,
+        "closed": 2,
         "config": 1,
         "hold_bars": 24,
-        "mean_net_return": 0.04739268778643273,
+        "mean_net_return": 0.05500561187361773,
         "profit_factor": null,
         "rr": 1.0,
         "win_rate": 1.0,
-        "wins": 1
+        "wins": 2
       },
       {
-        "closed": 1,
+        "closed": 2,
         "config": 2,
         "hold_bars": 48,
-        "mean_net_return": 0.04739268778643273,
+        "mean_net_return": 0.05500561187361773,
         "profit_factor": null,
         "rr": 1.0,
         "win_rate": 1.0,
-        "wins": 1
+        "wins": 2
       },
       {
         "closed": 0,
@@ -192,5 +204,5 @@
     "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
     "signals_total": 2
   },
-  "updated_ms": 1797883200000
+  "updated_ms": 1797912000000
 }
