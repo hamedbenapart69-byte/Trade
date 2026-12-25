@@ -1,0 +1,109 @@
+{
+  "artifact_sha256": "0edb0012892ea326d7142a220a727fbc57c0df9b0fcc00071b6ee07149dba60f",
+  "artifact_type": "cfss_l2_status_v1",
+  "created_at_epoch_ms": 1798197475958,
+  "instruments": [
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "PARTIAL",
+      "instrument_id": "BTC-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1798192800000,
+      "provider_id": "okx",
+      "reason_code": "OPEN_INTEREST_DATA_DEGRADED",
+      "state": "MARKET_DATA_DEGRADED",
+      "symbol": "BTC/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "REAL",
+      "instrument_id": "ADA-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1798192800000,
+      "provider_id": "okx",
+      "reason_code": "NO_STRATEGY_ADMITTED",
+      "state": "NO_QUALIFIED_SETUP",
+      "symbol": "ADA/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "REAL",
+      "instrument_id": "AVAX-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1798192800000,
+      "provider_id": "okx",
+      "reason_code": "NO_STRATEGY_ADMITTED",
+      "state": "NO_QUALIFIED_SETUP",
+      "symbol": "AVAX/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "REAL",
+      "instrument_id": "BNB-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1798192800000,
+      "provider_id": "okx",
+      "reason_code": "NO_STRATEGY_ADMITTED",
+      "state": "NO_QUALIFIED_SETUP",
+      "symbol": "BNB/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "REAL",
+      "instrument_id": "DOGE-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1798192800000,
+      "provider_id": "okx",
+      "reason_code": "NO_STRATEGY_ADMITTED",
+      "state": "NO_QUALIFIED_SETUP",
+      "symbol": "DOGE/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "REAL",
+      "instrument_id": "ETH-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1798192800000,
+      "provider_id": "okx",
+      "reason_code": "NO_STRATEGY_ADMITTED",
+      "state": "NO_QUALIFIED_SETUP",
+      "symbol": "ETH/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "REAL",
+      "instrument_id": "LINK-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1798192800000,
+      "provider_id": "okx",
+      "reason_code": "NO_STRATEGY_ADMITTED",
+      "state": "NO_QUALIFIED_SETUP",
+      "symbol": "LINK/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "REAL",
+      "instrument_id": "SOL-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1798192800000,
+      "provider_id": "okx",
+      "reason_code": "NO_STRATEGY_ADMITTED",
+      "state": "NO_QUALIFIED_SETUP",
+      "symbol": "SOL/USDT:USDT"
+    },
+    {
+      "actionable": false,
+      "confidence_status": "NOT_CALIBRATED",
+      "data_quality": "REAL",
+      "instrument_id": "XRP-USDT-SWAP",
+      "latest_candle_timestamp_ms": 1798192800000,
+      "provider_id": "okx",
+      "reason_code": "NO_STRATEGY_ADMITTED",
+      "state": "NO_QUALIFIED_SETUP",
+      "symbol": "XRP/USDT:USDT"
+    }
+  ],
+  "source_run_id": "cfss-cpp-1798197451350",
+  "source_scan_id": "scan-e76111b6379230fb6dee45c439985f4d35df9024796ce8df352ec8d3710cfe2d",
+  "source_schema_version": "1.0.0"
+}
