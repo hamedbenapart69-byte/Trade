@@ -206,24 +206,13 @@ jobs:
             config/universe.json config/signal_release_gate.json "$RUN_ID" artifacts/c10-report.v1.json
           jq -e '.signals_enabled==false and .order_execution_enabled==false and .manual_execution_only==true and (.release_decision|startswith("BLOCKED"))' artifacts/c10-report.v1.json
           cp artifacts/c10-report.v1.json "signals-state/cpp_runtime/c10-report-${RUN_ID}.json"
-          HOUR=$(date -u +%H)
-          if [ "$HOUR" -lt 4 ] || [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+          DAILY=$(bash scripts/c10_daily_due.sh signals-state/cpp_runtime/c10_telegram_outbox.v1.json)
+          if [ "$DAILY" = "DUE" ] || [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
             ./build/c10_telegram_report --prepare artifacts/c10-report.v1.json signals-state/cpp_runtime/c10_telegram_outbox.v1.json
             ./build/c10_telegram_report --send artifacts/c10-report.v1.json signals-state/cpp_runtime/c10_telegram_outbox.v1.json
           else
-            echo "C10_TELEGRAM_SKIPPED_NOT_DAILY_SLOT hour_utc=$HOUR"
+            echo "C10_TELEGRAM_SKIPPED_ALREADY_SENT_TODAY"
           fi
-
-      - name: Forward shadow ledger for CHART_PATTERN (observation only, never actionable)
-        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-          mkdir -p signals-state/cpp_runtime
-          ./build/forward_shadow_tracker artifacts/l1-market-data.v1.json \
-            signals-state/cpp_runtime/forward_shadow_ledger.v1.json \
-            signals-state/cpp_runtime/forward_shadow_ledger.v1.json
-          jq -e '.actionable==false' signals-state/cpp_runtime/forward_shadow_ledger.v1.json
 
       - name: Controlled Telegram inbound receive through C++ L3
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_inbound_test) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[TELEGRAM_INBOUND_TEST]') || contains(github.event.head_commit.message, '[TELEGRAM_INBOUND_REPLAY_TEST]'))) }}
@@ -432,9 +421,7 @@ jobs:
             exit 0
           fi
           git commit -m "state: persist C++ only Stage 1 Telegram receipts [skip ci]"
-          git fetch origin refs/heads/signals:refs/remotes/origin/signals
-          git rebase refs/remotes/origin/signals
-          git push origin HEAD:refs/heads/signals
+          bash ../scripts/push_signals.sh .
 
       - name: Assert no Actions artifact storage is used
         if: always()
@@ -667,9 +654,7 @@ jobs:
           git -C signals-state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C signals-state add "cpp_runtime/$ACCEPTANCE_FILE"
           git -C signals-state commit -m "state: record V21 Stage 1 acceptance PASS [skip ci]"
-          git -C signals-state fetch origin refs/heads/signals:refs/remotes/origin/signals
-          git -C signals-state rebase refs/remotes/origin/signals
-          git -C signals-state push origin HEAD:refs/heads/signals
+          bash scripts/push_signals.sh signals-state
           git -C signals-state fetch origin refs/heads/signals:refs/remotes/origin/signals
           git -C signals-state cat-file -e "origin/signals:cpp_runtime/$ACCEPTANCE_FILE"
           echo "STAGE1_ACCEPTANCE_GATE_PASS revision=$GITHUB_SHA consecutive_main_runs=$VALID_COUNT universe=9 telegram=DELIVERED"

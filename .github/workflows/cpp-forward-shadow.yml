@@ -1,0 +1,113 @@
+name: C++ Forward Shadow Ledger (observation only)
+
+# GitHub delays and drops scheduled runs. The forward ledger only records a pattern confirmed on the
+# newest closed 4h bar, so a skipped window loses evidence for good. This workflow therefore tries
+# twice an hour and does the work only once per 4h window. It sends nothing and is never actionable.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/cpp-forward-shadow.yml"
+      - "scripts/forward_shadow_due.sh"
+      - "scripts/push_signals.sh"
+      - "cpp/include/cfss/forward_shadow.hpp"
+      - "cpp/apps/forward_shadow_tracker/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cpp-forward-shadow
+  cancel-in-progress: false
+
+jobs:
+  forward-shadow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout persistent signals branch
+        uses: actions/checkout@v4
+        with:
+          ref: signals
+          path: signals-state
+          fetch-depth: 0
+          persist-credentials: ${{ github.event_name != 'pull_request' }}
+
+      - name: Is the newest closed 4h bar still unevaluated?
+        id: due
+        run: |
+          set -euo pipefail
+          STATE=$(bash scripts/forward_shadow_due.sh signals-state/cpp_runtime/forward_shadow_ledger.v1.json)
+          echo "FORWARD_SHADOW_$STATE"
+          if [ "$STATE" = "DUE" ] || [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install C++ production dependencies
+        if: steps.due.outputs.run == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake g++ libcurl4-openssl-dev nlohmann-json3-dev libssl-dev
+
+      - name: Build collector and tracker
+        if: steps.due.outputs.run == 'true'
+        run: |
+          cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel 2 --target market_pipeline forward_shadow_tracker forward_shadow_tests
+          ./build/forward_shadow_tests
+
+      - name: Restore shared market-data cache
+        if: steps.due.outputs.run == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            shared-cache/market_data_cache.v1.json
+          key: cfss-market-cache-${{ github.run_id }}
+          restore-keys: |
+            cfss-market-cache-
+
+      - name: Collect real OKX L1 data
+        if: steps.due.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts shared-cache
+          BUILD_ID=$(sha256sum build/market_pipeline | awk '{print $1}')
+          CFSS_BUILD_ID="$BUILD_ID" ./build/market_pipeline --collect-okx 9 2 \
+            artifacts/l1-market-data.v1.json artifacts/l2-status.v1.json \
+            - \
+            shared-cache/market_data_cache.v1.json \
+            config/universe.json
+          EXPECTED=$(jq -c '.symbols | map(sub("USDT$"; "")) | sort' config/universe.json)
+          ACTUAL=$(jq -c '[.instruments[].base] | sort' artifacts/l1-market-data.v1.json)
+          test "$EXPECTED" = "$ACTUAL"
+
+      - name: Update forward shadow ledger
+        if: steps.due.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          LEDGER=signals-state/cpp_runtime/forward_shadow_ledger.v1.json
+          OUT="$LEDGER"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then OUT=artifacts/ledger-dry-run.json; fi
+          mkdir -p signals-state/cpp_runtime
+          ./build/forward_shadow_tracker artifacts/l1-market-data.v1.json "$LEDGER" "$OUT"
+          jq -e '.actionable==false' "$OUT" >/dev/null
+          jq -c '{start_ms, updated_ms, signals: (.signals|length)}' "$OUT"
+
+      - name: Persist ledger on the signals branch
+        if: steps.due.outputs.run == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          git -C signals-state config user.name "github-actions[bot]"
+          git -C signals-state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C signals-state add cpp_runtime/forward_shadow_ledger.v1.json
+          if git -C signals-state diff --cached --quiet; then
+            echo "FORWARD_SHADOW_UNCHANGED"
+            exit 0
+          fi
+          git -C signals-state commit -m "state: forward shadow ledger (observation only) [skip ci]"
+          bash scripts/push_signals.sh signals-state
