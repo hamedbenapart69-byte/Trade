@@ -227,6 +227,17 @@
       "telegram_message_id": 205,
       "updated_at_epoch_ms": 1798282089468
     },
+    "scan-378cefc4461112bcdc5c5344c9fa027eddbf08dbc649121cb018f65e616d0b01:status:1": {
+      "attempts": 1,
+      "http_status": 200,
+      "last_error": null,
+      "payload_fingerprint": "93921eb075c22bdc",
+      "scan_id": "scan-378cefc4461112bcdc5c5344c9fa027eddbf08dbc649121cb018f65e616d0b01",
+      "source_run_id": "cfss-cpp-1798327065640",
+      "status": "DELIVERED",
+      "telegram_message_id": 207,
+      "updated_at_epoch_ms": 1798327101730
+    },
     "scan-3b61df4b5612af77b1b364b82f0363da8d2764514d9abcd76acd837486ce2279:status:1": {
       "attempts": 1,
       "http_status": 200,
