@@ -176,6 +176,45 @@
       "stop": 0.1338256880733761,
       "symbol": "ADA/USDT:USDT",
       "type": "ASCENDING_TRIANGLE"
+    },
+    {
+      "direction": "SHORT",
+      "first_seen_ms": 1798279200000,
+      "key": "LINK/USDT:USDT|ASCENDING_TRIANGLE|SHORT|1798257600000",
+      "outcomes": {
+        "0": {
+          "status": "OPEN"
+        },
+        "1": {
+          "status": "OPEN"
+        },
+        "2": {
+          "status": "OPEN"
+        },
+        "3": {
+          "status": "OPEN"
+        },
+        "4": {
+          "status": "OPEN"
+        },
+        "5": {
+          "status": "OPEN"
+        },
+        "6": {
+          "status": "OPEN"
+        },
+        "7": {
+          "status": "OPEN"
+        },
+        "8": {
+          "status": "OPEN"
+        }
+      },
+      "signal_close_ms": 1798272000000,
+      "signal_open_ms": 1798257600000,
+      "stop": 8.069500000000001,
+      "symbol": "LINK/USDT:USDT",
+      "type": "ASCENDING_TRIANGLE"
     }
   ],
   "start_ms": 1797710400000,
@@ -273,7 +312,7 @@
       }
     ],
     "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
-    "signals_total": 3
+    "signals_total": 4
   },
-  "updated_ms": 1798254000000
+  "updated_ms": 1798279200000
 }
