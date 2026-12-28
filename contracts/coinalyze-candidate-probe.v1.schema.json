@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cfss.local/schemas/coinalyze-candidate-probe.v1.schema.json",
+  "title": "CFSS Coinalyze Candidate Probe v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "artifact_type", "provider_id", "observed_at_utc", "status",
+    "api_key_present", "universe_freeze_status", "key_material_exposed", "read_only", "trading_enabled",
+    "production_eligible", "license_status", "geography_status",
+    "underlying_constituent_independence", "rate_limit", "history_retention",
+    "available_fields_scope", "available_fields", "exchanges", "asset_coverage", "market_candidates", "errors"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "artifact_type": {"const": "cfss_coinalyze_candidate_probe_v1"},
+    "provider_id": {"const": "coinalyze"},
+    "observed_at_utc": {"type": "string", "format": "date-time"},
+    "status": {
+      "enum": [
+        "SKIPPED_SECRET_MISSING",
+        "PROBE_FAILED",
+        "LIVE_MARKET_COVERAGE_PROBED",
+        "PARTIAL_MARKET_COVERAGE"
+      ]
+    },
+    "api_key_present": {"type": "boolean"},
+    "universe_freeze_status": {"type": "string"},
+    "key_material_exposed": {"const": false},
+    "read_only": {"const": true},
+    "trading_enabled": {"const": false},
+    "production_eligible": {"const": false},
+    "license_status": {"const": "NOT_VERIFIED"},
+    "geography_status": {"const": "NOT_VERIFIED"},
+    "underlying_constituent_independence": {"const": "NOT_VERIFIED"},
+    "covered_assets": {"type": "integer", "minimum": 0, "maximum": 9},
+    "target_assets": {"const": 9},
+    "market_candidate_count": {"type": "integer", "minimum": 0},
+    "exchange_count": {"type": "integer", "minimum": 0},
+    "source_note": {"type": "string"},
+    "rate_limit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["calls_per_minute", "max_symbols_per_request", "per_symbol_cost", "retry_after_header_honoured"],
+      "properties": {
+        "calls_per_minute": {"const": 40},
+        "max_symbols_per_request": {"const": 20},
+        "per_symbol_cost": {"const": 1},
+        "retry_after_header_honoured": {"const": true}
+      }
+    },
+    "history_retention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intraday_points_min", "intraday_points_max", "intraday_old_data_deleted_daily", "daily_history_old_data_deleted"],
+      "properties": {
+        "intraday_points_min": {"const": 1500},
+        "intraday_points_max": {"const": 2000},
+        "intraday_old_data_deleted_daily": {"const": true},
+        "daily_history_old_data_deleted": {"const": false}
+      }
+    },
+    "available_fields_scope": {"const": "API_ENDPOINT_CAPABILITY_ONLY; market flags must be checked per contract"},
+    "available_fields": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "OPEN_INTEREST", "FUNDING_RATE", "PREDICTED_FUNDING_RATE",
+          "LIQUIDATION_HISTORY", "LONG_SHORT_RATIO", "OHLCV",
+          "BUY_SELL_VOLUME", "BUY_SELL_TRADE_COUNTS"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "exchanges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "name"],
+        "properties": {
+          "code": {"type": "string", "minLength": 1},
+          "name": {"type": "string"}
+        }
+      }
+    },
+    "asset_coverage": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["base_asset", "market_count", "exchange_codes"],
+        "properties": {
+          "base_asset": {"type": "string", "minLength": 1},
+          "market_count": {"type": "integer", "minimum": 0},
+          "exchange_codes": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+        }
+      }
+    },
+    "market_candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "symbol", "exchange", "symbol_on_exchange", "base_asset", "quote_asset",
+          "is_perpetual", "margined", "oi_lq_vol_denominated_in",
+          "has_ohlcv_data", "has_buy_sell_data", "has_long_short_ratio_data"
+        ],
+        "properties": {
+          "symbol": {"type": "string"},
+          "exchange": {"type": "string"},
+          "symbol_on_exchange": {"type": "string"},
+          "base_asset": {"type": "string"},
+          "quote_asset": {"type": "string"},
+          "is_perpetual": {"type": "boolean"},
+          "margined": {"type": "string"},
+          "oi_lq_vol_denominated_in": {"type": "string"},
+          "has_ohlcv_data": {"type": "boolean"},
+          "has_buy_sell_data": {"type": "boolean"},
+          "has_long_short_ratio_data": {"type": "boolean"}
+        }
+      }
+    },
+    "errors": {"type": "array", "items": {"type": "string"}}
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {"enum": ["LIVE_MARKET_COVERAGE_PROBED", "PARTIAL_MARKET_COVERAGE"]}
+        },
+        "required": ["status"]
+      },
+      "then": {
+        "required": ["covered_assets", "target_assets", "market_candidate_count", "exchange_count"],
+        "properties": {
+          "asset_coverage": {"minItems": 9, "maxItems": 9},
+          "target_assets": {"const": 9}
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0.0",
+  "register_type": "cfss_provider_candidate_register_v1",
+  "updated_at_utc": "2026-12-12",
+  "candidates": [
+    {
+      "provider_id": "coinalyze",
+      "provider_type": "DERIVATIVES_AGGREGATOR",
+      "status": "CANDIDATE",
+      "production_eligible": false,
+      "runtime_status": "NOT_PROBED",
+      "free_tier_status": "VERIFIED_FROM_OFFICIAL_DOCS",
+      "license_status": "NOT_VERIFIED",
+      "geography_status": "NOT_VERIFIED",
+      "underlying_constituent_independence": "NOT_VERIFIED",
+      "api_key_secret_name": "COINALYZE_API_KEY",
+      "key_type": "READ_ONLY_MARKET_DATA",
+      "trading_capability": false,
+      "capabilities": [
+        "OPEN_INTEREST",
+        "FUNDING_RATE",
+        "PREDICTED_FUNDING_RATE",
+        "LIQUIDATION_HISTORY",
+        "LONG_SHORT_RATIO",
+        "OHLCV",
+        "BUY_SELL_VOLUME",
+        "BUY_SELL_TRADE_COUNTS"
+      ],
+      "rate_limit": {
+        "calls_per_minute": 40,
+        "max_symbols_per_request": 20,
+        "per_symbol_cost": 1,
+        "client_budget_per_minute": 38
+      },
+      "history_retention": {
+        "intraday_points_min": 1500,
+        "intraday_points_max": 2000,
+        "intraday_old_data_deleted_daily": true,
+        "daily_history_old_data_deleted": false
+      },
+      "evidence_document": "docs/evidence/coinalyze-provider-research-20261212.md"
+    }
+  ]
+}
