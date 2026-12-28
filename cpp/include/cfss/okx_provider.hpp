@@ -1593,6 +1593,19 @@ inline json merge_timestamp_rows(const json& historical, const json& recent,
     return result;
 }
 
+// A cached open-interest series is reusable only if every row is complete. An invalid observation is
+// stored as null and a cache hit refreshes just the newest page, so without this check the gap would
+// never be requested again until it aged out of the 30-day window.
+inline bool open_interest_rows_complete(const json& rows) {
+    if (!rows.is_array() || rows.empty()) return false;
+    for (const auto& row : rows) {
+        if (!row.is_object()) return false;
+        for (const char* field : {"open_interest", "open_interest_base", "open_interest_value_usd"})
+            if (!row.contains(field) || !row.at(field).is_number()) return false;
+    }
+    return true;
+}
+
 inline json cache_key_material(const std::string& instrument_id,
                                 std::int64_t window_start_ms) {
     return {
@@ -1823,7 +1836,8 @@ inline json collect(int symbol_count, int years,
             const auto& cached_oi = cached_instrument->at("open_interest");
             const auto first_oi_ms = cached_oi.front().value("timestamp_ms", std::int64_t{0});
             const auto last_oi_ms = cached_oi.back().value("timestamp_ms", std::int64_t{0});
-            oi_cache_complete = first_oi_ms > 0 && last_oi_ms > first_oi_ms &&
+            oi_cache_complete = open_interest_rows_complete(cached_oi) &&
+                first_oi_ms > 0 && last_oi_ms > first_oi_ms &&
                 last_oi_ms - first_oi_ms >= 25LL * 86'400'000LL &&
                 end_ms >= last_oi_ms && end_ms - last_oi_ms <= 3LL * 86'400'000LL;
         }

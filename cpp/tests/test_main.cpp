@@ -109,6 +109,22 @@ nlohmann::json sample_contract(std::int64_t now_ms) {
 }
 }
 int main() {
+    // A cached OI series with a nulled observation must be refetched, and a corrected refresh must heal it.
+    {
+        const auto oi_row = [](std::int64_t ts, const nlohmann::json& usd) {
+            return nlohmann::json{{"timestamp_ms", ts}, {"open_interest", 10.0},
+                                  {"open_interest_base", 0.1}, {"open_interest_value_usd", usd}};
+        };
+        const auto h = 3'600'000LL;
+        const nlohmann::json cached = nlohmann::json::array({oi_row(h, nullptr), oi_row(2 * h, 5.0)});
+        const nlohmann::json fresh = nlohmann::json::array({oi_row(h, 4.0), oi_row(2 * h, 5.0)});
+        if (cfss::okx::open_interest_rows_complete(cached) ||
+            cfss::okx::open_interest_rows_complete(nlohmann::json::array()) ||
+            !cfss::okx::open_interest_rows_complete(
+                cfss::okx::merge_timestamp_rows(cached, fresh, h, 3 * h, 1LL))) {
+            std::cerr << "open_interest cache healing contract failed\n"; return EXIT_FAILURE;
+        }
+    }
     // Provider circuit-breaker opens after consecutive failures and recovers after cooldown.
     cfss::resilience::CircuitBreaker breaker_test(2U, std::chrono::milliseconds(40));
     if (!breaker_test.allow_request()) {
