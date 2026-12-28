@@ -154,4 +154,68 @@ inline std::vector<Features> compute(const std::vector<Bar>& b, const std::vecto
     return f;
 }
 
+
+struct CheckedResult {
+    std::string status{"INVALID"};
+    std::string error;
+    std::vector<Features> features;
+};
+
+// Fail-closed boundary for untrusted provider data. The legacy compute() remains
+// available for already-validated research fixtures; production callers should
+// use compute_checked() so malformed inputs cannot silently become features.
+inline bool valid_params(const Params& p) {
+    return p.atr_period >= 1 && p.atr_period <= 1000 &&
+           p.pct_window >= 2 && p.pct_window <= 5000 &&
+           p.er_period >= 1 && p.er_period <= 1000 &&
+           p.vol_window >= 1 && p.vol_window <= 5000 &&
+           p.taker_window >= 2 && p.taker_window <= 5000 &&
+           p.fund_window >= 2 && p.fund_window <= 10000 &&
+           p.daily_sma >= 2 && p.daily_sma <= 1000 &&
+           p.daily_slope_lag >= 1 && p.daily_slope_lag <= 1000 &&
+           p.day_ms > 0;
+}
+
+inline CheckedResult compute_checked(const std::vector<Bar>& bars,
+                                     const std::vector<double>& taker_base,
+                                     const std::vector<double>& funding,
+                                     const Params& p = {}) {
+    CheckedResult out;
+    if (!valid_params(p)) {
+        out.error = "INVALID_CONTEXT_PARAMETERS";
+        return out;
+    }
+    if ((!taker_base.empty() && taker_base.size() != bars.size()) ||
+        (!funding.empty() && funding.size() != bars.size())) {
+        out.error = "SIDE_DATA_LENGTH_MISMATCH";
+        return out;
+    }
+    for (std::size_t i = 0; i < bars.size(); ++i) {
+        const auto& b = bars[i];
+        if (!finite_bar(b)) {
+            out.error = "INVALID_OHLCV_BAR";
+            return out;
+        }
+        if (i > 0 && (b.open_ms <= bars[i - 1].open_ms ||
+                      b.available_at_ms <= bars[i - 1].available_at_ms)) {
+            out.error = "UNORDERED_OR_DUPLICATE_BAR";
+            return out;
+        }
+        if (!taker_base.empty() &&
+            (!std::isfinite(taker_base[i]) || taker_base[i] < 0.0 ||
+             taker_base[i] > b.v)) {
+            out.error = "INVALID_TAKER_BUY_BASE";
+            return out;
+        }
+        if (!funding.empty() && !std::isfinite(funding[i])) {
+            out.error = "NON_FINITE_FUNDING";
+            return out;
+        }
+    }
+    out.features = compute(bars, taker_base, funding, p);
+    out.status = bars.empty() ? "INSUFFICIENT" : "OK";
+    if (bars.empty()) out.error = "NO_OHLCV_BARS";
+    return out;
+}
+
 }  // namespace cfss::analytical::ctx
