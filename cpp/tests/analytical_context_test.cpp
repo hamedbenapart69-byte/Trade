@@ -126,6 +126,31 @@ int main() {
         const auto f = ctx::compute(b, {}, {});
         CHECK(f[1000].taker < 0 && !f[1000].taker_z_valid && !f[1000].fund_valid);
     }
+
+    // 9. Production boundary rejects malformed inputs before feature calculation.
+    {
+        auto bad_params = ctx::Params{};
+        bad_params.atr_period = 0;
+        CHECK(!ctx::valid_params(bad_params));
+        CHECK(ctx::compute_checked(b, tk, fd, bad_params).error == "INVALID_CONTEXT_PARAMETERS");
+
+        auto bad_taker = tk;
+        bad_taker[20] = b[20].v + 1.0;
+        CHECK(ctx::compute_checked(b, bad_taker, fd).error == "INVALID_TAKER_BUY_BASE");
+
+        auto bad_funding = fd;
+        bad_funding[30] = std::numeric_limits<double>::quiet_NaN();
+        CHECK(ctx::compute_checked(b, tk, bad_funding).error == "NON_FINITE_FUNDING");
+
+        CHECK(ctx::compute_checked(b, std::vector<double>{1.0}, {}).error == "SIDE_DATA_LENGTH_MISMATCH");
+
+        auto bad_bars = b;
+        bad_bars[40].h = std::numeric_limits<double>::quiet_NaN();
+        CHECK(ctx::compute_checked(bad_bars, {}, {}).error == "INVALID_OHLCV_BAR");
+
+        CHECK(ctx::compute_checked({}, {}, {}).status == "INSUFFICIENT");
+        CHECK(ctx::compute_checked(b, tk, fd).status == "OK");
+    }
     std::cout << (g_total - g_fail) << "/" << g_total << " checks passed\n";
     return g_fail ? 1 : 0;
 }
