@@ -322,10 +322,18 @@
           "status": "CLOSED"
         },
         "4": {
-          "status": "OPEN"
+          "exit_open_ms": 1798531200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.049876653753448824,
+          "r_multiple": 1.4711394162600404,
+          "status": "CLOSED"
         },
         "5": {
-          "status": "OPEN"
+          "exit_open_ms": 1798531200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.049876653753448824,
+          "r_multiple": 1.4711394162600404,
+          "status": "CLOSED"
         },
         "6": {
           "exit_open_ms": 1798488000000,
@@ -724,24 +732,24 @@
         "wins": 6
       },
       {
-        "closed": 4,
+        "closed": 5,
         "config": 4,
         "hold_bars": 24,
-        "mean_net_return": 0.02302049175386276,
-        "profit_factor": 10.42241410277538,
+        "mean_net_return": 0.028391724153779975,
+        "profit_factor": 15.526111395068051,
         "rr": 1.5,
-        "win_rate": 0.5,
-        "wins": 2
+        "win_rate": 0.6,
+        "wins": 3
       },
       {
-        "closed": 4,
+        "closed": 5,
         "config": 5,
         "hold_bars": 48,
-        "mean_net_return": 0.047635801582255104,
+        "mean_net_return": 0.04808397201649385,
         "profit_factor": null,
         "rr": 1.5,
         "win_rate": 1.0,
-        "wins": 4
+        "wins": 5
       },
       {
         "closed": 6,
@@ -777,5 +785,5 @@
     "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
     "signals_total": 13
   },
-  "updated_ms": 1798516800000
+  "updated_ms": 1798549200000
 }
