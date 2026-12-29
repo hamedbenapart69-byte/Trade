@@ -315,7 +315,11 @@
           "status": "CLOSED"
         },
         "3": {
-          "status": "OPEN"
+          "exit_open_ms": 1798488000000,
+          "exit_reason": "TIME",
+          "net_return": 0.02744708938515064,
+          "r_multiple": 0.8095670422419952,
+          "status": "CLOSED"
         },
         "4": {
           "status": "OPEN"
@@ -324,7 +328,11 @@
           "status": "OPEN"
         },
         "6": {
-          "status": "OPEN"
+          "exit_open_ms": 1798488000000,
+          "exit_reason": "TIME",
+          "net_return": 0.02744708938515064,
+          "r_multiple": 0.8095670422419952,
+          "status": "CLOSED"
         },
         "7": {
           "status": "OPEN"
@@ -366,7 +374,11 @@
           "status": "CLOSED"
         },
         "3": {
-          "status": "OPEN"
+          "exit_open_ms": 1798488000000,
+          "exit_reason": "TIME",
+          "net_return": 0.03847760561437184,
+          "r_multiple": 0.6633144911861216,
+          "status": "CLOSED"
         },
         "4": {
           "status": "OPEN"
@@ -375,7 +387,11 @@
           "status": "OPEN"
         },
         "6": {
-          "status": "OPEN"
+          "exit_open_ms": 1798488000000,
+          "exit_reason": "TIME",
+          "net_return": 0.03847760561437184,
+          "r_multiple": 0.6633144911861216,
+          "status": "CLOSED"
         },
         "7": {
           "status": "OPEN"
@@ -623,6 +639,45 @@
       "stop": 1624.99,
       "symbol": "ETH/USDT:USDT",
       "type": "DOUBLE_TOP"
+    },
+    {
+      "direction": "LONG",
+      "first_seen_ms": 1798516800000,
+      "key": "ADA/USDT:USDT|FALLING_WEDGE|LONG|1798502400000",
+      "outcomes": {
+        "0": {
+          "status": "OPEN"
+        },
+        "1": {
+          "status": "OPEN"
+        },
+        "2": {
+          "status": "OPEN"
+        },
+        "3": {
+          "status": "OPEN"
+        },
+        "4": {
+          "status": "OPEN"
+        },
+        "5": {
+          "status": "OPEN"
+        },
+        "6": {
+          "status": "OPEN"
+        },
+        "7": {
+          "status": "OPEN"
+        },
+        "8": {
+          "status": "OPEN"
+        }
+      },
+      "signal_close_ms": 1798516800000,
+      "signal_open_ms": 1798502400000,
+      "stop": 0.12013026315790531,
+      "symbol": "ADA/USDT:USDT",
+      "type": "FALLING_WEDGE"
     }
   ],
   "start_ms": 1797710400000,
@@ -659,14 +714,14 @@
         "wins": 6
       },
       {
-        "closed": 4,
+        "closed": 6,
         "config": 3,
         "hold_bars": 12,
-        "mean_net_return": 0.04624343300306831,
+        "mean_net_return": 0.04181640450196595,
         "profit_factor": null,
         "rr": 1.5,
         "win_rate": 1.0,
-        "wins": 4
+        "wins": 6
       },
       {
         "closed": 4,
@@ -689,14 +744,14 @@
         "wins": 4
       },
       {
-        "closed": 4,
+        "closed": 6,
         "config": 6,
         "hold_bars": 12,
-        "mean_net_return": 0.04624343300306831,
+        "mean_net_return": 0.04181640450196595,
         "profit_factor": null,
         "rr": 2.0,
         "win_rate": 1.0,
-        "wins": 4
+        "wins": 6
       },
       {
         "closed": 2,
@@ -720,7 +775,7 @@
       }
     ],
     "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
-    "signals_total": 12
+    "signals_total": 13
   },
-  "updated_ms": 1798491600000
+  "updated_ms": 1798516800000
 }
