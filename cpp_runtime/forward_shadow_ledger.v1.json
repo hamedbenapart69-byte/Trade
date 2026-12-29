@@ -209,7 +209,11 @@
           "status": "CLOSED"
         },
         "7": {
-          "status": "OPEN"
+          "exit_open_ms": 1798560000000,
+          "exit_reason": "TIME",
+          "net_return": 0.053085195643780066,
+          "r_multiple": 1.4112413627424485,
+          "status": "CLOSED"
         },
         "8": {
           "status": "OPEN"
@@ -762,14 +766,14 @@
         "wins": 6
       },
       {
-        "closed": 2,
+        "closed": 3,
         "config": 7,
         "hold_bars": 24,
-        "mean_net_return": -0.004886325627968752,
-        "profit_factor": 0.0,
+        "mean_net_return": 0.01443751479594752,
+        "profit_factor": 5.432015760464945,
         "rr": 2.0,
-        "win_rate": 0.0,
-        "wins": 0
+        "win_rate": 0.3333333333333333,
+        "wins": 1
       },
       {
         "closed": 2,
@@ -785,5 +789,5 @@
     "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
     "signals_total": 13
   },
-  "updated_ms": 1798549200000
+  "updated_ms": 1798574400000
 }
