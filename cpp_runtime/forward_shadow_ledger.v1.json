@@ -280,7 +280,11 @@
           "status": "CLOSED"
         },
         "7": {
-          "status": "OPEN"
+          "exit_open_ms": 1798603200000,
+          "exit_reason": "TIME",
+          "net_return": 0.039538455704971304,
+          "r_multiple": 1.177943711903067,
+          "status": "CLOSED"
         },
         "8": {
           "status": "OPEN"
@@ -526,7 +530,11 @@
       "key": "BNB/USDT:USDT|ASCENDING_TRIANGLE|SHORT|1798430400000",
       "outcomes": {
         "0": {
-          "status": "OPEN"
+          "exit_open_ms": 1798603200000,
+          "exit_reason": "TIME",
+          "net_return": -0.0139021729530521,
+          "r_multiple": -0.31814599145598654,
+          "status": "CLOSED"
         },
         "1": {
           "status": "OPEN"
@@ -535,7 +543,11 @@
           "status": "OPEN"
         },
         "3": {
-          "status": "OPEN"
+          "exit_open_ms": 1798603200000,
+          "exit_reason": "TIME",
+          "net_return": -0.0139021729530521,
+          "r_multiple": -0.31814599145598654,
+          "status": "CLOSED"
         },
         "4": {
           "status": "OPEN"
@@ -544,7 +556,11 @@
           "status": "OPEN"
         },
         "6": {
-          "status": "OPEN"
+          "exit_open_ms": 1798603200000,
+          "exit_reason": "TIME",
+          "net_return": -0.0139021729530521,
+          "r_multiple": -0.31814599145598654,
+          "status": "CLOSED"
         },
         "7": {
           "status": "OPEN"
@@ -565,7 +581,11 @@
       "key": "BNB/USDT:USDT|DOUBLE_TOP|SHORT|1798430400000",
       "outcomes": {
         "0": {
-          "status": "OPEN"
+          "exit_open_ms": 1798603200000,
+          "exit_reason": "TIME",
+          "net_return": -0.0139021729530521,
+          "r_multiple": -0.2842764605132493,
+          "status": "CLOSED"
         },
         "1": {
           "status": "OPEN"
@@ -574,7 +594,11 @@
           "status": "OPEN"
         },
         "3": {
-          "status": "OPEN"
+          "exit_open_ms": 1798603200000,
+          "exit_reason": "TIME",
+          "net_return": -0.0139021729530521,
+          "r_multiple": -0.2842764605132493,
+          "status": "CLOSED"
         },
         "4": {
           "status": "OPEN"
@@ -583,7 +607,11 @@
           "status": "OPEN"
         },
         "6": {
-          "status": "OPEN"
+          "exit_open_ms": 1798603200000,
+          "exit_reason": "TIME",
+          "net_return": -0.0139021729530521,
+          "r_multiple": -0.2842764605132493,
+          "status": "CLOSED"
         },
         "7": {
           "status": "OPEN"
@@ -604,7 +632,11 @@
       "key": "ETH/USDT:USDT|ASCENDING_TRIANGLE|SHORT|1798430400000",
       "outcomes": {
         "0": {
-          "status": "OPEN"
+          "exit_open_ms": 1798603200000,
+          "exit_reason": "TIME",
+          "net_return": -0.02994284982431111,
+          "r_multiple": -0.4936399664137896,
+          "status": "CLOSED"
         },
         "1": {
           "status": "OPEN"
@@ -613,7 +645,11 @@
           "status": "OPEN"
         },
         "3": {
-          "status": "OPEN"
+          "exit_open_ms": 1798603200000,
+          "exit_reason": "TIME",
+          "net_return": -0.02994284982431111,
+          "r_multiple": -0.4936399664137896,
+          "status": "CLOSED"
         },
         "4": {
           "status": "OPEN"
@@ -622,7 +658,11 @@
           "status": "OPEN"
         },
         "6": {
-          "status": "OPEN"
+          "exit_open_ms": 1798603200000,
+          "exit_reason": "TIME",
+          "net_return": -0.02994284982431111,
+          "r_multiple": -0.4936399664137896,
+          "status": "CLOSED"
         },
         "7": {
           "status": "OPEN"
@@ -643,7 +683,11 @@
       "key": "ETH/USDT:USDT|DOUBLE_TOP|SHORT|1798430400000",
       "outcomes": {
         "0": {
-          "status": "OPEN"
+          "exit_open_ms": 1798603200000,
+          "exit_reason": "TIME",
+          "net_return": -0.02994284982431111,
+          "r_multiple": -0.480857807872863,
+          "status": "CLOSED"
         },
         "1": {
           "status": "OPEN"
@@ -652,7 +696,11 @@
           "status": "OPEN"
         },
         "3": {
-          "status": "OPEN"
+          "exit_open_ms": 1798603200000,
+          "exit_reason": "TIME",
+          "net_return": -0.02994284982431111,
+          "r_multiple": -0.480857807872863,
+          "status": "CLOSED"
         },
         "4": {
           "status": "OPEN"
@@ -661,7 +709,11 @@
           "status": "OPEN"
         },
         "6": {
-          "status": "OPEN"
+          "exit_open_ms": 1798603200000,
+          "exit_reason": "TIME",
+          "net_return": -0.02994284982431111,
+          "r_multiple": -0.480857807872863,
+          "status": "CLOSED"
         },
         "7": {
           "status": "OPEN"
@@ -714,19 +766,58 @@
       "stop": 0.12013026315790531,
       "symbol": "ADA/USDT:USDT",
       "type": "FALLING_WEDGE"
+    },
+    {
+      "direction": "LONG",
+      "first_seen_ms": 1798621200000,
+      "key": "ADA/USDT:USDT|FALLING_WEDGE|LONG|1798603200000",
+      "outcomes": {
+        "0": {
+          "status": "OPEN"
+        },
+        "1": {
+          "status": "OPEN"
+        },
+        "2": {
+          "status": "OPEN"
+        },
+        "3": {
+          "status": "OPEN"
+        },
+        "4": {
+          "status": "OPEN"
+        },
+        "5": {
+          "status": "OPEN"
+        },
+        "6": {
+          "status": "OPEN"
+        },
+        "7": {
+          "status": "OPEN"
+        },
+        "8": {
+          "status": "OPEN"
+        }
+      },
+      "signal_close_ms": 1798617600000,
+      "signal_open_ms": 1798603200000,
+      "stop": 0.11932702702703923,
+      "symbol": "ADA/USDT:USDT",
+      "type": "FALLING_WEDGE"
     }
   ],
   "start_ms": 1797710400000,
   "summary": {
     "configs": [
       {
-        "closed": 8,
+        "closed": 12,
         "config": 0,
         "hold_bars": 12,
-        "mean_net_return": 0.038223351427292274,
-        "profit_factor": null,
+        "mean_net_return": 0.018174730488634317,
+        "profit_factor": 3.487132541486706,
         "rr": 1.0,
-        "win_rate": 1.0,
+        "win_rate": 0.6666666666666666,
         "wins": 8
       },
       {
@@ -750,13 +841,13 @@
         "wins": 6
       },
       {
-        "closed": 8,
+        "closed": 12,
         "config": 3,
         "hold_bars": 12,
-        "mean_net_return": 0.03628633464638183,
-        "profit_factor": null,
+        "mean_net_return": 0.016883385968027353,
+        "profit_factor": 3.3104176800762106,
         "rr": 1.5,
-        "win_rate": 1.0,
+        "win_rate": 0.6666666666666666,
         "wins": 8
       },
       {
@@ -780,24 +871,24 @@
         "wins": 5
       },
       {
-        "closed": 8,
+        "closed": 12,
         "config": 6,
         "hold_bars": 12,
-        "mean_net_return": 0.03628633464638183,
-        "profit_factor": null,
+        "mean_net_return": 0.016883385968027353,
+        "profit_factor": 3.3104176800762106,
         "rr": 2.0,
-        "win_rate": 1.0,
+        "win_rate": 0.6666666666666666,
         "wins": 8
       },
       {
-        "closed": 3,
+        "closed": 4,
         "config": 7,
         "hold_bars": 24,
-        "mean_net_return": 0.01443751479594752,
-        "profit_factor": 5.432015760464945,
+        "mean_net_return": 0.020712750023203465,
+        "profit_factor": 9.47784269826232,
         "rr": 2.0,
-        "win_rate": 0.3333333333333333,
-        "wins": 1
+        "win_rate": 0.5,
+        "wins": 2
       },
       {
         "closed": 2,
@@ -811,7 +902,7 @@
       }
     ],
     "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
-    "signals_total": 13
+    "signals_total": 14
   },
-  "updated_ms": 1798592400000
+  "updated_ms": 1798621200000
 }
