@@ -405,7 +405,11 @@
           "status": "CLOSED"
         },
         "4": {
-          "status": "OPEN"
+          "exit_open_ms": 1798660800000,
+          "exit_reason": "TIME",
+          "net_return": 0.05788111332076202,
+          "r_multiple": 0.997811080461491,
+          "status": "CLOSED"
         },
         "5": {
           "status": "OPEN"
@@ -418,7 +422,11 @@
           "status": "CLOSED"
         },
         "7": {
-          "status": "OPEN"
+          "exit_open_ms": 1798660800000,
+          "exit_reason": "TIME",
+          "net_return": 0.05788111332076202,
+          "r_multiple": 0.997811080461491,
+          "status": "CLOSED"
         },
         "8": {
           "status": "OPEN"
@@ -813,6 +821,45 @@
       "stop": 0.11932702702703923,
       "symbol": "ADA/USDT:USDT",
       "type": "FALLING_WEDGE"
+    },
+    {
+      "direction": "LONG",
+      "first_seen_ms": 1798686000000,
+      "key": "BTC/USDT:USDT|DOUBLE_BOTTOM|LONG|1798660800000",
+      "outcomes": {
+        "0": {
+          "status": "OPEN"
+        },
+        "1": {
+          "status": "OPEN"
+        },
+        "2": {
+          "status": "OPEN"
+        },
+        "3": {
+          "status": "OPEN"
+        },
+        "4": {
+          "status": "OPEN"
+        },
+        "5": {
+          "status": "OPEN"
+        },
+        "6": {
+          "status": "OPEN"
+        },
+        "7": {
+          "status": "OPEN"
+        },
+        "8": {
+          "status": "OPEN"
+        }
+      },
+      "signal_close_ms": 1798675200000,
+      "signal_open_ms": 1798660800000,
+      "stop": 47650.0,
+      "symbol": "BTC/USDT:USDT",
+      "type": "DOUBLE_BOTTOM"
     }
   ],
   "start_ms": 1797710400000,
@@ -859,14 +906,14 @@
         "wins": 8
       },
       {
-        "closed": 5,
+        "closed": 6,
         "config": 4,
         "hold_bars": 24,
-        "mean_net_return": 0.028391724153779975,
-        "profit_factor": 15.526111395068051,
+        "mean_net_return": 0.03330662234827698,
+        "profit_factor": 21.448876037426036,
         "rr": 1.5,
-        "win_rate": 0.6,
-        "wins": 3
+        "win_rate": 0.6666666666666666,
+        "wins": 4
       },
       {
         "closed": 5,
@@ -889,14 +936,14 @@
         "wins": 8
       },
       {
-        "closed": 5,
+        "closed": 6,
         "config": 7,
         "hold_bars": 24,
-        "mean_net_return": 0.029937004844644045,
-        "profit_factor": 16.31672627039434,
+        "mean_net_return": 0.03459435625733037,
+        "profit_factor": 22.239490912752323,
         "rr": 2.0,
-        "win_rate": 0.6,
-        "wins": 3
+        "win_rate": 0.6666666666666666,
+        "wins": 4
       },
       {
         "closed": 3,
@@ -910,7 +957,7 @@
       }
     ],
     "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
-    "signals_total": 14
+    "signals_total": 15
   },
-  "updated_ms": 1798668000000
+  "updated_ms": 1798686000000
 }
