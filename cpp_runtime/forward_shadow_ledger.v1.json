@@ -451,10 +451,18 @@
           "status": "CLOSED"
         },
         "1": {
-          "status": "OPEN"
+          "exit_open_ms": 1798689600000,
+          "exit_reason": "STOP",
+          "net_return": -0.030675518556165737,
+          "r_multiple": -1.033904550035308,
+          "status": "CLOSED"
         },
         "2": {
-          "status": "OPEN"
+          "exit_open_ms": 1798689600000,
+          "exit_reason": "STOP",
+          "net_return": -0.030675518556165737,
+          "r_multiple": -1.033904550035308,
+          "status": "CLOSED"
         },
         "3": {
           "exit_open_ms": 1798574400000,
@@ -464,10 +472,18 @@
           "status": "CLOSED"
         },
         "4": {
-          "status": "OPEN"
+          "exit_open_ms": 1798689600000,
+          "exit_reason": "STOP",
+          "net_return": -0.030675518556165737,
+          "r_multiple": -1.033904550035308,
+          "status": "CLOSED"
         },
         "5": {
-          "status": "OPEN"
+          "exit_open_ms": 1798689600000,
+          "exit_reason": "STOP",
+          "net_return": -0.030675518556165737,
+          "r_multiple": -1.033904550035308,
+          "status": "CLOSED"
         },
         "6": {
           "exit_open_ms": 1798574400000,
@@ -477,10 +493,18 @@
           "status": "CLOSED"
         },
         "7": {
-          "status": "OPEN"
+          "exit_open_ms": 1798689600000,
+          "exit_reason": "STOP",
+          "net_return": -0.030675518556165737,
+          "r_multiple": -1.033904550035308,
+          "status": "CLOSED"
         },
         "8": {
-          "status": "OPEN"
+          "exit_open_ms": 1798689600000,
+          "exit_reason": "STOP",
+          "net_return": -0.030675518556165737,
+          "r_multiple": -1.033904550035308,
+          "status": "CLOSED"
         }
       },
       "signal_close_ms": 1798416000000,
@@ -553,10 +577,18 @@
           "status": "CLOSED"
         },
         "1": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.044706203318819374,
+          "r_multiple": -1.0230846233268986,
+          "status": "CLOSED"
         },
         "2": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.044706203318819374,
+          "r_multiple": -1.0230846233268986,
+          "status": "CLOSED"
         },
         "3": {
           "exit_open_ms": 1798603200000,
@@ -566,10 +598,18 @@
           "status": "CLOSED"
         },
         "4": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.044706203318819374,
+          "r_multiple": -1.0230846233268986,
+          "status": "CLOSED"
         },
         "5": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.044706203318819374,
+          "r_multiple": -1.0230846233268986,
+          "status": "CLOSED"
         },
         "6": {
           "exit_open_ms": 1798603200000,
@@ -579,10 +619,18 @@
           "status": "CLOSED"
         },
         "7": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.044706203318819374,
+          "r_multiple": -1.0230846233268986,
+          "status": "CLOSED"
         },
         "8": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.044706203318819374,
+          "r_multiple": -1.0230846233268986,
+          "status": "CLOSED"
         }
       },
       "signal_close_ms": 1798444800000,
@@ -604,10 +652,18 @@
           "status": "CLOSED"
         },
         "1": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.04991348851937264,
+          "r_multiple": -1.0206483472816268,
+          "status": "CLOSED"
         },
         "2": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.04991348851937264,
+          "r_multiple": -1.0206483472816268,
+          "status": "CLOSED"
         },
         "3": {
           "exit_open_ms": 1798603200000,
@@ -617,10 +673,18 @@
           "status": "CLOSED"
         },
         "4": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.04991348851937264,
+          "r_multiple": -1.0206483472816268,
+          "status": "CLOSED"
         },
         "5": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.04991348851937264,
+          "r_multiple": -1.0206483472816268,
+          "status": "CLOSED"
         },
         "6": {
           "exit_open_ms": 1798603200000,
@@ -630,10 +694,18 @@
           "status": "CLOSED"
         },
         "7": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.04991348851937264,
+          "r_multiple": -1.0206483472816268,
+          "status": "CLOSED"
         },
         "8": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.04991348851937264,
+          "r_multiple": -1.0206483472816268,
+          "status": "CLOSED"
         }
       },
       "signal_close_ms": 1798444800000,
@@ -655,10 +727,18 @@
           "status": "CLOSED"
         },
         "1": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.061669395575583576,
+          "r_multiple": -1.0166860716100914,
+          "status": "CLOSED"
         },
         "2": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.061669395575583576,
+          "r_multiple": -1.0166860716100914,
+          "status": "CLOSED"
         },
         "3": {
           "exit_open_ms": 1798603200000,
@@ -668,10 +748,18 @@
           "status": "CLOSED"
         },
         "4": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.061669395575583576,
+          "r_multiple": -1.0166860716100914,
+          "status": "CLOSED"
         },
         "5": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.061669395575583576,
+          "r_multiple": -1.0166860716100914,
+          "status": "CLOSED"
         },
         "6": {
           "exit_open_ms": 1798603200000,
@@ -681,10 +769,18 @@
           "status": "CLOSED"
         },
         "7": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.061669395575583576,
+          "r_multiple": -1.0166860716100914,
+          "status": "CLOSED"
         },
         "8": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.061669395575583576,
+          "r_multiple": -1.0166860716100914,
+          "status": "CLOSED"
         }
       },
       "signal_close_ms": 1798444800000,
@@ -706,10 +802,18 @@
           "status": "CLOSED"
         },
         "1": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.06328210898094505,
+          "r_multiple": -1.0162591864399781,
+          "status": "CLOSED"
         },
         "2": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.06328210898094505,
+          "r_multiple": -1.0162591864399781,
+          "status": "CLOSED"
         },
         "3": {
           "exit_open_ms": 1798603200000,
@@ -719,10 +823,18 @@
           "status": "CLOSED"
         },
         "4": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.06328210898094505,
+          "r_multiple": -1.0162591864399781,
+          "status": "CLOSED"
         },
         "5": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.06328210898094505,
+          "r_multiple": -1.0162591864399781,
+          "status": "CLOSED"
         },
         "6": {
           "exit_open_ms": 1798603200000,
@@ -732,10 +844,18 @@
           "status": "CLOSED"
         },
         "7": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.06328210898094505,
+          "r_multiple": -1.0162591864399781,
+          "status": "CLOSED"
         },
         "8": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "STOP",
+          "net_return": -0.06328210898094505,
+          "r_multiple": -1.0162591864399781,
+          "status": "CLOSED"
         }
       },
       "signal_close_ms": 1798444800000,
@@ -750,16 +870,32 @@
       "key": "ADA/USDT:USDT|FALLING_WEDGE|LONG|1798502400000",
       "outcomes": {
         "0": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.040873796987617284,
+          "r_multiple": 1.0046412279407781,
+          "status": "CLOSED"
         },
         "1": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.040873796987617284,
+          "r_multiple": 1.0046412279407781,
+          "status": "CLOSED"
         },
         "2": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.040873796987617284,
+          "r_multiple": 1.0046412279407781,
+          "status": "CLOSED"
         },
         "3": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "TIME",
+          "net_return": 0.03472819787480202,
+          "r_multiple": 0.8535879200966124,
+          "status": "CLOSED"
         },
         "4": {
           "status": "OPEN"
@@ -768,7 +904,11 @@
           "status": "OPEN"
         },
         "6": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "TIME",
+          "net_return": 0.03472819787480202,
+          "r_multiple": 0.8535879200966124,
+          "status": "CLOSED"
         },
         "7": {
           "status": "OPEN"
@@ -789,22 +929,46 @@
       "key": "ADA/USDT:USDT|FALLING_WEDGE|LONG|1798603200000",
       "outcomes": {
         "0": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.03801927622821805,
+          "r_multiple": 0.9642953972395429,
+          "status": "CLOSED"
         },
         "1": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.03801927622821805,
+          "r_multiple": 0.9642953972395429,
+          "status": "CLOSED"
         },
         "2": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.03801927622821805,
+          "r_multiple": 0.9642953972395429,
+          "status": "CLOSED"
         },
         "3": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.057628874350325356,
+          "r_multiple": 1.4616600787068508,
+          "status": "CLOSED"
         },
         "4": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.057628874350325356,
+          "r_multiple": 1.4616600787068508,
+          "status": "CLOSED"
         },
         "5": {
-          "status": "OPEN"
+          "exit_open_ms": 1798675200000,
+          "exit_reason": "TARGET",
+          "net_return": 0.057628874350325356,
+          "r_multiple": 1.4616600787068508,
+          "status": "CLOSED"
         },
         "6": {
           "status": "OPEN"
@@ -860,104 +1024,143 @@
       "stop": 47650.0,
       "symbol": "BTC/USDT:USDT",
       "type": "DOUBLE_BOTTOM"
+    },
+    {
+      "direction": "LONG",
+      "first_seen_ms": 1798718400000,
+      "key": "AVAX/USDT:USDT|FALLING_WEDGE|LONG|1798704000000",
+      "outcomes": {
+        "0": {
+          "status": "OPEN"
+        },
+        "1": {
+          "status": "OPEN"
+        },
+        "2": {
+          "status": "OPEN"
+        },
+        "3": {
+          "status": "OPEN"
+        },
+        "4": {
+          "status": "OPEN"
+        },
+        "5": {
+          "status": "OPEN"
+        },
+        "6": {
+          "status": "OPEN"
+        },
+        "7": {
+          "status": "OPEN"
+        },
+        "8": {
+          "status": "OPEN"
+        }
+      },
+      "signal_close_ms": 1798718400000,
+      "signal_open_ms": 1798704000000,
+      "stop": 5.450942307692005,
+      "symbol": "AVAX/USDT:USDT",
+      "type": "FALLING_WEDGE"
     }
   ],
   "start_ms": 1797710400000,
   "summary": {
     "configs": [
       {
-        "closed": 12,
+        "closed": 14,
         "config": 0,
         "hold_bars": 12,
-        "mean_net_return": 0.018174730488634317,
-        "profit_factor": 3.487132541486706,
+        "mean_net_return": 0.021213559934246225,
+        "profit_factor": 4.386813602395712,
         "rr": 1.0,
-        "win_rate": 0.6666666666666666,
+        "win_rate": 0.7142857142857143,
+        "wins": 10
+      },
+      {
+        "closed": 13,
+        "config": 1,
+        "hold_bars": 24,
+        "mean_net_return": 0.007310839963386786,
+        "profit_factor": 1.3797888797168867,
+        "rr": 1.0,
+        "win_rate": 0.6153846153846154,
         "wins": 8
       },
       {
-        "closed": 6,
-        "config": 1,
-        "hold_bars": 24,
-        "mean_net_return": 0.04439909354317987,
-        "profit_factor": null,
-        "rr": 1.0,
-        "win_rate": 1.0,
-        "wins": 6
-      },
-      {
-        "closed": 6,
+        "closed": 13,
         "config": 2,
         "hold_bars": 48,
-        "mean_net_return": 0.04439909354317987,
-        "profit_factor": null,
+        "mean_net_return": 0.007310839963386786,
+        "profit_factor": 1.3797888797168867,
         "rr": 1.0,
-        "win_rate": 1.0,
-        "wins": 6
+        "win_rate": 0.6153846153846154,
+        "wins": 8
+      },
+      {
+        "closed": 14,
+        "config": 3,
+        "hold_bars": 12,
+        "mean_net_return": 0.02106840741724683,
+        "profit_factor": 4.363639532578138,
+        "rr": 1.5,
+        "win_rate": 0.7142857142857143,
+        "wins": 10
       },
       {
         "closed": 12,
-        "config": 3,
-        "hold_bars": 12,
-        "mean_net_return": 0.016883385968027353,
-        "profit_factor": 3.3104176800762106,
-        "rr": 1.5,
-        "win_rate": 0.6666666666666666,
-        "wins": 8
-      },
-      {
-        "closed": 6,
         "config": 4,
         "hold_bars": 24,
-        "mean_net_return": 0.03330662234827698,
-        "profit_factor": 21.448876037426036,
+        "mean_net_return": 0.0006018244574250708,
+        "profit_factor": 1.0277744446286992,
         "rr": 1.5,
-        "win_rate": 0.6666666666666666,
-        "wins": 4
-      },
-      {
-        "closed": 5,
-        "config": 5,
-        "hold_bars": 48,
-        "mean_net_return": 0.04808397201649385,
-        "profit_factor": null,
-        "rr": 1.5,
-        "win_rate": 1.0,
+        "win_rate": 0.4166666666666667,
         "wins": 5
       },
       {
-        "closed": 12,
-        "config": 6,
-        "hold_bars": 12,
-        "mean_net_return": 0.016883385968027353,
-        "profit_factor": 3.3104176800762106,
-        "rr": 2.0,
-        "win_rate": 0.6666666666666666,
-        "wins": 8
+        "closed": 11,
+        "config": 5,
+        "hold_bars": 48,
+        "mean_net_return": 0.00434563813471893,
+        "profit_factor": 1.1910195683938944,
+        "rr": 1.5,
+        "win_rate": 0.5454545454545454,
+        "wins": 6
       },
       {
-        "closed": 6,
+        "closed": 13,
+        "config": 6,
+        "hold_bars": 12,
+        "mean_net_return": 0.01825606380701002,
+        "profit_factor": 3.7064512053767364,
+        "rr": 2.0,
+        "win_rate": 0.6923076923076923,
+        "wins": 9
+      },
+      {
+        "closed": 11,
         "config": 7,
         "hold_bars": 24,
-        "mean_net_return": 0.03459435625733037,
-        "profit_factor": 22.239490912752323,
+        "mean_net_return": -0.0038800524915367385,
+        "profit_factor": 0.8358561593717782,
         "rr": 2.0,
-        "win_rate": 0.6666666666666666,
+        "win_rate": 0.36363636363636365,
         "wins": 4
       },
       {
-        "closed": 3,
+        "closed": 8,
         "config": 8,
         "hold_bars": 48,
-        "mean_net_return": 0.05184087072934607,
-        "profit_factor": null,
+        "mean_net_return": -0.011840512845356022,
+        "profit_factor": 0.6214771379458915,
         "rr": 2.0,
-        "win_rate": 1.0,
+        "win_rate": 0.375,
         "wins": 3
       }
     ],
     "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
-    "signals_total": 15
+    "signals_total": 16
   },
-  "updated_ms": 1798686000000
+  "updated_ms": 1798718400000
 }
