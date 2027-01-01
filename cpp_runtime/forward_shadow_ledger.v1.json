@@ -530,7 +530,11 @@
           "status": "CLOSED"
         },
         "1": {
-          "status": "OPEN"
+          "exit_open_ms": 1798747200000,
+          "exit_reason": "TIME",
+          "net_return": -0.014393018922544269,
+          "r_multiple": -0.2743804424155139,
+          "status": "CLOSED"
         },
         "2": {
           "status": "OPEN"
@@ -543,7 +547,11 @@
           "status": "CLOSED"
         },
         "4": {
-          "status": "OPEN"
+          "exit_open_ms": 1798747200000,
+          "exit_reason": "TIME",
+          "net_return": -0.014393018922544269,
+          "r_multiple": -0.2743804424155139,
+          "status": "CLOSED"
         },
         "5": {
           "status": "OPEN"
@@ -556,7 +564,11 @@
           "status": "CLOSED"
         },
         "7": {
-          "status": "OPEN"
+          "exit_open_ms": 1798747200000,
+          "exit_reason": "TIME",
+          "net_return": -0.014393018922544269,
+          "r_multiple": -0.2743804424155139,
+          "status": "CLOSED"
         },
         "8": {
           "status": "OPEN"
@@ -1119,13 +1131,13 @@
         "wins": 10
       },
       {
-        "closed": 14,
+        "closed": 15,
         "config": 1,
         "hold_bars": 24,
-        "mean_net_return": 0.003847711817724394,
-        "profit_factor": 1.184846704507075,
+        "mean_net_return": 0.002631663101706481,
+        "profit_factor": 1.1290821083660838,
         "rr": 1.0,
-        "win_rate": 0.5714285714285714,
+        "win_rate": 0.5333333333333333,
         "wins": 8
       },
       {
@@ -1149,13 +1161,13 @@
         "wins": 10
       },
       {
-        "closed": 13,
+        "closed": 14,
         "config": 4,
         "hold_bars": 24,
-        "mean_net_return": -0.002611620045137373,
-        "profit_factor": 0.8872778012569574,
+        "mean_net_return": -0.003453148536380722,
+        "profit_factor": 0.8468113898095646,
         "rr": 1.5,
-        "win_rate": 0.38461538461538464,
+        "win_rate": 0.35714285714285715,
         "wins": 5
       },
       {
@@ -1179,13 +1191,13 @@
         "wins": 9
       },
       {
-        "closed": 12,
+        "closed": 13,
         "config": 7,
         "hold_bars": 24,
-        "mean_net_return": -0.006987794290232568,
-        "profit_factor": 0.7215947225876053,
+        "mean_net_return": -0.007557426954256547,
+        "profit_factor": 0.6886846814470169,
         "rr": 2.0,
-        "win_rate": 0.3333333333333333,
+        "win_rate": 0.3076923076923077,
         "wins": 4
       },
       {
@@ -1202,5 +1214,5 @@
     "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
     "signals_total": 16
   },
-  "updated_ms": 1798747200000
+  "updated_ms": 1798765200000
 }
