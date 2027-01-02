@@ -216,7 +216,11 @@
           "status": "CLOSED"
         },
         "8": {
-          "status": "OPEN"
+          "exit_open_ms": 1798848000000,
+          "exit_reason": "TARGET",
+          "net_return": 0.07132021025896342,
+          "r_multiple": 1.8960094146084312,
+          "status": "CLOSED"
         }
       },
       "signal_close_ms": 1798228800000,
@@ -918,10 +922,18 @@
           "status": "CLOSED"
         },
         "4": {
-          "status": "OPEN"
+          "exit_open_ms": 1798848000000,
+          "exit_reason": "STOP",
+          "net_return": -0.04167683178001996,
+          "r_multiple": -1.0243791020649513,
+          "status": "CLOSED"
         },
         "5": {
-          "status": "OPEN"
+          "exit_open_ms": 1798848000000,
+          "exit_reason": "STOP",
+          "net_return": -0.04167683178001996,
+          "r_multiple": -1.0243791020649513,
+          "status": "CLOSED"
         },
         "6": {
           "exit_open_ms": 1798675200000,
@@ -931,10 +943,18 @@
           "status": "CLOSED"
         },
         "7": {
-          "status": "OPEN"
+          "exit_open_ms": 1798848000000,
+          "exit_reason": "STOP",
+          "net_return": -0.04167683178001996,
+          "r_multiple": -1.0243791020649513,
+          "status": "CLOSED"
         },
         "8": {
-          "status": "OPEN"
+          "exit_open_ms": 1798848000000,
+          "exit_reason": "STOP",
+          "net_return": -0.04167683178001996,
+          "r_multiple": -1.0243791020649513,
+          "status": "CLOSED"
         }
       },
       "signal_close_ms": 1798516800000,
@@ -998,10 +1018,18 @@
           "status": "CLOSED"
         },
         "7": {
-          "status": "OPEN"
+          "exit_open_ms": 1798862400000,
+          "exit_reason": "STOP",
+          "net_return": -0.04041911626021149,
+          "r_multiple": -1.0251633286296964,
+          "status": "CLOSED"
         },
         "8": {
-          "status": "OPEN"
+          "exit_open_ms": 1798862400000,
+          "exit_reason": "STOP",
+          "net_return": -0.04041911626021149,
+          "r_multiple": -1.0251633286296964,
+          "status": "CLOSED"
         }
       },
       "signal_close_ms": 1798617600000,
@@ -1205,23 +1233,23 @@
         "wins": 10
       },
       {
-        "closed": 15,
+        "closed": 16,
         "config": 4,
         "hold_bars": 24,
-        "mean_net_return": -0.0064038794132868756,
-        "profit_factor": 0.7355950003155789,
+        "mean_net_return": -0.008608438936207694,
+        "profit_factor": 0.6598936064367666,
         "rr": 1.5,
-        "win_rate": 0.3333333333333333,
+        "win_rate": 0.3125,
         "wins": 5
       },
       {
-        "closed": 14,
+        "closed": 15,
         "config": 5,
         "hold_bars": 48,
-        "mean_net_return": 0.0031745920457636784,
-        "profit_factor": 1.1310523786417275,
+        "mean_net_return": 0.00018449712404476948,
+        "profit_factor": 1.0072672787203247,
         "rr": 1.5,
-        "win_rate": 0.5,
+        "win_rate": 0.4666666666666667,
         "wins": 7
       },
       {
@@ -1235,28 +1263,28 @@
         "wins": 10
       },
       {
-        "closed": 14,
+        "closed": 16,
         "config": 7,
         "hold_bars": 24,
-        "mean_net_return": -0.010425761578236296,
-        "profit_factor": 0.5982359408041004,
+        "mean_net_return": -0.014253538133471225,
+        "profit_factor": 0.48796819482056103,
         "rr": 2.0,
-        "win_rate": 0.2857142857142857,
+        "win_rate": 0.25,
         "wins": 4
       },
       {
-        "closed": 11,
+        "closed": 14,
         "config": 8,
         "hold_bars": 48,
-        "mean_net_return": -0.010733333312347161,
-        "profit_factor": 0.6518581363782474,
+        "mean_net_return": -0.009203028872649057,
+        "profit_factor": 0.6941279415455963,
         "rr": 2.0,
-        "win_rate": 0.36363636363636365,
-        "wins": 4
+        "win_rate": 0.35714285714285715,
+        "wins": 5
       }
     ],
     "gate_note": "forward evidence is informational; V21 gates (WR>0.50, PF>1.40, PBO<0.40, DSR_Z>1.00) are evaluated only once the pre-registered minimum sample is reached",
     "signals_total": 16
   },
-  "updated_ms": 1798858800000
+  "updated_ms": 1798884000000
 }
