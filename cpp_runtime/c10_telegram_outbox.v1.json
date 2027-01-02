@@ -153,6 +153,17 @@
       "report_id": "c9b0caba13a2a491c0ee8a05f97e46aa078300d63726376c8a61ff4399441b52",
       "send_started_at_utc": "2027-01-01T01:06:47Z",
       "status": "DELIVERED"
+    },
+    {
+      "attempts": 1,
+      "completed_at_utc": "2027-01-02T01:04:36Z",
+      "created_at_utc": "2027-01-02T01:04:35Z",
+      "detail": null,
+      "http_status": 200,
+      "message_id": 233,
+      "report_id": "bf70a15bde582cf48da8a923dcc625074dddde1b78fdc9c7c9a51c2d2d5758ec",
+      "send_started_at_utc": "2027-01-02T01:04:35Z",
+      "status": "DELIVERED"
     }
   ],
   "schema_version": "1.0.0"
